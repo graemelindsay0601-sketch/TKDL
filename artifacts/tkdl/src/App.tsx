@@ -18,6 +18,7 @@ const SubmitMatch = lazyWithRetry(() => import("@/pages/submit-match"), "submit-
 const Players = lazyWithRetry(() => import("@/pages/players"), "players");
 const PlayerDetail = lazyWithRetry(() => import("@/pages/player-detail"), "player-detail");
 const ComparePage = lazyWithRetry(() => import("@/pages/compare"), "compare");
+const RivalriesPage = lazyWithRetry(() => import("@/pages/rivalries"), "rivalries");
 const Clubhouse = lazyWithRetry(() => import("@/pages/clubhouse"), "clubhouse");
 const Seasons = lazyWithRetry(() => import("@/pages/seasons"), "seasons");
 const SeasonDetail = lazyWithRetry(() => import("@/pages/season-detail"), "season-detail");
@@ -219,6 +220,9 @@ function AppRoutes() {
             </Route>
             <Route path="/interview-desk/:id">
               <RoutePage><InterviewDeskPage /></RoutePage>
+            </Route>
+            <Route path="/rivalries">
+              <RoutePage><RivalriesPage /></RoutePage>
             </Route>
             <Route path="/h2h">
               <RoutePage><HeadToHead /></RoutePage>
