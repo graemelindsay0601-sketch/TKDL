@@ -3,6 +3,9 @@ import { Router } from "express";
 import { playerCards, allPlayerCards } from "../lib/player-card-db";
 import { personalBests, signatureFinish, lastNight, getShowcase, setShowcase, showcaseOptions, resolveShowcase } from "../lib/profile-extras-db";
 import { authedWriteRateLimit } from "../middleware/writeRateLimit";
+import { sql } from "drizzle-orm";
+import { db } from "@workspace/db";
+import { calcTier } from "../lib/elo";
 
 const me = (req: any): number | null => (req.session as any)?.playerId ?? null;
 const pidOf = (req: any) => { const id = Number(req.params.id); return Number.isInteger(id) && id > 0 ? id : null; };
@@ -45,6 +48,31 @@ router.put("/players/:id/showcase", authedWriteRateLimit, async (req, res): Prom
   if (me(req) !== id) { res.status(403).json({ error: "Only you can edit your showcase" }); return; }
   try { const r = await setShowcase(id, req.body?.items); if ("error" in r) { res.status(400).json(r); return; } res.json(r); }
   catch (err) { req.log?.error({ err }, "Showcase save failed"); res.status(500).json({ error: "Failed to save" }); }
+});
+
+// Compare two players: basics, all four cards, personal bests and their head to head.
+router.get("/compare/:a/:b", async (req, res): Promise<void> => {
+  const a = Number(req.params.a), b = Number(req.params.b);
+  if (![a, b].every(n => Number.isInteger(n) && n > 0) || a === b) { res.status(400).json({ error: "Pick two different players" }); return; }
+  try {
+    const basics = (await db.execute(sql`SELECT id, name, elo, points, season_wins, season_losses, career_wins, career_losses, current_win_streak, avatar_updated_at
+      FROM players WHERE id IN (${a}, ${b})`)).rows as any[];
+    if (basics.length < 2) { res.status(404).json({ error: "Player not found" }); return; }
+    const side = async (id: number) => {
+      const p = basics.find(x => Number(x.id) === id);
+      const [cards, bests] = await Promise.all([playerCards(id), personalBests(id)]);
+      return { id, name: String(p.name), elo: Number(p.elo), tier: calcTier(Number(p.elo)), points: Number(p.points),
+        season: { wins: Number(p.season_wins), losses: Number(p.season_losses) }, career: { wins: Number(p.career_wins), losses: Number(p.career_losses) },
+        streak: Number(p.current_win_streak ?? 0), avatarUpdatedAt: p.avatar_updated_at ?? null, cards: cards?.cards ?? [], bests };
+    };
+    const [A, B] = await Promise.all([side(a), side(b)]);
+    const h2h = (await db.execute(sql`SELECT id, winner_id, game_type, played_at, elo_change FROM matches
+      WHERE (winner_id = ${a} AND loser_id = ${b}) OR (winner_id = ${b} AND loser_id = ${a}) ORDER BY played_at DESC`)).rows as any[];
+    res.json({ a: A, b: B, h2h: {
+      aWins: h2h.filter(m => Number(m.winner_id) === a).length, bWins: h2h.filter(m => Number(m.winner_id) === b).length,
+      recent: h2h.slice(0, 8).map(m => ({ id: Number(m.id), winnerId: Number(m.winner_id), gameType: String(m.game_type), at: m.played_at })),
+    } });
+  } catch (err) { req.log?.error({ err }, "Compare failed"); res.status(500).json({ error: "Failed to compare" }); }
 });
 
 export default router;

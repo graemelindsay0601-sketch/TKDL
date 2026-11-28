@@ -7,7 +7,7 @@
 .px-last-body{flex:1;min-width:0}
 .px-last-body small{display:block;font:700 .6rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--lc)}
 .px-last-body strong{display:block;font:700 1.15rem/1.15 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.02em;margin-top:2px;overflow-wrap:anywhere}
-.px-last-body em{display:block;font:500 .72rem Inter,system-ui,sans-serif;font-style:normal;color:rgba(255,255,255,.55);margin-top:2px;text-transform:capitalize}
+.px-last-body em{display:block;font:500 .72rem Inter,system-ui,sans-serif;font-style:normal;color:rgba(255,255,255,.55);margin-top:2px}
 .px-last-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .px-last-chips span{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:99px;font:700 .64rem Oswald,sans-serif;letter-spacing:.05em;background:rgba(255,255,255,.07)}
 .px-last-chips .up{color:#86efac;background:rgba(74,222,128,.12)}.px-last-chips .down{color:#ff8fab;background:rgba(255,92,138,.12)}
