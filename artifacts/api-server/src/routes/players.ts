@@ -4,6 +4,7 @@ import { eq, or, desc, and, inArray, sql, gte } from "drizzle-orm";
 import { db, playersTable, matchesTable, matchParticipantsTable, playerAchievementsTable, achievementsTable, seasonStandingsTable, seasonsTable, currencyTransactionsTable } from "@workspace/db";
 import { z } from "zod";
 import { computeIdentity } from "../lib/identity";
+import { matchMilestones } from "../lib/journey-milestones";
 import { calcTier } from "../lib/elo";
 import { gamerscoreForRarity, SHADOW_BOT_ACHIEVEMENT_DEFS } from "../lib/shadow-bot-achievements";
 import { logger } from "../lib/logger";
@@ -410,7 +411,7 @@ router.get("/players/:id/career-journey", async (req, res): Promise<void> => {
 
   type JourneyEvent = {
     date: any;
-    type: "joined" | "achievement" | "tier" | "champion" | "peak_elo";
+    type: "joined" | "achievement" | "tier" | "champion" | "peak_elo" | "milestone";
     title: string;
     description?: string;
     icon?: string;
@@ -517,6 +518,9 @@ router.get("/players/:id/career-journey", async (req, res): Promise<void> => {
     }
 
     events.push({ date: peakDate, type: "peak_elo", title: `Peak ELO: ${peakElo}`, icon: "📈" });
+    // Profile 2.0 "Story": match milestones (first win, first 180, 50th match, giant-killings…).
+    events.push(...matchMilestones(id, allMatches.map(m => ({ winnerId: m.winnerId, loserId: m.loserId, winnerName: m.winnerName, loserName: m.loserName,
+      gameType: m.gameType, playedAt: m.playedAt, eloChange: m.eloChange, winner180s: m.winner180s, loser180s: m.loser180s, winnerDarts: m.winnerDarts }))));
   }
 
   events.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());

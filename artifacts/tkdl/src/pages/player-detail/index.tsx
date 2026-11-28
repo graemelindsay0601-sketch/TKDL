@@ -541,6 +541,12 @@ export default function PlayerDetail() {
           style={{ color: "rgba(255,255,255,0.3)" }}>
           <ArrowLeft className="w-3 h-3" /> All Players
         </Link>
+        <div className="flex items-center gap-2">
+        <Link href={user && user.playerId !== playerId ? `/compare/${user.playerId}/${playerId}` : `/compare/${playerId}`}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-opacity hover:opacity-75"
+          style={{ background: "rgba(255,210,74,0.1)", border: "1px solid rgba(255,210,74,0.3)", color: "#ffd24a", fontFamily: "Oswald, sans-serif", letterSpacing: "0.08em" }}>
+          <Swords className="w-3.5 h-3.5" /> {user && user.playerId !== playerId ? "Compare with me" : "Compare"}
+        </Link>
         {user && user.playerId !== playerId && (
           <Link href={`/account?dm=${playerId}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-opacity hover:opacity-75"
@@ -549,6 +555,7 @@ export default function PlayerDetail() {
             <MessageSquare className="w-3.5 h-3.5" /> Message
           </Link>
         )}
+        </div>
       </div>
 
       {/* ══ HERO ══ */}
@@ -865,6 +872,7 @@ export default function PlayerDetail() {
                 : ev.type === "champion" ? { color: "#ffd24a", glow: "rgba(255,210,74,0.4)", bg: "rgba(255,210,74,0.08)" }
                 : ev.type === "tier" ? { color: "#0066ff", glow: "rgba(0,102,255,0.3)", bg: "rgba(0,102,255,0.07)" }
                 : ev.type === "peak_elo" ? { color: "#22c55e", glow: "rgba(34,197,94,0.3)", bg: "rgba(34,197,94,0.07)" }
+                : ev.type === "milestone" ? { color: "#00d9ff", glow: "rgba(0,217,255,0.3)", bg: "rgba(0,217,255,0.07)" }
                 : { color: "#a78bfa", glow: "rgba(167,139,250,0.3)", bg: "rgba(167,139,250,0.07)" };
               const isLast = idx === careerJourney.length - 1;
               let dateLabel = "—";

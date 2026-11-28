@@ -31,7 +31,10 @@ export function useProfileExtras(playerId: number) {
 const BAND = { bronze: "#d08a4a", silver: "#cfd8e6", gold: "#ffd24a", elite: "#b388ff" } as Record<string, string>;
 const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 10 > 3 || [11, 12, 13].includes(n % 100) ? 0 : n % 10]}`;
 const shortDate = (iso: string | null) => iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
-const gameName = (g: string) => g.replace(/^team_/, "Team ").replace(/_/g, " ").replace(/\bdouble out\b/i, "").trim();
+const gameName = (g: string) => {
+  const t = g.replace(/^team_/, "team ").replace(/_/g, " ").replace(/\bdouble out\b/i, "").trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
 
 function whenLabel(iso: string | null): string {
   if (!iso) return "Latest result";
