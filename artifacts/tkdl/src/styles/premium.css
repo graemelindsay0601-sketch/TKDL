@@ -3,7 +3,7 @@
    numbered chapters, stat tiles with small visuals. Accent colour per card
    comes from --pm-acc (any CSS colour). Used by components/premium. */
 
-.pm-page { counter-reset: pm-ch; position: relative; }
+.pm-page { position: relative; }
 
 /* Card with a glowing gradient edge (single element: padding-box + border-box backgrounds). */
 .pm-card {
@@ -18,10 +18,9 @@
 .pm-card::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); pointer-events: none; }
 
 /* Chapter heading: auto-numbered, big outline number behind a gold title. */
-.pm-chapter { counter-increment: pm-ch; position: relative; display: flex; align-items: flex-end; gap: 10px; padding: 30px 4px 12px; }
-.pm-chapter::after { content: counter(pm-ch, decimal-leading-zero); position: absolute; right: 4px; top: -6px; font-family: Oswald, sans-serif; font-weight: 700; font-size: 88px; line-height: 1; color: transparent; -webkit-text-stroke: 1px color-mix(in srgb, var(--pm-acc, #ffd24a) 28%, transparent); pointer-events: none; }
-.pm-chapter .pm-kicker::after { content: "Chapter " counter(pm-ch, decimal-leading-zero); }
-.pm-chapter .pm-kicker { font-family: Oswald, sans-serif; font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--pm-acc, #ffd24a); }
+/* Section heading: a short glowing accent line above a chrome title (no "Chapter 01" numbering). */
+.pm-chapter { position: relative; display: flex; align-items: flex-end; gap: 10px; padding: 26px 4px 12px; }
+.pm-chapter .pm-kicker { width: 34px; height: 3px; border-radius: 99px; background: linear-gradient(90deg, var(--pm-acc, #ffd24a), transparent); box-shadow: 0 0 10px color-mix(in srgb, var(--pm-acc, #ffd24a) 60%, transparent); }
 .pm-chapter h2 { margin: 4px 0 0; font-family: Oswald, sans-serif; font-weight: 700; font-size: clamp(21px, 6.4vw, 26px); letter-spacing: .06em; text-transform: uppercase; line-height: 1.05; }
 .pm-chapter .pm-aside { position: relative; margin-left: auto; z-index: 1; }
 
