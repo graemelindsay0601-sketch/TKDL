@@ -183,9 +183,9 @@
 .av2-metals .classics { writing-mode: vertical-rl; transform: rotate(180deg); padding: 8px 5px !important; font: 500 9px Oswald, sans-serif !important; letter-spacing: .14em; text-transform: uppercase; }
 
 /* Numbered sections, like the player page chapters */
-.av2 { counter-reset: av2ch; }
-.av2 section > h2:first-child { counter-increment: av2ch; position: relative; padding-top: 16px; }
-.av2 section > h2:first-child::before { content: "Chapter " counter(av2ch, decimal-leading-zero); position: absolute; top: 0; left: 0; font: 500 10px Oswald, sans-serif; letter-spacing: .28em; text-transform: uppercase; -webkit-text-fill-color: #ff7aa6; }
+/* Section headings: a short glowing accent line above (no "Chapter 01" numbering, matching the premium kit). */
+.av2 section > h2:first-child { position: relative; padding-top: 14px; }
+.av2 section > h2:first-child::before { content: ""; position: absolute; top: 0; left: 0; width: 34px; height: 3px; border-radius: 99px; background: linear-gradient(90deg, #ff7aa6, transparent); box-shadow: 0 0 10px rgba(255,122,166,.6); }
 
 /* This season: tighter glowing rows with a tick on finished goals */
 .av2-season { border-radius: 16px !important; }
