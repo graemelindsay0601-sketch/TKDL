@@ -6,6 +6,7 @@ import { authedWriteRateLimit } from "../middleware/writeRateLimit";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { calcTier } from "../lib/elo";
+import { themesFor, setTheme, wrappedFor } from "../lib/profile-themes-db";
 
 const me = (req: any): number | null => (req.session as any)?.playerId ?? null;
 const pidOf = (req: any) => { const id = Number(req.params.id); return Number.isInteger(id) && id > 0 ? id : null; };
@@ -73,6 +74,26 @@ router.get("/compare/:a/:b", async (req, res): Promise<void> => {
       recent: h2h.slice(0, 8).map(m => ({ id: Number(m.id), winnerId: Number(m.winner_id), gameType: String(m.game_type), at: m.played_at })),
     } });
   } catch (err) { req.log?.error({ err }, "Compare failed"); res.status(500).json({ error: "Failed to compare" }); }
+});
+
+// Profile themes: everyone can see which is equipped; only the owner sees the picker and saves.
+router.get("/players/:id/themes", async (req, res): Promise<void> => {
+  const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  try { res.json(await themesFor(id)); } catch (err) { req.log?.error({ err }, "Themes failed"); res.status(500).json({ error: "Failed" }); }
+});
+router.put("/players/:id/theme", authedWriteRateLimit, async (req, res): Promise<void> => {
+  const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  if (me(req) !== id) { res.status(403).json({ error: "Only you can change your theme" }); return; }
+  try { const r = await setTheme(id, String(req.body?.theme ?? "")); if ("error" in r) { res.status(400).json(r); return; } res.json(r); }
+  catch (err) { req.log?.error({ err }, "Theme save failed"); res.status(500).json({ error: "Failed to save" }); }
+});
+
+// Season Wrapped (?season= to pick one; defaults to the latest season they played in).
+router.get("/players/:id/wrapped", async (req, res): Promise<void> => {
+  const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  const season = req.query.season ? Number(req.query.season) : null;
+  try { res.json(await wrappedFor(id, Number.isInteger(season) ? season : null)); }
+  catch (err) { req.log?.error({ err }, "Wrapped failed"); res.status(500).json({ error: "Failed to load Season Wrapped" }); }
 });
 
 export default router;

@@ -14,3 +14,4 @@ export * from "./boss-roster.ts";
 export * from "./boss-events.ts";
 export * from "./board-curse-codex.ts";
 export * from "./player-ratings.ts";
+export * from "./profile-themes.ts";

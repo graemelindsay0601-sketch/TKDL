@@ -6,6 +6,8 @@ import { ClubhouseDoor } from "@/components/clubhouse/ClubhouseDoor";
 import { DartMap } from "@/components/profile/DartMap";
 import { PlayerCard } from "@/components/profile/PlayerCard";
 import { LastNight, Showcase, PersonalBests, SignatureFinish, useProfileExtras } from "@/components/profile/ProfileExtras";
+import { WrappedLauncher } from "@/components/profile/SeasonWrapped";
+import { ThemePicker, useProfileTheme } from "@/components/profile/ProfileThemes";
 import { AchievementsShelf } from "@/components/achievements-v2/AchievementsShelf";
 import { useAchievementsV2Status } from "@/components/achievements-v2/api";
 import { useGetPlayerStats, getGetPlayerStatsQueryKey } from "@workspace/api-client-react";
@@ -104,6 +106,7 @@ export default function PlayerDetail() {
   const cosmeticsCatalog = useCosmeticsCatalog();
   const [tab, setTab] = useState<ProfileTab>(tabFromUrl);
   const extras = useProfileExtras(playerId);
+  const profileTheme = useProfileTheme(playerId);
   const pickTab = (t: ProfileTab) => {
     setTab(t);
     // Keep the tab in the address so a shared link or Back lands on the same tab.
@@ -534,7 +537,7 @@ export default function PlayerDetail() {
 
   return (
     <>
-    <div className="pm-page space-y-5 pb-8">
+    <div className={`pm-page space-y-5 pb-8 ${profileTheme.theme !== "match-night" ? `pf-themed pf-theme-${profileTheme.theme}` : ""}`}>
 
       <div className="flex items-center justify-between">
         <Link href="/players" className="inline-flex items-center gap-1.5 text-xs hover:underline"
@@ -708,6 +711,7 @@ export default function PlayerDetail() {
 
       {tab === "overview" && (<>
       {extras.data && <LastNight latest={extras.data.latest} />}
+      <WrappedLauncher playerId={player.id} own={isOwnProfile} name={player.name} />
       {extras.data && <Showcase playerId={player.id} items={extras.data.showcase as any} own={isOwnProfile} onChanged={extras.reload} />}
       <PlayerCard playerId={player.id} tier={tier} elo={player.elo} title={identity.title ?? null}
         avatarUrl={(player as any).avatarUpdatedAt ? `/api/players/${player.id}/avatar-image?v=${encodeURIComponent((player as any).avatarUpdatedAt)}` : null} />
@@ -719,6 +723,7 @@ export default function PlayerDetail() {
         <Chapter title="Signature finish" id="pm-signature" accent="#00d9ff" />
         <SignatureFinish s={extras.data.signature} />
       </div>)}
+      {isOwnProfile && <ThemePicker playerId={player.id} equipped={profileTheme.theme} themes={profileTheme.themes} onPicked={profileTheme.setLocal} />}
       <DartsLocker playerId={player.id} setup={(player as any).dartsSetup ?? null} editable={isOwnProfile} />
 
       <ClubhouseDoor playerId={playerId} />
@@ -855,6 +860,7 @@ export default function PlayerDetail() {
 
       </>)}
       {tab === "history" && (<>
+      <WrappedLauncher playerId={player.id} own={isOwnProfile} name={player.name} />
       {/* ══ CAREER JOURNEY ══ */}
       {careerJourney.length > 0 && (
         <CollapsibleSection
