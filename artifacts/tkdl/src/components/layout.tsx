@@ -74,6 +74,7 @@ const recordsNav = [
   { href: "/hall-of-fame",  label: "Hall of Fame",   icon: Award          },
   { href: "/hall-of-shame", label: "Hall of Shame",  icon: Skull          },
   // Full head-to-head comparison view (pages/head-to-head.tsx, routed at /h2h).
+  { href: "/rivalries",     label: "Rivalries",      icon: Flame          },
   { href: "/h2h",           label: "Head to Head",   icon: Swords         },
   { href: "/posters",       label: "Poster Library", icon: Images         },
 ];

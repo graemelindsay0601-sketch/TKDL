@@ -8,6 +8,7 @@ import { PlayerCard } from "@/components/profile/PlayerCard";
 import { LastNight, Showcase, PersonalBests, SignatureFinish, useProfileExtras } from "@/components/profile/ProfileExtras";
 import { WrappedLauncher } from "@/components/profile/SeasonWrapped";
 import { ThemePicker, useProfileTheme } from "@/components/profile/ProfileThemes";
+import { RivalStrip } from "@/components/profile/RivalStrip";
 import { AchievementsShelf } from "@/components/achievements-v2/AchievementsShelf";
 import { useAchievementsV2Status } from "@/components/achievements-v2/api";
 import { useGetPlayerStats, getGetPlayerStatsQueryKey } from "@workspace/api-client-react";
@@ -713,6 +714,7 @@ export default function PlayerDetail() {
       {extras.data && <LastNight latest={extras.data.latest} />}
       <WrappedLauncher playerId={player.id} own={isOwnProfile} name={player.name} />
       {extras.data && <Showcase playerId={player.id} items={extras.data.showcase as any} own={isOwnProfile} onChanged={extras.reload} />}
+      <RivalStrip playerId={player.id} />
       <PlayerCard playerId={player.id} tier={tier} elo={player.elo} title={identity.title ?? null}
         avatarUrl={(player as any).avatarUpdatedAt ? `/api/players/${player.id}/avatar-image?v=${encodeURIComponent((player as any).avatarUpdatedAt)}` : null} />
       {extras.data && extras.data.bests.length > 0 && (<div>

@@ -5,6 +5,7 @@ import { db, playersTable, matchesTable, matchParticipantsTable, playerAchieveme
 import { z } from "zod";
 import { computeIdentity } from "../lib/identity";
 import { matchMilestones } from "../lib/journey-milestones";
+import { rivalsOf } from "../lib/rivalries-db";
 import { calcTier } from "../lib/elo";
 import { gamerscoreForRarity, SHADOW_BOT_ACHIEVEMENT_DEFS } from "../lib/shadow-bot-achievements";
 import { logger } from "../lib/logger";
@@ -352,7 +353,7 @@ router.get("/players/:id/activity", async (req, res): Promise<void> => {
 });
 
 // ── Nemesis Badge ────────────────────────────────────────────────────────
-// The single opponent who has beaten this player the most, career-wide.
+// The opponent who has beaten this player the most, career-wide, among those they have a losing record to.
 // Distinct from the h2h "Scouting Report" panel (stats.ts) in framing: this
 // is an always-on profile badge auto-computed for the player being viewed,
 // not a pre-match lookup between two chosen players. A 3-loss minimum keeps
@@ -366,24 +367,11 @@ router.get("/players/:id/nemesis", async (req, res): Promise<void> => {
   const [player] = await db.select().from(playersTable).where(eq(playersTable.id, id));
   if (!player) { res.status(404).json({ error: "Player not found" }); return; }
 
-  const losses = await db.select().from(matchesTable).where(eq(matchesTable.loserId, id));
-  const byOpponent = new Map<number, { playerName: string; losses: number }>();
-  for (const m of losses) {
-    const cur = byOpponent.get(m.winnerId) ?? { playerName: m.winnerName, losses: 0 };
-    cur.losses += 1;
-    byOpponent.set(m.winnerId, cur);
-  }
-
-  let nemesis: { playerId: number; playerName: string; losses: number } | null = null;
-  for (const [opponentId, v] of byOpponent) {
-    if (!nemesis || v.losses > nemesis.losses) nemesis = { playerId: opponentId, playerName: v.playerName, losses: v.losses };
-  }
+  // Same rule as the Rivalries nemesis (singles only, a losing record, 3+ losses) so the profile
+  // badge, the rival strip and the Clubhouse always name the same person.
+  const { nemesis } = await rivalsOf(id);
   if (!nemesis || nemesis.losses < NEMESIS_MIN_LOSSES) { res.json(null); return; }
-
-  const winsAgainst = await db.select().from(matchesTable)
-    .where(and(eq(matchesTable.winnerId, id), eq(matchesTable.loserId, nemesis.playerId)));
-
-  res.json({ ...nemesis, winsAgainst: winsAgainst.length });
+  res.json({ playerId: nemesis.opponentId, playerName: nemesis.opponent, losses: nemesis.losses, winsAgainst: nemesis.wins });
 });
 
 router.get("/players/:id/achievements", async (req, res): Promise<void> => {
