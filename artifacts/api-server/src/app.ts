@@ -152,6 +152,7 @@ import { initializeShadowLegendsScheduler } from "./lib/shadow-extras-db";
 import { ensureBossRewards } from "./lib/boss-rewards-db";
 import { ensureCurseRun } from "./lib/board-curse-run-db";
 import { initializeCurseLeagueScheduler } from "./lib/board-curse-social-db";
+import { initializeRivalSeriesScheduler } from "./lib/rival-series-db";
 import { initializeBossEventsScheduler } from "./lib/boss-events-db";
 import webpush from "web-push";
 import { seedTitles, sweepAllPlayerTitles } from "./lib/titles";
@@ -1891,6 +1892,7 @@ async function initRuntime() {
   await runInitStep("ensureCurseRun", ensureCurseRun);
   await runInitStep("initializeBossEventsScheduler", initializeBossEventsScheduler);
   await runInitStep("initializeCurseLeagueScheduler", initializeCurseLeagueScheduler);
+  await runInitStep("initializeRivalSeriesScheduler", initializeRivalSeriesScheduler);
   await runInitStep("initializeSeasonResetScheduler", initializeSeasonResetScheduler);
   await runInitStep("initializeLeagueTargetScheduler", async () => {
     const { initializeLeagueTargetScheduler } = await import("./lib/league-target-db");

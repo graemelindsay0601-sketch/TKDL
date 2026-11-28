@@ -16,3 +16,4 @@ export * from "./board-curse-codex.ts";
 export * from "./player-ratings.ts";
 export * from "./profile-themes.ts";
 export * from "./rivalry-rules.ts";
+export * from "./rival-series.ts";

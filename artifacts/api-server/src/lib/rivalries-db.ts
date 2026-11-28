@@ -59,8 +59,9 @@ export async function rivalsOf(pid: number) {
       heat: r.heat, level: r.level, levelName: r.levelName, meetings: r.meetings, streak: r.streak };
   });
   // 3-loss minimum, as the profile nemesis badge always had, so one unlucky night doesn't crown one.
-  const nemesis = [...mine].filter(x => x.losses > x.wins && x.losses >= 3).sort((a, b) => b.losses - a.losses || (b.losses - b.wins) - (a.losses - a.wins))[0] ?? null;
-  const bunny = [...mine].filter(x => x.wins > x.losses && x.wins >= 3).sort((a, b) => b.wins - a.wins || (b.wins - b.losses) - (a.wins - a.losses))[0] ?? null;
+  // Nemesis and bunny need a clearly one-sided record (1.5 to 1), so a close rivalry like 8–7 doesn't count.
+  const nemesis = [...mine].filter(x => x.losses >= 3 && x.losses >= x.wins * 1.5).sort((a, b) => b.losses - a.losses || (b.losses - b.wins) - (a.losses - a.wins))[0] ?? null;
+  const bunny = [...mine].filter(x => x.wins >= 3 && x.wins >= x.losses * 1.5).sort((a, b) => b.wins - a.wins || (b.wins - b.losses) - (a.wins - a.losses))[0] ?? null;
   const arch = [...mine].filter(x => x.level !== "sparring").sort((a, b) => b.heat - a.heat)[0] ?? null;
   return { nemesis, bunny, arch, all: mine.sort((a, b) => b.heat - a.heat) };
 }
