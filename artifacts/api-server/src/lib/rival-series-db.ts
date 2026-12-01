@@ -13,9 +13,10 @@ async function rows(q: ReturnType<typeof sql>): Promise<any[]> { return (await d
 
 let ready: Promise<unknown> | null = null;
 export const ensureRivalSeries = () => (ready ??= (async () => {
-  for (const c of RIVAL_REWARDS) await db.execute(sql`INSERT INTO cosmetic_definitions (id, category, name, rarity, price, color, glow, enabled, purchasable, sort_order)
-    VALUES (${c.id}, ${c.category}, ${c.name}, ${c.rarity}, 0, ${c.color ?? null}, ${c.glow ?? null}, true, false, 245)
-    ON CONFLICT (id) DO UPDATE SET category = EXCLUDED.category, name = EXCLUDED.name, rarity = EXCLUDED.rarity, color = EXCLUDED.color, glow = EXCLUDED.glow, purchasable = false`);
+  for (const c of RIVAL_REWARDS) await db.execute(sql`INSERT INTO cosmetic_definitions (id, category, name, rarity, price, color, glow, gradient, icon_key, enabled, purchasable, sort_order)
+    VALUES (${c.id}, ${c.category}, ${c.name}, ${c.rarity}, 0, ${c.color ?? null}, ${c.glow ?? null}, ${c.gradient ?? null}, ${c.iconKey ?? null}, true, false, 245)
+    ON CONFLICT (id) DO UPDATE SET category = EXCLUDED.category, name = EXCLUDED.name, rarity = EXCLUDED.rarity, color = EXCLUDED.color, glow = EXCLUDED.glow,
+      gradient = EXCLUDED.gradient, icon_key = EXCLUDED.icon_key, purchasable = false`);
   await db.execute(sql`CREATE TABLE IF NOT EXISTS rival_series (id SERIAL PRIMARY KEY, season_id INTEGER NOT NULL, challenger_id INTEGER NOT NULL, rival_id INTEGER NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending', message TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), accepted_at TIMESTAMPTZ, settled_at TIMESTAMPTZ, winner_id INTEGER,
     challenger_wins INTEGER, rival_wins INTEGER)`);
@@ -35,7 +36,9 @@ async function scoreOf(s: any) {
   return { challengerWins: Number(r?.cw ?? 0), rivalWins: Number(r?.rw ?? 0), games: (r?.games ?? []) as { id: number; w: number; at: string }[] };
 }
 
-async function grant(pid: number, id: string) {
+/** Give a rivalry unlock once (never twice, never taken back) and tell the player. */
+export async function grantRivalReward(pid: number, id: string) {
+  await ensureRivalSeries();
   const g = await db.execute(sql`INSERT INTO player_cosmetics (player_id, cosmetic_id) SELECT ${pid}, ${id}
     WHERE NOT EXISTS (SELECT 1 FROM player_cosmetics WHERE player_id = ${pid} AND cosmetic_id = ${id}) RETURNING cosmetic_id`);
   if (g.rows.length) void createNotification({ playerId: pid, type: "achievement_unlocked", message: `Rivalry unlock: ${RIVAL_REWARDS.find(r => r.id === id)?.name ?? id}.` });
@@ -63,7 +66,7 @@ export async function settleSeries() {
         const loserId = winnerId === Number(s.challenger_id) ? Number(s.rival_id) : Number(s.challenger_id);
         const [wn, ln] = winnerId === Number(s.challenger_id) ? [cn, rn] : [rn, cn];
         const won = Number((await rows(sql`SELECT COUNT(*)::int n FROM rival_series WHERE winner_id = ${winnerId}`))[0].n);
-        for (const id of rivalRewardsFor(won)) await grant(winnerId, id);
+        for (const id of rivalRewardsFor(won)) await grantRivalReward(winnerId, id);
         void createNotification({ playerId: winnerId, type: "callout", actorId: loserId, message: `You won the season series against ${ln}, ${score}.` });
         void createNotification({ playerId: loserId, type: "callout", actorId: winnerId, message: `${wn} won your season series, ${score}. There's always next season.` });
         await postHighlight({ key: `rival-series:${s.id}`, kind: "rival_series", playerId: winnerId, players: [winnerId, loserId], link: `/rivalries`,
