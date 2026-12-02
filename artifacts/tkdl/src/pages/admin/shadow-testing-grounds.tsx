@@ -13,7 +13,7 @@ type SimulationResult = {
   comparison: {
     seed: string;
     baseline: { matches: number; matchWins: number; drawnMatches: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
-    experimental: { matches: number; matchWins: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
+    experimental: { matches: number; matchWins: number; drawnMatches: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
     note: string;
   };
 };
