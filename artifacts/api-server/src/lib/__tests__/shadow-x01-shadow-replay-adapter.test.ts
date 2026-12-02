@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { adaptX01ProfileForShadowReplay } from "../../shadow/x01-shadow-replay-adapter.ts";
 import { buildX01PlayerProfile } from "../../shadow/x01-player-profile.ts";
+import { planShadowX01Visit } from "../../shared/darts-rules/shadow.ts";
 import type { ActivitySnapshot, Observation, Participant } from "../../shadow/observation-types.ts";
 
 const player: Participant = { key: "player:7", playerId: 7, slot: 0, provenance: "HUMAN" };
@@ -49,4 +50,22 @@ test("adapter exposes measured scoring outcomes only and leaves checkout to skil
     assert.equal(adapted.profile.primarySeg, 20, "neutral placeholder; no target is inferred");
     assert.equal(adapted.profile.thin, false);
   }
+});
+
+
+test("adapted profile produces repeatable scoring visits with a seeded RNG", () => {
+  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(adapted.status, "READY");
+  if (adapted.status !== "READY") return;
+  const seeded = (seed: number) => () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  const first = planShadowX01Visit(501, adapted.profile, { doubleOut: true, rng: seeded(12345) });
+  const second = planShadowX01Visit(501, adapted.profile, { doubleOut: true, rng: seeded(12345) });
+  assert.deepEqual(first, second);
+  assert.ok(first.every(d =>
+    (d.segment === 20 && d.multiplier === 3) || (d.segment === 19 && d.multiplier === 1)
+  ));
 });
