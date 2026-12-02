@@ -117,8 +117,13 @@ export function buildX01PlayerProfile(
   // A bust rolls back every dart in its visit. Checkout darts and unopened darts
   // are valid physical hits but are not ordinary scoring outcomes for replay.
   const bustVisits = new Set(eligible.filter(d => d.phase === "BUST" && d.visitKey !== null).map(d => d.visitKey!));
+  // The terminal checkout outcome is attached only to the finishing dart. Exclude
+  // the whole visit so its earlier setup darts cannot leak into ordinary scoring replay.
+  const checkoutVisits = new Set(eligible.filter(d =>
+    (d.phase === "LEG_WON" || d.phase === "SET_WON" || d.phase === "MATCH_WON") &&
+    d.visitKey !== null).map(d => d.visitKey!));
   const replayEligible = eligible.filter(d =>
-    d.visitKey !== null && !bustVisits.has(d.visitKey) &&
+    d.visitKey !== null && !bustVisits.has(d.visitKey) && !checkoutVisits.has(d.visitKey) &&
     (d.phase === "SCORED" || d.phase === "OPENED" || d.phase === "VISIT_END"));
   const replayActivityCount = new Set(replayEligible.map(d =>
     JSON.stringify([d.namespace, d.sourceId]))).size;
