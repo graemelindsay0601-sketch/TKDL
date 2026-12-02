@@ -212,7 +212,7 @@ export function ShadowTestingGrounds() {
           <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(34,211,238,0.035)", border: "1px solid rgba(34,211,238,0.12)" }}>
             <div>
               <div className="text-xs font-bold text-white/80">Baseline vs experimental match test</div>
-              <p className="text-[10px] mt-1 text-white/40">Runs isolated, seeded 501 double-out matches against the selected skill tier. No match or dart data is saved.</p>
+              <p className="text-[10px] mt-1 text-white/40">Runs isolated, seeded 501 double-out matches against the selected opponent tier; that tier also supplies the experimental checkout fallback. No match or dart data is saved.</p>
             </div>
             <div className="flex flex-col sm:flex-row gap-2">
               <select value={tier} onChange={e => { setTier(e.target.value); setSimulation(null); }}
