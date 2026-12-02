@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { adaptX01ProfileForShadowReplay } from "../../shadow/x01-shadow-replay-adapter.ts";
 import { buildX01PlayerProfile } from "../../shadow/x01-player-profile.ts";
 import { planShadowX01Visit } from "../../shared/darts-rules/shadow.ts";
+import { planBotX01Visit } from "../../shared/darts-rules/bot.ts";
 import type { Dart } from "../../shared/darts-rules/x01.ts";
 import type { ActivitySnapshot, Observation, Participant } from "../../shadow/observation-types.ts";
 
