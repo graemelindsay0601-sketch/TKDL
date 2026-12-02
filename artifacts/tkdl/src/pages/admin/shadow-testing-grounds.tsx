@@ -192,13 +192,13 @@ export function ShadowTestingGrounds() {
               <div className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}>
                 <div className="text-xs font-bold text-white/75 mb-2">Metrics deliberately not inferred</div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                  ([
+                  {([
                     ["Finishing", p.finishing.doubleAttemptRate],
                     ["Per-double rates", p.finishing.perDoubleRates],
                     ["Consistency", p.consistency],
                     ["Pressure", p.pressure],
                     ["Target preference", p.targetPreference],
-                  ] as const).map(({ label, metric }) => <div key={label} className="rounded-lg p-2" style={{ background: "rgba(0,0,0,0.18)" }}><div className="text-white/70">{label}</div><div className="text-white/35 mt-1">{metric.status === "UNKNOWN" ? metric.reason : metric.status}</div></div>)}
+                  ] as const).map(([label, metric]) => <div key={label} className="rounded-lg p-2" style={{ background: "rgba(0,0,0,0.18)" }}><div className="text-white/70">{label}</div><div className="text-white/35 mt-1">{metric.status === "UNKNOWN" ? metric.reason : metric.status}</div></div>)}}
                 </div>
               </div>
             </div>
