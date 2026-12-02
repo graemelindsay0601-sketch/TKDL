@@ -31,6 +31,7 @@ export type ShadowProfileV2 = {
   doubleRateAttempts: Record<string, number>;
   doubleRateHits: Record<string, number>;
   doubleAttempts: number;
+  doubleHits: number;
   doubleHitPct: number;
   /** Finishing hit rate in league matches, used when the opponent is waiting on a finish. */
   pressureDoubleHitPct: number | null;
@@ -155,6 +156,7 @@ export function buildProfile(all: LoggedDart[], era: Era = "all", now = new Date
     doubleRateAttempts,
     doubleRateHits,
     doubleAttempts: tries,
+    doubleHits: hits,
     // Preserve measured zero rates. If there is no attempt history, the planner
     // derives a conservative per-dart rate from the player's established skill level.
     doubleHitPct: tries ? round2(hits / tries) : 0.18,
