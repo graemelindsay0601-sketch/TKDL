@@ -36,9 +36,11 @@ function simulateLeg(
   for (let visit = 0; visit < 240; visit++) {
     const player = (firstThrower + visit) % 2 as 0 | 1;
     const visitStart = remaining[player];
-    const planned = player === 0 && model === "EXPERIMENTAL"
-      ? planShadowX01Visit(remaining[player], experimentalProfile, { doubleOut: true, skill, rng: random[player] })
-      : planShadowX01Visit(remaining[player], baselineProfile, { doubleOut: true, skill, rng: random[player] });
+    const planned = player === 1
+      ? planBotX01Visit(remaining[player], skill, { doubleOut: true, rng: random[player] })
+      : model === "EXPERIMENTAL"
+        ? planShadowX01Visit(remaining[player], experimentalProfile, { doubleOut: true, skill, rng: random[player] })
+        : planShadowX01Visit(remaining[player], baselineProfile, { doubleOut: true, skill, rng: random[player] });
 
     let bust = false;
     for (const dart of planned) {
