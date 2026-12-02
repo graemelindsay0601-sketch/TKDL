@@ -192,6 +192,7 @@ export function CardClashMatchLauncher({
         doubleRateAttempts: prof.doubleRateAttempts,
         doubleRateHits: prof.doubleRateHits,
         doubleAttempts: prof.doubleAttempts,
+        doubleHits: prof.doubleHits,
         doubleRates: prof.doubleRates,
         pressureDoubleHitPct: prof.pressureDoubleHitPct,
         scoringDist: prof.scoringDist,
