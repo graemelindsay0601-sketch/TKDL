@@ -60,8 +60,27 @@ test("sparse per-double history is smoothed towards the overall rate", () => {
 
 test("missing double history falls back to the player's skill level", () => {
   const p: ShadowProfile = { ...base, doubleHitPct: 0.18, doubleAttempts: 0, doubleRates: {}, scoringDist: [{ seg: 20, mult: 1, n: 100 }] };
-  const beginner = botX01Visit(32, true, { ...BOT_LEVELS.beginner, shadowProfile: p }, { rng: () => 0.01 });
+  const beginner = botX01Visit(32, true, { ...BOT_LEVELS.beginner, shadowProfile: p }, { rng: () => 0.1 });
   const elite = botX01Visit(32, true, { ...BOT_LEVELS.elite, shadowProfile: p }, { rng: () => 0.01 });
   assert.equal(beginner[0].multiplier, 1, "beginner fallback should miss D16 at this roll");
   assert.equal(elite[0].multiplier, 2, "elite fallback should hit D16 at the same roll");
+});
+
+test("D1 remains a valid finish only when two points are left", () => {
+  const p: ShadowProfile = { ...base, doubleHitPct: 1, doubleAttempts: 20, doubleRates: { "1": 1 }, doubleRateAttempts: { "1": 12 }, doubleRateHits: { "1": 12 } };
+  const darts = botX01Visit(2, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng: () => 0.1 });
+  assert.deepEqual([darts[0].segment, darts[0].multiplier, darts[0].value], [1, 2, 2]);
+});
+
+test("a single-bed miss from D1 that leaves one busts the visit", () => {
+  const p: ShadowProfile = { ...base, doubleHitPct: 0, doubleAttempts: 20, doubleRates: { "1": 0 }, doubleRateAttempts: { "1": 12 }, doubleRateHits: { "1": 0 } };
+  const darts = botX01Visit(2, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng: () => 0.1 });
+  assert.deepEqual([darts[0].segment, darts[0].multiplier], [1, 1]);
+});
+
+test("a 31 finish starts with S1 then replans to D15", () => {
+  const p: ShadowProfile = { ...base, doubleHitPct: 1, doubleAttempts: 20, doubleRates: { "15": 1 }, doubleRateAttempts: { "15": 12 }, doubleRateHits: { "15": 12 } };
+  const rolls = [0.1];
+  const darts = botX01Visit(31, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng: () => rolls.shift() ?? 0.1 });
+  assert.deepEqual(darts.slice(0, 2).map(d => [d.segment, d.multiplier]), [[1, 1], [15, 2]]);
 });
