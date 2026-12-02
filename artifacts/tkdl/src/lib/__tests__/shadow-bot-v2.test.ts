@@ -94,3 +94,14 @@ test("player average selects the existing Shadow skill fallback tier", async () 
   assert.equal(botLevelForAverage(100), "pro");
   assert.equal(botLevelForAverage(112), "elite");
 });
+
+test("partial overall checkout history is shrunk towards the skill baseline", () => {
+  const p: ShadowProfile = {
+    ...base, doubleHitPct: 0, doubleAttempts: 1, doubleHits: 0,
+    doubleRateAttempts: { "16": 1 }, doubleRateHits: { "16": 0 },
+    scoringDist: [{ seg: 20, mult: 1, n: 100 }],
+  };
+  // One miss is weak evidence: the club baseline keeps the double possible.
+  const darts = botX01Visit(32, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng: () => 0.1 });
+  assert.equal(darts[0].multiplier, 2);
+});
