@@ -26,6 +26,11 @@ export type ShadowProfile = {
   scoringDist?: { seg: number; mult: number; n: number }[];
   /** Real hit rate per double, keyed by segment. */
   doubleRates?: Record<string, number>;
+  /** Raw per-double sample sizes/hits for smoothing sparse rates. */
+  doubleRateAttempts?: Record<string, number>;
+  doubleRateHits?: Record<string, number>;
+  /** Number of all recorded double attempts; zero means use skill fallback. */
+  doubleAttempts?: number;
   /** League finishing rate: used when the opponent is waiting on a finish. */
   pressureDoubleHitPct?: number | null;
   /** True when there isn't enough dart-by-dart data: play at computedAvg instead. */
