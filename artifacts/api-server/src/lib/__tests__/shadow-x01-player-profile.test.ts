@@ -91,8 +91,8 @@ test("replay distribution excludes entire bust visits, checkout darts and unopen
   if (p.scoring.replayDistribution.status === "MEASURED") {
     assert.equal(p.scoring.replayDistribution.sampleSize, 2);
     assert.deepEqual(p.scoring.replayDistribution.value, [
-      { segment: 19, multiplier: 3, count: 1 },
       { segment: 19, multiplier: 1, count: 1 },
+      { segment: 19, multiplier: 3, count: 1 },
     ]);
   }
 });
