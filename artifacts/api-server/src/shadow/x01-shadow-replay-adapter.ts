@@ -1,7 +1,7 @@
 import type { ShadowDarts } from "../shared/darts-rules/shadow.ts";
 import type { X01PlayerProfile } from "./x01-player-profile.ts";
 
-export const MIN_X01_REPLAY_DARTS = 60;
+export const MIN_X01_REPLAY_DARTS = 60;\nexport const MIN_X01_REPLAY_ACTIVITIES = 3;
 
 export type X01ShadowReplayAdapter =
   | { status: "NOT_READY"; reason: string; availableDarts: number; requiredDarts: number }
@@ -22,10 +22,10 @@ export type X01ShadowReplayAdapter =
  */
 export function adaptX01ProfileForShadowReplay(profile: X01PlayerProfile): X01ShadowReplayAdapter {
   const replay = profile.scoring.replayDistribution;
-  if (replay.status !== "MEASURED" || replay.sampleSize < MIN_X01_REPLAY_DARTS) {
+  if (replay.status !== "MEASURED" || replay.sampleSize < MIN_X01_REPLAY_DARTS ||\n      profile.scoring.replayActivityCount < MIN_X01_REPLAY_ACTIVITIES) {
     return {
       status: "NOT_READY",
-      reason: replay.status === "UNKNOWN" ? replay.reason : "INSUFFICIENT_REPLAY_SAFE_SCORING_DARTS",
+      reason: replay.status === "UNKNOWN" ? replay.reason :\n        replay.sampleSize < MIN_X01_REPLAY_DARTS ? "INSUFFICIENT_REPLAY_SAFE_SCORING_DARTS" :\n          "INSUFFICIENT_INDEPENDENT_REPLAY_ACTIVITIES",
       availableDarts: replay.status === "MEASURED" ? replay.sampleSize : 0,
       requiredDarts: MIN_X01_REPLAY_DARTS,
     };
