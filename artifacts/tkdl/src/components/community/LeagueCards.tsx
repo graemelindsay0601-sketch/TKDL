@@ -50,6 +50,8 @@ const KIND: Record<string, { icon: typeof Trophy; colour: string; tag: string }>
   boss_raid:      { icon: Crown,      colour: "#ff2d55", tag: "League Raid" },
   curse_record:   { icon: Crown,      colour: "#ff6a00", tag: "Board Curse" },
   rival_series:   { icon: Crown,      colour: "#ff2d55", tag: "Rivalry" },
+  grudge:         { icon: Swords,     colour: "#ff6a00", tag: "Grudge" },
+  rivalry_moment: { icon: Flame,      colour: "#ff2d55", tag: "Rivalry" },
 };
 
 const ago = (iso: string) => {

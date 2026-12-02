@@ -47,7 +47,7 @@ export async function scanRivalryMoments() {
             const lead = m.newLeader, lost = other(lead);
             for (const id of rivalRewardsOn("flip", 1)) await grantRivalReward(lead, id);
             await postHighlight({ key: `rv-flip:${pair}:${r.meetings}`, kind: "rivalry_moment", playerId: lead, players: [lead, lost], matchId: r.lastMatchId,
-              link: `/h2h?p1=${lead}&p2=${lost}`, title: "LEAD CHANGES HANDS", line: `${name(lead)} has taken the lead in the ${r.levelName.toLowerCase()} rivalry with ${name(lost)}, ${score(lead)}.`,
+              link: `/h2h?p1=${lead}&p2=${lost}`, title: "LEAD CHANGES HANDS", line: `${name(lead)} now leads ${name(lost)} ${score(lead)} in their rivalry.`,
               stat: score(lead), statLabel: "head to head" });
             void createNotification({ playerId: lost, type: "callout", actorId: lead, message: `${name(lead)} has taken the lead in your rivalry, ${score(lead)}. Time to answer back.` });
           } else if (m.kind === "snap") {

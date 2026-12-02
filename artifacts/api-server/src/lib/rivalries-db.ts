@@ -3,6 +3,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { rivalryOf, levelName, type RivalryLevelId } from "../shared/darts-rules/rivalry-rules";
+import { pairStory } from "../shared/darts-rules/rivalry-story";
 
 export type RivalryRow = {
   aId: number; aName: string; bId: number; bName: string; aWins: number; bWins: number; meetings: number;
@@ -64,4 +65,30 @@ export async function rivalsOf(pid: number) {
   const bunny = [...mine].filter(x => x.wins >= 3 && x.wins >= x.losses * 1.5).sort((a, b) => b.wins - a.wins || (b.wins - b.losses) - (a.wins - a.losses))[0] ?? null;
   const arch = [...mine].filter(x => x.level !== "sparring").sort((a, b) => b.heat - a.heat)[0] ?? null;
   return { nemesis, bunny, arch, all: mine.sort((a, b) => b.heat - a.heat) };
+}
+
+/** Rivalries part 3: everything the head-to-head page shows about one pairing. */
+export async function pairDetail(a: number, b: number) {
+  const ms = (await db.execute(sql`SELECT id, played_at, winner_id, loser_id, winner_darts, stake, elo_change, COALESCE(was_upset_win, false) upset, game_type
+    FROM matches WHERE game_type !~* '^team_' AND ((winner_id = ${a} AND loser_id = ${b}) OR (winner_id = ${b} AND loser_id = ${a}))`)).rows as any[];
+  const meetings = ms.map(m => ({ id: Number(m.id), playedAt: new Date(m.played_at).toISOString(), winnerId: Number(m.winner_id), loserId: Number(m.loser_id),
+    winnerDarts: m.winner_darts == null ? null : Number(m.winner_darts), stake: Number(m.stake ?? 0), upset: !!m.upset, eloChange: Number(m.elo_change ?? 0), gameType: String(m.game_type) }));
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  const row = (await allRivalries()).find(r => r.aId === lo && r.bId === hi) ?? null;
+  const names = new Map(((await db.execute(sql`SELECT id, name FROM players WHERE id IN (${a}, ${b})`)).rows as any[]).map(p => [Number(p.id), String(p.name)]));
+  // Season series history between them (any season, either side declared).
+  let series: any[] = [];
+  try {
+    series = (await db.execute(sql`SELECT rs.id, rs.status, rs.winner_id, rs.challenger_id, rs.challenger_wins, rs.rival_wins, rs.settled_at, s.name season
+      FROM rival_series rs LEFT JOIN seasons s ON s.id = rs.season_id
+      WHERE rs.status IN ('active', 'won', 'drawn') AND ((rs.challenger_id = ${a} AND rs.rival_id = ${b}) OR (rs.challenger_id = ${b} AND rs.rival_id = ${a}))
+      ORDER BY rs.created_at DESC`)).rows as any[];
+  } catch { /* table not created yet */ }
+  return {
+    a: { id: a, name: names.get(a) ?? "?" }, b: { id: b, name: names.get(b) ?? "?" },
+    rivalry: row ? { heat: row.heat, level: row.level, levelName: row.levelName, leadChanges: row.leadChanges } : null,
+    story: pairStory(meetings, a, b),
+    series: series.map(s => ({ id: Number(s.id), status: String(s.status), season: s.season ?? null, winnerId: s.winner_id == null ? null : Number(s.winner_id),
+      score: Number(s.challenger_id) === a ? [Number(s.challenger_wins ?? 0), Number(s.rival_wins ?? 0)] : [Number(s.rival_wins ?? 0), Number(s.challenger_wins ?? 0)] })),
+  };
 }

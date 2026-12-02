@@ -6,6 +6,7 @@ import { ChevronRight, Flame, Info, Swords } from "lucide-react";
 import { RIVALRY_LEVELS } from "@/lib/darts-rules";
 import { useAuth } from "@/context/auth";
 import { MySeries, SeasonSeries } from "@/components/rivalries/RivalSeries";
+import { GrudgeInbox, GrudgeTable } from "@/components/rivalries/Grudges";
 import "./rivalries.css";
 
 type Row = {
@@ -83,7 +84,9 @@ export default function RivalriesPage() {
         : !rows ? <div className="rv-loading" />
         : <>
           {me && <MySeries me={me} />}
+          {me && <GrudgeInbox me={me} />}
           <SeasonSeries me={me} />
+          <GrudgeTable />
           {top && (
             <Link href={h2h(top)} className={`rv-hero lvl-${top.level}`}>
               <div className="rv-hero-kick"><Flame size={13} />The fiercest rivalry</div>

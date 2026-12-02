@@ -5,6 +5,7 @@ import { ArrowLeft, Swords, TrendingUp, Target, Flame, Trophy, History, Crown, C
 import { TierBadge } from "@/components/tier-badge";
 import { format } from "date-fns";
 import { useFetch } from "@/hooks/use-fetch";
+import { RivalryStory } from "@/components/rivalries/RivalryStory";
 import "./head-to-head.css";
 
 type Player = { id: number; name: string; elo: number; tier: string; wins: number; currentStreak: number; total180s: number; avgDartsToWin: number | null };
@@ -65,7 +66,7 @@ function buildTimeline(data: H2HData): TimelineMatch[] {
 
 const BADGE_LABEL: Record<TimelineMatch["badges"][number], string> = {
   first: "First meeting", lead: "Lead changed", level: "Level again", upset: "Upset win",
-  wager: "Biggest wager", swing: "Biggest Elo swing", streak: "Win streak", latest: "Latest chapter",
+  wager: "Biggest wager", swing: "Biggest Elo swing", streak: "Win streak", latest: "Latest meeting",
 };
 
 function WinBar({ p1Wins, p2Wins, p1Name, p2Name }: { p1Wins: number; p2Wins: number; p1Name: string; p2Name: string }) {
@@ -323,6 +324,9 @@ export default function HeadToHead() {
               )}
             </div>
           </PmCard>
+
+          {/* Rivalry story: heat, tale of the tape, biggest wins, series and grudge matches */}
+          <RivalryStory a={p1Id} b={p2Id} />
 
           {/* Stat comparison */}
           <Chapter title="Career comparison" accent="#ffd24a" aside={<TrendingUp className="w-4 h-4" style={{ color: "#ffd24a" }} />} />

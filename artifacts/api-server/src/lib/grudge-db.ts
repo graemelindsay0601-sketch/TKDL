@@ -100,7 +100,11 @@ export async function myGrudges(pid: number) {
   await ensureGrudges();
   const list = await rows(sql`SELECT * FROM grudge_matches WHERE (challenger_id = ${pid} OR rival_id = ${pid}) AND status IN ('pending', 'accepted', 'reported') ORDER BY created_at DESC`);
   const nm = await names(list.flatMap(g => [Number(g.challenger_id), Number(g.rival_id)]));
-  return { open: list.map(g => out(g, nm, pid)) };
+  // Rivalry unlock ladder progress for the hub.
+  const owned = (await rows(sql`SELECT cosmetic_id FROM player_cosmetics WHERE player_id = ${pid} AND cosmetic_id LIKE '%-rv-%'`)).map(r => String(r.cosmetic_id));
+  const grudgeWins = Number((await rows(sql`SELECT COUNT(*)::int n FROM grudge_matches WHERE status = 'confirmed' AND winner_id = ${pid}`))[0].n);
+  const seriesWon = Number((await rows(sql`SELECT COUNT(*)::int n FROM rival_series WHERE status = 'won' AND winner_id = ${pid}`))[0].n);
+  return { open: list.map(g => out(g, nm, pid)), owned, progress: { series: seriesWon, grudge: grudgeWins } };
 }
 
 /** This season's Rivalry Points table. */

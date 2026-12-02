@@ -1,0 +1,74 @@
+/* Rivalries part 3: the rivalry story on the head-to-head page. --lv is the rivalry level's colour. */
+.rst{display:grid;gap:12px}
+.rst-k{display:flex;align-items:center;gap:6px;font:700 .66rem Oswald,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#ffd24a;margin-bottom:8px}
+.rst-k small{margin-left:auto;font:500 .62rem Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;color:rgba(255,255,255,.45)}
+.rst-note{margin:8px 0 0;font:500 .74rem/1.45 Inter,system-ui,sans-serif;color:rgba(255,255,255,.55)}
+.rst-heat,.rst-block{padding:14px;border-radius:20px;border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(10,8,18,.7));box-shadow:0 14px 34px rgba(0,0,0,.35)}
+.rst-heat{border-color:color-mix(in srgb,var(--lv) 55%,transparent);background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--lv) 22%,transparent),transparent 65%),linear-gradient(160deg,rgba(255,255,255,.04),rgba(10,8,18,.75));box-shadow:0 0 26px color-mix(in srgb,var(--lv) 20%,transparent)}
+.rst-heat-top{display:flex;align-items:center;justify-content:space-between}
+.rst-heat-top .rst-k{margin:0}
+.rst-level{padding:4px 11px;border-radius:99px;font:700 .66rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#120a00;background:var(--lv);box-shadow:0 0 14px color-mix(in srgb,var(--lv) 60%,transparent)}
+.rst-level.off{background:rgba(255,255,255,.1);color:rgba(255,255,255,.65);box-shadow:none}
+.rst-meter{position:relative;height:16px;margin:12px 0 10px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.rst-meter i{position:absolute;inset:0 auto 0 0;border-radius:99px;background:linear-gradient(90deg,#4fa8ff,#ffb400 45%,#ff6a00 70%,#ff2d55);box-shadow:0 0 16px rgba(255,106,0,.55);transition:width .8s cubic-bezier(.2,.9,.2,1)}
+.rst-meter b{position:absolute;right:8px;top:50%;transform:translateY(-50%);font:700 .72rem Oswald,sans-serif;color:#fff;text-shadow:0 1px 3px #000}
+.rst-facts{display:flex;flex-wrap:wrap;gap:6px}
+.rst-facts span{padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.06);font:500 .72rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.7)}
+.rst-facts b{font:700 .8rem Oswald,sans-serif;color:#fff}
+.rst-facts .hot{background:rgba(255,45,85,.16);color:#ffb3c2}
+.rst-tape{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;gap:8px;padding:5px 0}
+.rst-tape .v{font:700 1.15rem Oswald,sans-serif;opacity:.75}
+.rst-tape .v.r{text-align:right}
+.rst-tape .v.lead{opacity:1;text-shadow:0 0 12px currentColor}
+.rst-tape .bars{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:3px;height:24px;align-items:end;padding-bottom:3px}
+.rst-tape .bars i{height:8px;border-radius:99px}
+.rst-tape .bars i.l{justify-self:end;background:linear-gradient(270deg,#ff2f72,#a3003b);box-shadow:0 0 8px rgba(255,0,92,.5)}
+.rst-tape .bars i.r{justify-self:start;background:linear-gradient(90deg,#3d8bff,#0047c2);box-shadow:0 0 8px rgba(0,102,255,.5)}
+.rst-tape .bars em{position:absolute;left:50%;top:-9px;transform:translateX(-50%);font:600 .58rem Oswald,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5);white-space:nowrap}
+.rst-duel{display:grid}
+.rst-row.head{border-top:0;padding-top:0}
+.rst-row.head b{font:700 .85rem Oswald,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#ff7aa6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rst-row.head b:last-child{color:#9cc6ff;text-align:right}
+.rst-row,.rst-game{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.06)}
+.rst-row em,.rst-game em{font:600 .64rem Oswald,sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5);text-align:center}
+.rst-row .v,.rst-game span{font:700 1rem Oswald,sans-serif;color:rgba(255,255,255,.55)}
+.rst-row .v:last-child,.rst-game span:last-child{text-align:right}
+.rst-row .v.lead,.rst-game span.lead{color:#fff}
+.rst-row .v.lead:first-child,.rst-game span.lead:first-child{color:#ff7aa6}
+.rst-row .v.lead:last-child,.rst-game span.lead:last-child{color:#9cc6ff}
+.rst-series{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.rst-series span{padding:5px 10px;border-radius:99px;font:600 .68rem Oswald,sans-serif;letter-spacing:.05em;background:rgba(255,255,255,.07);color:rgba(255,255,255,.8)}
+.rst-series span.won{background:rgba(255,210,74,.14);color:#ffe39a}
+.rst-series span.active{background:rgba(255,0,92,.2);color:#ffb3c2}
+.rst-block.grudge{border-color:rgba(255,106,0,.4);background:radial-gradient(120% 80% at 50% 0%,rgba(255,106,0,.14),transparent 60%),linear-gradient(160deg,rgba(255,255,255,.04),rgba(10,8,18,.75))}
+.rst-block.grudge .rst-k{color:#ffb36b}
+.rst-grec{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px}
+.rst-grec b{font:700 2rem Oswald,sans-serif;color:#fff}
+.rst-grec b:first-child{color:#ff7aa6}.rst-grec b:last-child{color:#9cc6ff}
+.rst-grec em{font:600 .6rem Oswald,sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.5);text-align:center}
+.rst-open{margin-top:10px;padding:12px;border-radius:14px;border:1px solid rgba(255,210,74,.4);background:rgba(255,210,74,.07)}
+.rst-open strong{display:block;font:700 .9rem Oswald,sans-serif;color:#fff}
+.rst-open small{display:block;margin-top:2px;font:500 .72rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.65)}
+.rst-btns{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px}
+.rst-btns span{width:100%;font:500 .74rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.7)}
+.rst-btns button{padding:9px 14px;border-radius:99px;border:0;background:rgba(255,255,255,.1);color:#fff;font:700 .72rem Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.rst-btns button.yes{background:#ffd24a;color:#1a1200}
+.rst-wait{display:flex;align-items:center;gap:6px;margin:10px 0 0;font:500 .75rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.7)}
+.rst-call{margin-top:12px}
+.rst-games{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.rst-games button{padding:9px 4px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.3);color:rgba(255,255,255,.7);font:700 .7rem Oswald,sans-serif;letter-spacing:.04em}
+.rst-games button.on{border-color:#ff6a00;background:rgba(255,106,0,.18);color:#fff;box-shadow:0 0 12px rgba(255,106,0,.3)}
+.rst-call input{width:100%;margin-top:8px;padding:11px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.35);color:#fff;font:500 .82rem Inter,system-ui,sans-serif}
+.rst-call .go{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:10px;padding:12px;border-radius:12px;border:0;background:linear-gradient(90deg,#ff6a00,#ff2d55);color:#fff;font:700 .85rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;box-shadow:0 0 18px rgba(255,106,0,.35)}
+.rst-err{margin:8px 0 0;color:#ff8a80;font:600 .75rem Inter,system-ui,sans-serif}
+/* Rivalry unlock ladder */
+.rl-grid{display:grid;gap:6px}
+.rl-item{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.rl-item.got{border-color:rgba(255,45,85,.5);background:linear-gradient(90deg,rgba(255,45,85,.16),rgba(255,255,255,.03));box-shadow:0 0 14px rgba(255,45,85,.15)}
+.rl-ico{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.07);color:rgba(255,255,255,.45)}
+.rl-item.got .rl-ico{background:#ff2d55;color:#fff;box-shadow:0 0 10px rgba(255,45,85,.6)}
+.rl-item b{display:block;font:700 .85rem Oswald,sans-serif;letter-spacing:.04em;color:#fff}
+.rl-item small{display:block;font:500 .7rem/1.35 Inter,system-ui,sans-serif;color:rgba(255,255,255,.55)}
+.rl-bar{display:block;height:4px;margin-top:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.rl-bar em{display:block;height:100%;background:linear-gradient(90deg,#ff6a00,#ff2d55)}
+.rl-cat{font:600 .58rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.4)}
