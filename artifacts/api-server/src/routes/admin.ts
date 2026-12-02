@@ -90,7 +90,7 @@ router.get("/admin/shadow-testing-grounds/players/:playerId/profile", async (req
     const profile = await loadX01PlayerProfile(db, playerId);
     res.set("Cache-Control", "no-store").json({ player, profile });
   } catch (error) {
-    req.log?.error?.({ err: error, playerId }, "Shadow X01 testing profile failed");
+    logger.error({ err: error, playerId }, "Shadow X01 testing profile failed");
     res.status(503).json({ error: "Could not load the experimental profile. Confirm the Shadow evidence schema has completed its migration." });
   }
 });
