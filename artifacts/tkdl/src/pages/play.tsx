@@ -705,7 +705,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     return undefined;
   }
   function matchLengthProps(): Pick<SetupData, "legs" | "setsToWin" | "legsToWinSet"> {
-    if (format !== "1v1" || selectedGame?.engine !== "X01") return {};
+    if (format !== "1v1" || unevenActive || selectedGame?.engine !== "X01") return {};
     if (formatMode === "sets") {
       const bestOfSets = selectedSets.sets * 2 - 1;
       const bestOfLegs = selectedSets.legsPerSet * 2 - 1;
@@ -1568,7 +1568,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
       {/* Game type selection */}
       <section className="ms-live-panel ms-live-games-panel">
         <div className="ms-live-section-title"><span>04</span><h2>Choose the contest</h2><small>GAME TYPE</small>
-          {selectedGame && <button type="button" onClick={() => setGameListOpen(v => !v)} className="ms-live-game-toggle">{gameListOpen ? "Hide games" : "Change game"} <ChevronRight size={13} style={{ transform: gameListOpen ? "rotate(90deg)" : "none" }} /></button>}
+          {selectedGame && <button type="button" aria-expanded={gameListOpen} aria-controls="ms-live-game-options" onClick={() => setGameListOpen(v => !v)} className="ms-live-game-toggle">{gameListOpen ? "Hide games" : "Change game"} <ChevronRight size={13} style={{ transform: gameListOpen ? "rotate(90deg)" : "none" }} /></button>}
         </div>
         {gameListOpen && !unevenActive && tabs.length > 1 && (
           <div className="flex gap-1 mb-3 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
@@ -1588,7 +1588,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             ))}
           </div>
         )}
-        {gameListOpen && <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+        {gameListOpen && <div id="ms-live-game-options" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
           {/* Custom / Handicap — head-to-head only; lets Player 1 and Player 2
              start on independently typed scores (e.g. 501 v 301). */}
           {format === "1v1" && !unevenActive && (
