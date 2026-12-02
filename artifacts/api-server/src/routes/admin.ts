@@ -98,10 +98,10 @@ router.get("/admin/shadow-testing-grounds/players/:playerId/profile", async (req
 router.post("/admin/shadow-testing-grounds/preview", async (req, res): Promise<void> => {
   const { enabled } = req.body as { enabled?: boolean };
   if (typeof enabled !== "boolean") { res.status(400).json({ error: "enabled must be a boolean" }); return; }
-  if (enabled) {
-    const disabled = await disableFeature(FEATURES.SHADOW_X01_TESTING_GROUNDS);
-    if (!disabled) { res.status(500).json({ error: "Could not isolate the preview flag" }); return; }
-  }
+  // Always clear the global bit first, including when switching preview off.
+  // This control must never leave the experimental Shadow live for everyone.
+  const disabled = await disableFeature(FEATURES.SHADOW_X01_TESTING_GROUNDS);
+  if (!disabled) { res.status(500).json({ error: "Could not isolate the preview flag" }); return; }
   const ok = await setAdminTestMode(FEATURES.SHADOW_X01_TESTING_GROUNDS, enabled);
   if (!ok) { res.status(500).json({ error: "Could not update Testing Grounds preview" }); return; }
   res.json({ ok: true, adminPreview: enabled, liveForEveryone: false });
