@@ -73,3 +73,29 @@ test("adapted profile produces repeatable scoring visits with a seeded RNG", () 
     (d.segment === 20 && d.multiplier === 3) || (d.segment === 19 && d.multiplier === 1)
   ));
 });
+
+test("checkout behaviour uses the supplied skill tier until measured double evidence exists", () => {
+  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(adapted.status, "READY");
+  if (adapted.status !== "READY") return;
+
+  const skillByTier = [
+    { name: "beginner", skill: { avg: 26, sd: 18, checkoutPct: 0.05, hitAcc: 0.14 }, expectedDouble: false },
+    { name: "amateur", skill: { avg: 45, sd: 15, checkoutPct: 0.18, hitAcc: 0.28 }, expectedDouble: false },
+    { name: "club", skill: { avg: 62, sd: 12, checkoutPct: 0.34, hitAcc: 0.45 }, expectedDouble: true },
+    { name: "county", skill: { avg: 80, sd: 9, checkoutPct: 0.52, hitAcc: 0.62 }, expectedDouble: true },
+    { name: "pro", skill: { avg: 95, sd: 7, checkoutPct: 0.70, hitAcc: 0.78 }, expectedDouble: true },
+    { name: "elite", skill: { avg: 108, sd: 5, checkoutPct: 0.82, hitAcc: 0.88 }, expectedDouble: true },
+  ] as const;
+
+  for (const tier of skillByTier) {
+    const dart = planShadowX01Visit(32, adapted.profile, {
+      doubleOut: true,
+      skill: tier.skill,
+      rng: () => 0.1,
+    })[0];
+    assert.equal(dart.multiplier === 2 && dart.segment === 16, tier.expectedDouble, tier.name);
+  }
+});
+
