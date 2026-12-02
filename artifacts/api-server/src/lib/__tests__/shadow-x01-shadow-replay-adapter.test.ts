@@ -30,7 +30,7 @@ test("adapter refuses to replay fewer than 100 scoring darts", () => {
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "NOT_READY");
   if (adapted.status === "NOT_READY") {
-    assert.equal(adapted.availableDarts, 59);
+    assert.equal(adapted.availableDarts, 99);
     assert.equal(adapted.requiredDarts, 100);
   }
 });
