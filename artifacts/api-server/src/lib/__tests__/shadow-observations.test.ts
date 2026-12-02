@@ -149,13 +149,14 @@ test("removing a Shadow projection never deletes the participant account",async(
 
 test("X01 profile loader reads only the current canonical revision from the database", async () => {
   await createShadowObservations(db);
-  const source = row([hit(20), hit(5)]);
+  await db.execute(sql`INSERT INTO players(id) VALUES(777)`);
+  const source = { ...row([hit(20), hit(5)]), player_id: 777 };
   const first = careerSnapshot(source);
   await db.transaction(tx => ingestSnapshot(tx, first));
   const corrected = careerSnapshot({ ...source, revision: 2, darts: [hit(19)] });
   await db.transaction(tx => ingestSnapshot(tx, corrected));
 
-  const profile = await loadX01PlayerProfile(db, 7, new Date("2026-12-02T10:00:00.000Z"));
+  const profile = await loadX01PlayerProfile(db, 777, new Date("2026-12-02T10:00:00.000Z"));
   assert.equal(profile.evidence.activityCount, 1);
   assert.equal(profile.evidence.dartCount, 1);
   assert.deepEqual(profile.scoring.distribution, [{ segment: 19, multiplier: 1, count: 1 }]);
