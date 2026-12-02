@@ -162,4 +162,9 @@ test("X01 profile loader reads only the current canonical revision from the data
   assert.deepEqual(profile.scoring.distribution, [{ segment: 19, multiplier: 1, count: 1 }]);
   assert.equal(profile.evidence.sourceWatermark[0].revision, 2);
   assert.equal(profile.scoring.missRate.status, "MEASURED");
+  assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
+  if (profile.scoring.replayDistribution.status === "MEASURED") {
+    assert.equal(profile.scoring.replayDistribution.sampleSize, 1);
+    assert.deepEqual(profile.scoring.replayDistribution.value, [{ segment: 19, multiplier: 1, count: 1 }]);
+  }
 });
