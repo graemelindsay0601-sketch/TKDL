@@ -22,14 +22,21 @@ const profile: ShadowDarts = {
   thin: false,
 };
 
+const experimentalProfile: ShadowDarts = {
+  ...profile,
+  scoringDist: [{ seg: 20, mult: 3, n: 100 }],
+};
+
 test("Testing Grounds comparison is deterministic for the same seed and tier", () => {
   const input = { baselineProfile: profile, experimentalProfile: profile, skill: X01_TESTING_TIERS.club, seed: "testing-fixture", matches: 3 };
-  assert.deepEqual(runX01TestingComparison(input), runX01TestingComparison(input));
+  const first = runX01TestingComparison(input);
+  assert.deepEqual(first, runX01TestingComparison(input));
+  assert.deepEqual(first.baseline, first.experimental, "identical profiles and paired random streams should produce identical results");
 });
 
 test("Testing Grounds compares baseline and experimental models without persistence", () => {
   const result = runX01TestingComparison({
-    baselineProfile: profile, experimentalProfile: profile, skill: X01_TESTING_TIERS.amateur, seed: "baseline-v-experimental", matches: 2,
+    baselineProfile: profile, experimentalProfile, skill: X01_TESTING_TIERS.amateur, seed: "baseline-v-experimental", matches: 2,
   });
   assert.equal(result.baseline.matches, 2);
   assert.equal(result.experimental.matches, 2);
