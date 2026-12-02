@@ -239,7 +239,7 @@ export function ShadowTestingGrounds() {
             </div>
             {simulation && (
               <div className="space-y-3">
-                <div className="text-[10px] text-white/40">Player: {simulation.player.name} · {simulation.tier} tier · baseline {simulation.baselineDarts} darts · experimental {simulation.replayDarts} replay darts across {simulation.replayActivities} activities · seed {simulation.comparison.seed}</div>
+                <div className="text-[10px] text-white/40">Player: {simulation.player.name} · {simulation.tier} tier · legacy profile {simulation.baselineDarts} darts · experimental {simulation.replayDarts} replay darts across {simulation.replayActivities} activities · seed {simulation.comparison.seed}</div>
                 <div className="grid md:grid-cols-2 gap-2">
                   {(["baseline", "experimental"] as const).map((model) => {
                     const result = simulation.comparison[model];
