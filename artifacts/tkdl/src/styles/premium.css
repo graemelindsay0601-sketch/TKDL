@@ -245,7 +245,10 @@
 .pm-season-strip { position: relative; flex: none; height: 3px; z-index: 3; opacity: .9; box-shadow: 0 0 10px rgba(255,255,255,.15); pointer-events: none; }
 .pm-season-fx { position: fixed; inset: 0; pointer-events: none; z-index: 2; overflow: hidden; }
 .pm-season-fx i { position: absolute; top: -12px; display: block; animation: pm-fall linear infinite; opacity: .55; }
-.pm-season-fx.snow i { width: 6px; height: 6px; border-radius: 50%; background: #fff; filter: blur(.4px); }
+.pm-season-fx.snow i { width: 14px; height: 14px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-12 -12 24 24' fill='none' stroke='white' stroke-width='1.5' stroke-linecap='round'%3E%3Cg transform='rotate(0)'%3E%3Cpath d='M0 0V-10.5M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.8-1.6M0-3.4l1.8-1.6'/%3E%3C/g%3E%3Cg transform='rotate(60)'%3E%3Cpath d='M0 0V-10.5M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.8-1.6M0-3.4l1.8-1.6'/%3E%3C/g%3E%3Cg transform='rotate(120)'%3E%3Cpath d='M0 0V-10.5M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.8-1.6M0-3.4l1.8-1.6'/%3E%3C/g%3E%3Cg transform='rotate(180)'%3E%3Cpath d='M0 0V-10.5M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.8-1.6M0-3.4l1.8-1.6'/%3E%3C/g%3E%3Cg transform='rotate(240)'%3E%3Cpath d='M0 0V-10.5M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.8-1.6M0-3.4l1.8-1.6'/%3E%3C/g%3E%3Cg transform='rotate(300)'%3E%3Cpath d='M0 0V-10.5M0-6.5l-2.6-2.6M0-6.5l2.6-2.6M0-3.4l-1.8-1.6M0-3.4l1.8-1.6'/%3E%3C/g%3E%3Ccircle r='1.3' fill='white' stroke='none'/%3E%3C/svg%3E") center / contain no-repeat; opacity: .7; animation-name: pm-snow; filter: drop-shadow(0 0 3px rgba(200,230,255,.55)); }
+.pm-season-fx.snow i:nth-child(3n) { width: 9px; height: 9px; opacity: .5; }
+.pm-season-fx.snow i:nth-child(4n+1) { width: 19px; height: 19px; opacity: .8; }
+@keyframes pm-snow { 0% { transform: translate3d(0,-10px,0) rotate(0deg); } 50% { transform: translate3d(-14px,52vh,0) rotate(180deg); } 100% { transform: translate3d(22px,105vh,0) rotate(360deg); } }
 .pm-season-fx.sparks i { width: 4px; height: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
 .pm-season-fx.hearts i { width: 8px; height: 8px; background: var(--c); transform: rotate(45deg); border-radius: 2px 50% 50% 50%; }
 @keyframes pm-fall { 0% { transform: translate3d(0,-10px,0); } 100% { transform: translate3d(30px,105vh,0); } }

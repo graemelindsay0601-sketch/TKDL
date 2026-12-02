@@ -1,3 +1,4 @@
+import { FullScreenGame } from "@/components/game-rules/FullScreenGame";
 import { useEffect, useState } from "react";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { Swords, Lock, Trophy, Skull, Clock, Users, Shield, Ghost, LockKeyhole, Zap, Sparkles, CheckCircle2, Heart, Gauge } from "lucide-react";
@@ -288,6 +289,7 @@ export default function BossBattlePage() {
 
   if (screen.kind === "fight") {
     return (
+      <FullScreenGame>
       <BossBattleScorer
         boss={screen.boss}
         playerName={playerName}
@@ -305,6 +307,7 @@ export default function BossBattlePage() {
           setScreen({ kind: "ladder" });
         }}
       />
+      </FullScreenGame>
     );
   }
 

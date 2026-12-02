@@ -255,26 +255,17 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
       )}
       {activeCurse && (() => {
         const color = TIER_COLOR[activeCurse.def.tier];
+        // Compact readout: kicker + ward on one line, then the curse and what it does, left-aligned,
+        // so it stays short enough not to push the scores down on a phone.
         return (
-          <div
-            style={{
-              padding: "10px 16px", borderRadius: "10px", marginBottom: "8px",
-              background: `linear-gradient(135deg, ${color}26, ${color}12)`,
-              border: `2px solid ${color}`, boxShadow: `0 0 14px ${color}80, 0 0 30px ${color}40`,
-              fontFamily: "Oswald, sans-serif", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "10px", flexWrap: "wrap",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-              <Flame className="w-5 h-5 shrink-0" style={{ color }} />
-              <div>
-                <span style={{ fontSize: "0.7rem", fontWeight: 700, letterSpacing: "0.1em", color, textTransform: "uppercase" }}>Active Curse ({targetLabel(activeCurse.target)})</span>
-                <div style={{ fontSize: "1.15rem", fontWeight: 900, color: "#fff", textShadow: `0 0 10px ${color}a0`, lineHeight: 1.15 }}>{activeCurse.def.name}</div>
-              </div>
+          <div className="bc-curse-readout" style={{ ["--c" as string]: color }}>
+            <div className="bcr-top">
+              <Flame className="w-3.5 h-3.5 shrink-0" />
+              <span>Active curse · {targetLabel(activeCurse.target)}</span>
+              {wardsLeft > 0 && <button type="button" onClick={useWard}><Shield className="inline w-3 h-3 mr-1" />Ward{wardsLeft > 1 ? ` (${wardsLeft})` : ""}</button>}
             </div>
-            <div style={{ marginLeft: "auto", textAlign: "right", maxWidth: "60%" }}>
-              <div style={{ fontSize: "0.85rem", fontWeight: 600, color: "rgba(255,255,255,0.85)" }}>{activeCurse.description}</div>
-              {wardsLeft > 0 && <button type="button" onClick={useWard} style={{ marginTop: 7, padding: "5px 9px", borderRadius: 7, border: `1px solid ${color}80`, background: "rgba(0,0,0,.28)", color: "#fff", font: "700 .58rem Oswald,sans-serif", textTransform: "uppercase", cursor: "pointer" }}><Shield className="inline w-3 h-3 mr-1" />Use ward{wardsLeft > 1 ? ` (${wardsLeft})` : ""}</button>}
-            </div>
+            <b>{activeCurse.def.name}</b>
+            <p>{activeCurse.description}</p>
           </div>
         );
       })()}
@@ -292,7 +283,7 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
         return (
           <div
             style={{
-              position: "fixed", top: "calc(env(safe-area-inset-top, 0px) + 10px)", left: "50%", transform: "translateX(-50%)", zIndex: 2600, width: "max-content",
+              position: "fixed", top: "calc(env(safe-area-inset-top, 0px) + 10px)", left: "50%", transform: "translateX(-50%)", zIndex: 10020, width: "max-content",
               maxWidth: "92vw", padding: "14px 24px", borderRadius: "14px",
               background: `linear-gradient(135deg, ${color}38, transparent 70%), #140a0a`, boxShadow: `0 10px 40px rgba(0,0,0,.6), 0 0 24px ${color}55`,
               border: `2px solid ${color}`, color,

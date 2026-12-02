@@ -247,3 +247,6 @@
 .bc-endless-banner.hex{border-color:rgba(179,136,255,.5);background:linear-gradient(135deg,rgba(124,58,237,.22),rgba(30,0,30,.35))}
 .bc-endless-banner.hex span{color:#d1b8ff}
 .bc-new-dot{margin-left:5px;font:800 .46rem Oswald,sans-serif;letter-spacing:.08em;padding:1px 4px;border-radius:99px;background:#ffd24a;color:#1a1200;vertical-align:2px}
+.bc-rules-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px;padding:4px 6px 4px 10px;border-radius:12px;
+  background:linear-gradient(90deg,rgba(255,59,48,.16),rgba(255,106,0,.05));border:1px solid rgba(255,59,48,.32)}
+.bc-rules-bar span{display:flex;align-items:center;gap:6px;font:700 11px Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffb199}

@@ -1,5 +1,8 @@
 // Curse Run: solo 501 legs back to back. Clear a leg inside its visit limit, then take a Blessing
 // or a Dark Pact. Rules in lib/curse-run.ts; each leg is a fresh BoardCurseScorer.
+import { FullScreenGame } from "@/components/game-rules/FullScreenGame";
+import { RulesSheet, RulesButton } from "@/components/game-rules/RulesSheet";
+import { curseRules } from "@/lib/game-rules-text";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays, Crown, Flame, Shuffle, Skull, Sparkles, Trophy } from "lucide-react";
 import { BoardCurseScorer, type BoardCurseResult } from "@/components/BoardCurseScorer";
@@ -25,6 +28,10 @@ export function CurseRun({ playerId, playerName, onExit }: { playerId: number | 
   const [screen, setScreen] = useState<Screen>({ kind: "lobby" });
   const [board, setBoard] = useState<Board | null>(null);
   const [run, setRun] = useState<RunState>(newRun());
+  // Rules card on the first leg of a run; the Rules pill on the HUD reopens it.
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const firstLeg = screen.kind === "leg" && run.leg === 1;
+  useEffect(() => { if (firstLeg) setRulesOpen(true); }, [firstLeg]);
   const [seed, setSeed] = useState("");
   const [daily, setDaily] = useState(false);
   const [legKey, setLegKey] = useState(0);
@@ -88,6 +95,7 @@ export function CurseRun({ playerId, playerName, onExit }: { playerId: number | 
       <div className="cr-hud">
         <div className="cr-hud-top">
           <span><Flame size={14} />{daily ? "Daily Run" : "Curse Run"} · Leg {run.leg}</span>
+          <RulesButton onClick={() => setRulesOpen(true)} accent="#ff3b30" />
           <b>{run.score.toLocaleString("en-GB")}</b>
         </div>
         <div className="cr-hud-row">
@@ -98,11 +106,16 @@ export function CurseRun({ playerId, playerName, onExit }: { playerId: number | 
         </div>
       </div>
     );
+    const r = curseRules("X01", { format: "solo", visitLimit: limit, wards: rules.wards, run: true });
     return (
+      <FullScreenGame>
+      {rulesOpen && <RulesSheet kicker={daily ? "Daily Run" : "Curse Run"} title={`Leg ${run.leg}`} intro={r.intro} sections={r.sections} accent="#ff3b30" glow="#ff6a00"
+        cta={run.leg > 1 ? "Back to the board" : "Throw first"} art={<Flame size={46} color="#ff6a00" />} onClose={() => setRulesOpen(false)} />}
       <BoardCurseScorer key={legKey} gameMode="X01" format="solo" p1Name={playerName || "You"} p2Name="The Board" legs={1}
         topBanner={banner} visitLimit={limit} challengeSeed={`${seed}:leg${run.leg}:${run.insuranceUsed ? "b" : "a"}`}
         extraEffects={runEffects(run)} maxTier={rules.maxTier} strikeEvery={rules.strikeEvery} wards={rules.wards} autoWardFirst={rules.autoWardFirst}
         onMatchComplete={onLeg} onAbandon={() => finish("stopped", run)} />
+      </FullScreenGame>
     );
   }
 

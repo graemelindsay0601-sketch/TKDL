@@ -26,6 +26,8 @@
 .bh-port{flex-shrink:0;width:54px;height:54px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--bw) 30%,transparent),transparent 70%)}
 .bh-main{flex:1;min-width:0}
 .bh-top{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.bh-top .rs-pill{margin-left:auto;align-self:center;padding:3px 8px;font-size:9px}
+.bh-top .bh-name{min-width:0}
 .bh-name{font:700 14px Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bh-phase{display:inline-flex;align-items:center;gap:3px;font:600 9px Oswald,sans-serif;letter-spacing:.14em;color:color-mix(in srgb,var(--bw) 80%,#fff);white-space:nowrap}
 .bh-phase i{width:6px;height:6px;border-radius:2px;background:rgba(255,255,255,.18)}
