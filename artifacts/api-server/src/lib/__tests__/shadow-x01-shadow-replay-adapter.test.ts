@@ -99,3 +99,32 @@ test("checkout behaviour uses the supplied skill tier until measured double evid
   }
 });
 
+test("large seeded replay sample preserves the measured scoring distribution", () => {
+  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(adapted.status, "READY");
+  if (adapted.status !== "READY") return;
+
+  let seed = 8675309;
+  const rng = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+  const counts = new Map<string, number>();
+  const visits = 2_000;
+  for (let i = 0; i < visits; i++) {
+    const darts = planShadowX01Visit(501, adapted.profile, { doubleOut: true, rng });
+    for (const dart of darts) {
+      const key = `${dart.segment}x${dart.multiplier}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+  }
+
+  const total = visits * 3;
+  const treble20 = counts.get("20x3") ?? 0;
+  const single19 = counts.get("19x1") ?? 0;
+  assert.equal(treble20 + single19, total, "planner must only replay observed scoring outcomes");
+  assert.ok(Math.abs(treble20 / total - 0.5) < 0.025, "T20 replay frequency should track measured 50%");
+  assert.ok(Math.abs(single19 / total - 0.5) < 0.025, "S19 replay frequency should track measured 50%");
+});
+
