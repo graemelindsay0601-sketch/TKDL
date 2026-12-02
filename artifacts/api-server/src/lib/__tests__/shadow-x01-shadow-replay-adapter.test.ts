@@ -25,13 +25,13 @@ function snapshot(count: number, sourceId = "fixture"): ActivitySnapshot {
   };
 }
 
-test("adapter refuses to replay fewer than 60 scoring darts", () => {
+test("adapter refuses to replay fewer than 100 scoring darts", () => {
   const profile = buildX01PlayerProfile([snapshot(34, "a"), snapshot(33, "b"), snapshot(32, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "NOT_READY");
   if (adapted.status === "NOT_READY") {
     assert.equal(adapted.availableDarts, 59);
-    assert.equal(adapted.requiredDarts, 60);
+    assert.equal(adapted.requiredDarts, 100);
   }
 });
 
@@ -62,13 +62,14 @@ test("adapter exposes measured scoring outcomes only and leaves checkout to skil
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "READY");
   if (adapted.status === "READY") {
-    assert.equal(adapted.replayDarts, 100);\n    assert.equal(profile.scoring.replayActivityCount, 3);\n    assert.equal(adapted.profile.scoringDist?.reduce((sum, dart) => sum + dart.n, 0), 100);
+    assert.equal(adapted.replayDarts, 100);
+    assert.equal(profile.scoring.replayActivityCount, 3);\n    assert.equal(adapted.profile.scoringDist?.reduce((sum, dart) => sum + dart.n, 0), 100);
     assert.ok(adapted.profile.scoringDist);
     assert.deepEqual(
       [...adapted.profile.scoringDist].sort((a, b) => a.seg - b.seg || a.mult - b.mult),
       [
-        { seg: 19, mult: 1, n: 30 },
-        { seg: 20, mult: 3, n: 30 },
+        { seg: 19, mult: 1, n: 49 },
+        { seg: 20, mult: 3, n: 51 },
       ],
     );
     assert.equal(adapted.profile.doubleAttempts, 0);
@@ -98,7 +99,7 @@ test("adapted profile produces repeatable scoring visits with a seeded RNG", () 
 });
 
 test("checkout behaviour uses the supplied skill tier until measured double evidence exists", () => {
-  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const profile = buildX01PlayerProfile([snapshot(40, "a"), snapshot(40, "b"), snapshot(40, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "READY");
   if (adapted.status !== "READY") return;
