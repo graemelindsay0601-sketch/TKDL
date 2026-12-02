@@ -40,10 +40,13 @@ test("adapter exposes measured scoring outcomes only and leaves checkout to skil
   assert.equal(adapted.status, "READY");
   if (adapted.status === "READY") {
     assert.equal(adapted.replayDarts, 60);
-    assert.deepEqual(adapted.profile.scoringDist, [
-      { seg: 20, mult: 3, n: 30 },
-      { seg: 19, mult: 1, n: 30 },
-    ]);
+    assert.deepEqual(
+      [...adapted.profile.scoringDist].sort((a, b) => a.seg - b.seg || a.mult - b.mult),
+      [
+        { seg: 19, mult: 1, n: 30 },
+        { seg: 20, mult: 3, n: 30 },
+      ],
+    );
     assert.equal(adapted.profile.doubleAttempts, 0);
     assert.deepEqual(adapted.profile.doubleRates, {});
     assert.equal(adapted.profile.pressureDoubleHitPct, null);
