@@ -29,8 +29,8 @@ function executor(rows: Record<string, unknown>[]): ShadowExecutor {
 
 test("loader rebuilds one active snapshot and the profile excludes NPC darts", async () => {
   const profile = await loadX01PlayerProfile(executor([
-    { activity_id: "activity-1", metadata, evidence: evidence("player:7", 0, 20, 3) },
-    { activity_id: "activity-1", metadata, evidence: evidence("npc:shadow", 1, 25, 2) },
+    { activity_id: "activity-1", owner_player_id: 7, source_namespace: "CAREER_LIVE", source_id: "save/session", source_revision: 2, metadata, evidence: evidence("player:7", 0, 20, 3) },
+    { activity_id: "activity-1", owner_player_id: 7, source_namespace: "CAREER_LIVE", source_id: "save/session", source_revision: 2, metadata, evidence: evidence("npc:shadow", 1, 25, 2) },
   ]), 7, new Date("2026-12-02T10:00:00.000Z"));
   assert.equal(profile.evidence.activityCount, 1);
   assert.equal(profile.evidence.dartCount, 1);
