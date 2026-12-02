@@ -125,7 +125,7 @@ test("checkout behaviour uses the supplied skill tier until measured double evid
 });
 
 test("large seeded replay sample preserves the measured scoring distribution", () => {
-  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const profile = buildX01PlayerProfile([snapshot(40, "a"), snapshot(40, "b"), snapshot(40, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "READY");
   if (adapted.status !== "READY") return;
@@ -156,7 +156,7 @@ test("large seeded replay sample preserves the measured scoring distribution", (
 
 
 test("checkout simulation covers representative starts across all six skill tiers", () => {
-  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const profile = buildX01PlayerProfile([snapshot(40, "a"), snapshot(40, "b"), snapshot(40, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "READY");
   if (adapted.status !== "READY") return;
