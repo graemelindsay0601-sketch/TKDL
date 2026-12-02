@@ -64,7 +64,7 @@ const confidenceFor = (darts: number, activities: number): EvidenceConfidence =>
 export function buildX01PlayerProfile(
   input: readonly ActivitySnapshot[],
   playerId: number,
-  generatedAt = new Date("2000-01-01T00:00:00.000Z"),
+  generatedAt = new Date(0),
 ): X01PlayerProfile {
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new Error("Invalid player ID");
   if (!Number.isFinite(generatedAt.getTime())) throw new Error("Invalid generation timestamp");
