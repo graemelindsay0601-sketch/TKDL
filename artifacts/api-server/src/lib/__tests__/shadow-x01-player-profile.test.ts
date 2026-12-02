@@ -33,9 +33,9 @@ test("profile includes only verified, attributable human X01 darts", () => {
   assert.equal(p.evidence.activityCount, 1);
   assert.equal(p.evidence.dartCount, 3);
   assert.deepEqual(p.scoring.distribution, [
-    { segment: 20, multiplier: 3, count: 1 },
-    { segment: 20, multiplier: 1, count: 1 },
     { segment: 0, multiplier: 1, count: 1 },
+    { segment: 20, multiplier: 1, count: 1 },
+    { segment: 20, multiplier: 3, count: 1 },
   ]);
   assert.equal(p.scoring.missRate.status, "MEASURED");
   if (p.scoring.missRate.status === "MEASURED") {
