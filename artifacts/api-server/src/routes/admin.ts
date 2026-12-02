@@ -139,8 +139,28 @@ router.post("/admin/shadow-testing-grounds/simulate", async (req, res): Promise<
       return;
     }
 
+    // Build the live Shadow baseline through the same legacy profile loader
+    // and planner used by ordinary player Shadow matches. Preserve its thin-data
+    // fallback exactly; the experimental profile is tested alongside it.
+    const [{ buildProfile }, { loggedDarts, unlockDarts }] = await Promise.all([
+      import("../lib/shadow-profile"),
+      import("../lib/shadow-profile-db"),
+    ]);
+    const [legacyDarts, legacyCounts] = await Promise.all([
+      loggedDarts(playerId),
+      unlockDarts(playerId),
+    ]);
+    const legacy = buildProfile(legacyDarts, "all");
+    const legacyThin = legacy.scoringDist.reduce((sum, dart) => sum + dart.n, 0) < 60;
+    const baselineProfile = {
+      ...legacy,
+      computedAvg: legacyThin && legacyCounts.practiceAvg ? legacyCounts.practiceAvg : legacy.computedAvg,
+      thin: legacyThin,
+    };
+
     const comparison = runX01TestingComparison({
-      profile: adapted.profile,
+      baselineProfile,
+      experimentalProfile: adapted.profile,
       skill: X01_TESTING_TIERS[tier],
       seed,
       matches,
@@ -148,6 +168,7 @@ router.post("/admin/shadow-testing-grounds/simulate", async (req, res): Promise<
     res.set("Cache-Control", "no-store").json({
       player,
       tier,
+      baselineDarts: legacy.darts,
       replayDarts: adapted.replayDarts,
       replayActivities: profile.scoring.replayActivityCount,
       comparison,
