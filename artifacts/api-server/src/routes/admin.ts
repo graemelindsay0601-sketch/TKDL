@@ -18,6 +18,8 @@ import { grantIfNotHas } from "../lib/achievement-grant";
 import { scheduleSync as scheduleAchievementsV2Sync } from "../lib/achievements-v2/live";
 import { loadX01PlayerProfile } from "../shadow/x01-player-profile-store";
 import { getFeatureFlag, setAdminTestMode, disableFeature, FEATURES } from "../services/feature-flags-service";
+import { adaptX01ProfileForShadowReplay } from "../shadow/x01-shadow-replay-adapter";
+import { runX01TestingComparison, X01_TESTING_TIERS } from "../shadow/x01-testing-simulation";
 
 const router = Router();
 
@@ -92,6 +94,68 @@ router.get("/admin/shadow-testing-grounds/players/:playerId/profile", async (req
   } catch (error) {
     logger.error({ err: error, playerId }, "Shadow X01 testing profile failed");
     res.status(503).json({ error: "Could not load the experimental profile. Confirm the Shadow evidence schema has completed its migration." });
+  }
+});
+
+const ShadowTestingSimulationBody = z.object({
+  playerId: z.number().int().positive(),
+  tier: z.enum(["beginner", "amateur", "club", "county", "pro", "elite"]).default("club"),
+  matches: z.number().int().min(1).max(100).default(10),
+  seed: z.string().min(1).max(80).default("tkdl-shadow-testing-grounds-v1"),
+});
+
+router.post("/admin/shadow-testing-grounds/simulate", async (req, res): Promise<void> => {
+  const flag = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
+  if (!flag?.adminTestMode || flag.enabled) {
+    res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" });
+    return;
+  }
+  const parsed = ShadowTestingSimulationBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  try {
+    const { playerId, tier, matches, seed } = parsed.data;
+    const [player] = await db.select({ id: playersTable.id, name: playersTable.name })
+      .from(playersTable).where(eq(playersTable.id, playerId)).limit(1);
+    if (!player) { res.status(404).json({ error: "Player not found" }); return; }
+
+    const profile = await loadX01PlayerProfile(db, playerId);
+    const adapted = adaptX01ProfileForShadowReplay(profile);
+    if (adapted.status !== "READY") {
+      res.status(409).json({
+        error: "This player does not yet have enough independent, replay-safe X01 evidence for experimental simulation.",
+        readiness: adapted,
+        profile: {
+          eligibleDarts: profile.evidence.dartCount,
+          replayDarts: adapted.availableDarts,
+          replayActivities: profile.scoring.replayActivityCount,
+          requiredDarts: adapted.requiredDarts,
+          requiredActivities: 3,
+        },
+      });
+      return;
+    }
+
+    const comparison = runX01TestingComparison({
+      profile: adapted.profile,
+      skill: X01_TESTING_TIERS[tier],
+      seed,
+      matches,
+    });
+    res.set("Cache-Control", "no-store").json({
+      player,
+      tier,
+      replayDarts: adapted.replayDarts,
+      replayActivities: profile.scoring.replayActivityCount,
+      comparison,
+      persistence: "NONE",
+    });
+  } catch (error) {
+    logger.error({ err: error }, "Shadow X01 Testing Grounds simulation failed");
+    res.status(500).json({ error: "Could not run the experimental X01 comparison" });
   }
 });
 
