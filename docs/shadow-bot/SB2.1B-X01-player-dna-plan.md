@@ -88,3 +88,8 @@ No promotion to live use until all of the following are true:
 - No changes to the live Shadow UI, unlocks, leaderboards, achievements, or profile endpoint.
 - No production database writes, historical backfill, user-facing data collection, or deployment.
 - No automatic promotion/merge to `main`.
+
+
+### Replay eligibility threshold (experimental)
+
+The current Shadow replay adapter requires **at least 60 replay-safe scoring darts across at least 3 distinct activities**. Both conditions must be met; a single long match cannot unlock replay by itself. The activity count is computed from the same replay-safe dart subset after bust-visit rollback and exclusion of checkout/unopened darts. This is a conservative initial gate, not a claim that 60 darts or 3 activities guarantees a statistically representative lifetime profile. The threshold must be reviewed against source coverage and confidence before any live promotion.
