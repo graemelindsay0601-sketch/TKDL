@@ -28,3 +28,40 @@ test("a thin shadow plays like a standard bot at the player's average", () => {
   for (let i = 0; i < 400; i++) pts += botX01Visit(501, true, { ...BOT_LEVELS.beginner, shadowProfile: p }).reduce((s, d) => s + d.value, 0);
   assert.ok(pts / 400 > 60, `avg ${pts / 400}`);
 });
+
+test("checkout route is recalculated after a missed double instead of wasting darts", () => {
+  const p: ShadowProfile = {
+    ...base,
+    doubleHitPct: 0,
+    doubleAttempts: 20,
+    doubleRates: { "16": 0, "8": 1 },
+    doubleRateAttempts: { "16": 12, "8": 12 },
+    doubleRateHits: { "16": 0, "8": 12 },
+    scoringDist: [{ seg: 20, mult: 1, n: 100 }],
+  };
+  const rolls = [0.9, 0.1, 0.1];
+  const rng = () => rolls.shift() ?? 0.1;
+  const darts = botX01Visit(32, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng });
+  assert.deepEqual(darts.slice(0, 2).map(d => [d.segment, d.multiplier]), [[16, 1], [8, 2]]);
+});
+
+test("sparse per-double history is smoothed towards the overall rate", () => {
+  const p: ShadowProfile = {
+    ...base, doubleHitPct: 0.5, doubleAttempts: 40,
+    doubleRateAttempts: { "16": 1 }, doubleRateHits: { "16": 0 },
+    scoringDist: [{ seg: 20, mult: 1, n: 100 }],
+  };
+  // One recorded miss must not turn D16 into a guaranteed zero-probability double.
+  const rolls = [0.2];
+  const rng = () => rolls.shift() ?? 0.2;
+  const darts = botX01Visit(32, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng });
+  assert.equal(darts[0].multiplier, 2);
+});
+
+test("missing double history falls back to the player's skill level", () => {
+  const p: ShadowProfile = { ...base, doubleHitPct: 0.18, doubleAttempts: 0, doubleRates: {}, scoringDist: [{ seg: 20, mult: 1, n: 100 }] };
+  const beginner = botX01Visit(32, true, { ...BOT_LEVELS.beginner, shadowProfile: p }, { rng: () => 0.01 });
+  const elite = botX01Visit(32, true, { ...BOT_LEVELS.elite, shadowProfile: p }, { rng: () => 0.01 });
+  assert.equal(beginner[0].multiplier, 1, "beginner fallback should miss D16 at this roll");
+  assert.equal(elite[0].multiplier, 2, "elite fallback should hit D16 at the same roll");
+});
