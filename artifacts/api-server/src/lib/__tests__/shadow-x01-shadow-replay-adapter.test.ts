@@ -226,3 +226,52 @@ test("checkout simulation covers representative starts across all six skill tier
       `checkout success should increase by skill tier: ${checkoutRates.join(", ")}`);
   }
 });
+
+
+test("replay scoring is measured against the legacy skill-tier baseline", () => {
+  const profile = buildX01PlayerProfile([snapshot(40, "a"), snapshot(40, "b"), snapshot(40, "c")], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(adapted.status, "READY");
+  if (adapted.status !== "READY") return;
+
+  const tiers = [
+    { name: "beginner", skill: { avg: 26, sd: 18, checkoutPct: 0.05, hitAcc: 0.14 } },
+    { name: "amateur", skill: { avg: 45, sd: 15, checkoutPct: 0.18, hitAcc: 0.28 } },
+    { name: "club", skill: { avg: 62, sd: 12, checkoutPct: 0.34, hitAcc: 0.45 } },
+    { name: "county", skill: { avg: 80, sd: 9, checkoutPct: 0.52, hitAcc: 0.62 } },
+    { name: "pro", skill: { avg: 95, sd: 7, checkoutPct: 0.70, hitAcc: 0.78 } },
+    { name: "elite", skill: { avg: 108, sd: 5, checkoutPct: 0.82, hitAcc: 0.88 } },
+  ] as const;
+  const visits = 2500;
+  const seeded = (initial: number) => {
+    let seed = initial;
+    return () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+  };
+
+  for (let i = 0; i < tiers.length; i++) {
+    const tier = tiers[i]!;
+    let baselineTotal = 0;
+    let replayTotal = 0;
+    for (let visit = 0; visit < visits; visit++) {
+      const baseline = planBotX01Visit(501, tier.skill, { doubleOut: true, rng: seeded(1000 + i * visits + visit) });
+      const replay = planShadowX01Visit(501, adapted.profile, {
+        doubleOut: true, skill: tier.skill, rng: seeded(900000 + i * visits + visit),
+      });
+      baselineTotal += baseline.reduce((sum, dart) => sum + dart.value, 0);
+      replayTotal += replay.reduce((sum, dart) => sum + dart.value, 0);
+    }
+
+    const baselineAverage = baselineTotal / visits;
+    const replayAverage = replayTotal / visits;
+    assert.ok(Math.abs(baselineAverage - tier.skill.avg) < 2.5,
+      `legacy baseline should track configured visit average for ${tier.name}: ${baselineAverage}`);
+    assert.ok(Math.abs(replayAverage - 118.5) < 1.5,
+      `measured replay should track the fixture's 118.5 visit average for ${tier.name}: ${replayAverage}`);
+    if (i > 0) {
+      assert.ok(replayAverage > 0, "replay must remain active at every skill tier");
+    }
+  }
+});
