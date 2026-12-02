@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { adaptX01ProfileForShadowReplay } from "../../shadow/x01-shadow-replay-adapter.ts";
 import { buildX01PlayerProfile } from "../../shadow/x01-player-profile.ts";
 import { planShadowX01Visit } from "../../shared/darts-rules/shadow.ts";
+import type { Dart } from "../../shared/darts-rules/x01.ts";
 import type { ActivitySnapshot, Observation, Participant } from "../../shadow/observation-types.ts";
 
 const player: Participant = { key: "player:7", playerId: 7, slot: 0, provenance: "HUMAN" };
@@ -90,12 +91,12 @@ test("checkout behaviour uses the supplied skill tier until measured double evid
   ] as const;
 
   for (const tier of skillByTier) {
-    const dart = planShadowX01Visit(32, adapted.profile, {
+    const firstDart: Dart = planShadowX01Visit(32, adapted.profile, {
       doubleOut: true,
       skill: tier.skill,
       rng: () => 0.1,
     })[0];
-    assert.equal(dart.multiplier === 2 && dart.segment === 16, tier.expectedDouble, tier.name);
+    assert.equal(firstDart.multiplier === 2 && firstDart.segment === 16, tier.expectedDouble, tier.name);
   }
 });
 
