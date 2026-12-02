@@ -26,6 +26,12 @@ export type ShadowProfile = {
   scoringDist?: { seg: number; mult: number; n: number }[];
   /** Real hit rate per double, keyed by segment. */
   doubleRates?: Record<string, number>;
+  /** Raw per-double sample sizes/hits for smoothing sparse rates. */
+  doubleRateAttempts?: Record<string, number>;
+  doubleRateHits?: Record<string, number>;
+  /** Number of all recorded double attempts; zero means use skill fallback. */
+  doubleAttempts?: number;
+  doubleHits?: number;
   /** League finishing rate: used when the opponent is waiting on a finish. */
   pressureDoubleHitPct?: number | null;
   /** True when there isn't enough dart-by-dart data: play at computedAvg instead. */
@@ -54,6 +60,16 @@ export const BOT_LEVELS: Record<BotLevel, BotConfig & { label: string; color: st
 export function getBotConfig(level: BotLevel): BotConfig {
   const { avg, sd, checkoutPct, hitAcc } = BOT_LEVELS[level];
   return { avg, sd, checkoutPct, hitAcc };
+}
+
+/** Map a player's measured three-dart average to the existing Shadow skill ladder. */
+export function botLevelForAverage(avg: number): BotLevel {
+  if (avg >= 108) return "elite";
+  if (avg >= 95) return "pro";
+  if (avg >= 80) return "county";
+  if (avg >= 62) return "club";
+  if (avg >= 45) return "amateur";
+  return "beginner";
 }
 
 // ── Level Bot (1–20) ───────────────────────────────────────────────────────────

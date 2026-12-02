@@ -18,7 +18,7 @@ import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-han
 import { RulesModal } from "@/components/rules-modal";
 import { MatchStatsCard } from "@/components/match-stats-card";
 import {
-  BOT_PERSONAS, BOT_LEVELS, getBotConfig, numLevelConfig, numLevelLabel, numLevelColor,
+  BOT_PERSONAS, BOT_LEVELS, getBotConfig, botLevelForAverage, numLevelConfig, numLevelLabel, numLevelColor,
   type BotPersona, type BotConfig, type ShadowProfile,
 } from "@/lib/bot-engine";
 import {
@@ -429,6 +429,10 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         computedAvg: prof.computedAvg,
         scoringDist: prof.scoringDist,
         doubleRates: prof.doubleRates,
+        doubleRateAttempts: prof.doubleRateAttempts,
+        doubleRateHits: prof.doubleRateHits,
+        doubleAttempts: prof.doubleAttempts,
+        doubleHits: prof.doubleHits,
         pressureDoubleHitPct: prof.pressureDoubleHitPct,
         thin: prof.thin,
         eraLabel: prof.eraLabel,
@@ -439,7 +443,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         botSubtitle: `${prof.era && prof.era !== "all" ? prof.eraLabel : "Player Clone"} · ${Number(prof.computedAvg).toFixed(1)} avg`,
         botFlag: "👻",
         botColor: "#a78bfa",
-        botConfig: { ...getBotConfig("club"), shadowProfile: sp },
+        botConfig: { ...getBotConfig(botLevelForAverage(Number(prof.computedAvg) || 0)), shadowProfile: sp },
         shadowPlayerId: selectedShadowId,
         shadowLegendId: shadowEra.startsWith("legend:") ? Number(shadowEra.slice(7)) : undefined,
         ...fmt,

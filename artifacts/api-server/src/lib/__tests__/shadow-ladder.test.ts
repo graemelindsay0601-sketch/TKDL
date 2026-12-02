@@ -25,7 +25,9 @@ test("ranks share a place on equal ratings", () => {
 const base = { era: "all" as const, eraLabel: "", darts: 400, practiceDarts: 400, leagueDarts: 0, computedAvg: 55, primarySeg: 20, treblePct: 0.2, singlePct: 0.6, checkoutSegs: [16] };
 test("traits come from the real darts", () => {
   const t = shadowTraits({ ...base, scoringDist: [{ seg: 20, mult: 3, n: 40 }, { seg: 20, mult: 1, n: 140 }, { seg: 0, mult: 0, n: 20 }],
-    doubleRates: { "16": 0.4 }, doubleHitPct: 0.1, pressureDoubleHitPct: 0.03 }).map(x => x.key);
+    doubleRates: { "16": 0.4 }, doubleRateAttempts: {}, doubleRateHits: {}, doubleAttempts: 0, doubleHits: 0,
+    doubleHitPct: 0.1, pressureDoubleHitPct: 0.03 }).map(x => x.key);
   assert.deepEqual(t, ["big_scorer", "double_trouble", "bottler", "wild", "specialist"]);
-  assert.deepEqual(shadowTraits({ ...base, scoringDist: [{ seg: 20, mult: 1, n: 10 }], doubleRates: {}, doubleHitPct: 0.2, pressureDoubleHitPct: null }), []);
+  assert.deepEqual(shadowTraits({ ...base, scoringDist: [{ seg: 20, mult: 1, n: 10 }], doubleRates: {}, doubleRateAttempts: {}, doubleRateHits: {},
+    doubleAttempts: 0, doubleHits: 0, doubleHitPct: 0.2, pressureDoubleHitPct: null }), []);
 });

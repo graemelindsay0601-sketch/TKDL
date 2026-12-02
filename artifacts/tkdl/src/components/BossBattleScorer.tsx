@@ -16,7 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X01Scorer, CricketScorer, SequenceScorer, HalveItScorer, KillerScorer, type LiveScoreState, type BossProgress } from "@/lib/scorers";
 import type { GameResult } from "./game-scorer";
-import { BOT_LEVELS, type BotLevel, type ShadowProfile } from "@/lib/bot-engine";
+import { BOT_LEVELS, botLevelForAverage, type BotLevel, type ShadowProfile } from "@/lib/bot-engine";
 import { RulesSheet } from "@/components/game-rules/RulesSheet";
 import { bossRules } from "@/lib/game-rules-text";
 import { worldOf } from "@/lib/boss-battles-data";
@@ -219,7 +219,11 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
   const boost = (cursed ? 0 : (move.botBoost ?? 0)) + (twist === "frenzy" ? 1 : 0);
   const levelConfig = BOT_LEVELS[LEVELS[Math.min(LEVELS.length - 1, baseIdx + ascension + boost)]];
   const shadow = possessedBy ?? throwsLike ?? (boss.id === "the-mirror" ? mirrorOf : undefined);
-  const botConfig = shadow && boss.gameMode === "X01" ? { ...levelConfig, shadowProfile: shadow } : levelConfig;
+  // A possessed/Mirror shadow's missing checkout data must use the owner's measured skill,
+  // not the boss's encounter difficulty.
+  const botConfig = shadow && boss.gameMode === "X01"
+    ? { ...BOT_LEVELS[botLevelForAverage(shadow.computedAvg || 0)], shadowProfile: shadow }
+    : levelConfig;
 
   const finish = (winnerIdx: 0 | 1, detail?: string) => {
     let flawless = false;

@@ -20,7 +20,7 @@ import { CardEquipmentSelector } from "./CardEquipmentSelector";
 import { LevelBotPicker, PersonaCard, ShadowPlayerPicker, type SoloBotMode, type ShadowProfileData, type ShadowProfileResult } from "./BotPickers";
 import { generateBotCards } from "@/lib/card-clash-bots";
 import {
-  BOT_PERSONAS, BOT_LEVELS, getBotConfig, numLevelConfig, numLevelLabel, numLevelColor,
+  BOT_PERSONAS, BOT_LEVELS, getBotConfig, botLevelForAverage, numLevelConfig, numLevelLabel, numLevelColor,
   type BotPersona, type BotConfig, type ShadowProfile,
 } from "@/lib/bot-engine";
 import type { GameResult } from "./game-scorer";
@@ -189,6 +189,14 @@ export function CardClashMatchLauncher({
         singlePct: prof.singlePct,
         checkoutSegs: prof.checkoutSegs,
         doubleHitPct: prof.doubleHitPct,
+        doubleRateAttempts: prof.doubleRateAttempts,
+        doubleRateHits: prof.doubleRateHits,
+        doubleAttempts: prof.doubleAttempts,
+        doubleHits: prof.doubleHits,
+        doubleRates: prof.doubleRates,
+        pressureDoubleHitPct: prof.pressureDoubleHitPct,
+        scoringDist: prof.scoringDist,
+        thin: prof.thin,
         computedAvg: prof.computedAvg,
       };
       return {
@@ -196,7 +204,7 @@ export function CardClashMatchLauncher({
         subtitle: `Player Clone · ${Number(prof.computedAvg).toFixed(1)} avg`,
         flag: "👻",
         color: "#a78bfa",
-        config: { ...getBotConfig("club"), shadowProfile: sp },
+        config: { ...getBotConfig(botLevelForAverage(Number(prof.computedAvg) || 0)), shadowProfile: sp },
       };
     }
     if (botMode === "pro" && selectedPersona) {

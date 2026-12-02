@@ -27,6 +27,11 @@ export type ShadowProfileV2 = {
   scoringDist: { seg: number; mult: number; n: number }[];
   /** Your hit rate per double (only doubles with enough attempts). */
   doubleRates: Record<string, number>;
+  /** Raw per-double attempt and hit counts, used to smooth sparse samples. */
+  doubleRateAttempts: Record<string, number>;
+  doubleRateHits: Record<string, number>;
+  doubleAttempts: number;
+  doubleHits: number;
   doubleHitPct: number;
   /** Finishing hit rate in league matches, used when the opponent is waiting on a finish. */
   pressureDoubleHitPct: number | null;
@@ -124,8 +129,15 @@ export function buildProfile(all: LoggedDart[], era: Era = "all", now = new Date
     att.set(d.seg, c);
   }
   const doubleRates: Record<string, number> = {};
+  const doubleRateAttempts: Record<string, number> = {};
+  const doubleRateHits: Record<string, number> = {};
   let hits = 0, tries = 0;
-  for (const [seg, c] of att) { hits += c.hit; tries += c.n; if (c.n >= MIN_DOUBLE_ATTEMPTS) doubleRates[seg] = round2(c.hit / c.n); }
+  for (const [seg, c] of att) {
+    hits += c.hit; tries += c.n;
+    doubleRateAttempts[seg] = c.n;
+    doubleRateHits[seg] = c.hit;
+    if (c.n >= MIN_DOUBLE_ATTEMPTS) doubleRates[seg] = round2(c.hit / c.n);
+  }
   const league = darts.filter(d => d.source === "league" && isAttempt(d));
   const lHits = league.filter(d => d.mult === 2).length;
   const checkoutSegs = [...att.entries()].filter(([, c]) => c.hit > 0).sort((a, b) => b[1].hit - a[1].hit).slice(0, 6).map(([s]) => s);
@@ -141,8 +153,14 @@ export function buildProfile(all: LoggedDart[], era: Era = "all", now = new Date
     singlePct: primary ? round2(primary[1].s / primary[1].all) : 0.55,
     scoringDist,
     doubleRates,
-    doubleHitPct: Math.max(0.05, Math.min(0.95, tries ? round2(hits / tries) : 0.18)),
-    pressureDoubleHitPct: league.length >= MIN_DOUBLE_ATTEMPTS ? Math.max(0.03, Math.min(0.95, round2(lHits / league.length))) : null,
+    doubleRateAttempts,
+    doubleRateHits,
+    doubleAttempts: tries,
+    doubleHits: hits,
+    // Preserve measured zero rates. If there is no attempt history, the planner
+    // derives a conservative per-dart rate from the player's established skill level.
+    doubleHitPct: tries ? round2(hits / tries) : 0.18,
+    pressureDoubleHitPct: league.length >= MIN_DOUBLE_ATTEMPTS ? round2(lHits / league.length) : null,
     checkoutSegs: checkoutSegs.length ? checkoutSegs : [16, 8, 4, 2],
   };
 }
