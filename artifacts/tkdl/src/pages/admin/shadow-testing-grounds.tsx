@@ -183,7 +183,7 @@ export function ShadowTestingGrounds() {
         <div className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: "rgba(0,0,0,0.22)", border: "1px solid rgba(34,211,238,0.18)" }}>
           <div className="text-right">
             <div className="text-xs font-bold text-white/80">Admin preview</div>
-            <div className="text-[10px] text-white/35">{enabled ? "Only visible in this admin session" : "Switched off"}</div>
+            <div className="text-[10px] text-white/35">{enabled ? "Available to authenticated admins only" : "Switched off"}</div>
           </div>
           <Switch checked={enabled} disabled={loading || saving} onCheckedChange={togglePreview} />
         </div>
