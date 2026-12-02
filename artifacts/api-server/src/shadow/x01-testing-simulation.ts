@@ -18,7 +18,8 @@ type LegResult = { winner: 0 | 1 | null; darts: [number, number]; scored: [numbe
 
 function simulateLeg(
   model: Model,
-  profile: ShadowDarts,
+  baselineProfile: ShadowDarts,
+  experimentalProfile: ShadowDarts,
   skill: BotSkill,
   seed: string,
   legNumber: number,
@@ -36,8 +37,8 @@ function simulateLeg(
     const player = (firstThrower + visit) % 2 as 0 | 1;
     const visitStart = remaining[player];
     const planned = player === 0 && model === "EXPERIMENTAL"
-      ? planShadowX01Visit(remaining[player], profile, { doubleOut: true, skill, rng: random[player] })
-      : planBotX01Visit(remaining[player], skill, { doubleOut: true, rng: random[player] });
+      ? planShadowX01Visit(remaining[player], experimentalProfile, { doubleOut: true, skill, rng: random[player] })
+      : planShadowX01Visit(remaining[player], baselineProfile, { doubleOut: true, skill, rng: random[player] });
 
     let bust = false;
     for (const dart of planned) {
@@ -61,14 +62,14 @@ function simulateLeg(
   return { winner: null, darts, scored };
 }
 
-function simulateMatch(model: Model, profile: ShadowDarts, skill: BotSkill, seed: string, match: number) {
+function simulateMatch(model: Model, baselineProfile: ShadowDarts, experimentalProfile: ShadowDarts, skill: BotSkill, seed: string, match: number) {
   let legsWon: [number, number] = [0, 0];
   let darts = 0;
   let scored = 0;
   let draws = 0;
   let legsPlayed = 0;
   for (let leg = 1; leg <= 7 && legsWon[0] < 4 && legsWon[1] < 4; leg++) {
-    const result = simulateLeg(model, profile, skill, `${seed}:${match}`, leg);
+    const result = simulateLeg(model, baselineProfile, experimentalProfile, skill, `${seed}:${match}`, leg);
     legsPlayed++;
     if (result.winner === null) draws++;
     else legsWon[result.winner]++;
@@ -94,7 +95,8 @@ function simulateMatch(model: Model, profile: ShadowDarts, skill: BotSkill, seed
  * No simulated dart is written to the evidence ledger or practice history.
  */
 export function runX01TestingComparison(input: {
-  profile: ShadowDarts;
+  baselineProfile: ShadowDarts;
+  experimentalProfile: ShadowDarts;
   skill: BotSkill;
   seed: string;
   matches: number;
@@ -106,7 +108,7 @@ export function runX01TestingComparison(input: {
 
   const run = (model: Model) => {
     const results = Array.from({ length: input.matches }, (_, index) =>
-      simulateMatch(model, input.profile, input.skill, input.seed, index + 1));
+      simulateMatch(model, input.baselineProfile, input.experimentalProfile, input.skill, input.seed, index + 1));
     const wins = results.filter(result => result.won).length;
     const legsWon = results.reduce((sum, result) => sum + result.legsWon, 0);
     const legsLost = results.reduce((sum, result) => sum + result.legsLost, 0);
