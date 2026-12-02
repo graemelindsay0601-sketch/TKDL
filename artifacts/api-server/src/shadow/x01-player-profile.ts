@@ -21,6 +21,8 @@ export type X01PlayerProfile = {
   };
   scoring: {
     distribution: { segment: number; multiplier: number; count: number }[];
+    /** Only darts from non-bust, non-checkout scoring visits; safe for replay sampling. */
+    replayDistribution: Metric<{ segment: number; multiplier: number; count: number }[]>;
     missRate: Metric<number>;
     physicalHitCount: number;
   };
@@ -40,6 +42,8 @@ type EligibleDart = {
   ordinal: number;
   quality: 1 | 2 | 3 | 4 | 5;
   hit: NonNullable<Observation["physicalHit"]>;
+  phase: string | null;
+  visitKey: string | null;
 };
 
 const confidenceFor = (darts: number, activities: number): EvidenceConfidence => {
@@ -97,6 +101,11 @@ export function buildX01PlayerProfile(
         ordinal: observation.ordinal,
         quality: observation.quality,
         hit: observation.physicalHit!,
+        phase: observation.phase,
+        visitKey: observation.visitNumber === null || observation.setIndex === null || observation.legIndex === null
+          ? null
+          : JSON.stringify([activity.namespace, activity.sourceId, observation.participantKey,
+            observation.setIndex, observation.legIndex, observation.visitNumber]),
       });
     }
   }
@@ -104,7 +113,20 @@ export function buildX01PlayerProfile(
   eligible.sort((a, b) => a.namespace.localeCompare(b.namespace) ||
     a.sourceId.localeCompare(b.sourceId) || a.ordinal - b.ordinal);
 
+  // A bust rolls back every dart in its visit. Checkout darts and unopened darts
+  // are valid physical hits but are not ordinary scoring outcomes for replay.
+  const bustVisits = new Set(eligible.filter(d => d.phase === "BUST" && d.visitKey !== null).map(d => d.visitKey!));
+  const replayEligible = eligible.filter(d =>
+    d.visitKey !== null && !bustVisits.has(d.visitKey) &&
+    (d.phase === "SCORED" || d.phase === "OPENED" || d.phase === "VISIT_END"));
   const counts = new Map<string, { segment: number; multiplier: number; count: number }>();
+  const replayCounts = new Map<string, { segment: number; multiplier: number; count: number }>();
+  for (const dart of replayEligible) {
+    const key = `${dart.hit.segment}:${dart.hit.multiplier}`;
+    const item = replayCounts.get(key) ?? { segment: dart.hit.segment, multiplier: dart.hit.multiplier, count: 0 };
+    item.count++;
+    replayCounts.set(key, item);
+  }
   const sourceCounts = new Map<string, { activities: Set<string>; darts: number }>();
   const qualityCounts: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
   let misses = 0;
@@ -148,6 +170,10 @@ export function buildX01PlayerProfile(
     scoring: {
       distribution: [...counts.values()].sort((a, b) =>
         b.count - a.count || a.segment - b.segment || a.multiplier - b.multiplier),
+      replayDistribution: replayEligible.length
+        ? measured([...replayCounts.values()].sort((a, b) =>
+          b.count - a.count || a.segment - b.segment || a.multiplier - b.multiplier), replayEligible.length)
+        : unknown("NO_REPLAY_SAFE_SCORING_DARTS"),
       missRate: dartCount ? measured(misses / dartCount, dartCount) : unknown("NO_ELIGIBLE_X01_DARTS"),
       physicalHitCount: dartCount,
     },
