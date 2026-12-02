@@ -26,7 +26,7 @@ function snapshot(count: number, sourceId = "fixture"): ActivitySnapshot {
 }
 
 test("adapter refuses to replay fewer than 60 scoring darts", () => {
-  const profile = buildX01PlayerProfile([snapshot(20, "a"), snapshot(20, "b"), snapshot(19, "c")], 7);
+  const profile = buildX01PlayerProfile([snapshot(34, "a"), snapshot(33, "b"), snapshot(32, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "NOT_READY");
   if (adapted.status === "NOT_READY") {
@@ -36,23 +36,33 @@ test("adapter refuses to replay fewer than 60 scoring darts", () => {
 });
 
 test("adapter rejects 60 replay darts concentrated in a single activity", () => {
-  const profile = buildX01PlayerProfile([snapshot(60, "single-match")], 7);
+  const profile = buildX01PlayerProfile([snapshot(100, "single-match")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
   assert.equal(profile.scoring.replayActivityCount, 1);
   assert.equal(adapted.status, "NOT_READY");
   if (adapted.status === "NOT_READY") {
-    assert.equal(adapted.availableDarts, 60);
+    assert.equal(adapted.availableDarts, 100);
     assert.equal(adapted.reason, "INSUFFICIENT_INDEPENDENT_REPLAY_ACTIVITIES");
   }
 });
 
+test("adapter rejects 99 replay darts even when spread across three activities", () => {
+  const profile = buildX01PlayerProfile([snapshot(33, "a"), snapshot(33, "b"), snapshot(33, "c")], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(adapted.status, "NOT_READY");
+  if (adapted.status === "NOT_READY") {
+    assert.equal(adapted.availableDarts, 99);
+    assert.equal(adapted.reason, "INSUFFICIENT_REPLAY_SAFE_SCORING_DARTS");
+  }
+});
+
 test("adapter exposes measured scoring outcomes only and leaves checkout to skill fallback", () => {
-  const profile = buildX01PlayerProfile([snapshot(20, "a"), snapshot(20, "b"), snapshot(20, "c")], 7);
+  const profile = buildX01PlayerProfile([snapshot(34, "a"), snapshot(33, "b"), snapshot(33, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "READY");
   if (adapted.status === "READY") {
-    assert.equal(adapted.replayDarts, 60);\n    assert.equal(profile.scoring.replayActivityCount, 3);
+    assert.equal(adapted.replayDarts, 100);\n    assert.equal(profile.scoring.replayActivityCount, 3);\n    assert.equal(adapted.profile.scoringDist?.reduce((sum, dart) => sum + dart.n, 0), 100);
     assert.ok(adapted.profile.scoringDist);
     assert.deepEqual(
       [...adapted.profile.scoringDist].sort((a, b) => a.seg - b.seg || a.mult - b.mult),
@@ -71,7 +81,7 @@ test("adapter exposes measured scoring outcomes only and leaves checkout to skil
 
 
 test("adapted profile produces repeatable scoring visits with a seeded RNG", () => {
-  const profile = buildX01PlayerProfile([snapshot(30, "a"), snapshot(30, "b"), snapshot(30, "c")], 7);
+  const profile = buildX01PlayerProfile([snapshot(40, "a"), snapshot(40, "b"), snapshot(40, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
   assert.equal(adapted.status, "READY");
   if (adapted.status !== "READY") return;
