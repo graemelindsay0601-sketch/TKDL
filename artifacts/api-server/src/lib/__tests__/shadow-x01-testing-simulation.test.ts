@@ -23,13 +23,13 @@ const profile: ShadowDarts = {
 };
 
 test("Testing Grounds comparison is deterministic for the same seed and tier", () => {
-  const input = { profile, skill: X01_TESTING_TIERS.club, seed: "testing-fixture", matches: 3 };
+  const input = { baselineProfile: profile, experimentalProfile: profile, skill: X01_TESTING_TIERS.club, seed: "testing-fixture", matches: 3 };
   assert.deepEqual(runX01TestingComparison(input), runX01TestingComparison(input));
 });
 
 test("Testing Grounds compares baseline and experimental models without persistence", () => {
   const result = runX01TestingComparison({
-    profile, skill: X01_TESTING_TIERS.amateur, seed: "baseline-v-experimental", matches: 2,
+    baselineProfile: profile, experimentalProfile: profile, skill: X01_TESTING_TIERS.amateur, seed: "baseline-v-experimental", matches: 2,
   });
   assert.equal(result.baseline.matches, 2);
   assert.equal(result.experimental.matches, 2);
@@ -42,10 +42,10 @@ test("Testing Grounds compares baseline and experimental models without persiste
 
 test("Testing Grounds rejects invalid match counts and seeds", () => {
   assert.throws(() => runX01TestingComparison({
-    profile, skill: X01_TESTING_TIERS.beginner, seed: "seed", matches: 0,
+    baselineProfile: profile, experimentalProfile: profile, skill: X01_TESTING_TIERS.beginner, seed: "seed", matches: 0,
   }), /between 1 and 100/);
   assert.throws(() => runX01TestingComparison({
-    profile, skill: X01_TESTING_TIERS.beginner, seed: "", matches: 1,
+    baselineProfile: profile, experimentalProfile: profile, skill: X01_TESTING_TIERS.beginner, seed: "", matches: 1,
   }), /seed/);
 });
 
