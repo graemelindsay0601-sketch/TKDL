@@ -12,7 +12,7 @@ type SimulationResult = {
   replayActivities: number;
   comparison: {
     seed: string;
-    baseline: { matches: number; matchWins: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
+    baseline: { matches: number; matchWins: number; drawnMatches: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
     experimental: { matches: number; matchWins: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
     note: string;
   };
@@ -251,6 +251,7 @@ export function ShadowTestingGrounds() {
                         <div><span className="text-white/40">Darts / leg</span><div className="text-white/80">{result.dartsPerLeg}</div></div>
                         <div><span className="text-white/40">Legs won</span><div className="text-white/80">{result.legsWon}</div></div>
                         <div><span className="text-white/40">Legs lost</span><div className="text-white/80">{result.legsLost}</div></div>
+                        <div><span className="text-white/40">Drawn matches</span><div className="text-white/80">{result.drawnMatches}</div></div>
                       </div>
                     </div>;
                   })}
