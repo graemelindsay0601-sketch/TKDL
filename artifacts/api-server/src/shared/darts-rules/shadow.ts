@@ -18,6 +18,7 @@ export type ShadowDarts = {
   doubleRateAttempts?: Record<string, number>;
   doubleRateHits?: Record<string, number>;
   doubleAttempts?: number;
+  doubleHits?: number;
   pressureDoubleHitPct?: number | null;
   thin?: boolean;
 };
@@ -52,12 +53,18 @@ function skillDoubleRate(skill?: BotSkill): number {
 /** Small per-number samples are shrunk towards the overall rate instead of trusted raw. */
 function doubleRate(seg: number, p: ShadowDarts, skill?: BotSkill): number {
   const fallback = skillDoubleRate(skill);
-  const hasGlobalSample = (p.doubleAttempts ?? 0) > 0;
-  const overall = hasGlobalSample ? p.doubleHitPct : fallback;
+  const globalAttempts = p.doubleAttempts ?? 0;
+  const globalHits = p.doubleHits ?? (p.doubleHitPct * globalAttempts);
+  const overall = globalAttempts >= DOUBLE_RATE_PRIOR_ATTEMPTS
+    ? p.doubleHitPct
+    : globalAttempts > 0
+      ? (globalHits + fallback * DOUBLE_RATE_PRIOR_ATTEMPTS) / (globalAttempts + DOUBLE_RATE_PRIOR_ATTEMPTS)
+      : fallback;
   const attempts = p.doubleRateAttempts?.[String(seg)];
   const hits = p.doubleRateHits?.[String(seg)];
+  if (attempts != null && attempts >= DOUBLE_RATE_PRIOR_ATTEMPTS && hits != null) return hits / attempts;
   if (attempts != null && attempts > 0 && hits != null) {
-    return Math.max(0, Math.min(1, (hits + overall * DOUBLE_RATE_PRIOR_ATTEMPTS) / (attempts + DOUBLE_RATE_PRIOR_ATTEMPTS)));
+    return (hits + overall * DOUBLE_RATE_PRIOR_ATTEMPTS) / (attempts + DOUBLE_RATE_PRIOR_ATTEMPTS);
   }
   // Backwards compatibility for older profiles which only carried rates with >=8 attempts.
   if (p.doubleRates?.[String(seg)] != null) return p.doubleRates[String(seg)];
