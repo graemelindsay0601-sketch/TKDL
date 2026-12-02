@@ -256,10 +256,14 @@ test("replay scoring is measured against the legacy skill-tier baseline", () => 
     const tier = tiers[i]!;
     let baselineTotal = 0;
     let replayTotal = 0;
+    // Keep one continuous seeded stream per simulation. Re-seeding every visit
+    // with adjacent integers biases the first few LCG outputs and the sample.
+    const baselineRng = seeded(1000 + i);
+    const replayRng = seeded(900000 + i);
     for (let visit = 0; visit < visits; visit++) {
-      const baseline = planBotX01Visit(501, tier.skill, { doubleOut: true, rng: seeded(1000 + i * visits + visit) });
+      const baseline = planBotX01Visit(501, tier.skill, { doubleOut: true, rng: baselineRng });
       const replay = planShadowX01Visit(501, adapted.profile, {
-        doubleOut: true, skill: tier.skill, rng: seeded(900000 + i * visits + visit),
+        doubleOut: true, skill: tier.skill, rng: replayRng,
       });
       baselineTotal += baseline.reduce((sum, dart) => sum + dart.value, 0);
       replayTotal += replay.reduce((sum, dart) => sum + dart.value, 0);
