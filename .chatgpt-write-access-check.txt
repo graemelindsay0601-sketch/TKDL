@@ -1,0 +1,3 @@
+Temporary ChatGPT GitHub write-access verification.
+
+This file is on branch chatgpt/write-access-check only. The main branch has not been changed.
