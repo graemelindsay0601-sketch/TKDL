@@ -23,6 +23,7 @@ export type X01PlayerProfile = {
     distribution: { segment: number; multiplier: number; count: number }[];
     /** Only darts from non-bust, non-checkout scoring visits; safe for replay sampling. */
     replayDistribution: Metric<{ segment: number; multiplier: number; count: number }[]>;
+    replayActivityCount: number;
     missRate: Metric<number>;
     physicalHitCount: number;
   };
@@ -119,6 +120,8 @@ export function buildX01PlayerProfile(
   const replayEligible = eligible.filter(d =>
     d.visitKey !== null && !bustVisits.has(d.visitKey) &&
     (d.phase === "SCORED" || d.phase === "OPENED" || d.phase === "VISIT_END"));
+  const replayActivityCount = new Set(replayEligible.map(d =>
+    JSON.stringify([d.namespace, d.sourceId]))).size;
   const counts = new Map<string, { segment: number; multiplier: number; count: number }>();
   const replayCounts = new Map<string, { segment: number; multiplier: number; count: number }>();
   for (const dart of replayEligible) {
@@ -174,6 +177,7 @@ export function buildX01PlayerProfile(
         ? measured([...replayCounts.values()].sort((a, b) =>
           b.count - a.count || a.segment - b.segment || a.multiplier - b.multiplier), replayEligible.length)
         : unknown("NO_REPLAY_SAFE_SCORING_DARTS"),
+      replayActivityCount,
       missRate: dartCount ? measured(misses / dartCount, dartCount) : unknown("NO_ELIGIBLE_X01_DARTS"),
       physicalHitCount: dartCount,
     },
