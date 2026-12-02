@@ -2,6 +2,8 @@
  * GameScorer — orchestrator that routes any game type to its proper scorer engine.
  * Used by both /play (real matches) and /practice (practice sessions).
  */
+import { GroupX01Scorer, GroupCricketScorer, GroupSequenceScorer } from "@/lib/group-game-scorers";
+import { x01RulesFrom, cricketRulesFrom } from "@/lib/group-game-rules";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSnapState } from "@/lib/snap-state";
 import { resolveBullUp, botBullThrow, type BullThrow, type BullUpState } from "@/lib/darts-rules";
@@ -328,6 +330,17 @@ export function GameScorer({
       initialRecovery={initialRecovery?.engine === "TeamCricket" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportTeamCricketRecovery : undefined} newScoringUI={party} />;
   }
 
+  // Practice group games (3–8 players on one device).
+  if (playerNames && playerNames.length > 2 && gameType.engine !== "MultiKiller") {
+    const rulesText = gameType.rulesText ?? gameType.description;
+    if (gameType.engine === "X01") {
+      const legCount = legs ?? (typeof cfg.legs === "number" ? cfg.legs : 1);
+      return <GroupX01Scorer names={playerNames} heading={gameType.name} rules={rulesText} cfg={x01RulesFrom(cfg)} legsToWin={Math.max(1, Math.ceil(legCount / 2))} onWin={win} onAbandon={onAbandon} />;
+    }
+    if (gameType.engine === "Cricket") return <GroupCricketScorer names={playerNames} heading={gameType.name} rules={rulesText} cfg={cricketRulesFrom(cfg, gameType.key)} onWin={win} onAbandon={onAbandon} />;
+    if (gameType.engine === "Killer") return <MultiKillerScorer playerNames={playerNames} lives={(cfg.lives as number) ?? 3} onWin={win} onAbandon={onAbandon} newScoringUI />;
+    if (gameType.engine === "Sequence") return <GroupSequenceScorer names={playerNames} heading={gameType.name} rules={rulesText} gameKey={gameType.key} onWin={win} onAbandon={onAbandon} />;
+  }
   if (gameType.engine === "MultiKiller" && playerNames) {
     return <MultiKillerScorer playerNames={playerNames} lives={(cfg.lives as number) ?? 3} onWin={win} onAbandon={onAbandon} newScoringUI={party} />;
   }
