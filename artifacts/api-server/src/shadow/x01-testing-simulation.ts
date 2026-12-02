@@ -14,7 +14,7 @@ export const X01_TESTING_TIERS: Record<X01TestingTier, BotSkill> = {
 };
 
 type Model = "BASELINE" | "EXPERIMENTAL";
-type LegResult = { winner: 0 | 1; darts: [number, number]; scored: [number, number] };
+type LegResult = { winner: 0 | 1 | null; darts: [number, number]; scored: [number, number] };
 
 function simulateLeg(
   model: Model,
@@ -108,7 +108,7 @@ export function runX01TestingComparison(input: {
     const legsLost = results.reduce((sum, result) => sum + result.legsLost, 0);
     const totalDarts = results.reduce((sum, result) => sum + result.darts, 0);
     const totalLegs = results.reduce((sum, result) => sum + result.legsPlayed, 0);
-    const totalPoints = results.reduce((sum, result) => sum + result.threeDartAverage * result.darts / 3, 0);
+    const totalPoints = results.reduce((sum, result) => sum + result.scoredPoints, 0);
     return {
       matches: input.matches,
       matchWins: wins,
