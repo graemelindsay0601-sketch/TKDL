@@ -13,6 +13,7 @@ export const FEATURES = {
   LEAGUE_TARGET: "league_target",
   GAFFER: "gaffer",
   TOUR_CAREER_2: "tour_career_2",
+  SHADOW_X01_TESTING_GROUNDS: "shadow_x01_testing_grounds",
 } as const;
 
 /**
@@ -32,6 +33,12 @@ export const FEATURES = {
 export async function initializeFeatureFlags() {
   try {
     await db.insert(featureFlagsTable).values([
+      {
+        featureName: FEATURES.SHADOW_X01_TESTING_GROUNDS,
+        enabled: false,
+        adminTestMode: false,
+        description: "Shadow X01 Testing Grounds — isolated admin-only preview of the evidence-aware X01 profile",
+      },
       {
         featureName: FEATURES.TOUR_CAREER_2,
         enabled: false,

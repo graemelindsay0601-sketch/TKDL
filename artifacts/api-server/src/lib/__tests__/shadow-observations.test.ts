@@ -9,6 +9,7 @@ import { createShadowObservations } from "../../db/migrations/create_shadow_obse
 import { careerSnapshot } from "../../shadow/career-live-adapter.ts";
 import { ingestSnapshot } from "../../shadow/ingestion-service.ts";
 import { validateSnapshot } from "../../shadow/observation-validation.ts";
+import { loadX01PlayerProfile } from "../../shadow/x01-player-profile-store.ts";
 
 const pg = new PGlite(), db = drizzle(pg);
 const q = async (query: ReturnType<typeof sql>) => (await db.execute(query)).rows as any[];
@@ -143,4 +144,27 @@ test("removing a Shadow projection never deletes the participant account",async(
   await db.execute(sql`DELETE FROM shadow_activities WHERE id=${a.activityId}`);
   assert.equal((await q(sql`SELECT count(*)::int n FROM shadow_observations WHERE activity_id=${a.activityId}`))[0].n,0);
   assert.equal((await q(sql`SELECT count(*)::int n FROM players WHERE id=7`))[0].n,1);
+});
+
+
+test("X01 profile loader reads only the current canonical revision from the database", async () => {
+  await createShadowObservations(db);
+  await db.execute(sql`INSERT INTO players(id) VALUES(777)`);
+  const source = { ...row([hit(20), hit(5)]), player_id: 777 };
+  const first = careerSnapshot(source);
+  await db.transaction(tx => ingestSnapshot(tx, first));
+  const corrected = careerSnapshot({ ...source, revision: 2, darts: [hit(19)] });
+  await db.transaction(tx => ingestSnapshot(tx, corrected));
+
+  const profile = await loadX01PlayerProfile(db, 777, new Date("2026-12-02T10:00:00.000Z"));
+  assert.equal(profile.evidence.activityCount, 1);
+  assert.equal(profile.evidence.dartCount, 1);
+  assert.deepEqual(profile.scoring.distribution, [{ segment: 19, multiplier: 1, count: 1 }]);
+  assert.equal(profile.evidence.sourceWatermark[0].revision, 2);
+  assert.equal(profile.scoring.missRate.status, "MEASURED");
+  assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
+  if (profile.scoring.replayDistribution.status === "MEASURED") {
+    assert.equal(profile.scoring.replayDistribution.sampleSize, 1);
+    assert.deepEqual(profile.scoring.replayDistribution.value, [{ segment: 19, multiplier: 1, count: 1 }]);
+  }
 });
