@@ -28,7 +28,7 @@ function simulateLeg(
   const darts: [number, number] = [0, 0];
   const scored: [number, number] = [0, 0];
   const random = [
-    seededRandom(seed, model, legNumber, 0),
+    seededRandom(seed, "TEST_SUBJECT", legNumber, 0),
     seededRandom(seed, "SHARED_OPPONENT", legNumber, 1),
   ] as const;
   const firstThrower = (legNumber - 1) % 2 as 0 | 1;
@@ -80,6 +80,7 @@ function simulateMatch(model: Model, baselineProfile: ShadowDarts, experimentalP
   }
   return {
     won: legsWon[0] > legsWon[1],
+    drawn: legsWon[0] === legsWon[1],
     legsWon: legsWon[0],
     legsLost: legsWon[1],
     darts,
@@ -120,6 +121,7 @@ export function runX01TestingComparison(input: {
     return {
       matches: input.matches,
       matchWins: wins,
+      drawnMatches: results.filter(result => result.drawn).length,
       winRate: Number((wins / input.matches * 100).toFixed(1)),
       legsWon,
       legsLost,
