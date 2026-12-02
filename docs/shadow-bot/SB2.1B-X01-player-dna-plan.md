@@ -93,3 +93,17 @@ No promotion to live use until all of the following are true:
 ### Replay eligibility threshold (experimental)
 
 The current Shadow replay adapter requires **at least 100 replay-safe scoring darts across at least 3 distinct activities**. Both conditions must be met; a single long match cannot unlock replay by itself. The activity count is computed from the same replay-safe dart subset after excluding every dart in a bust visit, every dart in a checkout visit (including setup darts before the finishing double), and unopened darts. This is a conservative initial gate, not a claim that 100 darts or 3 activities guarantees a statistically representative lifetime profile. The threshold must be reviewed against source coverage and confidence before any live promotion.
+
+
+## Testing Grounds implementation checkpoint (2026-12-02)
+
+The draft admin Testing Grounds now includes an isolated, read-only X01 comparison path:
+
+- The baseline is built with the existing `shadow-profile` / `shadow-profile-db` loader and continues to use the existing `planShadowX01Visit` planner. Its thin-profile fallback mirrors the current player Shadow route.
+- The experimental side uses only the canonical evidence profile and `adaptX01ProfileForShadowReplay`; it remains unavailable until at least 100 replay-safe scoring darts across at least 3 independent activities are present.
+- Both sides play seeded 501 double-out best-of-seven matches against the same selected skill-tier bot opponent. The opponent random stream is paired across the A/B runs.
+- Available tiers: beginner, amateur, club, county, pro and elite. Match batch is bounded to 1–100 by the API; the admin UI offers 5, 10, 25 or 50.
+- The endpoint is behind the existing admin-session middleware and the Testing Grounds preview flag. It returns `Cache-Control: no-store` and does not write simulated darts, match results, achievements or practice sessions.
+- Simulation output is labelled as controlled test data. Experimental checkout behaviour remains the explicit skill-tier fallback because canonical checkout evidence is not yet measured.
+
+This is not a promotion gate by itself. The comparison runner and UI still require repository typecheck, focused API tests, full CI, and an admin review before the draft PR can be considered ready.
