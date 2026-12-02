@@ -189,6 +189,13 @@ export function CardClashMatchLauncher({
         singlePct: prof.singlePct,
         checkoutSegs: prof.checkoutSegs,
         doubleHitPct: prof.doubleHitPct,
+        doubleRateAttempts: prof.doubleRateAttempts,
+        doubleRateHits: prof.doubleRateHits,
+        doubleAttempts: prof.doubleAttempts,
+        doubleRates: prof.doubleRates,
+        pressureDoubleHitPct: prof.pressureDoubleHitPct,
+        scoringDist: prof.scoringDist,
+        thin: prof.thin,
         computedAvg: prof.computedAvg,
       };
       return {
