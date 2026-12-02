@@ -1,3 +1,6 @@
+import { FullScreenGame } from "@/components/game-rules/FullScreenGame";
+import { RulesSheet, RulesButton } from "@/components/game-rules/RulesSheet";
+import { curseRules } from "@/lib/game-rules-text";
 import { useEffect, useState } from "react";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { Flame, Swords, User, Users, Bot, Trophy, Skull, Crown, Square, Infinity as InfinityIcon, BookOpen, CalendarDays, Ghost } from "lucide-react";
@@ -97,6 +100,11 @@ export default function BoardCursePage() {
   const [saveState, setSaveState] = useState<"idle"|"saving"|"saved"|"error">("idle");
   const [rewardQueue, setRewardQueue] = useState<AchievementRewardData[]>([]);
   const [wardAvailable, setWardAvailable] = useState(true);
+  // Rules card: opens when a match starts (not on each Endless leg), reopened from the Rules pill.
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [rulesSeen, setRulesSeen] = useState(false);
+  const inFight = screen.kind === "fight";
+  useEffect(() => { if (inFight) { setRulesOpen(true); setRulesSeen(false); } }, [inFight]);
 
   const loadHistory = () => {
     if (!playerId) { setHistory([]); return; }
@@ -284,12 +292,29 @@ export default function BoardCursePage() {
     loadLeaderboard(curseMode);
   };
 
+  // The rules card for this match, shown when it starts and from the Rules pill.
+  const rulesFor = (f: Extract<Screen, { kind: "fight" }>, visitLimit?: number) => {
+    const r = curseRules(f.gameMode, { format: f.format, legs: f.legs, visitLimit, endless: f.endless, daily: f.daily, hex: f.hex,
+      challenge: f.challenge?.fromName, wards: isDartMode(f.gameMode) ? 0 : wardAvailable ? 1 : 0 });
+    return rulesOpen ? (
+      <RulesSheet kicker={`Board Curse · ${MODE_NAME[f.gameMode]}`} title={f.daily ? "Daily Curse" : f.endless ? "Endless Curse" : f.hex ? "Hex Duel" : "The Board Fights Back"}
+        intro={r.intro} sections={r.sections} accent="#ff3b30" glow="#ff6a00" cta={rulesSeen ? "Back to the board" : "Throw first"}
+        art={<Flame size={46} color="#ff6a00" />} onClose={() => { setRulesSeen(true); setRulesOpen(false); }} />
+    ) : null;
+  };
+  const rulesBar = (f: Extract<Screen, { kind: "fight" }>) => (
+    <div className="bc-rules-bar"><span><Flame size={13} />Board Curse · {MODE_NAME[f.gameMode]}</span><RulesButton onClick={() => setRulesOpen(true)} accent="#ff3b30" /></div>
+  );
+
   if (screen.kind === "fight" && isDartMode(screen.gameMode)) {
     const fight = screen;
     return (
-      <DartCurseScorer key={endlessKey} gameMode={fight.gameMode as DartCurseMode} format={fight.format} p1Name={fight.p1Name} p2Name={fight.p2Name}
-        botConfig={fight.botLevel ? BOT_LEVELS[fight.botLevel] : undefined}
-        onMatchComplete={r => handleMatchComplete(fight, r)} onAbandon={() => setScreen({ kind: "setup" })} />
+      <FullScreenGame>
+        {rulesFor(fight)}
+        <DartCurseScorer key={endlessKey} gameMode={fight.gameMode as DartCurseMode} format={fight.format} p1Name={fight.p1Name} p2Name={fight.p2Name}
+          botConfig={fight.botLevel ? BOT_LEVELS[fight.botLevel] : undefined} topBanner={rulesBar(fight)}
+          onMatchComplete={r => handleMatchComplete(fight, r)} onAbandon={() => setScreen({ kind: "setup" })} />
+      </FullScreenGame>
     );
   }
 
@@ -314,6 +339,8 @@ export default function BoardCursePage() {
       </div>
     ) : null;
     return (
+      <FullScreenGame>
+      {rulesFor(screen, visitLimit)}
       <BoardCurseScorer
         key={endlessKey}
         gameMode={fightMode}
@@ -322,7 +349,7 @@ export default function BoardCursePage() {
         p2Name={screen.p2Name}
         botConfig={screen.botLevel ? BOT_LEVELS[screen.botLevel] : undefined}
         legs={screen.legs}
-        topBanner={endlessBanner}
+        topBanner={<>{rulesBar(screen)}{endlessBanner}</>}
         visitLimit={visitLimit}
         wardAvailable={wardAvailable}
         onWardUsed={() => setWardAvailable(false)}
@@ -331,6 +358,7 @@ export default function BoardCursePage() {
         onMatchComplete={(r) => handleMatchComplete(screen, r)}
         onAbandon={() => screen.endless ? handleStopEndless() : setScreen({ kind: "setup" })}
       />
+      </FullScreenGame>
     );
   }
 

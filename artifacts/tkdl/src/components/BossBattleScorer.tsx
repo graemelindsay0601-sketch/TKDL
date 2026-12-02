@@ -17,6 +17,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { X01Scorer, CricketScorer, SequenceScorer, HalveItScorer, KillerScorer, type LiveScoreState, type BossProgress } from "@/lib/scorers";
 import type { GameResult } from "./game-scorer";
 import { BOT_LEVELS, type BotLevel, type ShadowProfile } from "@/lib/bot-engine";
+import { RulesSheet } from "@/components/game-rules/RulesSheet";
+import { bossRules } from "@/lib/game-rules-text";
+import { worldOf } from "@/lib/boss-battles-data";
+import { BossPortrait } from "@/components/boss/BossPortrait";
 import { moveForPhase, effectsForMove, perkEffects, pickLine, type Boss, type PerkId } from "@/lib/boss-battles-data";
 import { bossHealth, phaseFor, visitImpact, type FightState, type TwistId } from "@/lib/darts-rules";
 import type { CCEffect } from "@/lib/card-effect-engine";
@@ -74,6 +78,9 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
   const startPhase: 1 | 2 | 3 = twist === "born-angry" ? 3 : phaseFor(1, ascension, coolHead);
   const legsToWin = twist === "sudden-death" ? 1 : 2;
   const [entered, setEntered] = useState(false);
+  // Rules card: shown once the entrance is done, and again from the Rules pill on the boss HUD.
+  const [rulesOpen, setRulesOpen] = useState(true);
+  const rulesSeen = useRef(false);
   const [health, setHealth] = useState(1);
   const minHealth = useRef(1);
   const [phase, setPhase] = useState<1 | 2 | 3>(startPhase);
@@ -227,12 +234,20 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
 
   const hud = (
     <BossHud boss={boss} health={health} phase={phase} move={move} curse={ironWill && curse === "on" ? "warded" : curse} bubble={bubble}
-      mood={mood} possessedBy={possessedBy?.playerName} />
+      mood={mood} possessedBy={possessedBy?.playerName} onRules={() => setRulesOpen(true)} />
   );
+  const rules = bossRules(boss, { ascension, perk, twist, legsToWin });
+  const world = worldOf(boss.world);
   const p2Name = `${shadow && possessedBy ? "👻 " : ""}${boss.name}`;
 
   return (
     <div style={{ position: "relative" }}>
+      {entered && rulesOpen && (
+        <RulesSheet kicker={eventLabel ?? `${world.name} · Boss ${boss.order} of 20`} title={boss.name} intro={rules.intro} sections={rules.sections}
+          accent={world.colour} glow={world.glow} cta={rulesSeen.current ? "Back to the fight" : "Fight"}
+          art={<BossPortrait spec={boss.portrait} size={74} mood="talk" id={`rules-${boss.id}`} />}
+          onClose={() => { rulesSeen.current = true; setRulesOpen(false); }} />
+      )}
       {!entered && <BossEntrance boss={boss} line={entranceLine} onDone={() => setEntered(true)} possessedBy={possessedBy?.playerName} kicker={eventLabel} />}
       {banner && <PhaseBanner key={banner.key} boss={boss} phase={banner.phase} move={moveForPhase(boss, banner.phase)} line={banner.phase === 3 ? boss.lines.phase3 : boss.lines.phase2} />}
       {toast && <div key={toast.key} className={`bimp ${toast.kind}`}>{toast.text}</div>}

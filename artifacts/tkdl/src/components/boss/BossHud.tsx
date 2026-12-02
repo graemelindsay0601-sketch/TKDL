@@ -3,14 +3,15 @@ import { useEffect, useState } from "react";
 import { Zap, ZapOff, ShieldOff } from "lucide-react";
 import { BossPortrait } from "./BossPortrait";
 import { worldOf, type Boss, type BossMove } from "@/lib/boss-battles-data";
+import { RulesButton } from "@/components/game-rules/RulesSheet";
 import "./boss.css";
 
 export type CurseState = "on" | "stunned" | "broken" | "none" | "warded";
 
-export function BossHud({ boss, health, phase, move, curse, bubble, mood, possessedBy }: {
+export function BossHud({ boss, health, phase, move, curse, bubble, mood, possessedBy, onRules }: {
   boss: Boss; health: number; phase: 1 | 2 | 3; move: BossMove; curse: CurseState;
   bubble: { text: string; key: number } | null; mood: "idle" | "hurt" | "angry" | "talk";
-  possessedBy?: string;
+  possessedBy?: string; onRules?: () => void;
 }) {
   const w = worldOf(boss.world);
   const pct = Math.round(health * 100);
@@ -22,6 +23,7 @@ export function BossHud({ boss, health, phase, move, curse, bubble, mood, posses
       <div className="bh-main">
         <div className="bh-top">
           <span className="bh-name">{possessedBy ? "👻 " : ""}{boss.name}</span>
+          {onRules && <RulesButton onClick={onRules} accent={w.colour} />}
           <span className="bh-phase">{[1, 2, 3].map(n => <i key={n} className={n <= phase ? "on" : ""} />)}{phase === 3 ? "ENRAGED" : `PHASE ${phase}`}</span>
         </div>
         <div className="bh-bar" aria-label={`Boss health ${pct}%`}>
