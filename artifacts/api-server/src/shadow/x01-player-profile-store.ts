@@ -17,20 +17,34 @@ export async function loadX01PlayerProfile(
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new Error("Invalid player ID");
   if (!Number.isFinite(generatedAt.getTime())) throw new Error("Invalid generation timestamp");
 
-  const result = await db.execute(sql`SELECT a.id AS activity_id, a.metadata,
-      o.evidence
+  const result = await db.execute(sql`SELECT a.id AS activity_id, a.owner_player_id,
+      a.source_namespace, a.source_id, a.source_revision, a.metadata, o.evidence
     FROM shadow_activities a
     LEFT JOIN shadow_observations o
       ON o.activity_id = a.id AND o.source_revision = a.source_revision
     WHERE a.owner_player_id = ${playerId} AND a.source_revision >= 0
     ORDER BY a.source_namespace, a.source_id, o.source_ordinal`);
 
-  const grouped = new Map<string, { metadata: unknown; observations: unknown[] }>();
+  const grouped = new Map<string, {
+    metadata: unknown;
+    ownerPlayerId: unknown;
+    namespace: unknown;
+    sourceId: unknown;
+    sourceRevision: unknown;
+    observations: unknown[];
+  }>();
   for (const row of result.rows) {
     const id = String(row.activity_id);
     let entry = grouped.get(id);
     if (!entry) {
-      entry = { metadata: row.metadata, observations: [] };
+      entry = {
+        metadata: row.metadata,
+        ownerPlayerId: row.owner_player_id,
+        namespace: row.source_namespace,
+        sourceId: row.source_id,
+        sourceRevision: row.source_revision,
+        observations: [],
+      };
       grouped.set(id, entry);
     }
     if (row.evidence !== null && row.evidence !== undefined) entry.observations.push(row.evidence);
@@ -40,7 +54,15 @@ export async function loadX01PlayerProfile(
   for (const entry of grouped.values()) {
     const metadata = typeof entry.metadata === "string" ? JSON.parse(entry.metadata) : entry.metadata;
     const observations = entry.observations.map(value => typeof value === "string" ? JSON.parse(value) : value);
-    snapshots.push(validateSnapshot({ ...(metadata as Record<string, unknown>), observations }));
+    const snapshot = validateSnapshot({ ...(metadata as Record<string, unknown>), observations });
+    if (Number(entry.ownerPlayerId) !== playerId ||
+        snapshot.ownerPlayerId !== playerId ||
+        snapshot.namespace !== String(entry.namespace) ||
+        snapshot.sourceId !== String(entry.sourceId) ||
+        snapshot.sourceRevision !== Number(entry.sourceRevision)) {
+      throw new Error("Canonical activity metadata disagrees with its indexed identity");
+    }
+    snapshots.push(snapshot);
   }
 
   return buildX01PlayerProfile(snapshots, playerId, generatedAt);
