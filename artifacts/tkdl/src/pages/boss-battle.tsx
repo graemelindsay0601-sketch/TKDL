@@ -276,7 +276,7 @@ export default function BossBattlePage() {
     ? possessable[possessedBossIndex(possession.week, possessable.length)].id : null;
   const toShadow = (id: number, name: string, p: any): ShadowProfile => ({ playerId: id, playerName: name, totalDarts: p.darts ?? p.totalDarts, primarySeg: p.primarySeg, treblePct: p.treblePct,
     singlePct: p.singlePct, checkoutSegs: p.checkoutSegs, doubleHitPct: p.doubleHitPct, computedAvg: p.computedAvg, scoringDist: p.scoringDist,
-    doubleRates: p.doubleRates, doubleRateAttempts: p.doubleRateAttempts, doubleRateHits: p.doubleRateHits, doubleAttempts: p.doubleAttempts,
+    doubleRates: p.doubleRates, doubleRateAttempts: p.doubleRateAttempts, doubleRateHits: p.doubleRateHits, doubleAttempts: p.doubleAttempts, doubleHits: p.doubleHits,
     pressureDoubleHitPct: p.pressureDoubleHitPct, thin: p.thin, eraLabel: p.eraLabel } as ShadowProfile);
   const possessedProfile = (): ShadowProfile | undefined => possession ? toShadow(possession.playerId, possession.name, possession.profile) : undefined;
   const masteryTotal = sortedBosses.reduce((sum, boss) => sum + masteryCount(boss, defeated, stats[boss.id]), 0);
