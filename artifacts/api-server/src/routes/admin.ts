@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { eq, and, inArray, sql, desc } from "drizzle-orm";
+import { eq, and, inArray, sql, desc, asc } from "drizzle-orm";
 import { db, playersTable, matchesTable, matchParticipantsTable, seasonsTable, seasonStandingsTable, achievementsTable, playerAchievementsTable } from "@workspace/db";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
@@ -16,6 +16,8 @@ import { invalidateProgressCache } from "./players";
 import { checkSinglesSeasonTables, tidySinglesSeasonTables, restoreRemovedStandings } from "../lib/tidy-season-standings";
 import { grantIfNotHas } from "../lib/achievement-grant";
 import { scheduleSync as scheduleAchievementsV2Sync } from "../lib/achievements-v2/live";
+import { loadX01PlayerProfile } from "../shadow/x01-player-profile-store";
+import { getFeatureFlag, setAdminTestMode, disableFeature, FEATURES } from "../services/feature-flags-service";
 
 const router = Router();
 
@@ -69,6 +71,42 @@ router.use(/^\/admin\/(?!verify-pin)/, requireAdminSession);
 // without this, clicking Lock only hid the client-side UI while the server
 // session (and therefore every admin API call) stayed authorized until it
 // naturally expired.
+router.get("/admin/shadow-testing-grounds/players", async (_req, res): Promise<void> => {
+  const flag = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
+  if (!flag?.adminTestMode || flag.enabled) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const players = await db.select({ id: playersTable.id, name: playersTable.name })
+    .from(playersTable).where(eq(playersTable.isActive, true)).orderBy(asc(playersTable.name));
+  res.set("Cache-Control", "no-store").json(players);
+});
+
+router.get("/admin/shadow-testing-grounds/players/:playerId/profile", async (req, res): Promise<void> => {
+  const flag = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
+  if (!flag?.adminTestMode || flag.enabled) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const playerId = Number(req.params.playerId);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { res.status(400).json({ error: "Invalid player ID" }); return; }
+  try {
+    const [player] = await db.select({ id: playersTable.id, name: playersTable.name }).from(playersTable).where(eq(playersTable.id, playerId)).limit(1);
+    if (!player) { res.status(404).json({ error: "Player not found" }); return; }
+    const profile = await loadX01PlayerProfile(db, playerId);
+    res.set("Cache-Control", "no-store").json({ player, profile });
+  } catch (error) {
+    req.log?.error?.({ err: error, playerId }, "Shadow X01 testing profile failed");
+    res.status(503).json({ error: "Could not load the experimental profile. Confirm the Shadow evidence schema has completed its migration." });
+  }
+});
+
+router.post("/admin/shadow-testing-grounds/preview", async (req, res): Promise<void> => {
+  const { enabled } = req.body as { enabled?: boolean };
+  if (typeof enabled !== "boolean") { res.status(400).json({ error: "enabled must be a boolean" }); return; }
+  if (enabled) {
+    const disabled = await disableFeature(FEATURES.SHADOW_X01_TESTING_GROUNDS);
+    if (!disabled) { res.status(500).json({ error: "Could not isolate the preview flag" }); return; }
+  }
+  const ok = await setAdminTestMode(FEATURES.SHADOW_X01_TESTING_GROUNDS, enabled);
+  if (!ok) { res.status(500).json({ error: "Could not update Testing Grounds preview" }); return; }
+  res.json({ ok: true, adminPreview: enabled, liveForEveryone: false });
+});
+
 router.post("/admin/lock", (req, res): void => {
   (req.session as any).isAdmin = false;
   req.session.save(() => res.json({ ok: true }));
