@@ -61,6 +61,16 @@ export function getBotConfig(level: BotLevel): BotConfig {
   return { avg, sd, checkoutPct, hitAcc };
 }
 
+/** Map a player's measured three-dart average to the existing Shadow skill ladder. */
+export function botLevelForAverage(avg: number): BotLevel {
+  if (avg >= 108) return "elite";
+  if (avg >= 95) return "pro";
+  if (avg >= 80) return "county";
+  if (avg >= 62) return "club";
+  if (avg >= 45) return "amateur";
+  return "beginner";
+}
+
 // ── Level Bot (1–20) ───────────────────────────────────────────────────────────
 const NUM_MIN_AVG  = 18;  const NUM_MAX_AVG  = 110;
 const NUM_MIN_SD   = 18;  const NUM_MAX_SD   = 4;
