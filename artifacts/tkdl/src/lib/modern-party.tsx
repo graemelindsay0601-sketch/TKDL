@@ -32,6 +32,8 @@ export type ModernPartyProps = {
   names: string[];
   turn: number;
   solo?: boolean;
+  /** Slim one-line rows in the 3+ player list (automatic from 5 players). */
+  dense?: boolean;
   /** Two players: two big cards. Three or more: a compact ranked list in the same style. */
   cards: PartyCard[];
   /** The game's own visual (target row, track, board...). */
@@ -84,6 +86,9 @@ export function ModernParty(p: ModernPartyProps) {
   const [ring, setRing] = useState<"outer" | "inner">("outer");
   const [menuOpen, setMenuOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  // Big groups: keep whoever's throwing scrolled into view in the player list.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { listRef.current?.querySelector(".mp-row.is-on")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [p.turn]);
 
   // A new visit starts on Single (the next thrower never inherits a Treble).
   useEffect(() => { if (p.visitDarts.length === 0) { setMult(1); setRing("outer"); } }, [p.visitDarts.length, p.turn]);
@@ -166,7 +171,7 @@ export function ModernParty(p: ModernPartyProps) {
         {p.topBanner && <div className="mx-banner">{p.topBanner}</div>}
 
         {p.cards.length > 2 ? (
-          <div className="mp-list">
+          <div className={`mp-list${p.dense || p.cards.length > 4 ? " dense" : ""}`} ref={listRef}>
             {p.cards.map((c, i) => (
               <div key={i} className={`mp-row${p.turn === i ? " is-on" : ""}${c.out ? " is-out" : ""}`}>
                 <span className="mx-name">{p.names[i]}</span>

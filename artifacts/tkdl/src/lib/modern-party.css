@@ -93,3 +93,10 @@
 .mp-row-score small { font-size: .4em; opacity: .75; }
 .mp-row.is-on { background: linear-gradient(165deg, rgba(255,0,92,.24), rgba(22,18,32,.96) 58%); border-color: rgba(255,0,92,.75); box-shadow: 0 0 20px rgba(255,0,92,.25); }
 .mp-row.is-out { opacity: .4; filter: grayscale(.6); }
+/* 5+ players (group games): one slim line per player so the whole table fits; the thrower is kept in view. */
+.mp-list.dense { gap: 4px; max-height: 40vh; }
+.mp-list.dense .mp-row { grid-template-columns: minmax(0, 1fr) auto auto auto; padding: 5px 12px; border-radius: 11px; }
+.mp-list.dense .mx-name { font-size: 14px; }
+.mp-list.dense .mp-row-line { grid-column: 2; grid-row: 1; font-size: 10.5px; }
+.mp-list.dense .mp-badge { grid-column: 3; grid-row: 1; }
+.mp-list.dense .mp-row-score { grid-column: 4; grid-row: 1; font-size: 24px !important; min-width: 52px; justify-content: flex-end; }

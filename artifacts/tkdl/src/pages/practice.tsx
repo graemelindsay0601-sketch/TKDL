@@ -11,7 +11,8 @@ import { useCurrentPlayer } from "@/context/auth";
 import { useCosmeticsCatalog, resultThemeColor, checkoutEffect, scorerThemeColor as scorerThemeColorHelper } from "@/lib/cosmetics";
 import { CheckoutBurst } from "@/components/CheckoutBurst";
 import { useToast } from "@/hooks/use-toast";
-import { Dumbbell, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, Bot, Cpu, Users, Ghost, User, Target, Clock, X, Search, Star, ChevronDown, Sparkles, ArrowUp } from "lucide-react";
+import { Dumbbell, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, Bot, Cpu, Users, Ghost, User, Target, Clock, X, Search, Star, ChevronDown, Sparkles, ArrowUp, UsersRound } from "lucide-react";
+import { groupCapable, GROUP_MIN, GROUP_MAX } from "@/lib/group-game-rules";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { RulesModal } from "@/components/rules-modal";
@@ -49,6 +50,8 @@ type SetupData = {
   shadowPlayerId?: number;
   /** Playing a Legend shadow (a past season's top 3, frozen). */
   shadowLegendId?: number;
+  /** Group game: every player in throwing order (3–8, p1 first). */
+  group?: Player[];
 };
 
 const TABS = [
@@ -59,6 +62,7 @@ const TABS = [
 ];
 
 /** Engines whose scorers support Solo Training (one player, no opponent). */
+const GROUP_COLORS = ["#22c55e", "#ee0a78", "#ffd24a", "#38bdf8", "#f97316", "#a78bfa", "#f43f5e", "#2dd4bf"];
 const SOLO_ENGINES = new Set(["X01", "Cricket", "Sequence", "CountUp", "HalveIt", "NinetyNine"]);
 
 // Expandable, favouritable game card — click the body to select the game
@@ -120,7 +124,10 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   const { data: playersData }   = useListPlayers();
   const currentPlayer           = useCurrentPlayer();
   const [gameTypes, setGameTypes] = useState<GameTypeOption[]>([]);
-  const [mode, setMode]           = useState<"2p" | "bot" | "solo">("2p");
+  const [mode, setMode]           = useState<"2p" | "bot" | "solo" | "group">("2p");
+  // Group game: how many are playing and who (slot 0 mirrors Player 1).
+  const [groupCount, setGroupCount] = useState(3);
+  const [groupIds, setGroupIds]     = useState<string[]>(Array(GROUP_MAX).fill(""));
   const [botMode, setBotMode]     = useState<SoloBotMode>("level");
   const [selectedLevel, setLevel] = useState<number | null>(null);
   const [selectedPersona, setPersona] = useState<BotPersona | null>(null);
@@ -140,6 +147,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   const [selectedGame, setGame]   = useState<GameTypeOption | null>(null);
   // Switching to Solo Training drops a picked game that can't be played alone.
   useEffect(() => { if (mode === "solo" && selectedGame && !SOLO_ENGINES.has(selectedGame.engine)) setGame(null); }, [mode, selectedGame]);
+  useEffect(() => { if (mode === "group" && selectedGame && !groupCapable(selectedGame)) setGame(null); }, [mode, selectedGame]);
   const [rulesGame, setRulesGame] = useState<GameTypeOption | null>(null);
   const [formatMode, setFormatMode] = useState<"legs" | "sets">("legs");
   const [selectedLegs, setSelectedLegs] = useState(1);
@@ -297,6 +305,10 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
 
   const p1      = players.find(p => p.id === Number(p1Id));
   const p2      = mode === "2p" ? (players.find(p => p.id === Number(p2Id)) ?? null) : null;
+  // Group game: Player 1 plus the extra slots, in throwing order.
+  const groupPlayers = mode === "group" ? [p1 ?? null, ...groupIds.slice(1, groupCount).map(id => players.find(p => p.id === Number(id)) ?? null)] : [];
+  const groupReady = groupPlayers.length === groupCount && groupPlayers.every(Boolean) && new Set(groupPlayers.map(p => p!.id)).size === groupCount;
+  const setGroupSlot = (i: number, id: string) => setGroupIds(prev => prev.map((x, k) => (k === i ? id : x === id && id ? "" : x)));
 
   // Load shadow profiles when Player Clone tab is selected
   useEffect(() => {
@@ -323,6 +335,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   ) : true;
   const canStart = !!p1 && !!selectedGame && (
     mode === "2p" ? (!!p2 && p1.id !== Number(p2Id)) :
+    mode === "group" ? groupReady :
     mode === "bot" ? botReady :
     true
   );
@@ -335,7 +348,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   };
   // Solo Training only lists games whose scorer can actually be played alone; the rest
   // would hand turns to a "CPU" player 2 with no CPU behind it.
-  const enabledGames = gameTypes.filter(g => g.enabled !== false && (mode !== "solo" || SOLO_ENGINES.has(g.engine)));
+  const enabledGames = gameTypes.filter(g => g.enabled !== false && (mode !== "solo" || SOLO_ENGINES.has(g.engine)) && (mode !== "group" || groupCapable(g)));
   const totalGames = enabledGames.length;
   const catCounts: Record<string, number> = {};
   for (const t of TABS) catCounts[t.key] = enabledGames.filter(g => g.category === t.key).length;
@@ -387,6 +400,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   function buildSetupData(): SetupData {
     const fmt = formatProps();
     if (mode === "2p") return { p1: p1!, p2: p2!, gameType: selectedGame!, solo: false, bullUp, ...fmt };
+    if (mode === "group") return { p1: p1!, p2: null, gameType: selectedGame!, solo: false, group: groupPlayers as Player[], ...fmt };
     if (mode === "solo") return { p1: p1!, p2: null, gameType: selectedGame!, solo: true, soloPlay: true, ...fmt };
     if (botMode === "level" && selectedLevel !== null) {
       const color = numLevelColor(selectedLevel);
@@ -507,6 +521,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
           { v: "2p"   as const, l: "Two-player match", d: "Take turns on this device", icon: <Users className="w-4 h-4 shrink-0" /> },
           { v: "bot"  as const, l: "Play against a bot", d: "Choose a level, pro or clone", icon: <Bot className="w-4 h-4 shrink-0" /> },
           { v: "solo" as const, l: "Solo training", d: "No opponent; build your stats", icon: <User className="w-4 h-4 shrink-0" /> },
+          { v: "group" as const, l: "Group game", d: `${GROUP_MIN}–${GROUP_MAX} players on this device`, icon: <UsersRound className="w-4 h-4 shrink-0" /> },
         ]).map(({ v, l, d, icon }) => (
           <button key={v} onClick={() => setMode(v)}
             className={`practice-mode-option flex-1 py-2.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${mode === v ? "is-active" : ""}`}
@@ -519,7 +534,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
       {/* Player selection */}
       <div className="practice-player-section">
         <h2 className="text-sm font-bold uppercase tracking-widest mb-3" style={{ color: "rgba(255,255,255,0.4)", fontFamily: "Oswald, sans-serif" }}>
-          {mode !== "2p" ? "Your player" : "Choose players"}
+          {mode === "2p" || mode === "group" ? "Choose players" : "Your player"}
         </h2>
         <div className={`grid gap-3 ${mode === "2p" ? "grid-cols-2" : ""}`}>
           {([["p1", p1Id, p2Id], ...(mode === "2p" ? [["p2", p2Id, p1Id]] : [])] as [string, string, string][]).map(([which, val, other]) => (
@@ -529,12 +544,12 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                 fontFamily: "Oswald, sans-serif",
                 color: which === "p1" ? "#22c55e" : "#ee0a78", letterSpacing: "0.1em",
               }}>
-                {which === "p1" ? (mode !== "2p" ? "Player" : "Player 1") : "Player 2"}
+                {which === "p1" ? (mode === "2p" || mode === "group" ? "Player 1" : "Player") : "Player 2"}
               </div>
               <select value={val}
                 onChange={e => {
                   const id = e.target.value;
-                  if (which === "p1") { setP1Id(id); if (id === p2Id) setP2Id(""); }
+                  if (which === "p1") { setP1Id(id); if (id === p2Id) setP2Id(""); setGroupIds(g => g.map(x => (x === id ? "" : x))); }
                   else { setP2Id(id); if (id === p1Id) setP1Id(""); }
                 }}
                 className="w-full rounded-lg px-3 py-2 text-sm"
@@ -548,6 +563,48 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
           ))}
         </div>
       </div>
+
+      {/* Group game: how many and who (Player 1 is chosen above) */}
+      {mode === "group" && (
+        <div className="practice-group pdc-card p-3 space-y-3">
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="text-sm" style={{ color: "rgba(255,255,255,0.4)", fontFamily: "Oswald, sans-serif" }}>Number of players:</span>
+            <div className="flex gap-1 flex-wrap">
+              {Array.from({ length: GROUP_MAX - GROUP_MIN + 1 }, (_, k) => GROUP_MIN + k).map(n => (
+                <button key={n} onClick={() => setGroupCount(n)} aria-pressed={groupCount === n}
+                  className="w-9 h-9 rounded-lg font-bold text-sm"
+                  style={{
+                    fontFamily: "Oswald, sans-serif",
+                    background: groupCount === n ? "rgba(255,210,74,0.15)" : "rgba(255,255,255,0.04)",
+                    border: `1px solid ${groupCount === n ? "rgba(255,210,74,0.4)" : "rgba(255,255,255,0.08)"}`,
+                    color: groupCount === n ? "#ffd24a" : "rgba(255,255,255,0.4)",
+                    cursor: "pointer",
+                  }}>{n}</button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {Array.from({ length: groupCount - 1 }, (_, k) => k + 1).map(i => {
+              const val = groupIds[i];
+              const taken = new Set([p1Id, ...groupIds.slice(1, groupCount).filter((_, k) => k + 1 !== i)].filter(Boolean));
+              return (
+                <div key={i} className="pdc-card p-2.5" style={{ borderColor: val ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)" }}>
+                  <div className="text-xs font-bold uppercase mb-1.5" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", color: GROUP_COLORS[i % GROUP_COLORS.length] }}>Player {i + 1}</div>
+                  <select value={val} onChange={e => setGroupSlot(i, e.target.value)}
+                    className="w-full rounded-lg px-2.5 py-2 text-sm"
+                    style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: val ? "#fff" : "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
+                    <option value="" style={{ color: "#111" }}>Select…</option>
+                    {players.filter(p => !taken.has(String(p.id))).map(p => <option key={p.id} value={p.id} style={{ color: "#111" }}>{p.name}</option>)}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+            Group games so far: the X01 games, Cricket, Killer and the Around the World family. More are on the way; head-to-head games (Tennis, Battleship, Noughts &amp; Crosses…) stay two-player.
+          </p>
+        </div>
+      )}
 
       {/* Solo Play info */}
       {mode === "solo" && (
@@ -946,7 +1003,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
       )}
 
       {/* Bull Up toggle (2p / bot modes only) */}
-      {mode !== "solo" && (
+      {mode !== "solo" && mode !== "group" && (
         <button onClick={() => setBullUp(v => !v)}
           className="w-full px-4 py-3 rounded-xl flex items-center gap-3 transition-all"
           style={{
@@ -997,6 +1054,8 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
               : `Start vs ${selectedPersona?.name ?? "Bot"}`
             : mode === "solo"
             ? `Solo Practice — ${selectedGame?.name}`
+            : mode === "group"
+            ? `Start ${groupCount}-player ${selectedGame?.name}`
             : `Start Practice — ${selectedGame?.name}`
           : mode === "bot"
             ? botMode === "level"
@@ -1057,7 +1116,8 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
   // whichever side result.winnerIdx names), same reasoning as RESULT_THEME
   // being Practice-only: this screen has a neutral decorative surface to
   // add an effect to, Master501/Tour's win/loss-semantic screens don't.
-  const winnerId = result.winnerIdx === 0 ? data.p1.id : data.p2?.id;
+  const groupWinner = data.group ? data.group[result.winnerIdx] ?? null : null;
+  const winnerId = groupWinner ? groupWinner.id : result.winnerIdx === 0 ? data.p1.id : data.p2?.id;
   const viewerWon = !!currentPlayer?.playerId && currentPlayer.playerId === winnerId;
   const burstEffect = viewerWon ? checkoutEffect(cosmeticsCatalog.find(c => c.id === equippedEffectId)) : null;
 
@@ -1068,7 +1128,8 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       player2Id:       data.p2?.id ?? null,
       gameTypeKey:     data.gameType.key,
       gameTypeName:    data.gameType.name,
-      winnerIdx:       result.winnerIdx,
+      // Group games: saved against Player 1 (0 = they won, 1 = someone else did); the whole group goes in sessionData.
+      winnerIdx:       data.group ? (result.winnerIdx === 0 ? 0 : 1) : result.winnerIdx,
       detail:          result.detail,
       durationSeconds: duration,
     };
@@ -1094,6 +1155,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       if (data.shadowLegendId)      sd.shadowLegendId  = data.shadowLegendId;
       if (Object.keys(sd).length)   body.sessionData  = sd;
     }
+    if (data.group) body.sessionData = { ...(body.sessionData as object ?? {}), group: data.group.map(g => ({ id: g.id, name: g.name })), winnerId };
     fetch("/api/practice/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -1104,7 +1166,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
   }, []);
 
   const p2Label = data.botName ?? data.p2?.name ?? null;
-  const winner  = result.winnerIdx === 0 ? data.p1.name : (p2Label ?? data.p1.name);
+  const winner  = groupWinner ? groupWinner.name : result.winnerIdx === 0 ? data.p1.name : (p2Label ?? data.p1.name);
   const botColor = data.botColor ?? "#a78bfa";
 
   return (
@@ -1123,7 +1185,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
         {result.detail && <div className="text-sm mt-1" style={{ color: themeColor, fontFamily: "Oswald, sans-serif" }}>{result.detail}</div>}
       </div>
 
-      {stats && (
+      {stats && !data.group && (
         <MatchStatsCard
           p1Name={data.p1.name}
           p2Name={data.botName ?? data.p2?.name ?? "CPU"}
@@ -1142,9 +1204,10 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
         <div className="text-xs uppercase tracking-widest mb-2 font-bold" style={{ color: "rgba(255,255,255,0.2)", fontFamily: "Oswald, sans-serif" }}>Session Summary</div>
         {([
           ["Game", data.gameType.name],
-          ["Mode", !data.solo ? "2 Players" : data.soloPlay ? "Solo Play" : "Solo vs CPU"],
+          ["Mode", data.group ? `Group game · ${data.group.length} players` : !data.solo ? "2 Players" : data.soloPlay ? "Solo Play" : "Solo vs CPU"],
+          ...(data.group ? [["Players", data.group.map(g => g.name).join(", ")]] : []),
           ...(data.solo && data.botName ? [["Opponent", data.botName], ["Difficulty", data.botSubtitle ?? ""]] : []),
-          ...(!data.solo && p2Label ? [["vs", p2Label]] : []),
+          ...(!data.solo && !data.group && p2Label ? [["vs", p2Label]] : []),
         ] as [string, string][]).map(([k, v]) => (
           <div key={k} className="flex justify-between text-sm">
             <span style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>{k}</span>
@@ -1250,7 +1313,7 @@ export default function Practice() {
       {resume && (
         <ResumeMatchCard
           title={resume.setupData.gameType.name}
-          players={[resume.setupData.p1.name, resume.setupData.botName ?? resume.setupData.p2?.name ?? (resume.setupData.soloPlay ? null : "CPU")]}
+          players={resume.setupData.group ? resume.setupData.group.map(g => g.name) : [resume.setupData.p1.name, resume.setupData.botName ?? resume.setupData.p2?.name ?? (resume.setupData.soloPlay ? null : "CPU")]}
           onResume={() => {
             setSetupData(resume.setupData); setSnapInitial(resume.scorer); setRunId(n => n + 1);
             liveRef.current = true; setResume(null); setPhase("playing");
@@ -1274,7 +1337,7 @@ export default function Practice() {
           player1Id: d.p1.id,
           player2Id: d.p2?.id ?? null,
           gameTypeKey: d.gameType.key,
-          mode: d.solo ? (d.soloPlay ? "solo" : "bot") : "2p",
+          mode: d.group ? "group" : d.solo ? (d.soloPlay ? "solo" : "bot") : "2p",
         }),
       }).catch(() => {});
       setSetupData(d); setPhase("playing");
@@ -1296,6 +1359,7 @@ export default function Practice() {
         <GameScorer
           p1Name={setupData.p1.name}
           p2Name={p2Name}
+          playerNames={setupData.group?.map(g => g.name)}
           gameType={setupData.gameType}
           botConfig={setupData.botConfig}
           legs={setupData.legs}

@@ -1,0 +1,8 @@
+/* Group Cricket: everyone's marks in one compact grid in the middle panel. */
+.gg-marks{display:grid;gap:2px 4px;align-items:center;padding:2px 2px;font-family:Oswald,sans-serif}
+.gg-marks>b{text-align:center;font-size:12px;font-weight:700;color:#ffd24a;letter-spacing:.04em}
+.gg-marks i{font-style:normal;font-size:12px;font-weight:700;color:#c9c5d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:2px 0}
+.gg-marks span{text-align:center;font-size:14px;font-weight:700;color:#fff;min-height:18px}
+.gg-marks span.closed{color:#33e08a;text-shadow:0 0 8px rgba(51,224,138,.6)}
+.gg-mrow.on i{color:#fff}
+.gg-marks .gg-mrow.on > *{background:rgba(238,10,120,.12)}
