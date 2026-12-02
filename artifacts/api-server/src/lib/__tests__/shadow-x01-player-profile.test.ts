@@ -76,3 +76,23 @@ test("invalid player IDs and invalid generation dates are rejected", () => {
   assert.throws(() => buildX01PlayerProfile([], 0), /Invalid player ID/);
   assert.throws(() => buildX01PlayerProfile([], 7, new Date("invalid")), /Invalid generation timestamp/);
 });
+
+
+test("replay distribution excludes entire bust visits, checkout darts and unopened darts", () => {
+  const bustA = { ...dart(0, 20, 3), visitNumber: 1, phase: "SCORED" };
+  const bustB = { ...dart(1, 5, 1), visitNumber: 1, phase: "BUST" };
+  const safe = { ...dart(2, 19, 3), visitNumber: 2, phase: "SCORED" };
+  const safeEnd = { ...dart(3, 19, 1), visitNumber: 2, phase: "VISIT_END" };
+  const checkout = { ...dart(4, 16, 2), visitNumber: 3, phase: "LEG_WON" };
+  const unopened = { ...dart(5, 20, 1), visitNumber: 4, phase: "UNOPENED" };
+  const p = buildX01PlayerProfile([activity("match-context", [bustA, bustB, safe, safeEnd, checkout, unopened])], 7);
+  assert.equal(p.evidence.dartCount, 6, "all six verified physical hits remain in the general evidence view");
+  assert.equal(p.scoring.replayDistribution.status, "MEASURED");
+  if (p.scoring.replayDistribution.status === "MEASURED") {
+    assert.equal(p.scoring.replayDistribution.sampleSize, 2);
+    assert.deepEqual(p.scoring.replayDistribution.value, [
+      { segment: 19, multiplier: 3, count: 1 },
+      { segment: 19, multiplier: 1, count: 1 },
+    ]);
+  }
+});
