@@ -83,10 +83,14 @@ test("replay distribution excludes entire bust visits, checkout darts and unopen
   const bustB = { ...dart(1, 5, 1), visitNumber: 1, phase: "BUST" };
   const safe = { ...dart(2, 19, 3), visitNumber: 2, phase: "SCORED" };
   const safeEnd = { ...dart(3, 19, 1), visitNumber: 2, phase: "VISIT_END" };
-  const checkout = { ...dart(4, 16, 2), visitNumber: 3, phase: "LEG_WON" };
-  const unopened = { ...dart(5, 20, 1), visitNumber: 4, phase: "UNOPENED" };
-  const p = buildX01PlayerProfile([activity("match-context", [bustA, bustB, safe, safeEnd, checkout, unopened])], 7);
-  assert.equal(p.evidence.dartCount, 6, "all six verified physical hits remain in the general evidence view");
+  const checkoutSetupA = { ...dart(4, 20, 3), visitNumber: 3, phase: "SCORED" };
+  const checkoutSetupB = { ...dart(5, 19, 1), visitNumber: 3, phase: "SCORED" };
+  const checkout = { ...dart(6, 16, 2), visitNumber: 3, phase: "LEG_WON" };
+  const unopened = { ...dart(7, 20, 1), visitNumber: 4, phase: "UNOPENED" };
+  const p = buildX01PlayerProfile([activity("match-context", [
+    bustA, bustB, safe, safeEnd, checkoutSetupA, checkoutSetupB, checkout, unopened,
+  ])], 7);
+  assert.equal(p.evidence.dartCount, 8, "all eight verified physical hits remain in the general evidence view");
   assert.equal(p.scoring.replayDistribution.status, "MEASURED");
   if (p.scoring.replayDistribution.status === "MEASURED") {
     assert.equal(p.scoring.replayDistribution.sampleSize, 2);
