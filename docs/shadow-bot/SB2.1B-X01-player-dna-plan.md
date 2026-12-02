@@ -103,6 +103,7 @@ The draft admin Testing Grounds now includes an isolated, read-only X01 comparis
 - The experimental side uses only the canonical evidence profile and `adaptX01ProfileForShadowReplay`; it remains unavailable until at least 100 replay-safe scoring darts across at least 3 independent activities are present.
 - Both sides play seeded 501 double-out best-of-seven matches against the same selected skill-tier bot opponent. The opponent random stream is paired across the A/B runs.
 - Available tiers: beginner, amateur, club, county, pro and elite. Match batch is bounded to 1–100 by the API; the admin UI offers 5, 10, 25 or 50.
+- The baseline deliberately uses the existing legacy Shadow profile loader unchanged. That source currently combines its legacy practice and league dart logs without the new canonical X01-only eligibility contract; the experimental side is X01-only. Treat results as a controlled profile/engine comparison, not as a perfectly matched evidence-source experiment. This limitation is surfaced in the admin UI.
 - The endpoint is behind the existing admin-session middleware and the Testing Grounds preview flag. It returns `Cache-Control: no-store` and does not write simulated darts, match results, achievements or practice sessions.
 - Simulation output is labelled as controlled test data. Experimental checkout behaviour remains the explicit skill-tier fallback because canonical checkout evidence is not yet measured.
 
