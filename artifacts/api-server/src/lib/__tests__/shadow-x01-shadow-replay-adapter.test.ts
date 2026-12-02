@@ -129,3 +129,76 @@ test("large seeded replay sample preserves the measured scoring distribution", (
   assert.ok(Math.abs(single19 / total - 0.5) < 0.025, "S19 replay frequency should track measured 50%");
 });
 
+
+
+test("checkout simulation covers representative starts across all six skill tiers", () => {
+  const profile = buildX01PlayerProfile([snapshot(90)], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(adapted.status, "READY");
+  if (adapted.status !== "READY") return;
+
+  const tiers = [
+    { name: "beginner", skill: { avg: 26, sd: 18, checkoutPct: 0.05, hitAcc: 0.14 } },
+    { name: "amateur", skill: { avg: 45, sd: 15, checkoutPct: 0.18, hitAcc: 0.28 } },
+    { name: "club", skill: { avg: 62, sd: 12, checkoutPct: 0.34, hitAcc: 0.45 } },
+    { name: "county", skill: { avg: 80, sd: 9, checkoutPct: 0.52, hitAcc: 0.62 } },
+    { name: "pro", skill: { avg: 95, sd: 7, checkoutPct: 0.70, hitAcc: 0.78 } },
+    { name: "elite", skill: { avg: 108, sd: 5, checkoutPct: 0.82, hitAcc: 0.88 } },
+  ] as const;
+  const starts = [501, 301, 170, 110, 64, 40, 32, 24];
+  let seed = 20261202;
+  const rng = () => {
+    seed = (seed * 48271) % 2147483647;
+    return seed / 2147483647;
+  };
+
+  for (const tier of tiers) {
+    for (const start of starts) {
+      for (let visit = 0; visit < 100; visit++) {
+        const darts = planShadowX01Visit(start, adapted.profile, {
+          doubleOut: true, skill: tier.skill, rng,
+        });
+        assert.equal(darts.length, 3, `${tier.name} at ${start} must return a full visit`);
+        let remaining = start;
+        let terminal = false;
+        for (const dart of darts) {
+          assert.ok(Number.isInteger(dart.segment) && dart.segment >= 0 && dart.segment <= 25);
+          assert.ok([1, 2, 3].includes(dart.multiplier));
+          if (terminal) {
+            assert.equal(dart.value, 0, "no scoring darts may follow a bust or checkout");
+            continue;
+          }
+          const after = remaining - dart.value;
+          const bust = after < 0 || after === 1 || (after === 0 && dart.multiplier !== 2);
+          const checkout = after === 0 && dart.multiplier === 2;
+          if (bust || checkout) terminal = true;
+          else remaining = after;
+        }
+      }
+    }
+  }
+
+  const checkoutRates = tiers.map(tier => {
+    let finishes = 0;
+    for (let visit = 0; visit < 1500; visit++) {
+      const darts = planShadowX01Visit(32, adapted.profile, {
+        doubleOut: true, skill: tier.skill, rng,
+      });
+      let remaining = 32;
+      for (const dart of darts) {
+        const after = remaining - dart.value;
+        if (after < 0 || after === 1 || (after === 0 && dart.multiplier !== 2)) break;
+        if (after === 0 && dart.multiplier === 2) {
+          finishes++;
+          break;
+        }
+        remaining = after;
+      }
+    }
+    return finishes / 1500;
+  });
+  for (let i = 1; i < checkoutRates.length; i++) {
+    assert.ok(checkoutRates[i] > checkoutRates[i - 1],
+      `checkout success should increase by skill tier: ${checkoutRates.join(", ")}`);
+  }
+});
