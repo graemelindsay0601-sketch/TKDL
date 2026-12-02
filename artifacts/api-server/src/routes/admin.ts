@@ -55,6 +55,15 @@ const pinRateLimit = rateLimit({
   skip: () => process.env.NODE_ENV !== "production",
 });
 
+const shadowTestingRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Testing Grounds is busy — wait a minute before running more comparisons" },
+  skip: () => process.env.NODE_ENV !== "production",
+});
+
 router.post("/admin/verify-pin", pinRateLimit, (req, res): void => {
   const { pin } = req.body ?? {};
   if (ADMIN_PIN && typeof pin === "string" && safeCompare(pin, ADMIN_PIN)) {
@@ -104,7 +113,8 @@ const ShadowTestingSimulationBody = z.object({
   seed: z.string().min(1).max(80).default("tkdl-shadow-testing-grounds-v1"),
 });
 
-router.post("/admin/shadow-testing-grounds/simulate", async (req, res): Promise<void> => {
+router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
   const flag = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
   if (!flag?.adminTestMode || flag.enabled) {
     res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" });
