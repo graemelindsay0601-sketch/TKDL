@@ -20,7 +20,11 @@ test("doubles: per-double rate needs 8 attempts; trebles in the checkout phase a
   const p = buildProfile(co);
   assert.equal(p.doubleRates["16"], 0.5);
   assert.equal(p.doubleRates["8"], undefined);
+  assert.equal(p.doubleRateAttempts["16"], 8);
+  assert.equal(p.doubleRateHits["16"], 4);
+  assert.equal(p.doubleRateAttempts["8"], 1);
   assert.equal(p.doubleHitPct, 0.56); // 5 / 9
+  assert.equal(p.doubleAttempts, 9);
 });
 
 test("pressure finishing comes from league darts only", () => {
@@ -42,4 +46,12 @@ test("eras: peak month, named months, current window", () => {
   assert.equal(buildProfile([...oct, ...nov], "peak").computedAvg, 180);
   // current: last 60 days has all 400
   assert.equal(dartsForEra([...oct, ...nov], "current", new Date("2026-11-27T12:00:00Z")).darts.length, 400);
+});
+
+test("measured zero double success is preserved instead of clamped upward", () => {
+  const p = buildProfile(many(12, () => d(16, 1, "2026-11-01", "checkout")));
+  assert.equal(p.doubleHitPct, 0);
+  assert.equal(p.doubleRates["16"], 0);
+  assert.equal(p.doubleRateHits["16"], 0);
+  assert.equal(p.doubleAttempts, 12);
 });
