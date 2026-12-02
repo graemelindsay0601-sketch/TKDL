@@ -10,7 +10,7 @@ const dart = (ordinal: number, segment: number, multiplier: number, participantK
   physicalHit: { segment, multiplier, value: segment === 0 ? 0 : segment === 25 ? (multiplier === 2 ? 50 : 25) : segment * multiplier },
   effectiveValue: null, intendedTarget: null, setIndex: 0, legIndex: 0, roundIndex: null,
   visitNumber: Math.floor(ordinal / 3) + 1, dartNumber: ordinal % 3 + 1,
-  phase: "SCORED", preState: {}, postState: {}, occurredAt: null, quality: 4,
+  phase: "SCORED", preState: { opened: [true, true], turn: 0 }, postState: { opened: [true, true], turn: 0 }, occurredAt: null, quality: 4,
 });
 const activity = (sourceId: string, observations: Observation[], overrides: Partial<ActivitySnapshot> = {}): ActivitySnapshot => ({
   schemaVersion: 1, namespace: "CAREER_LIVE", sourceId, sourceRevision: 1, ownerPlayerId: 7,
