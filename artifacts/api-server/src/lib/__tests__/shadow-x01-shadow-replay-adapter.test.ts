@@ -35,6 +35,18 @@ test("adapter refuses to replay fewer than 60 scoring darts", () => {
   }
 });
 
+test("adapter rejects 60 replay darts concentrated in a single activity", () => {
+  const profile = buildX01PlayerProfile([snapshot(60, "single-match")], 7);
+  const adapted = adaptX01ProfileForShadowReplay(profile);
+  assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
+  assert.equal(profile.scoring.replayActivityCount, 1);
+  assert.equal(adapted.status, "NOT_READY");
+  if (adapted.status === "NOT_READY") {
+    assert.equal(adapted.availableDarts, 60);
+    assert.equal(adapted.reason, "INSUFFICIENT_INDEPENDENT_REPLAY_ACTIVITIES");
+  }
+});
+
 test("adapter exposes measured scoring outcomes only and leaves checkout to skill fallback", () => {
   const profile = buildX01PlayerProfile([snapshot(20, "a"), snapshot(20, "b"), snapshot(20, "c")], 7);
   const adapted = adaptX01ProfileForShadowReplay(profile);
