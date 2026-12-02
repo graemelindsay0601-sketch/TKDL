@@ -176,7 +176,7 @@ export function ShadowTestingGrounds() {
                 <Metric label="Validated activities" value={String(p.evidence.activityCount)} />
                 <Metric label="Eligible darts" value={p.evidence.dartCount.toLocaleString()} />
                 <Metric label="Replay darts" value={String(p.scoring.replayDistribution.sampleSize)} detail={p.scoring.replayDistribution.confidence} />
-                <Metric label="Miss rate" value={p.scoring.missRate.value == null ? "Unknown" : `${(p.scoring.missRate.value * 100).toFixed(1)}%`} detail={p.scoring.missRate.status} />
+                <Metric label="Miss rate" value={p.scoring.missRate.status === "MEASURED" ? `${(p.scoring.missRate.value * 100).toFixed(1)}%` : "Unknown"} detail={p.scoring.missRate.status} />
               </div>
               <div className="grid md:grid-cols-2 gap-3">
                 <div className="rounded-xl p-3" style={{ background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}>
