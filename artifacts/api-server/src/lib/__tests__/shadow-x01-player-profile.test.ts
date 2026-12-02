@@ -96,3 +96,22 @@ test("replay distribution excludes entire bust visits, checkout darts and unopen
     ]);
   }
 });
+
+
+test("replay confidence counts only activities that contribute replay-safe darts", () => {
+  const replaySource = activity("replay-source", Array.from({ length: 100 }, (_, i) => dart(i, 20, 3)));
+  const bustActivity = (sourceId: string) => activity(sourceId, [
+    { ...dart(0, 20, 3), visitNumber: 1, phase: "SCORED" },
+    { ...dart(1, 19, 1), visitNumber: 1, phase: "SCORED" },
+    { ...dart(2, 5, 1), visitNumber: 1, phase: "BUST" },
+  ]);
+  const profile = buildX01PlayerProfile([replaySource, bustActivity("bust-a"), bustActivity("bust-b")], 7);
+  assert.equal(profile.evidence.activityCount, 3);
+  assert.equal(profile.scoring.replayActivityCount, 1);
+  assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
+  if (profile.scoring.replayDistribution.status === "MEASURED") {
+    assert.equal(profile.scoring.replayDistribution.sampleSize, 100);
+    assert.equal(profile.scoring.replayDistribution.confidence, "LOW",
+      "activities with only busted visits must not inflate replay confidence");
+  }
+});
