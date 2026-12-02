@@ -338,3 +338,47 @@
   color: #1a1200 !important;
   box-shadow: 0 4px 0 #7a5600, 0 0 26px rgba(255,210,74,.45), inset 0 2px rgba(255,255,255,.45) !important;
 }
+
+
+/* Match Scorer: compact game-list disclosure and X01 match-length controls. */
+.ms-live-game-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 0, 92, .3);
+  border-radius: 999px;
+  color: #ff8eaf;
+  background: rgba(255, 0, 92, .07);
+  font: 700 9px Oswald, sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.ms-live-game-toggle:hover { background: rgba(255, 0, 92, .13); }
+.ms-live-match-length {
+  border: 1px solid rgba(255, 0, 92, .2);
+  background: linear-gradient(145deg, rgba(255, 0, 92, .07), rgba(255, 255, 255, .025));
+}
+.ms-live-match-length > div:first-child { color: #ff8eaf; font-family: Oswald, sans-serif; letter-spacing: .08em; }
+.ms-live-match-length button {
+  border: 1px solid rgba(255, 255, 255, .1);
+  color: rgba(255, 255, 255, .58);
+  background: rgba(255, 255, 255, .035);
+  font-family: Oswald, sans-serif;
+  cursor: pointer;
+}
+.ms-live-match-length button.is-active {
+  border-color: rgba(255, 0, 92, .55);
+  color: #fff;
+  background: rgba(255, 0, 92, .16);
+  box-shadow: inset 0 0 0 1px rgba(255, 0, 92, .12);
+}
+.ms-live-length-choice { min-width: 78px; padding: 8px 10px; border-radius: 9px; font-size: 11px; font-weight: 800; }
+.ms-live-length-choice small { display: block; margin-top: 2px; color: inherit; opacity: .7; font-size: 9px; font-weight: 600; }
+.ms-live-length-number { width: 34px; height: 34px; border-radius: 8px; font-size: 12px; font-weight: 800; }
+@media (max-width: 380px) {
+  .ms-live-section-title { flex-wrap: wrap; }
+  .ms-live-game-toggle { margin-left: 38px; }
+}
