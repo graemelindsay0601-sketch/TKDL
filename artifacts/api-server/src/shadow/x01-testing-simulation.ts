@@ -28,7 +28,7 @@ function simulateLeg(
   const scored: [number, number] = [0, 0];
   const random = [
     seededRandom(seed, model, legNumber, 0),
-    seededRandom(seed, model, legNumber, 1),
+    seededRandom(seed, "SHARED_OPPONENT", legNumber, 1),
   ] as const;
   const firstThrower = (legNumber - 1) % 2 as 0 | 1;
 
