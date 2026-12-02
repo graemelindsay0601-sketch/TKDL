@@ -4,6 +4,18 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 
 type PlayerOption = { id: number; name: string };
+type SimulationResult = {
+  player: PlayerOption;
+  tier: string;
+  replayDarts: number;
+  replayActivities: number;
+  comparison: {
+    seed: string;
+    baseline: { matches: number; matchWins: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
+    experimental: { matches: number; matchWins: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
+    note: string;
+  };
+};
 type ProfileResponse = {
   player: PlayerOption;
   profile: {
@@ -51,6 +63,10 @@ export function ShadowTestingGrounds() {
   const [playerId, setPlayerId] = useState("");
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tier, setTier] = useState("club");
+  const [matchCount, setMatchCount] = useState("10");
+  const [simulation, setSimulation] = useState<SimulationResult | null>(null);
+  const [simulating, setSimulating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -122,6 +138,33 @@ export function ShadowTestingGrounds() {
     }
   };
 
+  const runComparison = async () => {
+    if (!playerId) return;
+    setSimulating(true);
+    setError(null);
+    setSimulation(null);
+    try {
+      const response = await fetch("/api/admin/shadow-testing-grounds/simulate", {
+        method: "POST", credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ playerId: Number(playerId), tier, matches: Number(matchCount), seed: "tkdl-admin-preview-v1" }),
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const readiness = payload?.profile;
+        const detail = readiness
+          ? ` (replay-safe darts: ${readiness.replayDarts}/${readiness.requiredDarts}; independent activities: ${readiness.replayActivities}/${readiness.requiredActivities})`
+          : "";
+        throw new Error((payload?.error ?? "Could not run comparison") + detail);
+      }
+      setSimulation(payload as SimulationResult);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not run comparison");
+    } finally {
+      setSimulating(false);
+    }
+  };
+
   const p = profile?.profile;
   const distribution = p?.scoring.replayDistribution?.value ?? [];
 
@@ -162,6 +205,57 @@ export function ShadowTestingGrounds() {
             </select>
             <Button onClick={inspectPlayer} disabled={!playerId} className="gap-2" style={{ background: "#0e7490" }}><Activity className="w-4 h-4" />Inspect profile</Button>
             <Button variant="outline" onClick={() => void loadPlayers()} className="gap-2"><RefreshCw className="w-4 h-4" />Refresh</Button>
+          </div>
+
+          <div className="rounded-xl p-3 space-y-3" style={{ background: "rgba(34,211,238,0.035)", border: "1px solid rgba(34,211,238,0.12)" }}>
+            <div>
+              <div className="text-xs font-bold text-white/80">Baseline vs experimental match test</div>
+              <p className="text-[10px] mt-1 text-white/40">Runs isolated, seeded 501 double-out matches against the selected skill tier. No match or dart data is saved.</p>
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select value={tier} onChange={e => { setTier(e.target.value); setSimulation(null); }}
+                className="flex-1 rounded-lg px-3 py-2 text-sm min-w-0 text-white"
+                style={{ background: "#171522", border: "1px solid rgba(255,255,255,0.12)" }}>
+                <option value="beginner">Beginner · 26 avg</option>
+                <option value="amateur">Amateur · 45 avg</option>
+                <option value="club">Club · 62 avg</option>
+                <option value="county">County · 80 avg</option>
+                <option value="pro">Pro · 95 avg</option>
+                <option value="elite">Elite · 108 avg</option>
+              </select>
+              <select value={matchCount} onChange={e => { setMatchCount(e.target.value); setSimulation(null); }}
+                className="rounded-lg px-3 py-2 text-sm text-white"
+                style={{ background: "#171522", border: "1px solid rgba(255,255,255,0.12)" }}>
+                <option value="5">5 matches</option>
+                <option value="10">10 matches</option>
+                <option value="25">25 matches</option>
+                <option value="50">50 matches</option>
+              </select>
+              <Button onClick={runComparison} disabled={!playerId || simulating} className="gap-2" style={{ background: "#0e7490" }}>
+                <Activity className="w-4 h-4" />{simulating ? "Running…" : "Run comparison"}
+              </Button>
+            </div>
+            {simulation && (
+              <div className="space-y-3">
+                <div className="text-[10px] text-white/40">Player: {simulation.player.name} · {simulation.tier} tier · {simulation.replayDarts} replay darts across {simulation.replayActivities} activities · seed {simulation.comparison.seed}</div>
+                <div className="grid md:grid-cols-2 gap-2">
+                  {(["baseline", "experimental"] as const).map((model) => {
+                    const result = simulation.comparison[model];
+                    return <div key={model} className="rounded-lg p-3" style={{ background: "rgba(0,0,0,0.2)", border: "1px solid rgba(255,255,255,0.07)" }}>
+                      <div className="text-xs font-bold text-white/80 uppercase">{model === "baseline" ? "Existing Shadow baseline" : "Experimental Shadow"}</div>
+                      <div className="text-2xl font-bold text-white mt-2">{result.winRate}% <span className="text-xs font-normal text-white/40">match wins</span></div>
+                      <div className="grid grid-cols-2 gap-2 mt-2 text-[11px]">
+                        <div><span className="text-white/40">3-dart avg</span><div className="text-white/80">{result.threeDartAverage}</div></div>
+                        <div><span className="text-white/40">Darts / leg</span><div className="text-white/80">{result.dartsPerLeg}</div></div>
+                        <div><span className="text-white/40">Legs won</span><div className="text-white/80">{result.legsWon}</div></div>
+                        <div><span className="text-white/40">Legs lost</span><div className="text-white/80">{result.legsLost}</div></div>
+                      </div>
+                    </div>;
+                  })}
+                </div>
+                <p className="text-[10px] text-white/40">{simulation.comparison.note} These are controlled simulations, not observed player results.</p>
+              </div>
+            )}
           </div>
 
           {p && profile && (
