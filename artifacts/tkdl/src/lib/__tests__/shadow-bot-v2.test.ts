@@ -84,3 +84,13 @@ test("a 31 finish starts with S1 then replans to D15", () => {
   const darts = botX01Visit(31, true, { ...BOT_LEVELS.club, shadowProfile: p }, { rng: () => rolls.shift() ?? 0.1 });
   assert.deepEqual(darts.slice(0, 2).map(d => [d.segment, d.multiplier]), [[1, 1], [15, 2]]);
 });
+
+test("player average selects the existing Shadow skill fallback tier", async () => {
+  const { botLevelForAverage } = await import("../bot-engine.ts");
+  assert.equal(botLevelForAverage(30), "beginner");
+  assert.equal(botLevelForAverage(50), "amateur");
+  assert.equal(botLevelForAverage(70), "club");
+  assert.equal(botLevelForAverage(85), "county");
+  assert.equal(botLevelForAverage(100), "pro");
+  assert.equal(botLevelForAverage(112), "elite");
+});
