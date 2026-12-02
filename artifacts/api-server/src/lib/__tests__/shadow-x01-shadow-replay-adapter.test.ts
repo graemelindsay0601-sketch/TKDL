@@ -63,7 +63,8 @@ test("adapter exposes measured scoring outcomes only and leaves checkout to skil
   assert.equal(adapted.status, "READY");
   if (adapted.status === "READY") {
     assert.equal(adapted.replayDarts, 100);
-    assert.equal(profile.scoring.replayActivityCount, 3);\n    assert.equal(adapted.profile.scoringDist?.reduce((sum, dart) => sum + dart.n, 0), 100);
+    assert.equal(profile.scoring.replayActivityCount, 3);
+    assert.equal(adapted.profile.scoringDist?.reduce((sum, dart) => sum + dart.n, 0), 100);
     assert.ok(adapted.profile.scoringDist);
     assert.deepEqual(
       [...adapted.profile.scoringDist].sort((a, b) => a.seg - b.seg || a.mult - b.mult),
