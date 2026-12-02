@@ -43,6 +43,7 @@ import { OperationsDashboard } from "./operations-dashboard";
 import { BroadcastHealth } from "./broadcast-health";
 import { ArcadeBalance } from "./arcade-balance";
 import { AchievementsV2Admin } from "./achievements-v2-admin";
+import { ShadowTestingGrounds } from "./shadow-testing-grounds";
 
 const AdminCardClashPanel = lazy(() => import("@/components/admin-card-clash-panel"));
 const AdminChallengesPanel = lazy(() => import("@/components/admin-challenges-panel"));
@@ -54,6 +55,7 @@ const ADMIN_TOOLS = [
   ["arcade-balance", "Arcade Balancing", "boss battle board curse difficulty runs"],
   ["achievements-v2", "Achievements", "new achievements cabinet switch on preview report coins"],
   ["feature-flags", "Feature Flags", "access settings toggles"],
+  ["shadow-testing-grounds", "Testing Grounds", "experimental shadow x01 profile admin preview"],
   ["game-types", "Game Types", "scorer formats"],
   ["user-accounts", "User Accounts", "login password players"],
   ["league-challenges", "League Target & The Gaffer", "monthly target gaffer vote challenge cancel"],
@@ -334,6 +336,11 @@ function AdminContent({ onLock }: { onLock: () => void }) {
         </CollapsibleAdminSection>
       </div>
       <div id="feature-flags" className="scroll-mt-24"><FeatureFlags /></div>
+      <div id="shadow-testing-grounds" className="scroll-mt-24">
+        <CollapsibleAdminSection sectionId="shadow-testing-grounds" title="Testing Grounds" icon={Swords} accent="#22d3ee" borderColor="rgba(34,211,238,0.2)" background="rgba(34,211,238,0.025)" defaultOpen>
+          <ShadowTestingGrounds />
+        </CollapsibleAdminSection>
+      </div>
       <div id="game-types" className="scroll-mt-24"><GameTypesManager /></div>
       <div id="user-accounts" className="scroll-mt-24"><UserAccountsManager players={players} /></div>
 
