@@ -432,6 +432,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         doubleRateAttempts: prof.doubleRateAttempts,
         doubleRateHits: prof.doubleRateHits,
         doubleAttempts: prof.doubleAttempts,
+        doubleHits: prof.doubleHits,
         pressureDoubleHitPct: prof.pressureDoubleHitPct,
         thin: prof.thin,
         eraLabel: prof.eraLabel,
