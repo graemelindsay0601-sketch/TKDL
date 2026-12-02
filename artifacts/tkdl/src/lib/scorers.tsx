@@ -996,7 +996,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
             format: {
               startingScore,
               inRule: doubleIn ? "DOUBLE" as const : "STRAIGHT" as const,
-              outRule: bullFinish ? "BULL" as const : trebleOut ? "TREBLE" as const : masterOut ? "MASTER" as const : doubleOut ? "DOUBLE" as const : "STRAIGHT" as const,
+              outRule: bullFinish ? "BULL" as const : doubleOut ? "DOUBLE" as const : trebleOut ? "TREBLE" as const : masterOut ? "MASTER" as const : "STRAIGHT" as const,
               unit: setsToWin > 0 ? "SETS" as const : "LEGS" as const,
               ...(setsToWin > 0 ? { bestOfSets: setsToWin, bestOfLegsPerSet: legsToWinSet } : { bestOfLegs: legs ?? 1 }),
               ...(fatBull ? { bull: "FAT" as const } : {}),
