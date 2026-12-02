@@ -50,6 +50,10 @@ type SetupData = {
   team1: Player[];   // 1v1: [p1]; 2v2: [a,b]; 3v3: [a,b,c]; killer-ffa: all players; doubles-event: fixed draw team A's members, or — with unevenTurnOrder — however many of them actually showed up; shift-wars: a single synthetic entry standing in for the department, or — with unevenTurnOrder — the real players fielded from it
   team2: Player[];   // killer-ffa: empty; doubles-event: fixed draw team B's members (same unevenTurnOrder note as team1); shift-wars: same as team1 but for the other department
   gameType: GameTypeOption;
+  /** X01 match length; values follow the live scorer's best-of convention. */
+  legs?: number;
+  setsToWin?: number;
+  legsToWinSet?: number;
   stake: number;
   stakeMode?: "per-player" | "total";
   wagerSides?: [WagerAccount[], WagerAccount[]];
@@ -460,6 +464,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const [ffaCount, setFfaCount]   = useState(3);
   const [ffaIds, setFfaIds]       = useState<string[]>(["", "", "", "", "", ""]);
   const [selectedGame, setGame]   = useState<GameTypeOption | null>(null);
+  const [gameListOpen, setGameListOpen] = useState(true);
+  const [formatMode, setFormatMode] = useState<"legs" | "sets">("legs");
+  const [selectedLegs, setSelectedLegs] = useState(1);
+  const [selectedSets, setSelectedSets] = useState({ sets: 3, legsPerSet: 3 });
   const [stake, setStake]         = useState("5");
   const [tab, setTab]             = useState("competitive");
   const [rulesGame, setRulesGame] = useState<GameTypeOption | null>(null);
@@ -510,6 +518,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   // longer matches what's on screen.
   useEffect(() => {
     setGame(null);
+    setGameListOpen(true);
+    setFormatMode("legs");
+    setSelectedLegs(1);
+    setSelectedSets({ sets: 3, legsPerSet: 3 });
     const tabs = TABS_BY_FORMAT[format];
     setTab(tabs[0]?.key ?? "competitive");
     setUnevenToggle(false);
@@ -692,6 +704,16 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     if (data.multiTeamIds) return Object.fromEntries(data.multiTeamIds.map(id => [String(id), picksOf(id)]));
     return undefined;
   }
+  function matchLengthProps(): Pick<SetupData, "legs" | "setsToWin" | "legsToWinSet"> {
+    if (format !== "1v1" || unevenActive || selectedGame?.engine !== "X01") return {};
+    if (formatMode === "sets") {
+      const bestOfSets = selectedSets.sets * 2 - 1;
+      const bestOfLegs = selectedSets.legsPerSet * 2 - 1;
+      return { legs: bestOfLegs, setsToWin: bestOfSets, legsToWinSet: bestOfLegs };
+    }
+    return selectedLegs > 1 ? { legs: selectedLegs } : {};
+  }
+
   function onStart(data: SetupData) {
     // Always "per-player" — the figure typed into Stake is per player, and
     // the backend (wagerPot/combinedPot in wager-pot.ts/wager.ts) is what
@@ -702,7 +724,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     // 1-vs-2 match moved a flat 5pts for everyone instead of scaling to a
     // 10pt pot (5 per head on the bigger side). wagerSides/wagerPotScale
     // below are purely for the on-screen preview of that same scaled split.
-    commitSetup({ ...data, stakeMode: "per-player", ...(totalWager ? { wagerSides } : {}), whoPlayed: whoPlayedFor(data) });
+    commitSetup({ ...data, ...matchLengthProps(), stakeMode: "per-player", ...(totalWager ? { wagerSides } : {}), whoPlayed: whoPlayedFor(data) });
   }
 
   // Stake validation
@@ -1545,8 +1567,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
 
       {/* Game type selection */}
       <section className="ms-live-panel ms-live-games-panel">
-        <div className="ms-live-section-title"><span>04</span><h2>Choose the contest</h2><small>GAME TYPE</small></div>
-        {!unevenActive && tabs.length > 1 && (
+        <div className="ms-live-section-title"><span>04</span><h2>Choose the contest</h2><small>GAME TYPE</small>
+          {selectedGame && <button type="button" aria-expanded={gameListOpen} aria-controls="ms-live-game-options" onClick={() => setGameListOpen(v => !v)} className="ms-live-game-toggle">{gameListOpen ? "Hide games" : "Change game"} <ChevronRight size={13} style={{ transform: gameListOpen ? "rotate(90deg)" : "none" }} /></button>}
+        </div>
+        {gameListOpen && !unevenActive && tabs.length > 1 && (
           <div className="flex gap-1 mb-3 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
             {tabs.map(t => (
               <button key={t.key} onClick={() => setTab(t.key)}
@@ -1564,14 +1588,14 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             ))}
           </div>
         )}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+        {gameListOpen && <div id="ms-live-game-options" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
           {/* Custom / Handicap — head-to-head only; lets Player 1 and Player 2
              start on independently typed scores (e.g. 501 v 301). */}
           {format === "1v1" && !unevenActive && (
             <CustomHandicapCard
               accent="#ff005c"
               selected={selectedGame?.key === CUSTOM_HANDICAP_KEY}
-              onSelect={gt => setGame(gt)}
+              onSelect={gt => { setGame(gt); setGameListOpen(false); }}
               onClear={() => setGame(g => (g?.key === CUSTOM_HANDICAP_KEY ? null : g))}
             />
           )}
@@ -1584,13 +1608,13 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               <UnevenX01Card
                 accent="#f97316"
                 selected={selectedGame?.key === UNEVEN_X01_KEY}
-                onSelect={gt => setGame(gt)}
+                onSelect={gt => { setGame(gt); setGameListOpen(false); }}
                 onClear={() => setGame(g => (g?.key === UNEVEN_X01_KEY ? null : g))}
               />
               <UnevenCricketCard
                 accent="#f97316"
                 selected={selectedGame?.key === UNEVEN_CRICKET_KEY}
-                onSelect={gt => setGame(gt)}
+                onSelect={gt => { setGame(gt); setGameListOpen(false); }}
               />
             </>
           )}
@@ -1601,10 +1625,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               </div>)
             : tabGames.map(gt => (
                 <GameCard key={gt.key} gt={gt} selected={selectedGame?.key === gt.key}
-                  onSelect={() => setGame(gt)} onRules={() => setRulesGame(gt)} />
+                  onSelect={() => { setGame(gt); setGameListOpen(false); }} onRules={() => setRulesGame(gt)} />
               ))
           )}
-        </div>
+        </div>}
         {selectedGame && (
           <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: "rgba(255,0,92,0.06)", border: "1px solid rgba(255,0,92,0.2)" }}>
             <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: "#ff005c" }} />
@@ -1612,6 +1636,25 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             <button onClick={() => setRulesGame(selectedGame)} className="ml-auto" style={{ color: "rgba(255,255,255,0.3)", cursor: "pointer" }}>
               <Info className="w-3.5 h-3.5" />
             </button>
+          </div>
+        )}
+        {format === "1v1" && selectedGame?.engine === "X01" && (
+          <div className="ms-live-match-length mt-3 p-3 rounded-xl">
+            <div className="text-xs font-bold uppercase tracking-widest mb-3">X01 match length</div>
+            <div className="flex gap-1 p-1 rounded-lg mb-3" style={{ background: "rgba(255,255,255,.04)" }}>
+              {([{ key: "legs", label: "Legs" }, { key: "sets", label: "Sets" }] as const).map(option => (
+                <button key={option.key} type="button" onClick={() => setFormatMode(option.key)} className={`flex-1 py-2 rounded-lg text-xs font-bold uppercase ${formatMode === option.key ? "is-active" : ""}`}>{option.label}</button>
+              ))}
+            </div>
+            {formatMode === "legs" ? (
+              <><p className="text-xs mb-2" style={{ color: "rgba(255,255,255,.45)" }}>Choose the number of legs in the match.</p><div className="flex gap-2 flex-wrap">{[1,3,5,7,9,11].map(n => <button key={n} type="button" onClick={() => setSelectedLegs(n)} className={`ms-live-length-choice ${selectedLegs === n ? "is-active" : ""}`}>{n === 1 ? "Single leg" : <>First to {(n + 1) / 2}<small>Best of {n}</small></>}</button>)}</div></>
+            ) : (
+              <div className="grid grid-cols-2 gap-3">
+                <div><p className="text-xs mb-2" style={{ color: "rgba(255,255,255,.55)" }}>Sets to win (first to)</p><div className="flex gap-1.5 flex-wrap">{[1,2,3,4,5].map(n => <button key={n} type="button" onClick={() => setSelectedSets(v => ({ ...v, sets: n }))} className={`ms-live-length-number ${selectedSets.sets === n ? "is-active" : ""}`}>{n}</button>)}</div></div>
+                <div><p className="text-xs mb-2" style={{ color: "rgba(255,255,255,.55)" }}>Legs to win a set (first to)</p><div className="flex gap-1.5 flex-wrap">{[2,3,4].map(n => <button key={n} type="button" onClick={() => setSelectedSets(v => ({ ...v, legsPerSet: n }))} className={`ms-live-length-number ${selectedSets.legsPerSet === n ? "is-active" : ""}`}>{n}</button>)}</div></div>
+                <p className="col-span-2 text-xs" style={{ color: "rgba(255,255,255,.35)" }}>First to {selectedSets.sets} sets · first to {selectedSets.legsPerSet} legs per set.</p>
+              </div>
+            )}
           </div>
         )}
       </section>
@@ -2454,6 +2497,9 @@ export default function Play() {
           p1Name={p1Name}
           p2Name={p2Name}
           gameType={setupData.gameType}
+          legs={setupData.legs}
+          setsToWin={setupData.setsToWin}
+          legsToWinSet={setupData.legsToWinSet}
           teamNames={teamNames}
           playerNames={playerNames}
           bullUp={setupData.bullUp}
