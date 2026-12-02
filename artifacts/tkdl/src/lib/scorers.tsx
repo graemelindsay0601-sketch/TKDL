@@ -982,6 +982,28 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
       p1_180s: p1StatsRef.current.s180s, p1CheckoutAttempts: p1StatsRef.current.coAttempts,
       p1CheckoutHits: p1StatsRef.current.coHits, dartLog: [...p1StatsRef.current.dartLog],
       legLog: [...legLogRef.current],
+      // Preserve the chronological, post-undo stream separately from per-player
+      // stat logs. This is only an unverified candidate; the server must replay it.
+      ...(!soloMode && dartLogRef.current.every(d => !typedDartsRef.current.has(d)) &&
+        bustResetTo === undefined && p1StartingScore === undefined && p2StartingScore === undefined &&
+        !cardEffects.length ? {
+          x01EvidenceCandidate: {
+            schemaVersion: 1 as const,
+            capture: "ORDERED_SCORER_LOG" as const,
+            verification: "UNVERIFIED" as const,
+            firstThrower,
+            darts: dartLogRef.current.map(d => ({ segment: d.segment, multiplier: d.multiplier, value: d.value })),
+            format: {
+              startingScore,
+              inRule: doubleIn ? "DOUBLE" as const : "STRAIGHT" as const,
+              outRule: bullFinish ? "BULL" as const : trebleOut ? "TREBLE" as const : masterOut ? "MASTER" as const : doubleOut ? "DOUBLE" as const : "STRAIGHT" as const,
+              unit: setsToWin > 0 ? "SETS" as const : "LEGS" as const,
+              ...(setsToWin > 0 ? { bestOfSets: setsToWin, bestOfLegsPerSet: legsToWinSet } : { bestOfLegs: legs ?? 1 }),
+              ...(fatBull ? { bull: "FAT" as const } : {}),
+              ...(roundLimit ? { roundLimit } : {}),
+            },
+          },
+        } : {}),
       ...(isHumanVsHuman ? {
         p2Darts: p2StatsRef.current.darts, p2Score: p2StatsRef.current.score,
         p2_100s: p2StatsRef.current.s100s, p2_140s: p2StatsRef.current.s140s, p2_170s: p2StatsRef.current.s170s,
