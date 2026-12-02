@@ -58,18 +58,20 @@ function simulateLeg(
   }
 
   // A capped leg is reported as a draw rather than manufacturing a winner.
-  return { winner: 0, darts, scored };
+  return { winner: null, darts, scored };
 }
 
 function simulateMatch(model: Model, profile: ShadowDarts, skill: BotSkill, seed: string, match: number) {
   let legsWon: [number, number] = [0, 0];
   let darts = 0;
   let scored = 0;
+  let draws = 0;
   let legsPlayed = 0;
   for (let leg = 1; leg <= 7 && legsWon[0] < 4 && legsWon[1] < 4; leg++) {
     const result = simulateLeg(model, profile, skill, `${seed}:${match}`, leg);
     legsPlayed++;
-    legsWon[result.winner]++;
+    if (result.winner === null) draws++;
+    else legsWon[result.winner]++;
     darts += result.darts[0];
     scored += result.scored[0];
   }
@@ -78,6 +80,8 @@ function simulateMatch(model: Model, profile: ShadowDarts, skill: BotSkill, seed
     legsWon: legsWon[0],
     legsLost: legsWon[1],
     darts,
+    scoredPoints: scored,
+    draws,
     legsPlayed,
     threeDartAverage: darts ? Number((scored * 3 / darts).toFixed(2)) : 0,
     dartsPerLeg: legsPlayed ? Number((darts / legsPlayed).toFixed(1)) : 0,
@@ -115,6 +119,7 @@ export function runX01TestingComparison(input: {
       winRate: Number((wins / input.matches * 100).toFixed(1)),
       legsWon,
       legsLost,
+      drawnLegs: results.reduce((sum, result) => sum + result.draws, 0),
       threeDartAverage: totalDarts ? Number((totalPoints * 3 / totalDarts).toFixed(2)) : 0,
       dartsPerLeg: totalLegs ? Number((totalDarts / totalLegs).toFixed(1)) : 0,
     };
