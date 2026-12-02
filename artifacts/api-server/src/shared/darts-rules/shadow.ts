@@ -92,7 +92,6 @@ export function planShadowX01Visit(remaining: number, p: ShadowDarts, options: {
   const rng = options.rng ?? Math.random;
   if (p.thin) return planBotX01Visit(remaining, { ...(options.skill ?? { avg: 50, sd: 15, checkoutPct: 0.3, hitAcc: 0.45 }), avg: p.computedAvg || 50 }, { doubleOut: options.doubleOut, rng });
 
-  const minLeft = options.doubleOut ? 2 : 0;
   let rem = remaining;
   const darts: Dart[] = [];
 
@@ -110,7 +109,7 @@ export function planShadowX01Visit(remaining: number, p: ShadowDarts, options: {
     darts.push(dart);
 
     // Keep real busts real. The scorer ends the visit on this dart and restores its start score.
-    if (after < minLeft || (options.doubleOut && after === 0 && dart.multiplier !== 2)) return finishVisit(darts);
+    if (after < 0 || (options.doubleOut && (after === 1 || (after === 0 && dart.multiplier !== 2)))) return finishVisit(darts);
     if (after === 0) return finishVisit(darts);
     rem = after;
   }
