@@ -174,8 +174,13 @@ export function buildX01PlayerProfile(
       distribution: [...counts.values()].sort((a, b) =>
         b.count - a.count || a.segment - b.segment || a.multiplier - b.multiplier),
       replayDistribution: replayEligible.length
-        ? measured([...replayCounts.values()].sort((a, b) =>
-          b.count - a.count || a.segment - b.segment || a.multiplier - b.multiplier), replayEligible.length)
+        ? {
+          status: "MEASURED",
+          value: [...replayCounts.values()].sort((a, b) =>
+            b.count - a.count || a.segment - b.segment || a.multiplier - b.multiplier),
+          sampleSize: replayEligible.length,
+          confidence: confidenceFor(replayEligible.length, replayActivityCount),
+        }
         : unknown("NO_REPLAY_SAFE_SCORING_DARTS"),
       replayActivityCount,
       missRate: dartCount ? measured(misses / dartCount, dartCount) : unknown("NO_ELIGIBLE_X01_DARTS"),
