@@ -61,7 +61,7 @@ test("sparse per-double history is smoothed towards the overall rate", () => {
 test("missing double history falls back to the player's skill level", () => {
   const p: ShadowProfile = { ...base, doubleHitPct: 0.18, doubleAttempts: 0, doubleRates: {}, scoringDist: [{ seg: 20, mult: 1, n: 100 }] };
   const beginner = botX01Visit(32, true, { ...BOT_LEVELS.beginner, shadowProfile: p }, { rng: () => 0.1 });
-  const elite = botX01Visit(32, true, { ...BOT_LEVELS.elite, shadowProfile: p }, { rng: () => 0.01 });
+  const elite = botX01Visit(32, true, { ...BOT_LEVELS.elite, shadowProfile: p }, { rng: () => 0.1 });
   assert.equal(beginner[0].multiplier, 1, "beginner fallback should miss D16 at this roll");
   assert.equal(elite[0].multiplier, 2, "elite fallback should hit D16 at the same roll");
 });
