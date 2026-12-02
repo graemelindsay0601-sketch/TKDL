@@ -22,7 +22,7 @@ type ProfileResponse = {
         status: string;
         value?: { segment: number; multiplier: number; count: number }[];
         sampleSize: number;
-        confidence: string;
+        confidence?: string;
       };
       missRate: { status: string; value?: number; reason?: string; sampleSize: number; confidence?: string };
     };
@@ -63,7 +63,8 @@ export function ShadowTestingGrounds() {
       if (!flagsResponse.ok) throw new Error("Could not read admin feature flags");
       const flags = await flagsResponse.json();
       const flag = flags.find((item: any) => item.featureName === "shadow_x01_testing_grounds");
-      setEnabled(flag?.adminTestMode === true && flag?.enabled !== true);
+      if (!flag) throw new Error("Testing Grounds flag was not created; please refresh and try again");
+      setEnabled(flag.adminTestMode === true && flag.enabled !== true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load Testing Grounds");
     } finally {
