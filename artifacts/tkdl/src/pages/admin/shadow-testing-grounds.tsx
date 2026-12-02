@@ -118,6 +118,7 @@ export function ShadowTestingGrounds() {
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.error ?? "Could not change preview state");
       setEnabled(next);
       setProfile(null);
+      setSimulation(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not change preview state");
     } finally {
@@ -197,7 +198,7 @@ export function ShadowTestingGrounds() {
       {enabled && (
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row gap-2">
-            <select value={playerId} onChange={e => { setPlayerId(e.target.value); setProfile(null); }}
+            <select value={playerId} onChange={e => { setPlayerId(e.target.value); setProfile(null); setSimulation(null); }}
               className="flex-1 rounded-lg px-3 py-2 text-sm min-w-0 text-white"
               style={{ background: "#171522", border: "1px solid rgba(255,255,255,0.12)" }}>
               <option value="">Select a player…</option>
