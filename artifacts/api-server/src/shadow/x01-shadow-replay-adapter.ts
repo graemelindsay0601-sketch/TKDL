@@ -1,7 +1,7 @@
 import type { ShadowDarts } from "../shared/darts-rules/shadow.ts";
 import type { X01PlayerProfile } from "./x01-player-profile.ts";
 
-export const MIN_X01_REPLAY_DARTS = 60;\nexport const MIN_X01_REPLAY_ACTIVITIES = 3;
+export const MIN_X01_REPLAY_DARTS = 100;\nexport const MIN_X01_REPLAY_ACTIVITIES = 3;
 
 export type X01ShadowReplayAdapter =
   | { status: "NOT_READY"; reason: string; availableDarts: number; requiredDarts: number }
