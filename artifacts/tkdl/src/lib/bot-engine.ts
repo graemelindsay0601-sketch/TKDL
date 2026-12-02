@@ -31,6 +31,7 @@ export type ShadowProfile = {
   doubleRateHits?: Record<string, number>;
   /** Number of all recorded double attempts; zero means use skill fallback. */
   doubleAttempts?: number;
+  doubleHits?: number;
   /** League finishing rate: used when the opponent is waiting on a finish. */
   pressureDoubleHitPct?: number | null;
   /** True when there isn't enough dart-by-dart data: play at computedAvg instead. */
