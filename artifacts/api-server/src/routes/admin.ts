@@ -22,6 +22,7 @@ import { adaptX01ProfileForShadowReplay } from "../shadow/x01-shadow-replay-adap
 import { runX01TestingComparison, X01_TESTING_TIERS } from "../shadow/x01-testing-simulation";
 import { runPracticeX01Quarantine, quarantineOverview } from "../shadow/practice-x01-quarantine";
 import { trustOverview } from "../shadow/practice-x01-confirmation";
+import { compareX01EvidenceSources } from "../shadow/practice-x01-evidence-profile";
 
 const router = Router();
 
@@ -108,6 +109,18 @@ router.get("/admin/shadow-testing-grounds/players/:playerId/profile", async (req
   }
 });
 
+// Live vs confirmed Practice X01 evidence vs both. Built in memory for this request only.
+router.get("/admin/shadow-testing-grounds/players/:playerId/practice-evidence", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const playerId = Number(req.params.playerId);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { res.status(400).json({ error: "Invalid player ID" }); return; }
+  try {
+    const { profiles: _p, ...rest } = await compareX01EvidenceSources(db, playerId);
+    res.json(rest);
+  } catch (error) { logger.error({ err: error, playerId }, "Practice X01 evidence comparison failed"); res.status(503).json({ error: "Could not compare the evidence sources" }); }
+});
+
 // Practice X01 quarantine: replay saved Practice candidates and keep the results apart from Shadow.
 const quarantineOn = async () => { const f = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS); return !!f?.adminTestMode && !f.enabled; };
 router.post("/admin/shadow-testing-grounds/practice-x01/validate", shadowTestingRateLimit, async (req, res): Promise<void> => {
@@ -138,6 +151,8 @@ const ShadowTestingSimulationBody = z.object({
   tier: z.enum(["beginner", "amateur", "club", "county", "pro", "elite"]).default("club"),
   matches: z.number().int().min(1).max(100).default(10),
   seed: z.string().min(1).max(80).default("tkdl-shadow-testing-grounds-v1"),
+  /** "combined" adds confirmed Practice X01 evidence, in memory only, for this one run. */
+  evidence: z.enum(["live", "combined"]).default("live"),
 });
 
 router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, async (req, res): Promise<void> => {
@@ -154,12 +169,14 @@ router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, as
   }
 
   try {
-    const { playerId, tier, matches, seed } = parsed.data;
+    const { playerId, tier, matches, seed, evidence } = parsed.data;
     const [player] = await db.select({ id: playersTable.id, name: playersTable.name })
       .from(playersTable).where(eq(playersTable.id, playerId)).limit(1);
     if (!player) { res.status(404).json({ error: "Player not found" }); return; }
 
-    const profile = await loadX01PlayerProfile(db, playerId);
+    const profile = evidence === "combined"
+      ? (await compareX01EvidenceSources(db, playerId)).profiles.combined
+      : await loadX01PlayerProfile(db, playerId);
     const adapted = adaptX01ProfileForShadowReplay(profile);
     if (adapted.status !== "READY") {
       res.status(409).json({
@@ -208,6 +225,7 @@ router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, as
       baselineDarts: legacy.darts,
       replayDarts: adapted.replayDarts,
       replayActivities: profile.scoring.replayActivityCount,
+      evidence,
       comparison,
       persistence: "NONE",
     });

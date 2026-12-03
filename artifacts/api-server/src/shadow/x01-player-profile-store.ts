@@ -16,6 +16,12 @@ export async function loadX01PlayerProfile(
 ): Promise<X01PlayerProfile> {
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new Error("Invalid player ID");
   if (!Number.isFinite(generatedAt.getTime())) throw new Error("Invalid generation timestamp");
+  return buildX01PlayerProfile(await loadX01ActivitySnapshots(db, playerId), playerId, generatedAt);
+}
+
+/** The validated canonical snapshots behind loadX01PlayerProfile (same query, same checks). */
+export async function loadX01ActivitySnapshots(db: ShadowExecutor, playerId: number): Promise<ActivitySnapshot[]> {
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new Error("Invalid player ID");
 
   const result = await db.execute(sql`SELECT a.id AS activity_id, a.owner_player_id,
       a.source_namespace, a.source_id, a.source_revision, a.metadata, o.evidence
@@ -64,6 +70,5 @@ export async function loadX01PlayerProfile(
     }
     snapshots.push(snapshot);
   }
-
-  return buildX01PlayerProfile(snapshots, playerId, generatedAt);
+  return snapshots;
 }
