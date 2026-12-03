@@ -13,6 +13,7 @@ import type { Font } from "three/addons/loaders/FontLoader.js";
 import { award } from "@/components/achievements-v2/model/league3d.js";
 import { studioEnvironment } from "@/components/achievements-v2/model/trophies3d.js";
 import { themeFor, type RoomTheme } from "./themes";
+import { buildBar, buildShirtFrame } from "./props";
 
 export type ClubInfo = { title: string; lines: string[] };
 export type ClubData = {
@@ -271,7 +272,7 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
     m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); return m;
   };
   const neon180 = sideNeon("180!", "#19e3ff", W / 2 - 0.03, 3.05, -2.4, -Math.PI / 2, 1.5);
-  const neonBar = sideNeon("THE OCHE BAR", "#ffb347", -W / 2 + 0.03, 3.1, 1.6, Math.PI / 2, 2.2);
+
 
   // Trophy cabinet (left of the board): dark wood case, velvet back, glass shelves lit by LED strips,
   // a glass front. The player's top achievement pieces stand inside in their metals.
@@ -367,55 +368,14 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
     tag(rv, { title: `Rival: ${data.rival.name}`, lines: [`Head to head: ${data.rival.record}`] });
   }
 
-  // Framed shirt on the right wall: the player's walk-on nickname and colours
+  // Framed shirt on the right wall: a shaped, printed shirt in a shadow box, in their walk-on colours
   {
     const wk = data.walkon;
-    // A proper framed walk-on shirt (back view): collar, sleeves, side panels in the second colour,
-    // name across the shoulders, monogram, TKDL crest, then a box frame with a cream mount and glass sheen.
-    const tex = canvasTex(640, 760, g => {
-      const a = wk?.a ?? "#3a3644", b2 = wk?.b ?? "#6d6a7c";
-      // frame + mount
-      const fr = g.createLinearGradient(0, 0, 640, 760); fr.addColorStop(0, "#3b2412"); fr.addColorStop(0.5, "#5c3a1c"); fr.addColorStop(1, "#2a190c");
-      g.fillStyle = fr; g.fillRect(0, 0, 640, 760);
-      g.fillStyle = "#e9e1cc"; g.fillRect(34, 34, 572, 692);
-      g.fillStyle = "#14111a"; g.fillRect(66, 66, 508, 628);
-      g.strokeStyle = "#c9a45a"; g.lineWidth = 3; g.strokeRect(62, 62, 516, 636);
-      // shirt body
-      g.save(); g.translate(320, 120);
-      const body = new Path2D("M-78 0 Q0 34 78 0 L190 52 L250 168 L180 214 L150 168 L150 520 Q0 540 -150 520 L-150 168 L-180 214 L-250 168 L-190 52 Z");
-      const sh = g.createLinearGradient(-250, 0, 250, 0);
-      sh.addColorStop(0, b2); sh.addColorStop(0.16, a); sh.addColorStop(0.5, a); sh.addColorStop(0.84, a); sh.addColorStop(1, b2);
-      g.fillStyle = sh; g.fill(body);
-      // folds / shading
-      const shade = g.createLinearGradient(0, 0, 0, 540); shade.addColorStop(0, "rgba(255,255,255,.18)"); shade.addColorStop(0.35, "rgba(255,255,255,0)"); shade.addColorStop(1, "rgba(0,0,0,.35)");
-      g.fillStyle = shade; g.fill(body);
-      g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 3; g.stroke(body);
-      // side panels + sleeve cuffs in colour B
-      g.fillStyle = b2;
-      g.fillRect(-150, 168, 22, 352); g.fillRect(128, 168, 22, 352);
-      g.beginPath(); g.moveTo(-250, 168); g.lineTo(-180, 214); g.lineTo(-170, 198); g.lineTo(-238, 152); g.closePath(); g.fill();
-      g.beginPath(); g.moveTo(250, 168); g.lineTo(180, 214); g.lineTo(170, 198); g.lineTo(238, 152); g.closePath(); g.fill();
-      // collar
-      g.fillStyle = b2; g.beginPath(); g.moveTo(-78, 0); g.quadraticCurveTo(0, 34, 78, 0); g.lineTo(70, -10); g.quadraticCurveTo(0, 20, -70, -10); g.closePath(); g.fill();
-      // name across the shoulders, monogram below, crest at the hem
-      const nick = (wk?.nickname || data.name).toUpperCase().slice(0, 14);
-      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.font = `bold ${nick.length > 10 ? 40 : 50}px Oswald, Arial`; g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 6;
-      g.fillText(nick, 0, 110);
-      g.font = "bold 170px Oswald, Arial"; g.fillStyle = b2; g.strokeStyle = "#fff"; g.lineWidth = 6;
-      g.strokeText(data.name.charAt(0).toUpperCase(), 0, 280); g.fillText(data.name.charAt(0).toUpperCase(), 0, 280);
-      g.shadowBlur = 0;
-      g.fillStyle = "rgba(255,255,255,.9)"; g.beginPath(); g.arc(0, 440, 34, 0, Math.PI * 2); g.fill();
-      g.fillStyle = a; g.font = "bold 24px Oswald, Arial"; g.fillText("TKDL", 0, 442);
-      g.restore();
-      // glass sheen
-      const gl = g.createLinearGradient(66, 66, 574, 694); gl.addColorStop(0, "rgba(255,255,255,.10)"); gl.addColorStop(0.35, "rgba(255,255,255,0)"); gl.addColorStop(0.55, "rgba(255,255,255,.06)"); gl.addColorStop(0.62, "rgba(255,255,255,0)");
-      g.fillStyle = gl; g.fillRect(66, 66, 508, 628);
-    });
-    const shirt = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.37, 0.08), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }), wood]);
-    shirt.rotation.y = -Math.PI / 2; shirt.position.set(W / 2 - 0.06, 2.05, -1.05); shirt.castShadow = true; scene.add(shirt);
-    pictureLight(W / 2 - 0.06, 2.95, -1.05, 0.95, 0.5, "right");
-    tag(shirt, wk ? { title: `“${wk.nickname || data.name}”`, lines: ["Walk-on shirt, in their walk-on colours."] } : { title: "The shirt", lines: ["Set up a walk-on to put your nickname and colours on it."] });
+    const fr = buildShirtFrame({ a: wk?.a ?? "#2b2f3a", b: wk?.b ?? "#8a8fa0", nick: wk?.nickname || data.name, initial: data.name.charAt(0).toUpperCase(), rail: T.rail });
+    fr.group.rotation.y = -Math.PI / 2; fr.group.position.set(W / 2 - 0.01, 2.0, -1.05); scene.add(fr.group);
+    const info = wk ? { title: `“${wk.nickname || data.name}”`, lines: ["Walk-on shirt, in their walk-on colours."] } : { title: "The shirt", lines: ["Set up a walk-on to put your nickname and colours on it."] };
+    fr.pick.forEach(m => tag(m, info));
+    pictureLight(W / 2 - 0.06, 2.85, -1.05, 0.95, 0.5, "right");
   }
 
   // A high table and stools for the room's feel
@@ -423,36 +383,12 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.05, 12), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.8, roughness: 0.3 })); leg.position.set(2.6, 0.52, -1.95); scene.add(leg);
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 30), leg.material); foot.position.set(2.6, 0.015, -1.95); scene.add(foot);
 
-  // The bar: counter along the left wall, a back shelf of bottles, two stools
+  // The bar along the left wall: panelled counter, back bar with mirror and bottles, taps, pints, stools
   {
-    const bx = -W / 2 + 0.45, bz = 1.6;
-    const counter = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 2.6), wood); counter.position.set(bx + 0.35, 0.525, bz); counter.castShadow = true; counter.receiveShadow = true; scene.add(counter);
-    const top = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.06, 2.75), new THREE.MeshStandardMaterial({ color: 0x1b0f08, roughness: 0.25, metalness: 0.1 })); top.position.set(bx + 0.35, 1.08, bz); scene.add(top);
-    const brass = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.6, 10), new THREE.MeshStandardMaterial({ color: T.rail, metalness: 0.9, roughness: 0.25 })); brass.rotation.x = Math.PI / 2; brass.position.set(bx + 0.72, 0.2, bz); scene.add(brass);
-    const backShelf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 2.4), shelfMat); backShelf.position.set(-W / 2 + 0.12, 1.75, bz); scene.add(backShelf);
-    const backShelf2 = backShelf.clone(); backShelf2.position.y = 2.3; scene.add(backShelf2);
-    const glassCols = [0x2f7d3a, 0x8a4b12, 0x6a1020, 0xd9c48a, 0x1f4f7a, 0x3a2a1a];
-    for (let i = 0; i < 14; i++) {
-      const row = i < 7 ? 0 : 1, k = i % 7, hgt = 0.26 + ((i * 13) % 5) * 0.03;
-      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, hgt, 14), new THREE.MeshStandardMaterial({ color: glassCols[(i * 5) % glassCols.length], roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85, emissive: glassCols[(i * 5) % glassCols.length], emissiveIntensity: 0.12 }));
-      bottle.position.set(-W / 2 + 0.12, (row ? 2.32 : 1.77) + hgt / 2, bz - 1.0 + k * 0.32); scene.add(bottle);
-    }
-    const barGlow = new THREE.PointLight(T.warm, 5, 3, 2); barGlow.position.set(-W / 2 + 0.6, 2.7, bz); scene.add(barGlow);
-    // Backlit mirror behind the bottles, and a warm LED strip under the counter lip
-    const backlit = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.05), new THREE.MeshBasicMaterial({ toneMapped: false, color: new THREE.Color(1.4, 1.4, 1.4), map: canvasTex(512, 220, g => {
-      const gr = g.createLinearGradient(0, 0, 0, 220); gr.addColorStop(0, "rgba(255,170,80,.15)"); gr.addColorStop(0.5, "rgba(255,190,110,.75)"); gr.addColorStop(1, "rgba(255,170,80,.15)");
-      g.fillStyle = "#1a0d06"; g.fillRect(0, 0, 512, 220); g.fillStyle = gr; g.fillRect(0, 0, 512, 220);
-    }) }));
-    backlit.rotation.y = Math.PI / 2; backlit.position.set(-W / 2 + 0.02, 2.02, bz); scene.add(backlit);
-    const lip = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.015, 2.6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffb060, emissiveIntensity: 4, toneMapped: false })); lip.position.set(bx + 0.73, 1.02, bz); scene.add(lip);
-    const stoolMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.8, roughness: 0.3 });
-    const seatMat = new THREE.MeshStandardMaterial({ color: 0x5a1020, roughness: 0.55 });
-    for (const sz of [bz - 0.6, bz + 0.6]) {
-      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 24), seatMat); seat.position.set(bx + 1.05, 0.78, sz); seat.castShadow = true; scene.add(seat);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.74, 10), stoolMat); pole.position.set(bx + 1.05, 0.38, sz); scene.add(pole);
-      const ringS = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 8, 24), stoolMat); ringS.rotation.x = Math.PI / 2; ringS.position.set(bx + 1.05, 0.3, sz); scene.add(ringS);
-    }
-    tag(counter, { title: "The bar", lines: [`${data.name}'s round. Last orders at the oche.`] });
+    const bar = buildBar({ wood: T.wood, rail: T.rail, panel: pt, length: 2.8 });
+    bar.group.position.set(-W / 2, 0, 1.6); scene.add(bar.group);
+    bar.pick.forEach(m => tag(m, { title: "The Oche Bar", lines: [`${data.name}'s round. Last orders at the oche.`] }));
+    const barGlow = new THREE.PointLight(T.warm, 3, 2.6, 2); barGlow.position.set(-W / 2 + 0.5, 2.4, 1.6); scene.add(barGlow);
   }
   // Pendant lamps
   const pendant = (x: number, z: number, light: boolean) => {
@@ -554,7 +490,7 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
     trophies: { target: [-2.2, 1.95, -D / 2 + 0.2], pos: [-1.9, 1.9, -0.4] },
     honours:  { target: [2.25, 2.15, -D / 2 + 0.1], pos: [2.1, 1.95, -0.2] },
     chalk:    { target: [-W / 2 + 0.1, 2.0, -2.1], pos: [0.6, 1.9, -1.9] },
-    shirt:    { target: [W / 2 - 0.1, 2.05, -1.05], pos: [-0.4, 1.9, -1.0] },
+    shirt:    { target: [W / 2 - 0.1, 2.0, -1.05], pos: [0.9, 1.95, -1.05] },
     bar:      { target: [-W / 2 + 0.6, 1.5, 1.6], pos: [1.2, 1.75, 1.0] },
   };
   let anim: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t0: number } | null = null;
@@ -620,7 +556,7 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
     camera.position.x = THREE.MathUtils.clamp(camera.position.x, -W / 2 + 0.25, W / 2 - 0.25);
     camera.position.z = THREE.MathUtils.clamp(camera.position.z, -D / 2 + 0.6, D / 2 - 0.25);
     if (markerT > 0) { const m = (performance.now() - markerT) / 900; (marker.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - m); marker.scale.setScalar(1 + m * 0.6); if (m > 1) markerT = -1; }
-    neon180.material.opacity = 0.9 + Math.sin(t * 2.3) * 0.08; neonBar.material.opacity = Math.random() < 0.006 ? 0.35 : 1;
+    neon180.material.opacity = 0.9 + Math.sin(t * 2.3) * 0.08;
     composer.render(); frame = requestAnimationFrame(loop);
   };
   loop();
