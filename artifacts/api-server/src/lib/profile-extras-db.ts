@@ -157,7 +157,7 @@ let ready: Promise<unknown> | null = null;
 const ensureShowcase = () => (ready ??= db.execute(sql`CREATE TABLE IF NOT EXISTS player_showcase (player_id INTEGER PRIMARY KEY, items JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`).catch(e => { ready = null; throw e; }));
 /** Exclusive (earned, not bought) cosmetics: the same infixes the app treats as exclusive. */
-export const EXCLUSIVE_RE = /-(lt|gf|oo|sh|bb|bc|rv|cm)-/;
+export const EXCLUSIVE_RE = /-(lt|gf|oo|sh|bb|bc|rv|cm|pl)-/;
 
 export async function getShowcase(pid: number): Promise<ShowcaseItem[]> {
   await ensureShowcase();
