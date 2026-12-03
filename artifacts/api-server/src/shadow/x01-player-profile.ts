@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { validateDart } from "../shared/darts-rules/index.ts";
 import type { ActivitySnapshot, Observation, Participant } from "./observation-types.ts";
 import { exclusionReason } from "./observation-validation.ts";
@@ -45,6 +46,15 @@ type EligibleDart = {
   hit: NonNullable<Observation["physicalHit"]>;
   phase: string | null;
   visitKey: string | null;
+  openedAfter: boolean | null;
+};
+
+const openedAfterDart = (observation: Observation): boolean | null => {
+  const turn = observation.preState?.turn;
+  const opened = observation.postState?.opened;
+  if (!Array.isArray(opened) || typeof turn !== "number" || !Number.isInteger(turn) ||
+      typeof opened[turn] !== "boolean") return null;
+  return opened[turn] as boolean;
 };
 
 const confidenceFor = (darts: number, activities: number): EvidenceConfidence => {
@@ -63,8 +73,9 @@ const confidenceFor = (darts: number, activities: number): EvidenceConfidence =>
  * guessed from score proximity or the segment that happened to be hit.
  *
  * Pass one current snapshot per source identity (the ingestion projection is
- * already revision-aware). If duplicates are supplied, the highest revision
- * wins deterministically.
+ * already revision-aware). If duplicate source identities are supplied, the
+ * highest revision wins; conflicting payloads at the same revision are rejected
+ * rather than allowing input order to choose which evidence becomes truth.
  */
 export function buildX01PlayerProfile(
   input: readonly ActivitySnapshot[],
@@ -79,7 +90,12 @@ export function buildX01PlayerProfile(
     if (activity.ownerPlayerId !== playerId) continue;
     const key = JSON.stringify([activity.namespace, activity.sourceId]);
     const current = latest.get(key);
-    if (!current || activity.sourceRevision > current.sourceRevision) latest.set(key, activity);
+    if (!current || activity.sourceRevision > current.sourceRevision) {
+      latest.set(key, activity);
+    } else if (activity.sourceRevision === current.sourceRevision &&
+        !isDeepStrictEqual(activity, current)) {
+      throw new Error("Conflicting snapshots share the same source revision");
+    }
   }
 
   const activities = [...latest.values()].sort((a, b) =>
@@ -107,6 +123,7 @@ export function buildX01PlayerProfile(
           ? null
           : JSON.stringify([activity.namespace, activity.sourceId, observation.participantKey,
             observation.setIndex, observation.legIndex, observation.visitNumber]),
+        openedAfter: openedAfterDart(observation),
       });
     }
   }
@@ -122,9 +139,21 @@ export function buildX01PlayerProfile(
   const checkoutVisits = new Set(eligible.filter(d =>
     (d.phase === "LEG_WON" || d.phase === "SET_WON" || d.phase === "MATCH_WON") &&
     d.visitKey !== null).map(d => d.visitKey!));
+  // A visit is replay-safe only after the scoring engine records its end. This
+  // excludes the still-open final visit of an IN_PROGRESS Career session: a later
+  // dart could bust and roll back its earlier darts.
+  const closedVisits = new Set(eligible.filter(d =>
+    d.visitKey !== null && (d.phase === "VISIT_END" || d.phase === "BUST" ||
+      d.phase === "LEG_WON" || d.phase === "SET_WON" || d.phase === "MATCH_WON" ||
+      d.phase === "ROUND_LIMIT")).map(d => d.visitKey!));
+  // The third dart of a leg that never opened can also carry VISIT_END or
+  // ROUND_LIMIT. Include terminal darts only when authoritative post-state says
+  // this player's side is open; a terminal label alone is not proof of scoring.
   const replayEligible = eligible.filter(d =>
-    d.visitKey !== null && !bustVisits.has(d.visitKey) && !checkoutVisits.has(d.visitKey) &&
-    (d.phase === "SCORED" || d.phase === "OPENED" || d.phase === "VISIT_END"));
+    d.visitKey !== null && closedVisits.has(d.visitKey) &&
+    !bustVisits.has(d.visitKey) && !checkoutVisits.has(d.visitKey) &&
+    (d.phase === "SCORED" || d.phase === "OPENED" ||
+      ((d.phase === "VISIT_END" || d.phase === "ROUND_LIMIT") && d.openedAfter === true)));
   const replayActivityCount = new Set(replayEligible.map(d =>
     JSON.stringify([d.namespace, d.sourceId]))).size;
   const counts = new Map<string, { segment: number; multiplier: number; count: number }>();

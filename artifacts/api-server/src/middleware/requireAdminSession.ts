@@ -25,3 +25,17 @@ export function requireAdminSession(req: Request, res: Response, next: NextFunct
   }
   next();
 }
+
+/**
+ * Gate every `/admin/...` request that reaches the router it's mounted on, except the PIN check.
+ *
+ * Don't swap this for `router.use(/regex/, requireAdminSession)`. On Express 5 a RegExp mount path
+ * that ends in "/" (as `/^\/admin\/(?!verify-pin)/` did) never matches a request, so that gate
+ * silently let everything through. Testing `req.path` ourselves can't be changed by a router update.
+ */
+const ADMIN_PATH = /^\/admin(?:\/|$)/i;
+const ADMIN_OPEN = /^\/admin\/verify-pin\/?$/i;
+export function adminPathGate(req: Request, res: Response, next: NextFunction): void {
+  if (ADMIN_PATH.test(req.path) && !ADMIN_OPEN.test(req.path)) { requireAdminSession(req, res, next); return; }
+  next();
+}
