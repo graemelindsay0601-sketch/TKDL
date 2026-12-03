@@ -243,7 +243,7 @@ export function ModernParty(p: ModernPartyProps) {
                 <div className={`mx-mult${p.ringMode ? " mp-four" : ""}`} role="group" aria-label="Ring">
                   {multOpts.map(o => <button key={o.k} className={`${o.cls}${o.on ? " on" : ""}`} aria-pressed={o.on} disabled={busy} onClick={o.pick}>{o.label}</button>)}
                 </div>
-                <div className="mx-grid">
+                <div className={`mx-grid mult-${mult}`}>
                   {Array.from({ length: 20 }, (_, k) => 20 - k).map(n => (
                     <button key={n} className={p.highlight?.includes(n) ? "hi" : ""} disabled={busy || !canPress(n)} onClick={() => fire(n)}><span>{n}</span></button>
                   ))}

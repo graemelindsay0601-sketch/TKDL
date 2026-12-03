@@ -215,7 +215,7 @@ export function ModernX01(p: ModernX01Props) {
                 </button>
               ))}
             </div>
-            <div className="mx-grid">
+            <div className={`mx-grid mult-${mult}`}>
               {Array.from({ length: 20 }, (_, k) => 20 - k).map(n => <button key={n} disabled={p.disabled} className={p.deadKeys?.includes(n) ? "dead" : ""} title={p.deadKeys?.includes(n) ? "Scores 0 right now" : undefined} onClick={() => fire(n)}><span>{n}</span></button>)}
             </div>
             <div className="mx-row4">
