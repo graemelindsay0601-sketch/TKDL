@@ -134,6 +134,164 @@ export const GROUP_MIN = 3, GROUP_MAX = 8;
 export function groupCapable(g: { key: string; engine: string; config?: string | null }): boolean {
   if (g.engine === "X01") return !g.key.startsWith("pairs_") && g.key !== "double_or_nothing";
   if (g.engine === "Cricket" || g.engine === "Killer") return true;
-  if (g.engine === "Sequence") return GROUP_SEQUENCE_KEYS.includes(g.key);
-  return false;
+  if (g.engine === "Sequence") return GROUP_SEQUENCE_KEYS.includes(g.key) || g.key.startsWith("shanghai");
+  return GROUP_ROUND_KEYS.includes(g.key);
+}
+
+// ── Round games: Halve-It, Bob's 27, Shanghai, Count-Up, Golf, Baseball ─────
+// Same rules as the 2-player scorers in scorers.tsx, written once for any number of players.
+// Each player throws one visit per round; after the last round the best total wins (lowest for
+// Golf). Count-Up races have no rounds: first to the target wins. A Shanghai wins outright.
+
+export type RoundPlayer = { score: number; last: number };
+export type VisitResult = { player: RoundPlayer; flash?: string; instantWin?: string };
+export type RoundGame = {
+  key: string;
+  rounds: number;          // 0 = a race to `target`
+  target?: number;
+  lowWins?: boolean;
+  start: number;
+  unit: string;
+  labels: string[];        // one per round (empty for races)
+  /** Segments to light up on the board this round. */
+  aim: (round: number) => number[];
+  /** What a single dart is worth this round, for the live visit counter. */
+  dartValue: (d: Dart, round: number) => number;
+  /** A cut-down pad of just the round's target (undefined = the full board). */
+  pad?: (round: number) => { targets: number[]; labels?: string[]; mults?: (1 | 2 | undefined)[]; hi?: number[] } | undefined;
+  /** Short labels for the round chips. */
+  chips?: string[];
+  /** Golf: hitting the hole ends the visit early. */
+  endsVisit?: (d: Dart, round: number) => boolean;
+  visit: (p: RoundPlayer, darts: Dart[], round: number) => VisitResult;
+  note: (round: number, p: RoundPlayer) => string;
+};
+
+const bullseye = (d: Dart) => d.segment === 25 && d.value === 50;
+const nums = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
+
+type HalveT = number | "D" | "T" | "Bull" | "Bull25" | "Bull50";
+const HALVE: Record<string, { t: HalveT[]; l: string[] }> = {
+  halve_it: { t: [20, 16, "D", 17, "Bull", 18, 19, "T"], l: ["20", "16", "Any Double", "17", "Bull", "18", "19", "Any Treble"] },
+  bermuda_triangle: { t: [12, 13, 14, "D", 15, 16, 17, "T", 18, 19, 20, "Bull25", "Bull50"],
+    l: ["12", "13", "14", "Any Double", "15", "16", "17", "Any Treble", "18", "19", "20", "25 (either bull)", "Bullseye"] },
+};
+function halveHit(t: HalveT, d: Dart): boolean {
+  if (t === "D") return d.multiplier === 2;
+  if (t === "T") return d.multiplier === 3;
+  if (t === "Bull" || t === "Bull25") return d.segment === 25;
+  if (t === "Bull50") return bullseye(d);
+  return d.segment === t;
+}
+const halveAim = (t: HalveT): number[] => (typeof t === "number" ? [t] : t === "D" || t === "T" ? [] : [25]);
+
+export const GROUP_ROUND_KEYS = [
+  "halve_it", "bermuda_triangle", "bobs_27",
+  "shanghai", "shanghai_20", "shanghai_sudden_death",
+  "count_up", "no_black", "high_score", "high_score_9", "accumulator", "bull_rush",
+  "golf_darts", "golf_darts_18", "baseball",
+];
+
+export function roundGameFor(key: string, engine: string, cfg: Record<string, unknown> = {}): RoundGame | null {
+  if (HALVE[key]) {
+    const { t, l } = HALVE[key];
+    const value = (d: Dart, r: number) => (halveHit(t[r], d) ? (t[r] === "Bull25" ? 25 : d.value) : 0);
+    return {
+      key, rounds: t.length, start: 0, unit: "pts", labels: l, aim: r => halveAim(t[r]), dartValue: value,
+      chips: l.map(x => x.replace("Any Double", "D").replace("Any Treble", "T").replace("25 (either bull)", "25").replace("Bullseye", "50")),
+      pad: r => {
+        const x = t[r];
+        if (typeof x === "number") return { targets: [x] };
+        if (x === "Bull") return { targets: [25] };
+        if (x === "Bull25" || x === "Bull50") return { targets: [25, 25], labels: ["25", "Bullseye"], mults: [1, 2], hi: x === "Bull25" ? [0, 1] : [1] };
+        return undefined;
+      },
+      visit: (p, darts, r) => {
+        const hit = darts.some(d => halveHit(t[r], d));
+        const add = darts.reduce((s, d) => s + value(d, r), 0);
+        if (hit) return { player: { ...p, score: p.score + add, last: add } };
+        const half = Math.floor(p.score / 2);
+        return { player: { ...p, score: half, last: 0 }, flash: `Missed ${l[r]} — halved to ${half}` };
+      },
+      note: r => `Hit ${l[r]} or your score is halved`,
+    };
+  }
+  if (key === "bobs_27") {
+    const hit = (d: Dart, r: number) => d.segment === r + 1 && d.multiplier === 2;
+    return {
+      key, rounds: 20, start: 27, unit: "pts", labels: nums(20).map(n => `D${n}`), aim: r => [r + 1], pad: r => ({ targets: [r + 1] }),
+      dartValue: (d, r) => (hit(d, r) ? (r + 1) * 2 : 0),
+      visit: (p, darts, r) => {
+        const n = darts.filter(d => hit(d, r)).length;
+        if (n) return { player: { ...p, score: p.score + n * (r + 1) * 2, last: n * (r + 1) * 2 } };
+        const score = p.score - (r + 1) * 2;
+        return { player: { ...p, score, last: -(r + 1) * 2 }, flash: `Missed D${r + 1} — minus ${(r + 1) * 2}` };
+      },
+      note: r => `Each D${r + 1} scores ${(r + 1) * 2} · miss all three and lose ${(r + 1) * 2}`,
+    };
+  }
+  if (engine === "Sequence" && key.startsWith("shanghai")) {
+    const rounds = Number(cfg.rounds ?? (key === "shanghai_20" ? 20 : 7));
+    return {
+      key, rounds, start: 0, unit: "pts", labels: nums(rounds).map(String), aim: r => [r + 1], pad: r => ({ targets: [r + 1] }),
+      dartValue: (d, r) => (d.segment === r + 1 ? d.value : 0),
+      visit: (p, darts, r) => {
+        const on = darts.filter(d => d.segment === r + 1);
+        const add = on.reduce((s, d) => s + d.value, 0);
+        const ms = new Set(on.map(d => d.multiplier));
+        const player = { ...p, score: p.score + add, last: add };
+        return ms.has(1) && ms.has(2) && ms.has(3) ? { player, instantWin: `SHANGHAI on ${r + 1}!` } : { player };
+      },
+      note: r => `Score on ${r + 1} · single, double and treble in one visit wins outright`,
+    };
+  }
+  if (engine === "CountUp") {
+    const target = Number(cfg.target ?? 501), rounds = Number(cfg.rounds ?? 0);
+    const bulls = !!cfg.bullsOnly, acc = !!cfg.accumulate, noBlack = !!cfg.noOuterBull;
+    const value = (d: Dart) => (bulls ? (d.segment === 25 ? 1 : 0) : noBlack && d.segment === 25 && d.multiplier === 1 ? 0 : d.value);
+    return {
+      key, rounds, target: rounds ? undefined : target, start: 0, unit: bulls ? "bulls" : "pts",
+      labels: nums(rounds).map(n => `Round ${n}`), aim: () => (bulls ? [25] : []), dartValue: d => value(d),
+      visit: (p, darts) => {
+        const v = darts.reduce((s, d) => s + value(d), 0);
+        if (acc && v <= p.last) {
+          const half = Math.floor(p.score / 2);
+          return { player: { score: half, last: v }, flash: `Only ${v} — halved to ${half}` };
+        }
+        return { player: { score: p.score + v, last: v } };
+      },
+      note: (_r, p) => acc ? (p.score === 0 && p.last === 0 ? "First visit — no target yet" : `Beat ${p.last} or it's halved`)
+        : bulls ? `Bulls only · first to ${target}` : noBlack ? "Outer bull scores nothing" : rounds ? "Score as much as you can" : `First to ${target}`,
+    };
+  }
+  if (key === "golf_darts" || key === "golf_darts_18") {
+    const holes = Number(cfg.holes ?? (key === "golf_darts_18" ? 18 : 9));
+    return {
+      key, rounds: holes, start: 0, lowWins: true, unit: "strokes", labels: nums(holes).map(String), aim: r => [r + 1], pad: r => ({ targets: [r + 1] }),
+      dartValue: () => 0, endsVisit: (d, r) => d.segment === r + 1,
+      visit: (p, darts, r) => {
+        const i = darts.findIndex(d => d.segment === r + 1);
+        const strokes = i === -1 ? 4 : i + 1;
+        return { player: { score: p.score + strokes, last: strokes } };
+      },
+      note: r => `Hit ${r + 1} · fewer darts is better, miss all three for a 4`,
+    };
+  }
+  if (key === "baseball") {
+    const innings = Number(cfg.innings ?? 9);
+    const runs = (d: Dart, r: number) => (d.segment === r + 1 ? d.multiplier : 0);
+    return {
+      key, rounds: innings, start: 0, unit: "runs", labels: nums(innings).map(String), aim: r => [r + 1], pad: r => ({ targets: [r + 1] }), dartValue: runs,
+      visit: (p, darts, r) => { const add = darts.reduce((s, d) => s + runs(d, r), 0); return { player: { ...p, score: p.score + add, last: add } }; },
+      note: r => `Aim at ${r + 1} · S 1 · D 2 · T 3`,
+    };
+  }
+  return null;
+}
+
+/** Who wins once everyone has thrown the last round. Ties go to the earliest thrower, as in the 2-player game. */
+export function roundWinner(scores: number[], lowWins = false): number {
+  let best = 0;
+  scores.forEach((s, i) => { if (lowWins ? s < scores[best] : s > scores[best]) best = i; });
+  return best;
 }
