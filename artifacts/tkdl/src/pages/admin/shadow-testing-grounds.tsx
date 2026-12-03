@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, AlertTriangle, Database, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { PracticeEvidenceComparison } from "./shadow-practice-evidence";
 
 type PlayerOption = { id: number; name: string };
 type SimulationResult = {
@@ -10,6 +11,7 @@ type SimulationResult = {
   baselineDarts: number;
   replayDarts: number;
   replayActivities: number;
+  evidence?: "live" | "combined";
   comparison: {
     seed: string;
     baseline: { matches: number; matchWins: number; drawnMatches: number; winRate: number; legsWon: number; legsLost: number; drawnLegs: number; threeDartAverage: number; dartsPerLeg: number };
@@ -66,6 +68,7 @@ export function ShadowTestingGrounds() {
   const [error, setError] = useState<string | null>(null);
   const [tier, setTier] = useState("club");
   const [matchCount, setMatchCount] = useState("10");
+  const [evidence, setEvidence] = useState<"live" | "combined">("live");
   const [simulation, setSimulation] = useState<SimulationResult | null>(null);
   const [simulating, setSimulating] = useState(false);
 
@@ -149,7 +152,7 @@ export function ShadowTestingGrounds() {
       const response = await fetch("/api/admin/shadow-testing-grounds/simulate", {
         method: "POST", credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: Number(playerId), tier, matches: Number(matchCount), seed: "tkdl-admin-preview-v1" }),
+        body: JSON.stringify({ playerId: Number(playerId), tier, matches: Number(matchCount), seed: "tkdl-admin-preview-v1", evidence }),
       });
       const payload = await response.json().catch(() => null);
       if (!response.ok) {
@@ -233,13 +236,19 @@ export function ShadowTestingGrounds() {
                 <option value="25">25 matches</option>
                 <option value="50">50 matches</option>
               </select>
+              <select value={evidence} onChange={e => { setEvidence(e.target.value as "live" | "combined"); setSimulation(null); }}
+                className="rounded-lg px-3 py-2 text-sm text-white" aria-label="Experimental evidence"
+                style={{ background: "#171522", border: "1px solid rgba(255,255,255,0.12)" }}>
+                <option value="live">Live evidence</option>
+                <option value="combined">+ confirmed Practice</option>
+              </select>
               <Button onClick={runComparison} disabled={!playerId || simulating} className="gap-2" style={{ background: "#0e7490" }}>
                 <Activity className="w-4 h-4" />{simulating ? "Running…" : "Run comparison"}
               </Button>
             </div>
             {simulation && (
               <div className="space-y-3">
-                <div className="text-[10px] text-white/40">Player: {simulation.player.name} · {simulation.tier} tier · legacy profile {simulation.baselineDarts} darts · experimental {simulation.replayDarts} replay darts across {simulation.replayActivities} activities · seed {simulation.comparison.seed}</div>
+                <div className="text-[10px] text-white/40">Player: {simulation.player.name} · {simulation.tier} tier · legacy profile {simulation.baselineDarts} darts · experimental {simulation.replayDarts} replay darts across {simulation.replayActivities} activities{simulation.evidence === "combined" ? " (incl. confirmed Practice, in memory)" : ""} · seed {simulation.comparison.seed}</div>
                 <div className="grid md:grid-cols-2 gap-2">
                   {(["baseline", "experimental"] as const).map((model) => {
                     const result = simulation.comparison[model];
@@ -260,6 +269,8 @@ export function ShadowTestingGrounds() {
               </div>
             )}
           </div>
+
+          <PracticeEvidenceComparison playerId={playerId} />
 
           {p && profile && (
             <div className="space-y-4">
