@@ -84,6 +84,14 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
     const body = SessionBody.parse(req.body);
     // Merge both dart logs into session_data JSONB
     const sd = { ...(body.sessionData ?? {}) };
+    // Shadow evidence attribution: the server, never the client, records which logged-in account
+    // (if any) submitted an X01 evidence candidate. Shared-device Practice still works signed out;
+    // the candidate is then simply not account-linked. See shadow/practice-x01-quarantine.ts.
+    delete (sd as Record<string, unknown>).x01EvidenceSubmission;
+    if (sd.x01EvidenceCandidate !== undefined) {
+      const account = Number((req.session as any)?.playerId);
+      sd.x01EvidenceSubmission = { accountPlayerId: Number.isSafeInteger(account) && account > 0 ? account : null, receivedAt: new Date().toISOString() };
+    }
 
     // Idempotency guard: no login/session check on this route (deliberately
     // — see the route's own comment above) means no natural resource to

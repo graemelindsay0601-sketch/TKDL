@@ -20,6 +20,7 @@ import { loadX01PlayerProfile } from "../shadow/x01-player-profile-store";
 import { getFeatureFlag, setAdminTestMode, disableFeature, FEATURES } from "../services/feature-flags-service";
 import { adaptX01ProfileForShadowReplay } from "../shadow/x01-shadow-replay-adapter";
 import { runX01TestingComparison, X01_TESTING_TIERS } from "../shadow/x01-testing-simulation";
+import { runPracticeX01Quarantine, quarantineOverview } from "../shadow/practice-x01-quarantine";
 
 const router = Router();
 
@@ -104,6 +105,24 @@ router.get("/admin/shadow-testing-grounds/players/:playerId/profile", async (req
     logger.error({ err: error, playerId }, "Shadow X01 testing profile failed");
     res.status(503).json({ error: "Could not load the experimental profile. Confirm the Shadow evidence schema has completed its migration." });
   }
+});
+
+// Practice X01 quarantine: replay saved Practice candidates and keep the results apart from Shadow.
+const quarantineOn = async () => { const f = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS); return !!f?.adminTestMode && !f.enabled; };
+router.post("/admin/shadow-testing-grounds/practice-x01/validate", shadowTestingRateLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const limit = z.number().int().min(1).max(500).default(100).safeParse(req.body?.limit);
+  if (!limit.success) { res.status(400).json({ error: "limit must be 1-500" }); return; }
+  try { res.json(await runPracticeX01Quarantine(db, { limit: limit.data })); }
+  catch (error) { logger.error({ err: error }, "Practice X01 quarantine run failed"); res.status(503).json({ error: "Could not run the Practice X01 validation" }); }
+});
+router.get("/admin/shadow-testing-grounds/practice-x01/quarantine", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const status = req.query.status === "REPLAY_VALID" || req.query.status === "REJECTED" ? req.query.status : undefined;
+  try { res.json(await quarantineOverview(db, { status })); }
+  catch (error) { logger.error({ err: error }, "Practice X01 quarantine read failed"); res.status(503).json({ error: "Could not read the Practice X01 quarantine" }); }
 });
 
 const ShadowTestingSimulationBody = z.object({

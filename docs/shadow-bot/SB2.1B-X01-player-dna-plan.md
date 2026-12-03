@@ -108,3 +108,21 @@ The draft admin Testing Grounds now includes an isolated, read-only X01 comparis
 - Simulation output is labelled as controlled test data. Experimental checkout behaviour remains the explicit skill-tier fallback because canonical checkout evidence is not yet measured.
 
 This is not a promotion gate by itself. The comparison runner and UI still require repository typecheck, focused API tests, full CI, and an admin review before the draft PR can be considered ready.
+
+
+## Practice X01 quarantine checkpoint (2026-12-03)
+
+Stage 1 of the handover: a safe server-side validation workflow for Practice X01 candidates, kept apart from Shadow.
+
+- **Where results go:** `shadow_practice_x01_quarantine` only (created on first use). Nothing writes to `shadow_activities`, `shadow_observations` or any live Shadow table, and nothing reads the quarantine for training or profiles.
+- **What is checked** (`assessPracticeX01Session`, pure and unit tested):
+  - the candidate exists and both Practice players are present and different (bot matches and same-player sessions are rejected before replay);
+  - the full stream replays as a legal, completed match under the canonical X01 rules (`replayPracticeX01Candidate`);
+  - the replay winner equals the winner saved on the session; a disagreement rejects the candidate.
+  - Per-player dart counts that differ from the saved summary are kept as **warnings**, not rejections, because those counts come from the scorer's own stats.
+- **Trust level recorded:** `REPLAY_VALID` (level 1) or `NONE`. No higher level is assigned.
+- **Attribution (prep for Stage 2):** the Practice save route now records, server-side, which logged-in account submitted a candidate (`session_data.x01EvidenceSubmission.accountPlayerId`, `null` when signed out). Any client-supplied value is discarded. The quarantine records the client-selected players (`CLIENT_SELECTED`), the submitting account, and whether the submitter was one of the two players; an unlinked submission is flagged as a warning. Shared-device Practice is unchanged and still works signed out.
+- **Admin only:** `POST /admin/shadow-testing-grounds/practice-x01/validate` (batch of 1–500, rate limited) and `GET /admin/shadow-testing-grounds/practice-x01/quarantine` (counts and recent results). Both need the admin session and the Testing Grounds preview flag (admin test mode on, not enabled for everyone), and return `no-store`.
+- **Re-runs:** results carry `rules_version`; bumping `QUARANTINE_RULES_VERSION` re-assesses every candidate. The candidate hash uses canonical JSON so jsonb key reordering doesn't look like a new candidate.
+
+Not done yet: participant confirmation (level 3), board verification (level 4), and any path from the quarantine into the experimental profile builder (Stage 3).
