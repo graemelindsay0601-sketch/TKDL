@@ -984,7 +984,8 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
       legLog: [...legLogRef.current],
       // Preserve the chronological, post-undo stream separately from per-player
       // stat logs. This is only an unverified candidate; the server must replay it.
-      ...(!soloMode && dartLogRef.current.every(d => !typedDartsRef.current.has(d)) &&
+      ...(!soloMode && isHumanVsHuman && !isCardClash && !isChaosMode && !isChaosLabMode &&
+        dartLogRef.current.every(d => !typedDartsRef.current.has(d)) &&
         bustResetTo === undefined && p1StartingScore === undefined && p2StartingScore === undefined &&
         !cardEffects.length ? {
           x01EvidenceCandidate: {
