@@ -11,7 +11,7 @@
 export type HighlightKind =
   | "max" | "big_finish" | "upset" | "record" | "streak" | "elimination"
   | "target_hit" | "gaffer" | "callout_result"
-  | "motm" | "callout_streak" | "bounty_on" | "bounty_claimed" | "shadow_cup" | "legend_slain" | "boss_world" | "boss_revenge" | "boss_daily" | "boss_weekly" | "boss_raid" | "curse_record" | "rival_series";
+  | "motm" | "callout_streak" | "bounty_on" | "bounty_claimed" | "shadow_cup" | "legend_slain" | "boss_world" | "boss_revenge" | "boss_daily" | "boss_weekly" | "boss_raid" | "curse_record" | "rival_series" | "grudge" | "rivalry_moment";
 
 export type Highlight = {
   /** Unique forever: the same moment can never be posted twice. */
@@ -46,7 +46,7 @@ export type SinglesResult = {
 export const STREAK_STEPS = [5, 10, 15, 20];
 export const UPSET_GAP = 3;
 /** Everyday kinds share a daily cap so a big night can't flood the feed; the rarer ones always post. */
-export const CAPPED_KINDS: HighlightKind[] = ["max", "big_finish", "upset"];
+export const CAPPED_KINDS: HighlightKind[] = ["max", "big_finish", "upset", "grudge"];
 export const DAILY_CAP = 6;
 
 export function singlesHighlights(r: SinglesResult): Highlight[] {

@@ -17,3 +17,5 @@ export * from "./player-ratings.ts";
 export * from "./profile-themes.ts";
 export * from "./rivalry-rules.ts";
 export * from "./rival-series.ts";
+export * from "./grudge.ts";
+export * from "./rivalry-story.ts";
