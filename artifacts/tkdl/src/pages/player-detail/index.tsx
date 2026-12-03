@@ -5,6 +5,7 @@ import { HonoursCabinet } from "@/components/profile/HonoursCabinet";
 import { ClubhouseDoor } from "@/components/clubhouse/ClubhouseDoor";
 import { DartMap } from "@/components/profile/DartMap";
 import { PlayerCard } from "@/components/profile/PlayerCard";
+import { ProfileLevel, LevelChip, useLevel } from "@/components/profile/ProfileLevel";
 import { LastNight, Showcase, PersonalBests, SignatureFinish, useProfileExtras } from "@/components/profile/ProfileExtras";
 import { WrappedLauncher } from "@/components/profile/SeasonWrapped";
 import { ThemePicker, useProfileTheme } from "@/components/profile/ProfileThemes";
@@ -414,6 +415,7 @@ export default function PlayerDetail() {
     setCheckoutsLoading(false);
   }, [playerId]);
 
+  const level = useLevel(playerId);
   // Achievement-grid derived data — hoisted above the early returns below and
   // memoized (this file otherwise has zero useMemo anywhere, despite ~1900
   // lines: these were previously plain consts recomputed on every render,
@@ -603,6 +605,7 @@ export default function PlayerDetail() {
           {/* Badges */}
           <div className="flex items-center gap-2 flex-wrap">
             <TierBadge tier={tier} />
+            {level.d && <LevelChip d={level.d} />}
             {identity.archetype && <span className="pm-chip" style={{ color: "#e4e0f0", background: "rgba(0,0,0,.25)", borderColor: "rgba(255,255,255,.28)" }}>{identity.archetype}</span>}
             {identity.aura && <span className="pm-chip" style={{ color: "#d6fbff", borderColor: "rgba(143,240,255,.6)", background: "linear-gradient(90deg, rgba(143,240,255,.25), rgba(143,240,255,.06))", boxShadow: "0 0 12px rgba(143,240,255,.3)" }}>{identity.aura}</span>}
             {isEliminated && (
@@ -715,6 +718,7 @@ export default function PlayerDetail() {
       <WrappedLauncher playerId={player.id} own={isOwnProfile} name={player.name} />
       {extras.data && <Showcase playerId={player.id} items={extras.data.showcase as any} own={isOwnProfile} onChanged={extras.reload} />}
       <RivalStrip playerId={player.id} />
+      <ProfileLevel playerId={player.id} own={isOwnProfile} data={level} />
       <PlayerCard playerId={player.id} tier={tier} elo={player.elo} title={identity.title ?? null}
         avatarUrl={(player as any).avatarUpdatedAt ? `/api/players/${player.id}/avatar-image?v=${encodeURIComponent((player as any).avatarUpdatedAt)}` : null} />
       {extras.data && extras.data.bests.length > 0 && (<div>

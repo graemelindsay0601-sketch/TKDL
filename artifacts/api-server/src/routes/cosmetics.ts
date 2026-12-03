@@ -13,6 +13,7 @@ const BOSS_LOOT_EARNED_BY: Record<string, string> = Object.fromEntries(BOSS_LOOT
 import { CURSE_EARNED_BY } from "../shared/darts-rules/board-curse-codex.ts";
 import { RIVAL_EARNED_BY } from "../shared/darts-rules/rival-series.ts";
 import { MASTERY_EARNED_BY } from "../shared/darts-rules/card-mastery.ts";
+import { LEVEL_EARNED_BY } from "../shared/darts-rules/profile-level.ts";
 import { GAFFER_EARNED_BY } from "../lib/gaffer.ts";
 import { isFeatureAvailable } from "../services/feature-flags-service";
 
@@ -43,7 +44,7 @@ router.get("/cosmetics/catalog", async (req, res): Promise<void> => {
     const showGaffer = await isFeatureAvailable("gaffer", (req.session as any)?.isAdmin === true);
     // award-only cosmetics from achievements and the League Target ladder say how they're earned
     res.json(rows.filter(r => (showTarget || !(r.id in LADDER_EARNED_BY)) && (showGaffer || !(r.id in GAFFER_EARNED_BY))).map(r => {
-      const earnedBy = EARNED_BY[r.id] ?? LADDER_EARNED_BY[r.id] ?? GAFFER_EARNED_BY[r.id] ?? OO_EARNED_BY[r.id] ?? CUP_EARNED_BY[r.id] ?? EXTRAS_EARNED_BY[r.id] ?? BOSS_LOOT_EARNED_BY[r.id] ?? CURSE_EARNED_BY[r.id] ?? RIVAL_EARNED_BY[r.id] ?? MASTERY_EARNED_BY[r.id];
+      const earnedBy = EARNED_BY[r.id] ?? LADDER_EARNED_BY[r.id] ?? GAFFER_EARNED_BY[r.id] ?? OO_EARNED_BY[r.id] ?? CUP_EARNED_BY[r.id] ?? EXTRAS_EARNED_BY[r.id] ?? BOSS_LOOT_EARNED_BY[r.id] ?? CURSE_EARNED_BY[r.id] ?? RIVAL_EARNED_BY[r.id] ?? MASTERY_EARNED_BY[r.id] ?? LEVEL_EARNED_BY[r.id];
       return earnedBy ? { ...r, earnedBy } : r;
     }));
   } catch (err) {
