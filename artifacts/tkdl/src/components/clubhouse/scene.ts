@@ -126,7 +126,7 @@ function neonTex(text: string, colour: string) {
 
 const ord = (p: number) => (p === 1 ? "1st" : p === 2 ? "2nd" : "3rd");
 
-export type ClubSpot = "board" | "trophies" | "honours" | "chalk" | "shirt";
+export type ClubSpot = "board" | "trophies" | "honours" | "chalk" | "shirt" | "bar";
 export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | null, onPick: (info: ClubInfo | null) => void) {
   const T = themeFor(data.theme);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -155,7 +155,17 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   const wood = new THREE.MeshStandardMaterial({ color: T.wood, roughness: 0.55 });
   const wain = new THREE.Mesh(new THREE.BoxGeometry(W, 1.1, 0.06), wood); wain.position.set(0, 0.55, -D / 2 + 0.03); wain.receiveShadow = true; scene.add(wain);
   const rail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.06, 0.12), new THREE.MeshStandardMaterial({ color: T.rail, metalness: 0.7, roughness: 0.3 })); rail.position.set(0, 1.12, -D / 2 + 0.06); scene.add(rail);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ color: 0x0d0a10 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = H; scene.add(ceil);
+  // Ceiling: dark boards with timber beams, so looking up isn't a black void.
+  const ceilTex = canvasTex(512, 512, g => {
+    g.fillStyle = "#1a120c"; g.fillRect(0, 0, 512, 512);
+    for (let x = 0; x < 512; x += 64) { g.fillStyle = `rgba(255,220,180,${0.02 + ((x / 64) % 3) * 0.012})`; g.fillRect(x, 0, 62, 512); g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(x + 62, 0, 2, 512); }
+  });
+  ceilTex.wrapS = ceilTex.wrapT = THREE.RepeatWrapping; ceilTex.repeat.set(2, 2);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9 })); ceil.rotation.x = Math.PI / 2; ceil.position.y = H; scene.add(ceil);
+  const beamMat = new THREE.MeshStandardMaterial({ color: T.wood, roughness: 0.7 });
+  for (const bz of [-2.4, -0.6, 1.2, 3.0]) { const beam = new THREE.Mesh(new THREE.BoxGeometry(W, 0.22, 0.2), beamMat); beam.position.set(0, H - 0.11, bz); beam.castShadow = true; scene.add(beam); }
+  // Front wall (behind the camera) so turning round never shows the void
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(W, H), wallMat); front.position.set(0, H / 2, D / 2); front.rotation.y = Math.PI; scene.add(front);
 
   // Lights
   scene.add(new THREE.AmbientLight(T.ambient, 0.25));
@@ -176,6 +186,34 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   tag(face, { title: "The board", lines: [`${data.name}'s board, lit for match night.`] });
   tag(board, { title: "The board", lines: [`${data.name}'s board, lit for match night.`] });
   const oche = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.05), new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 0.8, roughness: 0.25 })); oche.position.set(0, 0.011, -D / 2 + 2.37); scene.add(oche);
+  // Pro-style LED ring round the board
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.53, 0.018, 12, 96), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 2.2, toneMapped: false }));
+  ring.position.set(0, 1.73, -D / 2 + 0.16); scene.add(ring);
+  const ringLight = new THREE.PointLight(0xfff4e0, 3, 1.6, 2); ringLight.position.set(0, 1.73, -D / 2 + 0.5); scene.add(ringLight);
+  // Cabinet doors, swung open: a chalk scoreboard each side
+  const doorTex = (title: string, rows: string[]) => canvasTex(256, 512, g => {
+    g.fillStyle = "#17241d"; g.fillRect(0, 0, 256, 512);
+    for (let k = 0; k < 220; k++) { g.fillStyle = `rgba(255,255,255,${Math.random() * 0.035})`; g.fillRect(Math.random() * 256, Math.random() * 512, 3, 3); }
+    g.fillStyle = "#f3efe0"; g.textAlign = "center"; g.font = "bold 40px Oswald, Arial"; g.fillText(title.toUpperCase().slice(0, 10), 128, 58);
+    g.fillRect(40, 72, 176, 3);
+    g.font = "38px Oswald, Arial"; rows.forEach((r, i) => { g.fillStyle = i === rows.length - 1 ? "#ffe27a" : "rgba(243,239,224,.8)"; g.fillText(r, 128, 132 + i * 62); });
+  });
+  const doorFrame = new THREE.MeshStandardMaterial({ color: 0x2a160b, roughness: 0.35 });
+  const doorRows = (start: number) => { const out: string[] = []; let left = start; for (const v of [100, 140, 60, 81]) { left -= v; out.push(String(left)); } return [String(start), ...out]; };
+  for (const [sx, title, rows] of [[-1, data.name, doorRows(501)], [1, data.rival?.name ?? "Guest", doorRows(501).map((r, i) => (i === 0 ? r : String(Number(r) + 19 * i)))]] as const) {
+    const pivot = new THREE.Group(); pivot.position.set(sx * 0.625, 1.73, -D / 2 + 0.09);
+    const door = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.2, 0.04), [doorFrame, doorFrame, doorFrame, doorFrame, new THREE.MeshStandardMaterial({ map: doorTex(title, [...rows]), roughness: 0.95 }), doorFrame]);
+    door.position.set(sx * 0.3, 0, 0); door.castShadow = true; pivot.add(door);
+    pivot.rotation.y = sx * -0.42; scene.add(pivot);
+    tag(door, { title: "Cabinet scoreboard", lines: [sx < 0 ? `${data.name} chalked up for the next leg.` : data.rival ? `${data.rival.name}, the rival, on the other door.` : "Waiting for a challenger."] });
+  }
+  // Oche mat with the throw line
+  const mat = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.9), new THREE.MeshStandardMaterial({ roughness: 0.95, map: canvasTex(256, 680, g => {
+    g.fillStyle = "#16131b"; g.fillRect(0, 0, 256, 680); g.strokeStyle = "rgba(255,210,74,.55)"; g.lineWidth = 6; g.strokeRect(10, 10, 236, 660);
+    g.fillStyle = "rgba(243,239,224,.5)"; g.font = "bold 30px Oswald, Arial"; g.textAlign = "center"; g.fillText("TKDL", 128, 610);
+    g.font = "22px Oswald, Arial"; g.fillText("7' 9¼\"", 128, 640);
+  }) }));
+  mat.rotation.x = -Math.PI / 2; mat.position.set(0, 0.004, -D / 2 + 1.6); mat.receiveShadow = true; scene.add(mat);
 
   // Neon sign
   const neon = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), new THREE.MeshBasicMaterial({ map: neonTex("TKDL", T.neon), transparent: true, toneMapped: false }));
@@ -291,6 +329,54 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.05, 12), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.8, roughness: 0.3 })); leg.position.set(2.6, 0.52, -1.95); scene.add(leg);
   const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.03, 30), leg.material); foot.position.set(2.6, 0.015, -1.95); scene.add(foot);
 
+  // The bar: counter along the left wall, a back shelf of bottles, two stools
+  {
+    const bx = -W / 2 + 0.45, bz = 1.6;
+    const counter = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.05, 2.6), wood); counter.position.set(bx + 0.35, 0.525, bz); counter.castShadow = true; counter.receiveShadow = true; scene.add(counter);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.06, 2.75), new THREE.MeshStandardMaterial({ color: 0x1b0f08, roughness: 0.25, metalness: 0.1 })); top.position.set(bx + 0.35, 1.08, bz); scene.add(top);
+    const brass = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.6, 10), new THREE.MeshStandardMaterial({ color: T.rail, metalness: 0.9, roughness: 0.25 })); brass.rotation.x = Math.PI / 2; brass.position.set(bx + 0.72, 0.2, bz); scene.add(brass);
+    const backShelf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 2.4), shelfMat); backShelf.position.set(-W / 2 + 0.12, 1.75, bz); scene.add(backShelf);
+    const backShelf2 = backShelf.clone(); backShelf2.position.y = 2.3; scene.add(backShelf2);
+    const glassCols = [0x2f7d3a, 0x8a4b12, 0x6a1020, 0xd9c48a, 0x1f4f7a, 0x3a2a1a];
+    for (let i = 0; i < 14; i++) {
+      const row = i < 7 ? 0 : 1, k = i % 7, hgt = 0.26 + ((i * 13) % 5) * 0.03;
+      const bottle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, hgt, 14), new THREE.MeshStandardMaterial({ color: glassCols[(i * 5) % glassCols.length], roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85, emissive: glassCols[(i * 5) % glassCols.length], emissiveIntensity: 0.12 }));
+      bottle.position.set(-W / 2 + 0.12, (row ? 2.32 : 1.77) + hgt / 2, bz - 1.0 + k * 0.32); scene.add(bottle);
+    }
+    const barGlow = new THREE.PointLight(T.warm, 5, 3, 2); barGlow.position.set(-W / 2 + 0.6, 2.7, bz); scene.add(barGlow);
+    const stoolMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.8, roughness: 0.3 });
+    const seatMat = new THREE.MeshStandardMaterial({ color: 0x5a1020, roughness: 0.55 });
+    for (const sz of [bz - 0.6, bz + 0.6]) {
+      const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.08, 24), seatMat); seat.position.set(bx + 1.05, 0.78, sz); seat.castShadow = true; scene.add(seat);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.74, 10), stoolMat); pole.position.set(bx + 1.05, 0.38, sz); scene.add(pole);
+      const ringS = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.012, 8, 24), stoolMat); ringS.rotation.x = Math.PI / 2; ringS.position.set(bx + 1.05, 0.3, sz); scene.add(ringS);
+    }
+    tag(counter, { title: "The bar", lines: [`${data.name}'s round. Last orders at the oche.`] });
+  }
+  // Pendant lamps
+  const pendant = (x: number, z: number, light: boolean) => {
+    const cordP = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.9, 6), new THREE.MeshStandardMaterial({ color: 0x111111 })); cordP.position.set(x, H - 0.45, z); scene.add(cordP);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.2, 28, 1, true), new THREE.MeshStandardMaterial({ color: 0x1d1d1d, metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide })); shade.position.set(x, H - 0.98, z); scene.add(shade);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 3, toneMapped: false })); bulb.position.set(x, H - 1.06, z); scene.add(bulb);
+    if (light) { const pl = new THREE.PointLight(0xffc98a, 6, 3.6, 1.8); pl.position.set(x, H - 1.15, z); scene.add(pl); }
+  };
+  pendant(2.6, -1.95, true); pendant(-W / 2 + 0.8, 1.0, false); pendant(-W / 2 + 0.8, 2.2, false); pendant(0, 1.2, true);
+  // Rug under the high table, and a set of darts on it
+  const rug = new THREE.Mesh(new THREE.CircleGeometry(0.95, 48), new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTex(512, 512, g => {
+    const grd = g.createRadialGradient(256, 256, 40, 256, 256, 256); grd.addColorStop(0, T.wallTop); grd.addColorStop(0.8, T.wallBottom); grd.addColorStop(0.82, "#c9a45a"); grd.addColorStop(0.86, T.wallBottom);
+    g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
+  }) }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(2.6, 0.003, -1.95); rug.receiveShadow = true; scene.add(rug);
+  const dartCol = data.walkon?.a ?? "#ff2d55";
+  for (let i = 0; i < 3; i++) {
+    const dart = new THREE.Group();
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.09, 12), new THREE.MeshStandardMaterial({ color: 0xb8bcc8, metalness: 0.95, roughness: 0.25 })); barrel.rotation.z = Math.PI / 2; dart.add(barrel);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.05, 8), barrel.material); tip.rotation.z = Math.PI / 2; tip.position.x = 0.07; dart.add(tip);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.06, 8), new THREE.MeshStandardMaterial({ color: 0x111111 })); shaft.rotation.z = Math.PI / 2; shaft.position.x = -0.075; dart.add(shaft);
+    const flight = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.05), new THREE.MeshStandardMaterial({ color: dartCol, side: THREE.DoubleSide, roughness: 0.6 })); flight.position.x = -0.12; flight.rotation.x = Math.PI / 2; dart.add(flight);
+    dart.position.set(2.5 + i * 0.07, 1.09, -2.0 + i * 0.05); dart.rotation.y = 0.4 + i * 0.12; scene.add(dart);
+  }
+
   // Challenge pennants: one per month they helped hit a League Target or a Gaffer challenge (earned only, never sold)
   const pennants = (data.pennants ?? []).slice(0, 12).reverse();
   if (pennants.length) {
@@ -338,11 +424,11 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   }
 
   // Camera: stand at the oche-ish spot and look round the room
-  const camera = new THREE.PerspectiveCamera(w / h < 0.8 ? 74 : 54, w / h, 0.1, 50);
-  camera.position.set(0, 1.95, 3.3);
+  const camera = new THREE.PerspectiveCamera(w / h < 0.8 ? 66 : 52, w / h, 0.05, 50);
+  camera.position.set(0, 1.8, 1.0);
   const controls = new OrbitControls(camera, renderer.domElement);
-  controls.target.set(0, 1.75, -1.4); controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.08;
-  controls.minDistance = 2.2; controls.maxDistance = 4.8;
+  controls.target.set(0, 1.72, -1.6); controls.enablePan = false; controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.minDistance = 1.2; controls.maxDistance = 4.8;
   controls.minPolarAngle = 1.2; controls.maxPolarAngle = 1.72;
   controls.minAzimuthAngle = -0.9; controls.maxAzimuthAngle = 0.9;
   controls.update();
@@ -350,11 +436,12 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   // "Look at" spots: glide the camera round the room to each wall (the drag limits follow, so you can
   // still look about from there without leaving the room).
   const SPOTS: Record<ClubSpot, { target: [number, number, number]; pos: [number, number, number] }> = {
-    board:    { target: [0, 1.75, -1.4], pos: [0, 1.95, 3.3] },
-    trophies: { target: [-1.95, 1.9, -D / 2 + 0.2], pos: [-1.1, 1.95, 0.4] },
-    honours:  { target: [1.95, 2.05, -D / 2 + 0.1], pos: [1.1, 1.95, 0.4] },
-    chalk:    { target: [-W / 2 + 0.1, 2.0, -2.1], pos: [0.5, 1.95, -1.7] },
-    shirt:    { target: [W / 2 - 0.1, 2.05, -1.6], pos: [-0.5, 1.95, -1.3] },
+    board:    { target: [0, 1.72, -1.6], pos: [0, 1.8, 1.0] },
+    trophies: { target: [-1.95, 1.85, -D / 2 + 0.2], pos: [-1.6, 1.85, -0.4] },
+    honours:  { target: [1.95, 2.05, -D / 2 + 0.1], pos: [1.75, 1.95, -0.5] },
+    chalk:    { target: [-W / 2 + 0.1, 2.0, -2.1], pos: [0.6, 1.9, -1.9] },
+    shirt:    { target: [W / 2 - 0.1, 2.05, -1.05], pos: [-0.4, 1.9, -1.0] },
+    bar:      { target: [-W / 2 + 0.6, 1.5, 1.6], pos: [1.2, 1.75, 1.0] },
   };
   let anim: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t0: number } | null = null;
   const look = (k: ClubSpot) => {
@@ -367,6 +454,24 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   };
   let pendingLimits: [number, number] | null = null;
 
+  // Walk: tap the floor and glide there, still facing the same way. A ring marks the spot.
+  const marker = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 40), new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0, toneMapped: false }));
+  marker.rotation.x = -Math.PI / 2; marker.position.y = 0.01; scene.add(marker);
+  let markerT = -1;
+  // No closer to the board than the oche.
+  const ROOM = { x: W / 2 - 0.45, zMin: -D / 2 + 2.3, zMax: D / 2 - 0.4 };
+  const walkTo = (p: THREE.Vector3) => {
+    const x = THREE.MathUtils.clamp(p.x, -ROOM.x, ROOM.x), z = THREE.MathUtils.clamp(p.z, ROOM.zMin, ROOM.zMax);
+    const dir = controls.target.clone().sub(camera.position); dir.y = 0; dir.normalize();
+    const to = new THREE.Vector3(x, camera.position.y, z);
+    const tTo = to.clone().add(dir.multiplyScalar(1.6)); tTo.y = controls.target.y;
+    tTo.x = THREE.MathUtils.clamp(tTo.x, -W / 2 + 0.1, W / 2 - 0.1); tTo.z = THREE.MathUtils.clamp(tTo.z, -D / 2 + 0.1, D / 2 - 0.1);
+    controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
+    anim = { from: camera.position.clone(), to, tFrom: controls.target.clone(), tTo, t0: performance.now() };
+    pendingLimits = null;
+    marker.position.x = x; marker.position.z = z; markerT = performance.now();
+  };
+
   // Tap to inspect
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let downAt = 0, downX = 0, downY = 0;
@@ -377,6 +482,8 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObjects(pickables, true)[0];
+    const fl = ray.intersectObject(floor)[0];
+    if (fl && (!hit || fl.distance < hit.distance)) { walkTo(fl.point); onPick(null); return; }
     let o: THREE.Object3D | null = hit?.object ?? null;
     while (o && !o.userData.info) o = o.parent;
     onPick(o ? o.userData.info as ClubInfo : null);
@@ -394,7 +501,12 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
       camera.position.lerpVectors(anim.from, anim.to, e); controls.target.lerpVectors(anim.tFrom, anim.tTo, e);
       if (k >= 1) { anim = null; if (pendingLimits) { controls.minAzimuthAngle = pendingLimits[0]; controls.maxAzimuthAngle = pendingLimits[1]; pendingLimits = null; } }
     }
-    controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(loop);
+    controls.update();
+    // Never look out through a wall
+    camera.position.x = THREE.MathUtils.clamp(camera.position.x, -W / 2 + 0.25, W / 2 - 0.25);
+    camera.position.z = THREE.MathUtils.clamp(camera.position.z, -D / 2 + 0.6, D / 2 - 0.25);
+    if (markerT > 0) { const m = (performance.now() - markerT) / 900; (marker.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 - m); marker.scale.setScalar(1 + m * 0.6); if (m > 1) markerT = -1; }
+    renderer.render(scene, camera); frame = requestAnimationFrame(loop);
   };
   loop();
   const onResize = () => { const W2 = el.clientWidth, H2 = el.clientHeight; renderer.setSize(W2, H2); camera.aspect = W2 / H2; camera.updateProjectionMatrix(); };

@@ -68,7 +68,7 @@ export default function Clubhouse() {
       if (!live || !host.current) return;
       try { const room = buildClubhouse(host.current, data, font, setPick); dispose = room.dispose; lookRef.current = room.look; setSpot("board"); } catch { setData(null); }
     });
-    const t = setTimeout(() => setHint(false), 3500);
+    const t = setTimeout(() => setHint(false), 5000);
     return () => { live = false; clearTimeout(t); lookRef.current = null; dispose?.(); };
   }, [data]);
 
@@ -82,10 +82,10 @@ export default function Clubhouse() {
       </header>
       {!on && data !== undefined && <div className="ch-note">Preview — the Clubhouse isn't switched on for everyone yet.</div>}
       {data === null && <div className="ch-note">This room couldn't be built on this device.</div>}
-      {hint && data && <div className="ch-hint"><Hand size={14} /> Drag to look around · tap anything</div>}
+      {hint && data && <div className="ch-hint"><Hand size={14} /> Drag to look · tap the floor to walk · tap anything</div>}
       {data && (
         <nav className="ch-spots" aria-label="Look at">
-          {([["board", "Board"], ["trophies", "Trophies"], ["honours", "Honours"], ["chalk", "Chalk"], ["shirt", "Shirt"]] as [ClubSpot, string][]).map(([k, l]) => (
+          {([["board", "Board"], ["trophies", "Trophies"], ["honours", "Honours"], ["chalk", "Chalk"], ["shirt", "Shirt"], ["bar", "Bar"]] as [ClubSpot, string][]).map(([k, l]) => (
             <button key={k} type="button" className={spot === k ? "on" : ""} onClick={() => { setPick(null); setSpot(k); lookRef.current?.(k); }}>{l}</button>
           ))}
         </nav>
