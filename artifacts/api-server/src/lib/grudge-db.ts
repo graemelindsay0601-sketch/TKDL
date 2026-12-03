@@ -32,7 +32,7 @@ const names = async (ids: number[]) => new Map((await rows(sql`SELECT id, name F
 
 /** Singles league meetings between two players (the same set Rivalries uses). */
 async function meetings(a: number, b: number) {
-  return Number((await rows(sql`SELECT COUNT(*)::int n FROM matches WHERE game_type !~* '^team_'
+  return Number((await rows(sql`SELECT COUNT(*)::int n FROM matches WHERE game_type !~* '^(team_|multi_killer$|killer_[0-9]+player$)'
     AND ((winner_id = ${a} AND loser_id = ${b}) OR (winner_id = ${b} AND loser_id = ${a}))`))[0].n);
 }
 
