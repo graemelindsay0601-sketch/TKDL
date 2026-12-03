@@ -92,7 +92,7 @@ No promotion to live use until all of the following are true:
 
 ### Replay eligibility threshold (experimental)
 
-The current Shadow replay adapter requires **at least 100 replay-safe scoring darts across at least 3 distinct activities**. Both conditions must be met; a single long match cannot unlock replay by itself. The activity count is computed from the same replay-safe dart subset after excluding every dart in a bust visit, every dart in a checkout visit (including setup darts before the finishing double), and unopened darts. This is a conservative initial gate, not a claim that 100 darts or 3 activities guarantees a statistically representative lifetime profile. The threshold must be reviewed against source coverage and confidence before any live promotion.
+The current Shadow replay adapter requires **at least 100 replay-safe scoring darts across at least 3 distinct activities**. Both conditions must be met; a single long match cannot unlock replay by itself. The activity count is computed from the same replay-safe dart subset after excluding every dart in a bust visit, every dart in a checkout visit (including setup darts before the finishing double), and unopened darts. This is a conservative initial gate, not a claim that 100 darts or 3 activities guarantees a statistically representative lifetime profile. The threshold must be reviewed against source coverage and confidence before any live promotion. Replay eligibility also requires an explicit visit-closing outcome: an unfinished visit in an `IN_PROGRESS` Career session is withheld because a later dart can bust and roll back its earlier darts. A normal `VISIT_END` or X01 `ROUND_LIMIT` closes a scoring visit; the round-limit terminal dart remains part of the scoring sample only when the authoritative post-state confirms the player's side has opened. This prevents the third dart of a still-unopened visit from entering replay merely because it carries a terminal visit label. Bust and checkout visits remain excluded in full.
 
 
 ## Testing Grounds implementation checkpoint (2026-12-02)
@@ -108,3 +108,82 @@ The draft admin Testing Grounds now includes an isolated, read-only X01 comparis
 - Simulation output is labelled as controlled test data. Experimental checkout behaviour remains the explicit skill-tier fallback because canonical checkout evidence is not yet measured.
 
 This is not a promotion gate by itself. The comparison runner and UI still require repository typecheck, focused API tests, full CI, and an admin review before the draft PR can be considered ready.
+
+
+## Practice X01 quarantine checkpoint (2026-12-03)
+
+Stage 1 of the handover: a safe server-side validation workflow for Practice X01 candidates, kept apart from Shadow.
+
+- **Where results go:** `shadow_practice_x01_quarantine` only (created on first use). Nothing writes to `shadow_activities`, `shadow_observations` or any live Shadow table, and nothing reads the quarantine for training or profiles.
+- **What is checked** (`assessPracticeX01Session`, pure and unit tested):
+  - the candidate exists and both Practice players are present and different (bot matches and same-player sessions are rejected before replay);
+  - the full stream replays as a legal, completed match under the canonical X01 rules (`replayPracticeX01Candidate`);
+  - the replay winner equals the winner saved on the session; a disagreement rejects the candidate.
+  - Per-player dart counts that differ from the saved summary are kept as **warnings**, not rejections, because those counts come from the scorer's own stats.
+- **Trust level recorded:** `REPLAY_VALID` (level 1) or `NONE`. No higher level is assigned.
+- **Attribution (prep for Stage 2):** the Practice save route now records, server-side, which logged-in account submitted a candidate (`session_data.x01EvidenceSubmission.accountPlayerId`, `null` when signed out). Any client-supplied value is discarded. The quarantine records the client-selected players (`CLIENT_SELECTED`), the submitting account, and whether the submitter was one of the two players; an unlinked submission is flagged as a warning. Shared-device Practice is unchanged and still works signed out.
+- **Admin only:** `POST /admin/shadow-testing-grounds/practice-x01/validate` (batch of 1–500, rate limited) and `GET /admin/shadow-testing-grounds/practice-x01/quarantine` (counts and recent results). Both need the admin session and the Testing Grounds preview flag (admin test mode on, not enabled for everyone), and return `no-store`.
+- **Re-runs:** results carry `rules_version`; bumping `QUARANTINE_RULES_VERSION` re-assesses every candidate. The candidate hash uses canonical JSON so jsonb key reordering doesn't look like a new candidate.
+
+Not done yet: participant confirmation (level 3), board verification (level 4), and any path from the quarantine into the experimental profile builder (Stage 3).
+
+
+## Participant confirmation checkpoint (2026-12-03, PR #241)
+
+Stage 2: each of the two selected players can answer "That was me" or "Not me" for a replay-valid Practice X01 session, from their own signed-in account only.
+
+- Trust per player: `NONE`, `REPLAY_VALID` (1), `ACCOUNT_LINKED` (2, saved from their own account), `PARTICIPANT_CONFIRMED` (3, they confirmed it). Board verification (4) is not built.
+- The first answer stands (409 on a second). A "Not me" from either player drops both players to `NONE` and stops asking the other.
+- Answers from anyone who isn't one of the two selected players are rejected.
+- Table: `shadow_practice_x01_confirmations`. Never read for Shadow training.
+
+## Confirmed evidence in the Testing Grounds (2026-12-03, PR #243)
+
+Stage 3: the Testing Grounds builds a player's profile three ways in memory: live canonical evidence, confirmed Practice only, and both combined. The simulation can optionally run on combined evidence (default stays live).
+
+- Practice snapshots use namespace `PRACTICE_X01_CONFIRMED_EXPERIMENTAL`, are built per request and never written. The live profile store never reads that namespace.
+- Each confirmed session is re-assessed at read time and must still be `REPLAY_VALID` with the same candidate hash that was confirmed, otherwise it shows "Changed since validation".
+- Only the confirmed player's own darts count. Bull-up and throw-for-choice darts are left out, as in Career.
+
+## Coach insights and player controls (2026-12-03, Stage 4)
+
+- `shadow/x01-coach-insights.ts` turns a profile into findings only above explicit thresholds: scoring average (100 replay-safe darts, 3 games), trebles (150 darts, 3 games), spread around the 20 (100 darts in 20/1/5, 3 games), off the board (100 eligible darts, 3 games). Each finding shows its denominator and confidence. Anything short of its threshold is listed as withheld with what's missing.
+- Finishing/doubles, consistency and pressure are always withheld, with the reason. Score proximity is not used to guess double attempts, and nothing claims what the player aimed at.
+- Players (while the preview is available to them) get "Your Shadow evidence" on the Practice page: which of their games count and why others don't, insights from their own confirmed Practice games only, and two controls:
+  - **Pause:** their Practice games stop counting anywhere and stop being offered for confirmation, straight away. Nothing is deleted; turning it back on restores what they'd confirmed. Saying "That was me" is refused while paused; "Not me" is still accepted.
+  - **Reset:** forgets every "That was me" they've given, then pauses. Their "Not me" answers are kept, because a dispute protects the other player.
+- Table: `shadow_evidence_preferences(player_id, practice_paused, updated_at)`.
+
+### Retention and deletion (current experimental stage)
+
+- Practice sessions themselves are unchanged: they're kept as Practice has always kept them.
+- Quarantine results (`shadow_practice_x01_quarantine`) are derived data. They can be deleted and rebuilt from the sessions at any time by re-running validation, and are re-assessed when `QUARANTINE_RULES_VERSION` changes.
+- Confirmations are the player's own statements. A player can remove all their confirmations with Reset. Disputes stay until an admin removes them.
+- No profile built from Practice evidence is stored anywhere. It's rebuilt per request, so a pause or reset takes effect on the next view with nothing left over.
+- Before any of this feeds the live Shadow: decide a retention period for confirmations and quarantine rows, add an admin tool to clear a disputed session, and get Graeme's explicit approval (see Validation gates).
+
+## Practice Cricket evidence (2026-12-03, Stage 5)
+
+The X01 pipeline now covers standard Practice Cricket, with the same safeguards.
+
+- **Capture:** the Practice Cricket scorer sends `cricketEvidenceCandidate` (an ordered, post-undo dart log) only for plain Cricket: one leg, 15–20 and the bull, not cut-throat, two people on the device, not resumed from recovery, and not Card Clash or Chaos. Cut-throat, no-bull, Tactics, multi-leg, bot and solo games send nothing.
+- **Replay** (`practice-cricket-candidate-replay.ts`): checked against the shared Cricket rules with 3-dart visits from `firstThrower`. The game must finish, and a dart after the winning dart rejects the candidate.
+- **Quarantine** (`practice-cricket-quarantine.ts`):
+  - Same table and the same reasons as X01.
+  - Also rejects a session saved under any game type other than `cricket` (`GAME_TYPE_MISMATCH`).
+  - Also rejects a session carrying both an X01 and a Cricket candidate (`AMBIGUOUS_CANDIDATE`).
+  - The same confirmation, pause and reset apply.
+- **Profile** (`cricket-player-profile.ts`, `CRICKET_PLAYER_DNA_V1`, pure):
+  - Marks per round: only marks that closed a number or scored points count.
+  - Rates for trebles (15–20), bull, darts off the cricket numbers, and dead hits (numbers both players had closed).
+  - Each rate has a sample size and confidence.
+  - Target choice, pressure and consistency stay `UNKNOWN`.
+- **Coach:** each finding has a minimum.
+  - Marks per round, off-numbers and dead hits: 90 darts across 3 games.
+  - Trebles and bulls: 150 darts across 3 games.
+  - "Which numbers you go for" and pressure are always withheld.
+- **Where it shows:** the player's "Your Shadow evidence" card and the Testing Grounds (Practice only, since there's no live Cricket evidence). Nothing is written, and nothing reaches `shadow_activities` or `shadow_observations`.
+
+### Not built, and why
+
+A Cricket Shadow bot isn't built. Playing Cricket like a person needs what they hit *when aiming at* each number, and which number they choose. Practice only records where darts land, so building the bot now would mean guessing aim from results, which this plan rules out. The next step for Cricket is capturing explicit aim (for example, the scorer asking for the target on each visit, as an opt-in), then a seeded Cricket comparison in the Testing Grounds like X01's.
