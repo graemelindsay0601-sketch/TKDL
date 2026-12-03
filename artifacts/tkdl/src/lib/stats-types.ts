@@ -30,6 +30,25 @@ export type PracticeStats = {
   p2CheckoutAttempts?: number;
   p2CheckoutHits?: number;
   p2DartLog?: DartThrow[];
+  /** Ordered full-match X01 stream captured by the scorer; unverified until server replay. */
+  x01EvidenceCandidate?: {
+    schemaVersion: 1;
+    capture: "ORDERED_SCORER_LOG";
+    verification: "UNVERIFIED";
+    firstThrower: 0 | 1;
+    darts: { segment: number; multiplier: number; value: number }[];
+    format: {
+      startingScore: number;
+      inRule: "STRAIGHT" | "DOUBLE";
+      outRule: "STRAIGHT" | "DOUBLE" | "MASTER" | "TREBLE" | "BULL";
+      unit: "LEGS" | "SETS";
+      bestOfLegs?: number;
+      bestOfSets?: number;
+      bestOfLegsPerSet?: number;
+      bull?: "STANDARD" | "FAT";
+      roundLimit?: number;
+    };
+  };
   // Mode-specific stats stored as JSON — e.g. Cricket marks, Golf strokes, etc.
   sessionData?: Record<string, unknown>;
   /** X01: every visit of every leg, both players (used by the shadow coach breakdown). */

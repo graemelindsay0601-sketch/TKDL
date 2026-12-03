@@ -1155,6 +1155,11 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       const sd: Record<string, unknown> = { ...stats.sessionData };
       if (stats.dartLog?.length)    sd.dartLog        = stats.dartLog;
       if (stats.p2DartLog?.length)  sd.p2DartLog      = stats.p2DartLog;
+      // Kept as an unverified candidate only. Shadow ingestion is a separate
+      // server-side step and must replay this stream against canonical X01 rules.
+      if (data.gameType.engine === "X01" && stats.x01EvidenceCandidate) {
+        sd.x01EvidenceCandidate = stats.x01EvidenceCandidate;
+      }
       if (data.shadowPlayerId)      sd.shadowPlayerId  = data.shadowPlayerId;
       if (data.shadowLegendId)      sd.shadowLegendId  = data.shadowLegendId;
       if (Object.keys(sd).length)   body.sessionData  = sd;
