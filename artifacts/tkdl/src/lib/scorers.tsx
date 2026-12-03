@@ -2575,6 +2575,15 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
   // resumed from recovery, or a Card Clash / Chaos Lab game, sends none.
   const cricketGameLogRef = useRef<[GameDart[], GameDart[]]>([[], []]);
   const cricketResumedRef = useRef(!!initialRecovery);
+  // Shadow evidence (experimental): the ordered, post-undo dart stream for a standard one-leg
+  // Cricket game between two people. Unverified; the server replays it before anything trusts it.
+  const cricketEvidenceLogRef = useRef<{ segment: number; multiplier: number; value: number }[]>([]);
+  const cricketEvidencePayload = () => {
+    const eligible = !soloMode && !botConfig && !cricketResumedRef.current && !isCardClash && !isChaosMode && !isChaosLabMode &&
+      !cutThroat && includesBull && !numsProp && setsToWin <= 0 && (!legsProp || legsProp <= 1) && cricketEvidenceLogRef.current.length > 0;
+    return eligible ? { cricketEvidenceCandidate: { schemaVersion: 1 as const, capture: "ORDERED_SCORER_LOG" as const, verification: "UNVERIFIED" as const,
+      game: "CRICKET" as const, variant: "STANDARD" as const, firstThrower, darts: cricketEvidenceLogRef.current.slice() } } : {};
+  };
   const cricketGameStatsPayload = () => {
     if (cricketResumedRef.current || isCardClash || isChaosMode || isChaosLabMode) return {};
     const nums = includesBull ? NUMS : NUMS.filter(n => n !== 25);
@@ -3296,6 +3305,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
       visitDarts: [...visitDarts],
     }]);
     cricketGameLogRef.current[turn].push({ seg: dart.segment, mult: dart.multiplier, newVisit: visitDarts.length === 0 });
+    cricketEvidenceLogRef.current.push({ segment: dart.segment, multiplier: dart.multiplier, value: dart.value });
     
     // CARD CLASH: Preprocess dart for Mark Flood and Aim Shift effects
     const effectiveDart = isCardClash
@@ -3826,7 +3836,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
           if (w !== null && !legWinPendingRef.current) {
             legWinPendingRef.current = true;
             safeTimeout(() => {
-              onPracticeStats?.({ sessionData: { mode: "cricket", ...cricketGameStatsPayload() } });
+              onPracticeStats?.({ sessionData: { mode: "cricket", ...cricketGameStatsPayload() }, ...cricketEvidencePayload() });
               handleLegWin(w);
             }, 300);
           }
@@ -3842,6 +3852,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
     if (snapHistory.length === 0) return;
     const snap = snapHistory[snapHistory.length - 1];
     cricketGameLogRef.current[snap.turn].pop();
+    cricketEvidenceLogRef.current.pop();
     const prevTurn = turn;
     setMarks(snap.marks);
     setScores(snap.scores);

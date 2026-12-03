@@ -31,7 +31,7 @@ export type PracticeSessionRow = {
 export type QuarantineStatus = "REPLAY_VALID" | "REJECTED";
 export type QuarantineReason =
   | "NO_CANDIDATE" | "NOT_TWO_HUMAN_PLAYERS" | "SAME_PLAYER_TWICE" | "REPLAY_FAILED"
-  | "WINNER_MISMATCH" | "WINNER_MISSING";
+  | "WINNER_MISMATCH" | "WINNER_MISSING" | "AMBIGUOUS_CANDIDATE" | "GAME_TYPE_MISMATCH";
 export type QuarantineAssessment = {
   sessionId: number;
   candidateHash: string | null;
@@ -52,6 +52,10 @@ export type QuarantineAssessment = {
   summary: null | {
     format: PracticeX01Replay["format"]; firstThrower: 0 | 1; winner: 0 | 1;
     darts: [number, number]; visits: [number, number]; legs: [number, number]; sets: [number, number];
+  } | {
+    /** Practice Cricket (see practice-cricket-quarantine.ts); same table, same confirmation flow. */
+    game: "CRICKET"; variant: "STANDARD"; firstThrower: 0 | 1; winner: 0 | 1;
+    darts: [number, number]; visits: [number, number]; points: [number, number]; marks: [number, number];
   };
   /** Disagreements with the saved summary that don't by themselves reject the candidate. */
   warnings: string[];
@@ -78,6 +82,7 @@ export function assessPracticeX01Session(row: PracticeSessionRow): QuarantineAss
   });
 
   if (candidate === undefined) return base("REJECTED", "NO_CANDIDATE");
+  if (sd.cricketEvidenceCandidate !== undefined) return base("REJECTED", "AMBIGUOUS_CANDIDATE", "Session carries both an X01 and a Cricket candidate");
   // Practice saves bot matches with no player 2; the scorer shouldn't capture them, but don't trust that.
   if (row.player1Id === null || row.player2Id === null) return base("REJECTED", "NOT_TWO_HUMAN_PLAYERS");
   if (row.player1Id === row.player2Id) return base("REJECTED", "SAME_PLAYER_TWICE");
@@ -131,16 +136,19 @@ export const ensureQuarantine = (db: ShadowExecutor) => (ensured ??= (async () =
  * Validate Practice sessions that carry a candidate and haven't been assessed under the current
  * rules (or whose candidate changed). Writes only to the quarantine table.
  */
-export async function runPracticeX01Quarantine(db: ShadowExecutor, opts: { limit?: number } = {}) {
+export async function runPracticeX01Quarantine(db: ShadowExecutor, opts: { limit?: number; assess?: (row: PracticeSessionRow) => QuarantineAssessment } = {}) {
+  // Callers pass practice-cricket-quarantine's assessPracticeSession to cover Cricket candidates too.
+  const assess = opts.assess ?? assessPracticeX01Session;
   await ensureQuarantine(db);
   const limit = Math.max(1, Math.min(500, opts.limit ?? 100));
   const rows = (await db.execute(sql`SELECT ps.id, ps.player1_id, ps.player2_id, ps.game_type_key, ps.winner_idx, ps.p1_darts, ps.p2_darts, ps.session_data
     FROM practice_sessions ps LEFT JOIN shadow_practice_x01_quarantine q ON q.practice_session_id = ps.id
-    WHERE ps.session_data ? 'x01EvidenceCandidate' AND (q.practice_session_id IS NULL OR q.rules_version <> ${QUARANTINE_RULES_VERSION})
+    WHERE (ps.session_data ? 'x01EvidenceCandidate' OR (${!!opts.assess} AND ps.session_data ? 'cricketEvidenceCandidate'))
+      AND (q.practice_session_id IS NULL OR q.rules_version <> ${QUARANTINE_RULES_VERSION})
     ORDER BY ps.id LIMIT ${limit}`)).rows;
   const tally = { checked: 0, replayValid: 0, rejected: 0, withWarnings: 0 };
   for (const r of rows) {
-    const a = assessPracticeX01Session({
+    const a = assess({
       id: Number(r.id), player1Id: r.player1_id == null ? null : Number(r.player1_id), player2Id: r.player2_id == null ? null : Number(r.player2_id),
       gameTypeKey: String(r.game_type_key), winnerIdx: r.winner_idx == null ? null : Number(r.winner_idx),
       p1Darts: r.p1_darts == null ? null : Number(r.p1_darts), p2Darts: r.p2_darts == null ? null : Number(r.p2_darts),
