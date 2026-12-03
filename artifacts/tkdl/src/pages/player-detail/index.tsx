@@ -6,6 +6,7 @@ import { ClubhouseDoor } from "@/components/clubhouse/ClubhouseDoor";
 import { DartMap } from "@/components/profile/DartMap";
 import { PlayerCard } from "@/components/profile/PlayerCard";
 import { ProfileLevel, LevelChip, useLevel } from "@/components/profile/ProfileLevel";
+import { SeasonAwardsShelf } from "@/components/profile/SeasonAwardsShelf";
 import { LastNight, Showcase, PersonalBests, SignatureFinish, useProfileExtras } from "@/components/profile/ProfileExtras";
 import { WrappedLauncher } from "@/components/profile/SeasonWrapped";
 import { ThemePicker, useProfileTheme } from "@/components/profile/ProfileThemes";
@@ -719,6 +720,7 @@ export default function PlayerDetail() {
       {extras.data && <Showcase playerId={player.id} items={extras.data.showcase as any} own={isOwnProfile} onChanged={extras.reload} />}
       <RivalStrip playerId={player.id} />
       <ProfileLevel playerId={player.id} own={isOwnProfile} data={level} />
+      <SeasonAwardsShelf playerId={player.id} />
       <PlayerCard playerId={player.id} tier={tier} elo={player.elo} title={identity.title ?? null}
         avatarUrl={(player as any).avatarUpdatedAt ? `/api/players/${player.id}/avatar-image?v=${encodeURIComponent((player as any).avatarUpdatedAt)}` : null} />
       {extras.data && extras.data.bests.length > 0 && (<div>

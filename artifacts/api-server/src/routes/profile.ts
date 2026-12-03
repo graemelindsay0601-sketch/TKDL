@@ -9,6 +9,7 @@ import { calcTier } from "../lib/elo";
 import { themesFor, setTheme, wrappedFor } from "../lib/profile-themes-db";
 import { masteryFor } from "../lib/card-mastery-db";
 import { levelFor, prestigeUp } from "../lib/profile-level-db";
+import { awardsForSeason, awardSeasons, playerSeasonAwards } from "../lib/season-awards-db";
 
 const me = (req: any): number | null => (req.session as any)?.playerId ?? null;
 const pidOf = (req: any) => { const id = Number(req.params.id); return Number.isInteger(id) && id > 0 ? id : null; };
@@ -83,6 +84,18 @@ router.get("/compare/:a/:b", async (req, res): Promise<void> => {
 router.get("/players/:id/mastery", async (req, res): Promise<void> => {
   const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   try { res.json(await masteryFor(id)); } catch (err) { req.log?.error({ err }, "Mastery failed"); res.status(500).json({ error: "Failed" }); }
+});
+router.get("/season-awards/seasons", async (req, res): Promise<void> => {
+  try { res.json(await awardSeasons()); } catch (err) { req.log?.error({ err }, "Award seasons failed"); res.status(500).json({ error: "Failed" }); }
+});
+router.get("/seasons/:id/awards", async (req, res): Promise<void> => {
+  const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  try { const r = await awardsForSeason(id); if (!r) { res.status(404).json({ error: "Season not found" }); return; } res.json(r); }
+  catch (err) { req.log?.error({ err }, "Season awards failed"); res.status(500).json({ error: "Failed" }); }
+});
+router.get("/players/:id/season-awards", async (req, res): Promise<void> => {
+  const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  try { res.json(await playerSeasonAwards(id)); } catch (err) { req.log?.error({ err }, "Player awards failed"); res.status(500).json({ error: "Failed" }); }
 });
 router.get("/players/:id/level", async (req, res): Promise<void> => {
   const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }

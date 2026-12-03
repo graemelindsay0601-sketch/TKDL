@@ -21,3 +21,4 @@ export * from "./grudge.ts";
 export * from "./rivalry-story.ts";
 export * from "./card-mastery.ts";
 export * from "./profile-level.ts";
+export * from "./season-awards.ts";

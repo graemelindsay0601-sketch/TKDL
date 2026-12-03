@@ -51,6 +51,7 @@ export async function xpCounts(pid?: number): Promise<Map<number, XpCounts>> {
   add(await safe(sql`SELECT player_id pid, COUNT(*)::int n FROM board_curse_runs WHERE ${only("player_id")} GROUP BY 1`), "curses");
   add(await safe(sql`SELECT winner_id pid, (COUNT(*) * 100)::int n FROM rival_series WHERE winner_id IS NOT NULL AND settled_at IS NOT NULL AND ${only("winner_id")} GROUP BY 1`), "rivals");
   add(await safe(sql`SELECT winner_id pid, (COUNT(*) * 50)::int n FROM grudge_matches WHERE status = 'confirmed' AND winner_id IS NOT NULL AND ${only("winner_id")} GROUP BY 1`), "rivals");
+  add(await safe(sql`SELECT player_id pid, COUNT(*)::int n FROM season_awards WHERE is_winner AND ${only("player_id")} GROUP BY 1`), "awards");
   // Card Mastery: each band reached on each card (cumulative: an Elite card has also earned Silver and Gold).
   const bands = ["silver", "gold", "elite"];
   add((await safe(sql`SELECT player_id pid, peak_overall FROM card_mastery WHERE ${only("player_id")}`)).map(r => {
