@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "wouter";
 import { ArrowLeft, Hand, X } from "lucide-react";
 import { FontLoader, type Font } from "three/addons/loaders/FontLoader.js";
-import { buildClubhouse, type ClubData, type ClubInfo } from "@/components/clubhouse/scene";
+import { buildClubhouse, type ClubData, type ClubInfo, type ClubSpot } from "@/components/clubhouse/scene";
 import { trackModel } from "@/components/achievements-v2/art";
 import type { Metal, PlayerView } from "@/components/achievements-v2/api";
 import { useFeature } from "@/lib/useFeature";
@@ -58,13 +58,18 @@ export default function Clubhouse() {
   const [data, setData] = useState<(ClubData & { walkonRaw: WalkOn | null }) | null | undefined>(undefined);
   const [pick, setPick] = useState<ClubInfo | null>(null);
   const [hint, setHint] = useState(true);
+  const lookRef = useRef<((k: ClubSpot) => void) | null>(null);
+  const [spot, setSpot] = useState<ClubSpot>("board");
   useEffect(() => { void loadClub(Number(id)).then(setData); }, [id]);
   useEffect(() => {
     if (!data || !host.current) return;
     let dispose: (() => void) | null = null, live = true;
-    void loadFont().then(font => { if (!live || !host.current) return; try { dispose = buildClubhouse(host.current, data, font, setPick); } catch { setData(null); } });
+    void loadFont().then(font => {
+      if (!live || !host.current) return;
+      try { const room = buildClubhouse(host.current, data, font, setPick); dispose = room.dispose; lookRef.current = room.look; setSpot("board"); } catch { setData(null); }
+    });
     const t = setTimeout(() => setHint(false), 3500);
-    return () => { live = false; clearTimeout(t); dispose?.(); };
+    return () => { live = false; clearTimeout(t); lookRef.current = null; dispose?.(); };
   }, [data]);
 
   return (
@@ -78,6 +83,13 @@ export default function Clubhouse() {
       {!on && data !== undefined && <div className="ch-note">Preview — the Clubhouse isn't switched on for everyone yet.</div>}
       {data === null && <div className="ch-note">This room couldn't be built on this device.</div>}
       {hint && data && <div className="ch-hint"><Hand size={14} /> Drag to look around · tap anything</div>}
+      {data && (
+        <nav className="ch-spots" aria-label="Look at">
+          {([["board", "Board"], ["trophies", "Trophies"], ["honours", "Honours"], ["chalk", "Chalk"], ["shirt", "Shirt"]] as [ClubSpot, string][]).map(([k, l]) => (
+            <button key={k} type="button" className={spot === k ? "on" : ""} onClick={() => { setPick(null); setSpot(k); lookRef.current?.(k); }}>{l}</button>
+          ))}
+        </nav>
+      )}
       {editing && data && (
         <WalkOnEditor name={data.name} current={data.walkonRaw} onClose={() => setEditing(false)}
           onSaved={w => { setEditing(false); setData({ ...data, walkonRaw: w, walkon: { nickname: w.nickname, a: hexOf(w.colourA), b: hexOf(w.colourB, "#ffd24a") } }); }} />

@@ -1,5 +1,6 @@
 import { Target, Lock, Check } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
+import { HowButton, LeagueTargetExplainer, useExplainer } from "@/components/hub/Explainers";
 import "./league-target.css";
 
 type Step = { hits: number; id: string; name: string; category: string; rarity: string; owned: boolean };
@@ -25,8 +26,11 @@ export function LeagueTargetView({ t }: { t: LeagueTarget }) {
   const hit = t.value >= t.target;
   const togo = Math.max(0, t.target - t.value);
   const me = t.me;
+  const ex = useExplainer();
   return (
     <section className={`lt-card${hit ? " is-hit" : ""}`} data-testid="league-target">
+      {ex.open && <LeagueTargetExplainer label={t.label} blurb={t.blurb} minMatches={t.minMatches} focus={ex.open.focus}
+        ladder={(me?.ladder ?? []).map(s => ({ hits: s.hits, name: s.name, category: s.category, owned: s.owned }))} onClose={ex.close} />}
       <span className="lt-sheen" aria-hidden />
       <header className="lt-head">
         <span className="lt-icon"><Target className="w-4 h-4" /></span>
@@ -48,6 +52,7 @@ export function LeagueTargetView({ t }: { t: LeagueTarget }) {
         {[25, 50, 75].map(x => <span key={x} className="lt-tick" style={{ left: `${x}%` }} />)}
       </div>
       <p className="lt-blurb">{t.blurb}</p>
+      <div className="lt-howrow"><HowButton accent="#19c3c8" onClick={() => ex.show()} /></div>
 
       {me && (
         <div className={`lt-me${me.qualifies ? " in" : ""}`}>
@@ -61,19 +66,19 @@ export function LeagueTargetView({ t }: { t: LeagueTarget }) {
       {me && (
         <div className="lt-ladder">
           <div className="lt-ladder-head">
-            <span>Exclusive unlocks</span>
+            <span>Exclusive unlocks · tap for details</span>
             <span>{me.hits} {me.hits === 1 ? "target" : "targets"} hit</span>
           </div>
           <div className="lt-steps">
             {me.ladder.map(s => {
               const next = !s.owned && me.next?.hits === s.hits;
               return (
-                <div key={s.id} className={`lt-step r-${s.rarity.toLowerCase()}${s.owned ? " owned" : ""}${next ? " next" : ""}`}>
+                <button type="button" key={s.id} onClick={() => ex.show(s.name)} className={`lt-step r-${s.rarity.toLowerCase()}${s.owned ? " owned" : ""}${next ? " next" : ""}`}>
                   <span className="lt-step-n">{s.owned ? <Check className="w-3 h-3" /> : s.hits}</span>
                   <span className="lt-step-name">{s.name}</span>
                   <span className="lt-step-kind">{KIND[s.category] ?? s.category}</span>
                   {!s.owned && !next && <Lock className="lt-step-lock w-3 h-3" />}
-                </div>
+                </button>
               );
             })}
           </div>

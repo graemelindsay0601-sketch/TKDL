@@ -44,3 +44,6 @@
 .lt-past { font: 700 .6rem/1 Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 5px 8px; border-radius: 8px; background: rgba(255,255,255,.04); color: rgba(255,255,255,.35); text-decoration: line-through; }
 .lt-past.hit { background: rgba(255,210,74,.14); color: #ffd24a; text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .lt-sheen { animation: none; } .lt-fill { transition: none; } }
+.lt-howrow{position:relative;z-index:1;display:flex;justify-content:flex-start;margin:-2px 0 10px}
+button.lt-step{font:inherit;color:inherit;text-align:center;cursor:pointer}
+button.lt-step:active{transform:scale(.97)}

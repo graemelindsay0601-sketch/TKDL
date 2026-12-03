@@ -194,9 +194,13 @@ router.get("/seasons/:id", async (req, res): Promise<void> => {
       };
     });
   } else {
-    const rows = await db.select().from(seasonStandingsTable)
+    // Older snapshots saved everyone, including players who never played that season:
+    // hide those (never the champion) and number the rest 1..n. Nothing is deleted.
+    const rows = (await db.select().from(seasonStandingsTable)
       .where(eq(seasonStandingsTable.seasonId, params.data.id))
-      .orderBy(seasonStandingsTable.position);
+      .orderBy(seasonStandingsTable.position))
+      .filter(r => r.wins + r.losses > 0 || r.isChampion)
+      .map((r, i) => ({ ...r, position: i + 1 }));
     standings = rows.map(r => {
       const p = playerMap.get(r.playerId);
       const games = r.wins + r.losses;
