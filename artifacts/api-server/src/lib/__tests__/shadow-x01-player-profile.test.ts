@@ -10,7 +10,7 @@ const dart = (ordinal: number, segment: number, multiplier: number, participantK
   physicalHit: { segment, multiplier, value: segment === 0 ? 0 : segment === 25 ? (multiplier === 2 ? 50 : 25) : segment * multiplier },
   effectiveValue: null, intendedTarget: null, setIndex: 0, legIndex: 0, roundIndex: null,
   visitNumber: Math.floor(ordinal / 3) + 1, dartNumber: ordinal % 3 + 1,
-  phase: "SCORED", preState: {}, postState: {}, occurredAt: null, quality: 4,
+  phase: "SCORED", preState: { opened: [true, true], turn: 0 }, postState: { opened: [true, true], turn: 0 }, occurredAt: null, quality: 4,
 });
 const activity = (sourceId: string, observations: Observation[], overrides: Partial<ActivitySnapshot> = {}): ActivitySnapshot => ({
   schemaVersion: 1, namespace: "CAREER_LIVE", sourceId, sourceRevision: 1, ownerPlayerId: 7,
@@ -54,6 +54,24 @@ test("higher source revision replaces the older snapshot; duplicate revisions do
   assert.deepEqual(p.scoring.distribution, [{ segment: 5, multiplier: 1, count: 2 }]);
 });
 
+test("same-revision duplicates are idempotent but conflicting same-revision snapshots are rejected", () => {
+  const first = activity("same-revision", [dart(0, 20, 3)]);
+  const identical = structuredClone(first);
+  const profile = buildX01PlayerProfile([first, identical], 7);
+  assert.equal(profile.evidence.dartCount, 1);
+
+  const conflicting = activity("same-revision", [dart(0, 5, 1)]);
+  assert.throws(
+    () => buildX01PlayerProfile([first, conflicting], 7),
+    /Conflicting snapshots share the same source revision/,
+  );
+  assert.throws(
+    () => buildX01PlayerProfile([conflicting, first], 7),
+    /Conflicting snapshots share the same source revision/,
+    "reversing input order must not silently select a different evidence payload",
+  );
+});
+
 test("unknown dimensions stay unknown instead of inferring intent, pressure or checkout attempts", () => {
   const p = buildX01PlayerProfile([activity("match-1", [dart(0, 16, 1), dart(1, 20, 3)])], 7);
   assert.equal(p.finishing.doubleAttemptRate.status, "UNKNOWN");
@@ -89,8 +107,10 @@ test("replay distribution excludes entire bust visits, checkout darts and unopen
   const unopened = { ...dart(7, 20, 1), visitNumber: 4, phase: "UNOPENED" };
   const p = buildX01PlayerProfile([activity("match-context", [
     bustA, bustB, safe, safeEnd, checkoutSetupA, checkoutSetupB, checkout, unopened,
+    { ...dart(8, 20, 3), visitNumber: 5, phase: "SCORED" },
+    { ...dart(9, 19, 1), visitNumber: 5, phase: "OPENED" },
   ])], 7);
-  assert.equal(p.evidence.dartCount, 8, "all eight verified physical hits remain in the general evidence view");
+  assert.equal(p.evidence.dartCount, 10, "all ten verified physical hits remain in the general evidence view");
   assert.equal(p.scoring.replayDistribution.status, "MEASURED");
   if (p.scoring.replayDistribution.status === "MEASURED") {
     assert.equal(p.scoring.replayDistribution.sampleSize, 2);
@@ -102,8 +122,48 @@ test("replay distribution excludes entire bust visits, checkout darts and unopen
 });
 
 
+test("replay excludes a completed visit that never opened the X01 leg", () => {
+  const closedUnopenedVisit = activity("unopened-visit", [
+    { ...dart(0, 20, 1), visitNumber: 1, phase: "UNOPENED",
+      preState: { opened: [false, true], turn: 0 }, postState: { opened: [false, true], turn: 0 } },
+    { ...dart(1, 5, 1), visitNumber: 1, phase: "UNOPENED",
+      preState: { opened: [false, true], turn: 0 }, postState: { opened: [false, true], turn: 0 } },
+    { ...dart(2, 1, 1), visitNumber: 1, phase: "VISIT_END",
+      preState: { opened: [false, true], turn: 0 }, postState: { opened: [false, true], turn: 0 } },
+  ]);
+  const profile = buildX01PlayerProfile([closedUnopenedVisit], 7);
+  assert.equal(profile.evidence.dartCount, 3, "physical hits remain in the general evidence view");
+  assert.equal(profile.scoring.replayDistribution.status, "UNKNOWN",
+    "the terminal VISIT_END marker must not make an unopened visit replay-safe");
+});
+
+test("replay excludes an unfinished visit that could still be rolled back by a later bust", () => {
+  const partial = activity("in-progress", [
+    { ...dart(0, 20, 3), visitNumber: 9, phase: "SCORED" },
+    { ...dart(1, 19, 1), visitNumber: 9, phase: "OPENED" },
+  ], { status: "IN_PROGRESS" });
+  const profile = buildX01PlayerProfile([partial], 7);
+  assert.equal(profile.evidence.dartCount, 2, "physical observations remain visible");
+  assert.equal(profile.scoring.replayDistribution.status, "UNKNOWN",
+    "an open visit is not yet safe to sample for replay");
+});
+
+test("replay includes a scoring visit closed by the X01 round limit", () => {
+  const profile = buildX01PlayerProfile([activity("round-limit", [
+    { ...dart(0, 20, 3), visitNumber: 4, phase: "SCORED" },
+    { ...dart(1, 19, 1), visitNumber: 4, phase: "ROUND_LIMIT" },
+  ])], 7);
+  assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
+  if (profile.scoring.replayDistribution.status === "MEASURED") {
+    assert.equal(profile.scoring.replayDistribution.sampleSize, 2,
+      "the terminal scoring dart remains part of the closed visit");
+  }
+});
+
 test("replay confidence counts only activities that contribute replay-safe darts", () => {
-  const replaySource = activity("replay-source", Array.from({ length: 100 }, (_, i) => dart(i, 20, 3)));
+  const replaySource = activity("replay-source", Array.from({ length: 102 }, (_, i) => ({
+    ...dart(i, 20, 3), phase: i % 3 === 2 ? "VISIT_END" : "SCORED",
+  })));
   const bustActivity = (sourceId: string) => activity(sourceId, [
     { ...dart(0, 20, 3), visitNumber: 1, phase: "SCORED" },
     { ...dart(1, 19, 1), visitNumber: 1, phase: "SCORED" },
@@ -114,7 +174,7 @@ test("replay confidence counts only activities that contribute replay-safe darts
   assert.equal(profile.scoring.replayActivityCount, 1);
   assert.equal(profile.scoring.replayDistribution.status, "MEASURED");
   if (profile.scoring.replayDistribution.status === "MEASURED") {
-    assert.equal(profile.scoring.replayDistribution.sampleSize, 100);
+    assert.equal(profile.scoring.replayDistribution.sampleSize, 102);
     assert.equal(profile.scoring.replayDistribution.confidence, "LOW",
       "activities with only busted visits must not inflate replay confidence");
   }
