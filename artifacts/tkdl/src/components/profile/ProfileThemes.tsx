@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Check, Lock, Palette } from "lucide-react";
 import "./profile-themes.css";
 
-export type ThemeRow = { id: string; name: string; how: string; accent: string; unlocked: boolean };
+export type ThemeRow = { id: string; name: string; how: string; accent: string; unlocked: boolean; tier?: "starter" | "earned" | "hard" | "legendary" };
+const TIERS = [["starter", "Starter"], ["earned", "Earned"], ["hard", "Hard"], ["legendary", "Legendary"]] as const;
 export function useProfileTheme(playerId: number) {
   const [d, setD] = useState<{ equipped: string; themes: ThemeRow[] } | null>(null);
   const [v, setV] = useState(0);
@@ -29,13 +30,22 @@ export function ThemePicker({ playerId, equipped, themes, onPicked }: { playerId
   return (
     <div className="pt-picker">
       <div className="pt-head"><span><Palette size={13} />Profile theme</span><em>{unlocked} of {themes.length} unlocked</em></div>
-      <div className="pt-row">
-        {themes.map(t => (
-          <button key={t.id} type="button" className={`pt-swatch pt-sw-${t.id} ${t.id === equipped ? "on" : ""} ${t.unlocked ? "" : "locked"}`} onClick={() => pick(t)} aria-label={t.name}>
-            {t.id === equipped ? <Check size={16} /> : !t.unlocked ? <Lock size={13} /> : null}
-          </button>
-        ))}
-      </div>
+      {TIERS.map(([tier, label]) => {
+        const list = themes.filter(t => (t.tier ?? "earned") === tier);
+        if (!list.length) return null;
+        return (
+          <div key={tier}>
+            <div className="pt-tier">{label}</div>
+            <div className="pt-row">
+              {list.map(t => (
+                <button key={t.id} type="button" className={`pt-swatch pt-sw-${t.id} ${t.id === equipped ? "on" : ""} ${t.unlocked ? "" : "locked"}`} onClick={() => pick(t)} aria-label={t.name}>
+                  {t.id === equipped ? <Check size={16} /> : !t.unlocked ? <Lock size={13} /> : null}
+                </button>
+              ))}
+            </div>
+          </div>
+        );
+      })}
       <div className="pt-info">
         {info ? <><strong>{info.name}</strong> · {info.unlocked ? (info.id === equipped ? "On your profile now" : "Unlocked") : `Locked: ${info.how}`}</>
           : <>Earned themes only, nobody can buy them. Tap one to see how it's unlocked.</>}

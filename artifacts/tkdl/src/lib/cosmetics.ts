@@ -169,7 +169,7 @@ export function nameStyleCSS(cosmetic: CosmeticDefinition | undefined | null): C
 
 /** Earned-only unlocks from League Target (-lt-) and The Gaffer (-gf-). They get effects nothing in the Store has. */
 export function isExclusiveUnlock(cosmetic: CosmeticDefinition | undefined | null): boolean {
-  return !!cosmetic && /-(lt|gf|oo|sh|bb|bc|rv)-/.test(cosmetic.id);
+  return !!cosmetic && /-(lt|gf|oo|sh|bb|bc|rv|cm)-/.test(cosmetic.id);
 }
 
 // LEGENDARY gradients get a slow animated shimmer (index.css's

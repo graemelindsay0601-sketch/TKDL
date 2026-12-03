@@ -43,6 +43,68 @@
   radial-gradient(60% 35% at 60% 90%,rgba(124,58,237,.22),transparent 70%),
   linear-gradient(180deg,#0f0620,#07060c 70%)}
 
+.pf-theme-chalk{--pf-acc:#e8e4d8}
+.pf-theme-chalk::before{background:
+  radial-gradient(40% 20% at 20% 12%,rgba(255,255,255,.10),transparent 70%),
+  radial-gradient(35% 18% at 80% 40%,rgba(255,255,255,.07),transparent 70%),
+  repeating-linear-gradient(8deg,rgba(255,255,255,.025) 0 1px,transparent 1px 9px),
+  repeating-linear-gradient(-14deg,rgba(255,255,255,.02) 0 1px,transparent 1px 13px),
+  linear-gradient(180deg,#1e2422,#121614 70%)}
+.pf-theme-arcade{--pf-acc:#00f0ff}
+.pf-theme-arcade::before{background:
+  linear-gradient(180deg,transparent 55%,rgba(255,0,200,.10) 75%,rgba(0,240,255,.14)),
+  repeating-linear-gradient(90deg,rgba(0,240,255,.16) 0 1px,transparent 1px 44px),
+  repeating-linear-gradient(0deg,rgba(255,0,200,.12) 0 1px,transparent 1px 44px),
+  radial-gradient(60% 30% at 50% 0%,rgba(255,0,200,.3),transparent 70%),
+  linear-gradient(180deg,#120024,#07060c 70%)}
+.pf-theme-maximum{--pf-acc:#ff1744}
+.pf-theme-maximum::before{background:
+  radial-gradient(45% 25% at 50% 4%,rgba(255,23,68,.45),transparent 70%),
+  conic-gradient(from 180deg at 50% -5%,transparent 0 42%,rgba(255,23,68,.16) 46%,transparent 50%,rgba(255,23,68,.12) 54%,transparent 58%),
+  repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 1px,transparent 1px 4px),
+  linear-gradient(180deg,#1c0206,#07060c 70%)}
+.pf-theme-frostbite{--pf-acc:#9fe7ff}
+.pf-theme-frostbite::before{background:
+  radial-gradient(50% 30% at 15% 8%,rgba(200,240,255,.30),transparent 70%),
+  radial-gradient(45% 28% at 90% 30%,rgba(120,200,255,.22),transparent 70%),
+  repeating-linear-gradient(60deg,rgba(255,255,255,.04) 0 1px,transparent 1px 18px),
+  repeating-linear-gradient(-60deg,rgba(255,255,255,.04) 0 1px,transparent 1px 18px),
+  linear-gradient(180deg,#0a1a26,#060a12 70%)}
+.pf-theme-golden-hour{--pf-acc:#ffb347}
+.pf-theme-golden-hour::before{background:
+  radial-gradient(30% 18% at 70% 14%,rgba(255,230,160,.55),transparent 70%),
+  radial-gradient(70% 35% at 50% 10%,rgba(255,140,60,.32),transparent 70%),
+  linear-gradient(180deg,rgba(255,120,60,.20),rgba(160,40,90,.14) 40%,transparent 65%),
+  linear-gradient(180deg,#1f0f12,#07060c 70%)}
+.pf-theme-big-fish{--pf-acc:#2ee6a6}
+.pf-theme-big-fish::before{background:
+  linear-gradient(100deg,transparent 30%,rgba(120,255,220,.07) 38%,transparent 46%),
+  linear-gradient(80deg,transparent 55%,rgba(120,255,220,.06) 62%,transparent 70%),
+  radial-gradient(4px 4px at 20% 40%,rgba(200,255,240,.35),transparent),radial-gradient(3px 3px at 70% 25%,rgba(200,255,240,.3),transparent),
+  radial-gradient(5px 5px at 82% 60%,rgba(200,255,240,.25),transparent),radial-gradient(3px 3px at 35% 75%,rgba(200,255,240,.3),transparent),
+  radial-gradient(70% 40% at 50% 0%,rgba(46,230,166,.28),transparent 70%),
+  linear-gradient(180deg,#03231f,#020a10 75%)}
+.pf-theme-blood-feud{--pf-acc:#ff2d55}
+.pf-theme-blood-feud::before{background:
+  linear-gradient(135deg,transparent 46%,rgba(255,45,85,.22) 49%,transparent 52%),
+  linear-gradient(45deg,transparent 46%,rgba(255,106,0,.16) 49%,transparent 52%),
+  radial-gradient(60% 35% at 50% 0%,rgba(127,0,32,.55),transparent 70%),
+  linear-gradient(180deg,#1a0208,#07060c 70%)}
+.pf-theme-centurion{--pf-acc:#c0c8d8}
+.pf-theme-centurion::before{background:
+  repeating-linear-gradient(90deg,rgba(255,255,255,.035) 0 2px,transparent 2px 5px),
+  radial-gradient(70% 35% at 50% 0%,rgba(220,228,240,.26),transparent 70%),
+  conic-gradient(from 180deg at 50% 0%,transparent 0 44%,rgba(255,255,255,.08) 50%,transparent 56%),
+  linear-gradient(180deg,#171a20,#08090c 70%)}
+.pf-theme-full-deck{--pf-acc:#ff4fd8}
+.pf-theme-full-deck::before{background:
+  radial-gradient(40% 25% at 12% 8%,rgba(255,79,216,.30),transparent 70%),
+  radial-gradient(40% 25% at 88% 10%,rgba(255,210,74,.26),transparent 70%),
+  radial-gradient(40% 25% at 15% 60%,rgba(0,217,255,.18),transparent 70%),
+  radial-gradient(40% 25% at 85% 65%,rgba(179,136,255,.22),transparent 70%),
+  repeating-linear-gradient(125deg,rgba(255,255,255,.03) 0 2px,transparent 2px 12px),
+  linear-gradient(180deg,#160a22,#07060c 70%)}
+
 .pt-picker{padding:14px;border-radius:18px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03)}
 .pt-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .pt-head span{display:flex;align-items:center;gap:6px;font:700 .68rem Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffd24a}
@@ -58,6 +120,17 @@
 .pt-sw-boss-slayer{background:radial-gradient(circle at 40% 30%,#ff8fa3,#ff2d55 40%,#3a0010)}
 .pt-sw-phantom{background:radial-gradient(circle at 35% 30%,#ffffff,#7fe9ff 45%,#0a3a4a)}
 .pt-sw-warlock{background:radial-gradient(circle at 35% 30%,#a7f3d0,#7c3aed 45%,#1e0640)}
+.pt-sw-chalk{background:radial-gradient(circle at 35% 30%,#f4f1e8,#9aa39e 40%,#1e2422)}
+.pt-sw-arcade{background:linear-gradient(180deg,#ff00c8,#3a0070 50%,#00f0ff)}
+.pt-sw-maximum{background:radial-gradient(circle at 40% 30%,#ff8a9a,#ff1744 45%,#3a0008)}
+.pt-sw-frostbite{background:radial-gradient(circle at 35% 30%,#fff,#9fe7ff 40%,#0a3550)}
+.pt-sw-golden-hour{background:radial-gradient(circle at 60% 30%,#fff0b3,#ffb347 35%,#b0306a 75%)}
+.pt-sw-big-fish{background:radial-gradient(circle at 35% 30%,#c8fff0,#2ee6a6 40%,#03231f)}
+.pt-sw-blood-feud{background:linear-gradient(135deg,#ff6a00,#ff2d55 45%,#3a0010)}
+.pt-sw-centurion{background:radial-gradient(circle at 35% 30%,#fff,#c0c8d8 40%,#3a404c)}
+.pt-sw-full-deck{background:conic-gradient(#ff4fd8,#ffd24a,#00d9ff,#b388ff,#ff4fd8)}
+.pt-tier{margin:10px 0 6px;font:700 .56rem Oswald,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.4)}
+.pt-tier:first-of-type{margin-top:0}
 .pt-info{margin-top:10px;font:500 .74rem/1.45 Inter,system-ui,sans-serif;color:rgba(255,255,255,.6)}
 .pt-info strong{font-family:Oswald,sans-serif;color:#fff;letter-spacing:.03em}
 .pt-err{margin-top:6px;color:#ff8a80;font:600 .72rem Inter,system-ui,sans-serif}

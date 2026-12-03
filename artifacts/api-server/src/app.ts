@@ -155,6 +155,7 @@ import { initializeCurseLeagueScheduler } from "./lib/board-curse-social-db";
 import { initializeRivalSeriesScheduler } from "./lib/rival-series-db";
 import { initializeGrudgeScheduler } from "./lib/grudge-db";
 import { initializeRivalryMomentsScheduler } from "./lib/rivalry-moments-db";
+import { initializeCardMasteryScheduler } from "./lib/card-mastery-db";
 import { initializeBossEventsScheduler } from "./lib/boss-events-db";
 import webpush from "web-push";
 import { seedTitles, sweepAllPlayerTitles } from "./lib/titles";
@@ -1897,6 +1898,7 @@ async function initRuntime() {
   await runInitStep("initializeRivalSeriesScheduler", initializeRivalSeriesScheduler);
   await runInitStep("initializeGrudgeScheduler", initializeGrudgeScheduler);
   await runInitStep("initializeRivalryMomentsScheduler", initializeRivalryMomentsScheduler);
+  await runInitStep("initializeCardMasteryScheduler", initializeCardMasteryScheduler);
   await runInitStep("initializeSeasonResetScheduler", initializeSeasonResetScheduler);
   await runInitStep("initializeLeagueTargetScheduler", async () => {
     const { initializeLeagueTargetScheduler } = await import("./lib/league-target-db");

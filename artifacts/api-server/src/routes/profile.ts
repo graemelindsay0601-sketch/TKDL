@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { calcTier } from "../lib/elo";
 import { themesFor, setTheme, wrappedFor } from "../lib/profile-themes-db";
+import { masteryFor } from "../lib/card-mastery-db";
 
 const me = (req: any): number | null => (req.session as any)?.playerId ?? null;
 const pidOf = (req: any) => { const id = Number(req.params.id); return Number.isInteger(id) && id > 0 ? id : null; };
@@ -77,6 +78,11 @@ router.get("/compare/:a/:b", async (req, res): Promise<void> => {
 });
 
 // Profile themes: everyone can see which is equipped; only the owner sees the picker and saves.
+// Card Mastery: peak band per Player Card and the finishes it has earned.
+router.get("/players/:id/mastery", async (req, res): Promise<void> => {
+  const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
+  try { res.json(await masteryFor(id)); } catch (err) { req.log?.error({ err }, "Mastery failed"); res.status(500).json({ error: "Failed" }); }
+});
 router.get("/players/:id/themes", async (req, res): Promise<void> => {
   const id = pidOf(req); if (!id) { res.status(400).json({ error: "Invalid id" }); return; }
   try { res.json(await themesFor(id)); } catch (err) { req.log?.error({ err }, "Themes failed"); res.status(500).json({ error: "Failed" }); }
