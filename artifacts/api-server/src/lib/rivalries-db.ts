@@ -22,7 +22,7 @@ export async function allRivalries(): Promise<RivalryRow[]> {
     FROM matches m
     JOIN players a ON a.id = m.winner_id JOIN players b ON b.id = m.loser_id
     LEFT JOIN seasons s ON s.id = m.season_id
-    WHERE m.game_type !~* '^team_' AND COALESCE(a.is_active, true) AND COALESCE(b.is_active, true) AND a.status <> 'INACTIVE' AND b.status <> 'INACTIVE'
+    WHERE m.game_type !~* '^(team_|multi_killer$|killer_[0-9]+player$)' AND COALESCE(a.is_active, true) AND COALESCE(b.is_active, true) AND a.status <> 'INACTIVE' AND b.status <> 'INACTIVE'
     ORDER BY m.played_at DESC`)).rows as any[];
   const names = new Map(((await db.execute(sql`SELECT id, name FROM players`)).rows as any[]).map(p => [Number(p.id), String(p.name)]));
   const pairs = new Map<string, { a: number; b: number; results: ("a" | "b")[]; last: any; season: { a: number; b: number } }>();
@@ -70,7 +70,7 @@ export async function rivalsOf(pid: number) {
 /** Rivalries part 3: everything the head-to-head page shows about one pairing. */
 export async function pairDetail(a: number, b: number) {
   const ms = (await db.execute(sql`SELECT id, played_at, winner_id, loser_id, winner_darts, stake, elo_change, COALESCE(was_upset_win, false) upset, game_type
-    FROM matches WHERE game_type !~* '^team_' AND ((winner_id = ${a} AND loser_id = ${b}) OR (winner_id = ${b} AND loser_id = ${a}))`)).rows as any[];
+    FROM matches WHERE game_type !~* '^(team_|multi_killer$|killer_[0-9]+player$)' AND ((winner_id = ${a} AND loser_id = ${b}) OR (winner_id = ${b} AND loser_id = ${a}))`)).rows as any[];
   const meetings = ms.map(m => ({ id: Number(m.id), playedAt: new Date(m.played_at).toISOString(), winnerId: Number(m.winner_id), loserId: Number(m.loser_id),
     winnerDarts: m.winner_darts == null ? null : Number(m.winner_darts), stake: Number(m.stake ?? 0), upset: !!m.upset, eloChange: Number(m.elo_change ?? 0), gameType: String(m.game_type) }));
   const lo = Math.min(a, b), hi = Math.max(a, b);

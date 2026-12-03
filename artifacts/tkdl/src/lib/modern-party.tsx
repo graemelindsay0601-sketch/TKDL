@@ -3,6 +3,7 @@ import { MoreHorizontal, X } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
 import "./modern-x01.css";
 import "./modern-party.css";
+import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
 /**
  * The premium scorer shell for every party game: the same frame as the new X01 / Cricket scorers
@@ -85,6 +86,7 @@ export function ModernParty(p: ModernPartyProps) {
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const [ring, setRing] = useState<"outer" | "inner">("outer");
   const [menuOpen, setMenuOpen] = useState(false);
+  const theme = useScorerTheme();
   const [rulesOpen, setRulesOpen] = useState(false);
   // Big groups: keep whoever's throwing scrolled into view in the player list.
   const listRef = useRef<HTMLDivElement>(null);
@@ -148,7 +150,7 @@ export function ModernParty(p: ModernPartyProps) {
     : ([1, 2, 3] as const).map(m => ({ k: String(m), label: m === 1 ? "Single" : m === 2 ? "Double" : "Treble", cls: `m${m}`, on: mult === m, pick: () => setMult(mult === m && m !== 1 ? 1 : m) }));
 
   return (
-    <div className={`mx-root mp-root${p.targets && !p.customPad ? " has-tpad" : ""}`} role="application" aria-label={`${p.heading} scorer`}>
+    <div className={`mx-root mp-root${p.targets && !p.customPad ? " has-tpad" : ""}${theme.cls}`} role="application" aria-label={`${p.heading} scorer`}>
       <div className="mx-col">
         <header className="mx-head">
           <button className="mx-icon" aria-label="Match menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}><MoreHorizontal size={20} /></button>
@@ -156,18 +158,20 @@ export function ModernParty(p: ModernPartyProps) {
             <span>{p.heading}</span>
             {p.sub && <small>{p.sub}</small>}
           </div>
-          <span className="mx-head-spacer" />
+          <ThemeButton t={theme} />
         </header>
 
         {menuOpen && (
           <div className="mx-menu" role="menu">
             {(openRules || p.rules) && <button role="menuitem" onClick={() => { setMenuOpen(false); if (openRules) openRules(); else setRulesOpen(true); }}>How to play</button>}
+            <button role="menuitem" onClick={() => { setMenuOpen(false); theme.toggle(); }}>{theme.label}</button>
             {onClassic && <button role="menuitem" onClick={() => { setMenuOpen(false); onClassic(); }}>Use classic scorer for this match</button>}
             <button role="menuitem" className="danger" onClick={() => { setMenuOpen(false); if (window.confirm("Abandon this match?")) p.onAbandon(); }}>Abandon match</button>
             <button role="menuitem" className="close" onClick={() => setMenuOpen(false)}>Close</button>
           </div>
         )}
 
+        <div className="mx-body"><div className="mx-side mx-l">
         {p.topBanner && <div className="mx-banner">{p.topBanner}</div>}
 
         {p.cards.length > 2 ? (
@@ -189,6 +193,7 @@ export function ModernParty(p: ModernPartyProps) {
         )}
 
         {p.panel ? <div className="mp-panel">{p.panel}</div> : p.targets && !p.customPad ? <div className="mp-spacer" /> : null}
+        </div><div className="mx-side mx-r">
 
         {p.customPad ? <div className="mp-custom">{p.customPad}</div> : (
           <>
@@ -238,7 +243,7 @@ export function ModernParty(p: ModernPartyProps) {
                 <div className={`mx-mult${p.ringMode ? " mp-four" : ""}`} role="group" aria-label="Ring">
                   {multOpts.map(o => <button key={o.k} className={`${o.cls}${o.on ? " on" : ""}`} aria-pressed={o.on} disabled={busy} onClick={o.pick}>{o.label}</button>)}
                 </div>
-                <div className="mx-grid">
+                <div className={`mx-grid mult-${mult}`}>
                   {Array.from({ length: 20 }, (_, k) => 20 - k).map(n => (
                     <button key={n} className={p.highlight?.includes(n) ? "hi" : ""} disabled={busy || !canPress(n)} onClick={() => fire(n)}><span>{n}</span></button>
                   ))}
@@ -254,6 +259,8 @@ export function ModernParty(p: ModernPartyProps) {
             )}
           </>
         )}
+
+        </div></div>
 
         {rulesOpen && (
           <div className="mx-finish mp-rules" role="dialog" aria-label="How to play">

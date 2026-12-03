@@ -31,7 +31,11 @@ const PREVIEW_MATCHES: Match[] = [
 ];
 const PAGE_SIZE = 30;
 
-function displayGame(gameType: string) {
+function displayGame(gameType: string): string {
+  // Free-for-all results: team_ffa_<game> and multi_killer (Killer).
+  if (gameType === "multi_killer" || /^killer_\d+player$/.test(gameType)) return "Killer · Free-for-all";
+  const ffa = gameType.match(/^team_ffa_(.+)$/);
+  if (ffa) return `${displayGame(ffa[1])} · Free-for-all`;
   return gameType.replace(/^(team_|doubles_|shift_wars_)/, "").replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
 }
 

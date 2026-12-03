@@ -1,0 +1,189 @@
+/* Scorer light mode: the same premium scorer, in a warm cream palette rather than bright white.
+   Cream and tan tiles, gold trebles, a red card for the thrower and charcoal for the rest, orange
+   Next/Enter. Everything is scoped to .mx-root.mx-light so the dark scorer is untouched. */
+.mx-root.mx-light {
+  --ink: #2b2620; --ink2: #5a5046; --mute: #8a7d6e; --line: rgba(90,60,30,.16); --card: #faf3ea;
+  --tan: #e8d8bc; --gold: #ebc888; --red: #c0302f; --char: #3b3936; --orange: #ee9f22;
+  --gold-ink: #a06a00;
+  background: radial-gradient(120% 55% at 50% 0%, #f6e3d3 0%, #f1e6d8 58%, #e9dcca 100%);
+  color: var(--ink);
+}
+.mx-light .mx-chrome, .mx-light .mx-score, .mx-light .mx-name, .mx-light .mx-title span, .mx-light .mx-pad button span, .mx-light .mx-grid button span,
+.mx-light .mx-quick button span, .mx-light .mx-slot.done b, .mx-light .mx-finish-t, .mx-light .mc-name, .mx-light .mc-score, .mx-light .mc-pad button span,
+.mx-light .kp-grid button span, .mx-light .mp-winners span {
+  background: linear-gradient(180deg, #3d352b 0%, #2b2620 46%, #5e5244 56%, #2b2620 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: none;
+}
+.mx-light .mx-quick button.gold span, .mx-light .mx-strip-num, .mx-light .mx-slot.visit b, .mx-light .mp-big b, .mx-light .mp-legs > b, .mx-light .kp-kick {
+  background: linear-gradient(180deg, #e0a000 0%, #b87800 50%, #8a5a00 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: none;
+}
+.mx-light .mx-score, .mx-light .mx-card.is-on .mx-score, .mx-light .mx-pad button span, .mx-light .mx-grid button span { filter: none; }
+
+/* Header and menu */
+.mx-light .mx-icon { background: var(--card); border-color: var(--line); color: var(--ink); box-shadow: 0 2px 8px rgba(23,20,31,.06); }
+.mx-light .mx-title small, .mx-light .mx-strip-lab, .mx-light .mx-strip-side, .mx-light .mx-last, .mx-light .mx-stats { color: var(--mute); }
+.mx-light .mx-seg { background: rgba(23,20,31,.06); border-color: var(--line); }
+.mx-light .mx-seg button { color: var(--ink2); }
+.mx-light .mx-menu { background: var(--card); border-color: var(--line); box-shadow: 0 18px 40px rgba(23,20,31,.18); }
+.mx-light .mx-menu button { color: var(--ink); }
+.mx-light .mx-menu button:hover { background: rgba(23,20,31,.05); }
+.mx-light .mx-menu button.danger { color: #d6004d; }
+.mx-light .mx-menu button.close { color: var(--mute); }
+
+/* Player cards */
+.mx-light .mx-card, .mx-light .mp-row, .mx-light .mc-card { background: var(--card); border-color: var(--line); box-shadow: 0 2px 12px rgba(23,20,31,.06); }
+.mx-light .mx-card.is-on, .mx-light .mp-row.is-on, .mx-light .mc-card.is-on {
+  background: linear-gradient(165deg, rgba(255,0,92,.13), #fff 60%); border-color: #ff005c; box-shadow: 0 6px 22px rgba(255,0,92,.18);
+}
+.mx-light .mx-dots i { border-color: rgba(23,20,31,.28); }
+.mx-light .mx-dots i.on { background: #e0a000; border-color: #e0a000; }
+.mx-light .mx-route { background: rgba(23,20,31,.05); border-color: var(--line); color: var(--ink2); }
+.mx-light .mx-route.is-on { background: rgba(255,210,74,.28); border-color: rgba(224,160,0,.6); color: var(--gold-ink); }
+.mx-light .mx-last b, .mx-light .mx-stats b, .mx-light .mx-strip-side b, .mx-light .mx-strip-darts, .mx-light .mp-row-line b, .mx-light .mc-stats b { color: var(--ink); }
+.mx-light .mx-stats { border-top-color: rgba(23,20,31,.08); }
+.mx-light .mp-row-line, .mx-light .mc-stats { color: var(--mute); }
+.mx-light .mp-badge { color: var(--gold-ink); }
+
+/* Visit strip, slots, notes */
+.mx-light .mx-strip { background: var(--card); border-color: rgba(224,160,0,.55); box-shadow: 0 2px 12px rgba(23,20,31,.06); }
+.mx-light .mx-strip.bust, .mx-light .mx-slot.bust { border-color: rgba(214,0,77,.55); background: #fff0f4; }
+.mx-light .mx-strip-msg, .mx-light .mx-note.bust, .mx-light .mx-slot.bust b { color: #d6004d; -webkit-text-fill-color: #d6004d; }
+.mx-light .mx-slot { background: var(--card); border-color: var(--line); }
+.mx-light .mx-slot small { color: var(--mute); }
+.mx-light .mx-slot b { color: #c4b8a8; }
+.mx-light .mx-slot.next { border-color: #e0a000; box-shadow: 0 0 0 3px rgba(255,210,74,.3); }
+.mx-light .mx-slot.visit { background: #fff8e2; border-color: rgba(224,160,0,.55); }
+.mx-light .mx-slot.visit small { color: var(--gold-ink); }
+.mx-light .mx-note { color: var(--ink2); }
+.mx-light .mp-note.gold { color: var(--gold-ink); }
+
+/* Buttons */
+.mx-light .mx-pad button, .mx-light .mx-grid button, .mx-light .mc-pad button, .mx-light .kp-grid button, .mx-light .mx-finish-row button, .mx-light .mp-winners button {
+  background: linear-gradient(180deg, #faf3ea, #ecdfcb); border: 1px solid rgba(90,60,30,.16); color: var(--ink);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 2px 0 rgba(90,60,30,.12);
+}
+.mx-light .mx-pad button:active:not(:disabled), .mx-light .mx-grid button:active:not(:disabled), .mx-light .mx-quick button:active:not(:disabled) { filter: brightness(.94); }
+.mx-light .mx-quick button { background: var(--card); border-color: var(--line); color: var(--ink); }
+.mx-light .mx-quick button.gold { background: #fff6d6; border-color: rgba(224,160,0,.55); }
+.mx-light .mx-quick button.pink, .mx-light .mx-row4 .bull50 { background: #fff0f4; border-color: rgba(214,0,77,.45); color: #d6004d; }
+.mx-light.mx-root .ghost, .mx-light .mc-pad button.ghost { background: rgba(23,20,31,.05) !important; color: var(--ink2); border-color: var(--line); }
+.mx-light .mx-row4 .bull25 { background: #ecfaf1; border-color: rgba(24,138,76,.45); color: #188a4c; }
+.mx-light .mx-mult .m1, .mx-light .mc-mult button { background: var(--card); border: 1px solid rgba(23,20,31,.18); color: var(--ink2); }
+.mx-light .mx-mult .m2, .mx-light .mc-mult button.db { background: #eef5ff; border-color: rgba(47,134,232,.45); color: #1f6fd1; }
+.mx-light .mx-mult .m3, .mx-light .mc-mult button.tr { background: #fff4ea; border-color: rgba(239,125,26,.45); color: #c2620e; }
+.mx-light .mx-mult .m4 { background: #f6efff; border-color: rgba(147,84,230,.45); color: #7c3fd0; }
+.mx-light .mx-mult .m1.on, .mx-light .mc-mult button.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.mx-light .mx-mult .m2.on, .mx-light .mc-mult button.db.on { background: #2f86e8; border-color: #2f86e8; color: #fff; box-shadow: 0 4px 14px rgba(47,134,232,.35); }
+.mx-light .mx-mult .m3.on, .mx-light .mc-mult button.tr.on { background: #ef7d1a; border-color: #ef7d1a; color: #fff; box-shadow: 0 4px 14px rgba(239,125,26,.35); }
+.mx-light .mx-mult .m4.on { background: #9354e6; border-color: #9354e6; color: #fff; }
+
+/* Highlighted targets */
+.mx-light.mp-root .mx-grid button.hi, .mx-light .mp-tpad button.hi { background: linear-gradient(180deg, #fff6d0, #ffe08a); border-color: #e0a000; box-shadow: 0 0 0 3px rgba(255,210,74,.35); }
+.mx-light.mp-root .mx-grid button.hi span { background: linear-gradient(180deg, #a06a00, #6b4600); -webkit-background-clip: text; background-clip: text; }
+.mx-light.mp-root .mx-grid button:disabled:not(.hi) { opacity: .35; }
+
+/* Party panel and chips */
+.mx-light .mp-panel, .mx-light.mp-root.has-tpad .mp-panel, .mx-light .mc-marks {
+  background: radial-gradient(120% 80% at 0% 0%, rgba(255,210,74,.16), transparent 55%), var(--card);
+  border-color: rgba(224,160,0,.35); box-shadow: 0 2px 12px rgba(23,20,31,.06);
+}
+.mx-light .mp-chips span { color: var(--mute); background: rgba(23,20,31,.04); border-color: var(--line); }
+.mx-light .mp-chips span.done { color: #188a4c; border-color: rgba(24,138,76,.4); background: #ecfaf1; }
+.mx-light .mp-rules p, .mx-light .mp-custom .mx-note { color: var(--ink2); }
+.mx-light .mp-big small, .mx-light .mp-hl small, .mx-light .mp-winners small { color: var(--mute); }
+.mx-light .mp-ttt span { background: rgba(23,20,31,.04); border-color: var(--line); color: #b9b4c6; }
+
+/* Cricket */
+.mx-light .mc-row + .mc-row, .mx-light.mc-root.wide .mc-row { border-color: rgba(23,20,31,.07); }
+.mx-light .mc-num { color: var(--ink); }
+.mx-light .mc-mark { stroke: #16a34a; }
+.mx-light .mc-mark.closed { stroke: #d79a00; filter: none; }
+.mx-light .mc-rule, .mx-light .mc-pad button small { color: var(--mute); }
+.mx-light .mc-pad button.bull { border-color: rgba(214,0,77,.4); }
+.mx-light .mc-pad button.bull span { color: #d6004d; -webkit-text-fill-color: #d6004d; }
+.mx-light .mc-pad button.miss { color: #d63a3a; }
+.mx-light .gg-marks > b { color: var(--gold-ink); }
+.mx-light .gg-marks i { color: var(--ink2); }
+.mx-light .gg-marks span { color: var(--ink); }
+.mx-light .gg-marks span.closed { color: #16a34a; text-shadow: none; }
+.mx-light .gg-mrow.on i { color: var(--ink); }
+.mx-light .gg-marks .gg-mrow.on > * { background: rgba(238,10,120,.08); }
+
+/* Checkout / How to play sheet */
+.mx-light .mx-finish { background: linear-gradient(180deg, rgba(255,210,74,.2), #fff 42%), #fff; border-color: rgba(224,160,0,.55); box-shadow: 0 -10px 40px rgba(23,20,31,.18); }
+.mx-light .mx-finish-x { background: rgba(23,20,31,.05); border-color: var(--line); color: var(--ink2); }
+.mx-light .mx-finish-k { color: var(--gold-ink); }
+.mx-light .mx-finish-q { color: var(--ink2); }
+
+/* Killer number pick */
+.mx-light .kp-turn { color: var(--ink2); background: color-mix(in srgb, var(--pc) 10%, #fff); }
+.mx-light .kp-abandon { border-color: var(--line); color: var(--mute); }
+.mx-light .kp-grid button.taken span { -webkit-text-fill-color: var(--ink); color: var(--ink); }
+.mx-light .mx-pad .enter { background: linear-gradient(180deg,#ffe58a,#e0a800); border-color: #e0a800; color: #1a1200; box-shadow: 0 6px 18px rgba(224,168,0,.3); }
+.mx-light .mx-pad .enter:disabled { opacity: .5; }
+.mx-light .mp-chips span.on { color: #1a1200; border-color: #e0a800; background: linear-gradient(180deg,#ffe58a,#e0a800); box-shadow: 0 0 12px rgba(255,210,74,.45); }
+
+/* ── Warm palette overrides ─────────────────────────────────────────────── */
+/* Player cards: red for the thrower, charcoal for everyone else, white lettering */
+.mx-light .mx-card, .mx-light .mc-card, .mx-light .mp-row { background: linear-gradient(180deg, #45423e, var(--char)); border-color: rgba(0,0,0,.2); box-shadow: 0 3px 12px rgba(60,40,20,.14); }
+.mx-light .mx-card.is-on, .mx-light .mc-card.is-on, .mx-light .mp-row.is-on { background: linear-gradient(165deg, #d23a37, var(--red) 60%, #a82725); border-color: #a82725; box-shadow: 0 6px 22px rgba(192,48,47,.32); }
+.mx-light .mx-card.is-on::before, .mx-light .mc-card.is-on::before { background: #ffd98a; box-shadow: none; }
+.mx-light .mx-card .mx-name, .mx-light .mx-card .mx-score, .mx-light .mc-card .mc-name, .mx-light .mc-card .mc-score, .mx-light .mp-row .mx-name, .mx-light .mp-row .mx-score {
+  background: linear-gradient(180deg, #fff 0%, #f6efe6 45%, #d9cfc3 55%, #fff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; filter: none;
+}
+.mx-light .mx-card .mx-last, .mx-light .mx-card .mx-stats, .mx-light .mc-stats, .mx-light .mp-row-line { color: rgba(255,255,255,.72); }
+.mx-light .mx-card .mx-last b, .mx-light .mx-card .mx-stats b, .mx-light .mc-stats b, .mx-light .mp-row-line b { color: #fff; }
+.mx-light .mx-card .mx-stats { border-top-color: rgba(255,255,255,.16); }
+.mx-light .mx-card .mx-dots i { border-color: rgba(255,255,255,.5); }
+.mx-light .mx-card .mx-dots i.on { background: #ffd98a; border-color: #ffd98a; }
+.mx-light .mx-card .mx-route { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.22); color: #fff; }
+.mx-light .mx-card .mx-route.is-on { background: rgba(255,217,138,.22); border-color: rgba(255,217,138,.6); color: #ffe2a3; }
+.mx-light .mp-row .mp-badge { color: #ffd98a; }
+
+/* Header bits in tan rather than white */
+.mx-light .mx-icon { background: var(--tan); border-color: rgba(90,60,30,.18); box-shadow: none; }
+.mx-light .mx-seg { background: var(--tan); border-color: rgba(90,60,30,.18); }
+.mx-light .mx-seg button.on { background: linear-gradient(180deg, #f7bb52, var(--orange)); color: #221a0e; }
+.mx-light .mx-menu { background: #fbf6ef; }
+
+/* Strip, slots and quick scores */
+.mx-light .mx-strip, .mx-light .mx-slot { background: #efe5d7; }
+.mx-light .mx-slot.visit { background: #f6e6c4; }
+.mx-light .mx-quick button { background: linear-gradient(180deg, #faf3ea, #ecdfcb); border-color: rgba(90,60,30,.16); }
+.mx-light .mx-quick button.gold { background: linear-gradient(180deg, #f3d89e, var(--gold)); border-color: rgba(176,120,20,.45); }
+.mx-light .mx-quick button.pink { background: #f6e0d8; border-color: rgba(192,48,47,.4); color: var(--red); }
+
+/* Single / Double / Treble: cream, tan, gold; the chosen one goes charcoal */
+.mx-light .mx-mult .m1, .mx-light .mc-mult button { background: #faf3ea; border-color: rgba(90,60,30,.2); color: var(--ink); }
+.mx-light .mx-mult .m2, .mx-light .mc-mult button.db { background: var(--tan); border-color: rgba(140,100,50,.35); color: var(--ink); }
+.mx-light .mx-mult .m3, .mx-light .mc-mult button.tr { background: var(--gold); border-color: rgba(176,120,20,.45); color: var(--ink); }
+.mx-light .mx-mult .m1.on, .mx-light .mx-mult .m2.on, .mx-light .mx-mult .m3.on, .mx-light .mx-mult .m4.on, .mx-light .mc-mult button.on, .mx-light .mc-mult button.db.on, .mx-light .mc-mult button.tr.on {
+  background: var(--char); border-color: var(--char); color: #fff; box-shadow: inset 0 -3px 0 var(--orange), 0 4px 12px rgba(60,40,20,.2);
+}
+/* The number pad takes the ring colour */
+.mx-light .mx-grid.mult-2 button { background: linear-gradient(180deg, #f1e4cc, var(--tan)); }
+.mx-light .mx-grid.mult-3 button { background: linear-gradient(180deg, #f4dcaa, var(--gold)); }
+.mx-light .mx-row4 .bull25 { background: linear-gradient(180deg, #faf3ea, #ecdfcb); border-color: rgba(90,60,30,.16); color: var(--ink); }
+.mx-light .mx-row4 .bull50, .mx-light .mc-pad button.bull { background: var(--tan); border-color: rgba(140,100,50,.35); color: var(--ink); }
+.mx-light .mc-pad button.bull span { color: var(--red); -webkit-text-fill-color: var(--red); }
+.mx-light.mx-root .ghost, .mx-light .mc-pad button.ghost { background: #e9dfd0 !important; }
+
+/* Next / Enter in orange */
+.mx-light .mx-pad .enter, .mx-light .mc-pad button.next, .mx-light .mp-next, .mx-light .mx-finish-go {
+  background: linear-gradient(180deg, #f7bb52, var(--orange)); border-color: #d98a12; color: #221a0e; box-shadow: 0 6px 16px rgba(238,159,34,.32);
+}
+
+/* Highlighted targets and chips */
+.mx-light.mp-root .mx-grid button.hi, .mx-light .mp-tpad button.hi { background: linear-gradient(180deg, #fbd98e, #f2b847); border-color: #d98a12; box-shadow: 0 0 0 3px rgba(238,159,34,.3); }
+.mx-light .mp-chips span { background: #faf3ea; border-color: rgba(90,60,30,.16); }
+.mx-light .mp-chips span.done { color: #fff; background: var(--char); border-color: var(--char); }
+.mx-light .mp-chips span.on { background: linear-gradient(180deg, #f7bb52, var(--orange)); border-color: #d98a12; }
+
+/* Panels and Cricket marks */
+.mx-light .mp-panel, .mx-light.mp-root.has-tpad .mp-panel, .mx-light .mc-marks { background: radial-gradient(120% 80% at 0% 0%, rgba(238,159,34,.12), transparent 55%), #f8f0e5; border-color: rgba(176,120,20,.3); }
+.mx-light .mc-mark { stroke: var(--char); }
+.mx-light .mc-mark.closed { stroke: var(--red); }
+.mx-light .mx-finish { background: linear-gradient(180deg, rgba(238,159,34,.16), #fbf6ef 42%), #fbf6ef; }
+.mx-light .mx-slot.next { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(238,159,34,.25); }
+.mx-light .mx-dots i.on { background: var(--orange); border-color: var(--orange); }

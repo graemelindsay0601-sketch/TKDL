@@ -1,3 +1,4 @@
+import { groupCapable } from "@/lib/group-game-rules";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { WhoPlayed } from "@/components/WhoPlayed";
 import { useState, useEffect, useRef } from "react";
@@ -229,11 +230,15 @@ const FORMAT_OPTIONS: { key: Format; label: string; icon: string; desc: string; 
   { key: "1v1",        label: "1v1",             icon: "👤",  desc: "Head to head",                                          color: "#ff005c" },
   { key: "2v2",        label: "2v2 Team Game",   icon: "👥",  desc: "Any 2 players vs any 2 — casual, one-off",              color: "#38bdf8" },
   { key: "3v3",        label: "3v3 Triples",     icon: "👥",  desc: "Teams of 3 — casual, one-off",                          color: "#a78bfa" },
+  { key: "killer-ffa", label: "Free-for-all",    icon: "🎯",  desc: "3–6 players, one game: the winner takes the stake from everyone", color: "#ffd24a" },
   { key: "doubles-event", label: "Doubles Event", icon: "🎯", desc: "Official season event — fixed random-draw teams",       color: "#0066ff" },
   { key: "shift-wars", label: "Shift Wars", icon: "🏬",       desc: "Three fixed department teams", color: "#22c55e" },
   { key: "doubles-multi", label: "Doubles Multi-Team", icon: "🎯", desc: "3–6 official pairings, one match, last team standing", color: "#0066ff" },
   { key: "shift-wars-multi", label: "Shift Wars 3-Way", icon: "🏬", desc: "All 3 departments, one match, last team standing", color: "#22c55e" },
 ];
+
+/** Stored game type for a Free-for-all result: Killer as multi_killer, anything else as team_ffa_<key>. */
+const ffaGameType = (g: GameTypeOption) => (g.engine === "MultiKiller" ? "multi_killer" : `team_ffa_${g.key}`);
 
 const TEAM_CATEGORIES: Record<Format, string[]> = {
   "1v1":            ["competitive", "practice", "party", "mini-games"],
@@ -257,7 +262,7 @@ const TABS_BY_FORMAT: Record<Format, { key: string; label: string }[]> = {
   "2v2":            [{ key: "team", label: "Team Games" }],
   "3v3":            [{ key: "team", label: "Team Games" }],
   "uneven-teams":   [{ key: "uneven", label: "Uneven Teams" }],
-  "killer-ffa":     [{ key: "team", label: "Killer" }],
+  "killer-ffa":     [{ key: "team", label: "Free-for-all" }],
   "doubles-event":  [{ key: "team", label: "Team Games" }],
   "shift-wars":     [{ key: "team", label: "Team Games" }],
   "doubles-multi":  [{ key: "team", label: "Killer" }],
@@ -811,6 +816,9 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const allowedCats = TEAM_CATEGORIES[format];
   const tabGames = gameTypes.filter(g => {
     if (g.enabled === false) return false;
+    // Free-for-all (singles, 3–6 players): Killer for that count, plus every game the group scorers
+    // can play (X01, Cricket, the Around the World family), same as Practice group games.
+    if (format === "killer-ffa" && g.engine !== "MultiKiller") return groupCapable(g);
     if (format === "killer-ffa" || multiActive) {
       // Only show MultiKiller games, filter by player count — multi-team
       // matches reuse the exact same engine/config shape as Singles' Killer
@@ -1704,7 +1712,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
           boxShadow: canStart ? "0 0 26px rgba(255,210,74,0.45)" : undefined }}>
         {canStart
           ? format === "killer-ffa"
-            ? `Start Killer — ${ffaCount} Players`
+            ? `Start ${selectedGame?.engine === "MultiKiller" ? "Killer" : selectedGame?.name} — ${ffaCount} Players`
             : multiActive
             ? `Start Killer — ${multiParticipants.length} Teams`
             : `Start — ${selectedGame?.name}`
@@ -2022,7 +2030,9 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
             loserIds:  loserTeam.map(p  => p.id),
             stake:     data.stake,
             stakeMode: data.stakeMode,
-            gameType:  data.gameType.key,
+            // Free-for-all results are stored as multi-player game types so they never count as a
+            // singles 1v1 (winner vs the first loser) in rivalries, Player Cards or records.
+            gameType:  data.format === "killer-ffa" ? ffaGameType(data.gameType) : data.gameType.key,
             ...throwerStatsBody(),
             ...(idempotencyKey ? { idempotencyKey } : {}),
           }),
@@ -2058,7 +2068,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
     if (!autoFired) { setAutoFired(true); void submit(); }
   }, []);
 
-  const formatLabel = data.format === "1v1" ? "1v1" : data.format === "2v2" ? "2v2 Doubles" : data.format === "3v3" ? "3v3 Triples" : data.format === "uneven-teams" ? `Uneven Teams (${data.team1.length}v${data.team2.length})` : data.format === "doubles-event" ? (data.combinedMatch ? `Doubles Event (Combined, ${data.team1.length}v${data.team2.length})` : data.unevenTurnOrder ? `Doubles Event (${data.team1.length}v${data.team2.length})` : "Doubles Event") : data.format === "shift-wars" ? (data.combinedMatch ? `Shift Wars (Combined, ${data.team1.length}v${data.team2.length})` : data.unevenTurnOrder ? `Shift Wars (${data.team1.length}v${data.team2.length})` : "Shift Wars") : data.format === "doubles-multi" ? `Doubles Multi-Team (${data.team1.length} pairings)` : data.format === "shift-wars-multi" ? `Shift Wars 3-Way` : `Killer ${data.team1.length}-player`;
+  const formatLabel = data.format === "1v1" ? "1v1" : data.format === "2v2" ? "2v2 Doubles" : data.format === "3v3" ? "3v3 Triples" : data.format === "uneven-teams" ? `Uneven Teams (${data.team1.length}v${data.team2.length})` : data.format === "doubles-event" ? (data.combinedMatch ? `Doubles Event (Combined, ${data.team1.length}v${data.team2.length})` : data.unevenTurnOrder ? `Doubles Event (${data.team1.length}v${data.team2.length})` : "Doubles Event") : data.format === "shift-wars" ? (data.combinedMatch ? `Shift Wars (Combined, ${data.team1.length}v${data.team2.length})` : data.unevenTurnOrder ? `Shift Wars (${data.team1.length}v${data.team2.length})` : "Shift Wars") : data.format === "doubles-multi" ? `Doubles Multi-Team (${data.team1.length} pairings)` : data.format === "shift-wars-multi" ? `Shift Wars 3-Way` : data.gameType.engine === "MultiKiller" ? `Killer ${data.team1.length}-player` : `Free-for-all · ${data.team1.length} players`;
 
   return (
     <div className="max-w-lg mx-auto space-y-6 text-center">
@@ -2069,7 +2079,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
           {burstEffect && <CheckoutBurst emoji={burstEffect.emoji} color={burstEffect.color} />}
         </div>
         <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-          {isTeam ? "Winning Team" : isFreeForAllResult ? "Survivor" : "Winner"}
+          {isTeam ? "Winning Team" : isFreeForAllResult && data.gameType.engine === "MultiKiller" ? "Survivor" : "Winner"}
         </div>
         <div className="pm-metal uppercase" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: "clamp(2.4rem, 11vw, 3.4rem)", lineHeight: 1, letterSpacing: "0.05em", filter: `drop-shadow(0 0 18px ${textGlowColor}55)` }}>
           {winnerName}
@@ -2233,7 +2243,7 @@ export default function Play() {
   const matchIdempotencyKeyRef       = useRef<string | null>(initialRecovery.completed?.idempotencyKey ?? null);
   liveScoreRef.current = liveScore;
 
-  const broadcastFormat = (data: SetupData) => data.format === "1v1" ? "Singles" : data.format === "doubles-event" ? "Doubles Event" : data.format === "shift-wars" ? "Shift Wars" : data.format === "uneven-teams" ? `Uneven Teams ${data.team1.length}v${data.team2.length}` : data.format.toUpperCase();
+  const broadcastFormat = (data: SetupData) => data.format === "1v1" ? "Singles" : data.format === "doubles-event" ? "Doubles Event" : data.format === "shift-wars" ? "Shift Wars" : data.format === "uneven-teams" ? `Uneven Teams ${data.team1.length}v${data.team2.length}` : data.format === "killer-ffa" ? "Free-for-all" : data.format.toUpperCase();
 
   const finishLiveBroadcast = (result: GameResult) => {
     const sessionId = liveSessionIdRef.current;
