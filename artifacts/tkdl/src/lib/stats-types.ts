@@ -30,6 +30,16 @@ export type PracticeStats = {
   p2CheckoutAttempts?: number;
   p2CheckoutHits?: number;
   p2DartLog?: DartThrow[];
+  /** Ordered standard-Cricket stream (one leg, two humans) captured by the scorer; unverified until server replay. */
+  cricketEvidenceCandidate?: {
+    schemaVersion: 1;
+    capture: "ORDERED_SCORER_LOG";
+    verification: "UNVERIFIED";
+    game: "CRICKET";
+    variant: "STANDARD";
+    firstThrower: 0 | 1;
+    darts: { segment: number; multiplier: number; value: number }[];
+  };
   /** Ordered full-match X01 stream captured by the scorer; unverified until server replay. */
   x01EvidenceCandidate?: {
     schemaVersion: 1;

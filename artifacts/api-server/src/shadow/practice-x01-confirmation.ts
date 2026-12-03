@@ -16,7 +16,8 @@
  */
 import { sql } from "drizzle-orm";
 import type { ShadowExecutor } from "./observation-types.ts";
-import { assessPracticeX01Session, ensureQuarantine, QUARANTINE_RULES_VERSION, type PracticeSessionRow, type QuarantineAssessment } from "./practice-x01-quarantine.ts";
+import { assessPracticeSession } from "./practice-cricket-quarantine.ts";
+import { ensureQuarantine, QUARANTINE_RULES_VERSION, type PracticeSessionRow, type QuarantineAssessment } from "./practice-x01-quarantine.ts";
 
 export type ConfirmationResponse = "CONFIRMED" | "DISPUTED";
 export type TrustLevel = "NONE" | "REPLAY_VALID" | "ACCOUNT_LINKED" | "PARTICIPANT_CONFIRMED";
@@ -80,9 +81,9 @@ const rowToSession = (r: Record<string, unknown>): PracticeSessionRow => ({
 export async function quarantineOne(db: ShadowExecutor, sessionId: number): Promise<QuarantineAssessment | null> {
   await ensureQuarantine(db);
   const r = (await db.execute(sql`SELECT id, player1_id, player2_id, game_type_key, winner_idx, p1_darts, p2_darts, session_data
-    FROM practice_sessions WHERE id = ${sessionId} AND session_data ? 'x01EvidenceCandidate'`)).rows[0];
+    FROM practice_sessions WHERE id = ${sessionId} AND (session_data ? 'x01EvidenceCandidate' OR session_data ? 'cricketEvidenceCandidate')`)).rows[0];
   if (!r) return null;
-  const a = assessPracticeX01Session(rowToSession(r));
+  const a = assessPracticeSession(rowToSession(r));
   await db.execute(sql`INSERT INTO shadow_practice_x01_quarantine
     (practice_session_id, candidate_hash, status, reason, detail, trust_level, attribution, summary, warnings, rules_version, validated_at)
     VALUES (${a.sessionId}, ${a.candidateHash}, ${a.status}, ${a.reason}, ${a.detail}, ${a.trustLevel}, ${JSON.stringify(a.attribution)}::jsonb,
@@ -109,13 +110,15 @@ export async function pendingConfirmations(db: ShadowExecutor, playerId: number)
       AND NOT EXISTS (SELECT 1 FROM shadow_practice_x01_confirmations d WHERE d.practice_session_id = q.practice_session_id AND d.response = 'DISPUTED')
     ORDER BY ps.created_at DESC LIMIT 20`)).rows;
   return rows.map(r => {
-    const summary = r.summary as { legs?: [number, number]; sets?: [number, number]; format?: { unit?: string } } | null;
+    const summary = r.summary as { game?: string; points?: [number, number]; legs?: [number, number]; sets?: [number, number]; format?: { unit?: string } } | null;
     const mine = Number(r.player1_id) === playerId ? 0 : 1;
     return {
       sessionId: Number(r.id), game: String(r.game_type_name ?? "X01"), playedAt: new Date(String(r.created_at)).toISOString(),
       players: [String(r.p1_name ?? "Player 1"), String(r.p2_name ?? "Player 2")] as [string, string],
       you: mine as 0 | 1, winner: r.winner_idx == null ? null : Number(r.winner_idx),
-      score: summary?.format?.unit === "SETS" ? summary?.sets ?? null : summary?.legs ?? null, unit: summary?.format?.unit === "SETS" ? "sets" : "legs",
+      // A Cricket game can be won on marks alone; "0–0 points" would read as a draw, so leave it out.
+      score: summary?.game === "CRICKET" ? (summary.points && summary.points[0] + summary.points[1] > 0 ? summary.points : null) : summary?.format?.unit === "SETS" ? summary?.sets ?? null : summary?.legs ?? null,
+      unit: summary?.game === "CRICKET" ? "points" : summary?.format?.unit === "SETS" ? "sets" : "legs",
       submittedByYou: (r.attribution as { submittedByPlayerId?: number | null })?.submittedByPlayerId === playerId,
     };
   });

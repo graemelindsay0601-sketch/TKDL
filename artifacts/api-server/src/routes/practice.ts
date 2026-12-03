@@ -91,7 +91,7 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
     // (if any) submitted an X01 evidence candidate. Shared-device Practice still works signed out;
     // the candidate is then simply not account-linked. See shadow/practice-x01-quarantine.ts.
     delete (sd as Record<string, unknown>).x01EvidenceSubmission;
-    if (sd.x01EvidenceCandidate !== undefined) {
+    if (sd.x01EvidenceCandidate !== undefined || sd.cricketEvidenceCandidate !== undefined) {
       const account = Number((req.session as any)?.playerId);
       sd.x01EvidenceSubmission = { accountPlayerId: Number.isSafeInteger(account) && account > 0 ? account : null, receivedAt: new Date().toISOString() };
     }
@@ -136,7 +136,7 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
 
     // Shadow evidence (experimental): while the Testing Grounds preview is on, replay a just-saved
     // X01 candidate straight into the quarantine so its players can confirm it. Never feeds Shadow.
-    if (sd.x01EvidenceCandidate !== undefined) {
+    if (sd.x01EvidenceCandidate !== undefined || sd.cricketEvidenceCandidate !== undefined) {
       (async () => {
         const f = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
         if (f?.adminTestMode || f?.enabled) await quarantineOne(db, Number((inserted as any).id));

@@ -8,11 +8,31 @@ import "./evidence-confirm.css";
 type Insight = { id: string; title: string; detail: string; value: number; sampleSize: number; activities: number; confidence: string };
 type Withheld = { id: string; title: string; reason: string; have?: { darts: number; activities: number }; need?: { darts: number; activities: number } };
 type Session = { sessionId: number; playedAt: string; opponent: string; included: boolean; reason: string | null; darts: number };
+type Coach = { insights: Insight[]; withheld: Withheld[] };
 type Mine = {
   available: boolean; paused: boolean; totalSessions: number; sessions: Session[];
   summary: { activities: number; darts: number };
-  coach: { insights: Insight[]; withheld: Withheld[] };
+  coach: Coach;
+  cricket?: { totalSessions: number; sessions: Session[]; summary: { activities: number; darts: number }; coach: Coach };
 };
+
+function CoachBlock({ coach }: { coach: Coach }) {
+  const shortOf = coach.withheld.filter(w => w.need);
+  return (
+    <>
+      {coach.insights.length ? coach.insights.map(i => (
+        <div key={i.id} className="es-insight">
+          <div><b>{i.title}</b><span className="es-conf">{i.confidence.toLowerCase()} confidence</span></div>
+          <p>{i.detail}</p>
+        </div>
+      )) : null}
+      {shortOf.length > 0 && (
+        <p className="es-need">Still building: {shortOf.map(w => w.title.toLowerCase()).join(", ")}. {coach.insights.length ? "These need" : "Findings need"} at least {Math.min(...shortOf.map(w => w.need!.darts))} darts across {shortOf[0].need!.activities} confirmed games (you have {shortOf[0].have!.darts} across {shortOf[0].have!.activities}).</p>
+      )}
+      <p className="es-need">Not measured: {coach.withheld.filter(w => !w.need).map(w => w.title.toLowerCase()).join(", ")}. Your games don't record enough for these yet, so they aren't guessed.</p>
+    </>
+  );
+}
 
 const REASON: Record<string, string> = {
   PAUSED: "Paused", DISPUTED: "Someone said “Not me”", NOT_CONFIRMED_BY_YOU: "Not confirmed",
@@ -38,7 +58,8 @@ export function EvidenceSummary() {
     return () => window.removeEventListener(EVIDENCE_CHANGED, load);
   }, [load]);
 
-  if (!data || (!data.totalSessions && !data.paused)) return null;
+  const cricketGames = data?.cricket?.totalSessions ?? 0;
+  if (!data || (!data.totalSessions && !cricketGames && !data.paused)) return null;
 
   const post = async (url: string, body: unknown, done: (j: any) => string) => {
     setBusy(true); setNote(null);
@@ -49,8 +70,12 @@ export function EvidenceSummary() {
       load(); window.dispatchEvent(new Event(EVIDENCE_CHANGED));
     } finally { setBusy(false); setConfirmReset(false); }
   };
-  const used = data.sessions.filter(s => s.included).length;
-  const shortOf = data.coach.withheld.filter(w => w.need);
+  const games = [...data.sessions.map(s => ({ ...s, game: "X01" })), ...(data.cricket?.sessions ?? []).map(s => ({ ...s, game: "Cricket" }))]
+    .sort((a, b) => b.playedAt.localeCompare(a.playedAt));
+  const used = games.filter(s => s.included).length;
+  const total = data.totalSessions + cricketGames;
+  const counted = data.summary.activities + (data.cricket?.summary.activities ?? 0);
+  const darts = data.summary.darts + (data.cricket?.summary.darts ?? 0);
 
   return (
     <section className="ec-panel es-panel" aria-label="Your Shadow evidence">
@@ -58,32 +83,29 @@ export function EvidenceSummary() {
         <span className="ec-head"><Layers size={15} /><b>Your Shadow evidence</b><em>Preview</em></span>
         <span className="es-sub">
           {data.paused ? "Paused · none of your Practice games are being used"
-            : `${data.summary.activities} game${data.summary.activities === 1 ? "" : "s"} · ${data.summary.darts.toLocaleString("en-GB")} darts counted`}
+            : `${counted} game${counted === 1 ? "" : "s"} · ${darts.toLocaleString("en-GB")} darts counted`}
           <ChevronDown size={15} className={open ? "es-chev on" : "es-chev"} />
         </span>
       </button>
 
       {open && (
         <div className="es-body">
-          <p className="ec-note">Only Practice X01 games you confirmed with “That was me” count, and only your own darts. Nothing is used by the Shadow bot yet.</p>
+          <p className="ec-note">Only Practice X01 and Cricket games you confirmed with “That was me” count, and only your own darts. Nothing is used by the Shadow bot yet.</p>
 
-          <h4 className="es-h">What your darts show</h4>
-          {data.coach.insights.length ? data.coach.insights.map(i => (
-            <div key={i.id} className="es-insight">
-              <div><b>{i.title}</b><span className="es-conf">{i.confidence.toLowerCase()} confidence</span></div>
-              <p>{i.detail}</p>
-            </div>
-          )) : <p className="ec-note">Nothing to show yet.</p>}
-          {shortOf.length > 0 && (
-            <p className="es-need">Still building: {shortOf.map(w => w.title.toLowerCase()).join(", ")}. These need at least {shortOf[0].need!.darts} darts across {shortOf[0].need!.activities} confirmed games (you have {shortOf[0].have!.darts} across {shortOf[0].have!.activities}).</p>
-          )}
-          <p className="es-need">Not measured: {data.coach.withheld.filter(w => !w.need).map(w => w.title.toLowerCase()).join(", ")}. Your games don't record enough for these yet, so they aren't guessed.</p>
+          {data.totalSessions > 0 && <>
+            <h4 className="es-h">X01 · what your darts show</h4>
+            <CoachBlock coach={data.coach} />
+          </>}
+          {data.cricket && cricketGames > 0 && <>
+            <h4 className="es-h">Cricket · what your darts show</h4>
+            <CoachBlock coach={data.cricket.coach} />
+          </>}
 
-          <h4 className="es-h">Games · {used} of {data.totalSessions} counted</h4>
+          <h4 className="es-h">Games · {used} of {total} counted</h4>
           <div className="es-list">
-            {data.sessions.map(s => (
+            {games.map(s => (
               <div key={s.sessionId} className="es-game">
-                <span>v {s.opponent} · {day(s.playedAt)}</span>
+                <span>{s.game} v {s.opponent} · {day(s.playedAt)}</span>
                 <span className={s.included ? "ok" : ""}>{s.included ? `${s.darts} darts` : REASON[s.reason ?? ""] ?? "Not counted"}</span>
               </div>
             ))}
