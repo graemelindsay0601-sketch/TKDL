@@ -24,7 +24,7 @@ test("a legal match whose winner matches the saved session is REPLAY_VALID (trus
   const a = assessPracticeX01Session(row());
   assert.equal(a.status, "REPLAY_VALID"); assert.equal(a.trustLevel, "REPLAY_VALID"); assert.equal(a.reason, null);
   assert.deepEqual(a.summary?.darts, [3, 4]);
-  assert.deepEqual(a.summary?.legs, [2, 1]);
+  assert.deepEqual(a.summary && "legs" in a.summary ? a.summary.legs : null, [2, 1]);
   assert.equal(a.summary?.winner, 0);
   assert.equal(a.attribution.method, "CLIENT_SELECTED");
   assert.equal(a.attribution.submitterIsParticipant, true);

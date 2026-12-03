@@ -1165,6 +1165,9 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       if (data.gameType.engine === "X01" && stats.x01EvidenceCandidate) {
         sd.x01EvidenceCandidate = stats.x01EvidenceCandidate;
       }
+      if (data.gameType.engine === "Cricket" && stats.cricketEvidenceCandidate) {
+        sd.cricketEvidenceCandidate = stats.cricketEvidenceCandidate;
+      }
       if (data.shadowPlayerId)      sd.shadowPlayerId  = data.shadowPlayerId;
       if (data.shadowLegendId)      sd.shadowLegendId  = data.shadowLegendId;
       if (Object.keys(sd).length)   body.sessionData  = sd;

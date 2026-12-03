@@ -26,6 +26,7 @@ import { ensureConfirmations, isPracticePaused, sessionTrust, type ConfirmationR
 import { buildX01PlayerProfile, type X01PlayerProfile } from "./x01-player-profile.ts";
 import { loadX01ActivitySnapshots } from "./x01-player-profile-store.ts";
 import { buildCoachReport } from "./x01-coach-insights.ts";
+import { practiceCricketEvidence } from "./practice-cricket-evidence-profile.ts";
 
 export const PRACTICE_EVIDENCE_NAMESPACE = "PRACTICE_X01_CONFIRMED_EXPERIMENTAL";
 /** Sessions older than a year aren't considered. */
@@ -103,6 +104,7 @@ export async function loadConfirmedPracticeEvidence(db: ShadowExecutor, playerId
     JOIN practice_sessions ps ON ps.id = q.practice_session_id
     LEFT JOIN players p1 ON p1.id = ps.player1_id LEFT JOIN players p2 ON p2.id = ps.player2_id
     WHERE (ps.player1_id = ${playerId} OR ps.player2_id = ${playerId})
+      AND ps.session_data ? 'x01EvidenceCandidate'
       AND ps.created_at > NOW() - (${WINDOW_DAYS} * INTERVAL '1 day')
     ORDER BY ps.created_at DESC LIMIT ${MAX_SESSIONS}`)).rows;
 
@@ -147,7 +149,7 @@ export type ProfileSummary = {
   top: { label: string; share: number }[];
 };
 
-const label = (s: number, m: number) => s === 0 ? "Miss" : s === 25 ? (m === 2 ? "Bull" : "25") : `${m === 3 ? "T" : m === 2 ? "D" : "S"}${s}`;
+const label = (s: number, m: number) => s === 0 ? "Miss" : s === 25 ? (m === 2 ? "Bull 50" : "Bull 25") : `${m === 3 ? "T" : m === 2 ? "D" : "S"}${s}`;
 
 /** Pure: the handful of numbers worth comparing side by side. */
 export function summarizeProfile(p: X01PlayerProfile): ProfileSummary {
@@ -169,7 +171,8 @@ const round = (v: number, dp: number) => Math.round(v * 10 ** dp) / 10 ** dp;
 
 /** Live vs confirmed-Practice vs combined, for one player. Read-only. */
 export async function compareX01EvidenceSources(db: ShadowExecutor, playerId: number, generatedAt = new Date()) {
-  const [live, practice] = await Promise.all([loadX01ActivitySnapshots(db, playerId), loadConfirmedPracticeEvidence(db, playerId)]);
+  const [live, practice, cricket] = await Promise.all([loadX01ActivitySnapshots(db, playerId), loadConfirmedPracticeEvidence(db, playerId),
+    practiceCricketEvidence(db, playerId, generatedAt)]);
   const build = (s: ActivitySnapshot[]) => buildX01PlayerProfile(s, playerId, generatedAt);
   const profiles = { live: build(live), practice: build(practice.snapshots), combined: build([...live, ...practice.snapshots]) };
   return {
@@ -178,6 +181,8 @@ export async function compareX01EvidenceSources(db: ShadowExecutor, playerId: nu
     coach: { live: buildCoachReport(profiles.live), practice: buildCoachReport(profiles.practice), combined: buildCoachReport(profiles.combined) },
     sessions: practice.sessions,
     paused: practice.paused,
+    /** Practice Cricket only: there is no live canonical Cricket evidence to compare against yet. */
+    cricket,
     persistence: "NONE" as const,
   };
 }
@@ -187,7 +192,7 @@ export async function compareX01EvidenceSources(db: ShadowExecutor, playerId: nu
  * the live canonical sources), what each game counted for, and coach insights from it. Read-only.
  */
 export async function myPracticeEvidence(db: ShadowExecutor, playerId: number, generatedAt = new Date()) {
-  const practice = await loadConfirmedPracticeEvidence(db, playerId);
+  const [practice, cricket] = await Promise.all([loadConfirmedPracticeEvidence(db, playerId), practiceCricketEvidence(db, playerId, generatedAt)]);
   const profile = buildX01PlayerProfile(practice.snapshots, playerId, generatedAt);
   return {
     paused: practice.paused,
@@ -195,5 +200,6 @@ export async function myPracticeEvidence(db: ShadowExecutor, playerId: number, g
     coach: buildCoachReport(profile),
     sessions: practice.sessions.slice(0, 30),
     totalSessions: practice.sessions.length,
+    cricket: { summary: cricket.summary, coach: cricket.coach, sessions: cricket.sessions, totalSessions: cricket.totalSessions },
   };
 }

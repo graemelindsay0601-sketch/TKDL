@@ -21,6 +21,7 @@ import { getFeatureFlag, setAdminTestMode, disableFeature, FEATURES } from "../s
 import { adaptX01ProfileForShadowReplay } from "../shadow/x01-shadow-replay-adapter";
 import { runX01TestingComparison, X01_TESTING_TIERS } from "../shadow/x01-testing-simulation";
 import { runPracticeX01Quarantine, quarantineOverview } from "../shadow/practice-x01-quarantine";
+import { assessPracticeSession } from "../shadow/practice-cricket-quarantine";
 import { trustOverview } from "../shadow/practice-x01-confirmation";
 import { compareX01EvidenceSources } from "../shadow/practice-x01-evidence-profile";
 
@@ -128,7 +129,7 @@ router.post("/admin/shadow-testing-grounds/practice-x01/validate", shadowTesting
   if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
   const limit = z.number().int().min(1).max(500).default(100).safeParse(req.body?.limit);
   if (!limit.success) { res.status(400).json({ error: "limit must be 1-500" }); return; }
-  try { res.json(await runPracticeX01Quarantine(db, { limit: limit.data })); }
+  try { res.json(await runPracticeX01Quarantine(db, { limit: limit.data, assess: assessPracticeSession })); }
   catch (error) { logger.error({ err: error }, "Practice X01 quarantine run failed"); res.status(503).json({ error: "Could not run the Practice X01 validation" }); }
 });
 router.get("/admin/shadow-testing-grounds/practice-x01/quarantine", async (req, res): Promise<void> => {

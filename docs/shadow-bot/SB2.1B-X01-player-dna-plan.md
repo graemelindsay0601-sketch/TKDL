@@ -161,3 +161,29 @@ Stage 3: the Testing Grounds builds a player's profile three ways in memory: liv
 - Confirmations are the player's own statements. A player can remove all their confirmations with Reset. Disputes stay until an admin removes them.
 - No profile built from Practice evidence is stored anywhere. It's rebuilt per request, so a pause or reset takes effect on the next view with nothing left over.
 - Before any of this feeds the live Shadow: decide a retention period for confirmations and quarantine rows, add an admin tool to clear a disputed session, and get Graeme's explicit approval (see Validation gates).
+
+## Practice Cricket evidence (2026-12-03, Stage 5)
+
+The X01 pipeline now covers standard Practice Cricket, with the same safeguards.
+
+- **Capture:** the Practice Cricket scorer sends `cricketEvidenceCandidate` (an ordered, post-undo dart log) only for plain Cricket: one leg, 15–20 and the bull, not cut-throat, two people on the device, not resumed from recovery, and not Card Clash or Chaos. Cut-throat, no-bull, Tactics, multi-leg, bot and solo games send nothing.
+- **Replay** (`practice-cricket-candidate-replay.ts`): checked against the shared Cricket rules with 3-dart visits from `firstThrower`. The game must finish, and a dart after the winning dart rejects the candidate.
+- **Quarantine** (`practice-cricket-quarantine.ts`):
+  - Same table and the same reasons as X01.
+  - Also rejects a session saved under any game type other than `cricket` (`GAME_TYPE_MISMATCH`).
+  - Also rejects a session carrying both an X01 and a Cricket candidate (`AMBIGUOUS_CANDIDATE`).
+  - The same confirmation, pause and reset apply.
+- **Profile** (`cricket-player-profile.ts`, `CRICKET_PLAYER_DNA_V1`, pure):
+  - Marks per round: only marks that closed a number or scored points count.
+  - Rates for trebles (15–20), bull, darts off the cricket numbers, and dead hits (numbers both players had closed).
+  - Each rate has a sample size and confidence.
+  - Target choice, pressure and consistency stay `UNKNOWN`.
+- **Coach:** each finding has a minimum.
+  - Marks per round, off-numbers and dead hits: 90 darts across 3 games.
+  - Trebles and bulls: 150 darts across 3 games.
+  - "Which numbers you go for" and pressure are always withheld.
+- **Where it shows:** the player's "Your Shadow evidence" card and the Testing Grounds (Practice only, since there's no live Cricket evidence). Nothing is written, and nothing reaches `shadow_activities` or `shadow_observations`.
+
+### Not built, and why
+
+A Cricket Shadow bot isn't built. Playing Cricket like a person needs what they hit *when aiming at* each number, and which number they choose. Practice only records where darts land, so building the bot now would mean guessing aim from results, which this plan rules out. The next step for Cricket is capturing explicit aim (for example, the scorer asking for the target on each visit, as an opt-in), then a seeded Cricket comparison in the Testing Grounds like X01's.
