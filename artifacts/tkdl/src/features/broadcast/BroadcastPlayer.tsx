@@ -37,6 +37,7 @@ import { SCENE_COMPONENTS } from "./scenes";
 import { visibleTurns } from "./scenes/scene-support";
 import { activeStateForScene } from "./presenters/presenter-state";
 import { StudioBackdrop, ShowTitleBar, ScreenPanel, PresenterOverlay, LowerThirdDock } from "./presenters/StudioSet";
+import { Studio3D } from "./studio3d/Studio3D";
 import { LiveTicker } from "./LiveTicker";
 import { LiveInsertOverlay } from "./LiveInsertOverlay";
 import { LowerThird } from "./LowerThird";
@@ -326,13 +327,25 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
 
   return (
     <div className={`fixed inset-0 flex flex-col select-none ${takeover ? "lv-takeover" : ""}`} style={{ width: "100vw", height: "100dvh", maxHeight: "100dvh", overflow: "hidden", background: "#06040e", fontFamily: "Oswald, sans-serif" }}>
-      <StudioBackdrop variant={backdropVariant} />
-      <TakeoverBackdrop on={takeover} accent={segment?.leagueType ? LEAGUE_ACCENT[segment.leagueType] : "#ffd24a"} />
-      <PresenterOverlay
-        variant={backdropVariant}
+      <Studio3D
+        look={backdropVariant}
         activeSpeaker={activeTurn ? (activeTurn.speaker as "A" | "B") : null}
         activeState={activeTurnState}
+        beat={`${segment?.id ?? "none"}:${visible.length}:${position?.kind ?? ""}`}
+        turnIndex={Math.max(0, visible.length - 1)}
+        segmentId={segment?.id ?? null}
+        takeover={takeover}
+        transition={isTransition}
+        fallback={<>
+          <StudioBackdrop variant={backdropVariant} />
+          <PresenterOverlay
+            variant={backdropVariant}
+            activeSpeaker={activeTurn ? (activeTurn.speaker as "A" | "B") : null}
+            activeState={activeTurnState}
+          />
+        </>}
       />
+      <TakeoverBackdrop on={takeover} accent={segment?.leagueType ? LEAGUE_ACCENT[segment.leagueType] : "#ffd24a"} />
       <div data-broadcast-region="title-bar">
         <ShowTitleBar
           subtitle={`${edition.mode.replace("_", " ")} · ${cornerLabel}`}
