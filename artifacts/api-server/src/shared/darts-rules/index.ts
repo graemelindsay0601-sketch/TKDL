@@ -19,3 +19,4 @@ export * from "./rivalry-rules.ts";
 export * from "./rival-series.ts";
 export * from "./grudge.ts";
 export * from "./rivalry-story.ts";
+export * from "./card-mastery.ts";

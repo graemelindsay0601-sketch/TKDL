@@ -30,7 +30,7 @@ test("personas", () => {
 
 test("themes unlock from real achievements only", () => {
   const base = { bestCardOverall: 70, champion: false, longestWinStreak: 3, bossesBeaten: 5, ownedCosmetics: [] as string[] };
-  assert.deepEqual(unlockedThemes(base), ["match-night"]);
+  assert.deepEqual(unlockedThemes(base), ["match-night", "frostbite", "golden-hour"]); // a 70 card earns the Silver and Gold card themes
   assert.ok(unlockedThemes({ ...base, bestCardOverall: 80 }).includes("elite"));
   assert.ok(unlockedThemes({ ...base, longestWinStreak: 10 }).includes("inferno"));
   assert.ok(unlockedThemes({ ...base, ownedCosmetics: ["tag-bc-warlock-supreme"] }).includes("warlock"));

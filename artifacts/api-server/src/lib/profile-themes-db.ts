@@ -2,6 +2,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { playerCards } from "./player-card-db";
+import { personalBests } from "./profile-extras-db";
+import { masteryFor } from "./card-mastery-db";
 import { seasonWrapped, type WrappedMatch } from "./season-wrapped";
 import { PROFILE_THEMES, unlockedThemes, type ThemeId } from "../shared/darts-rules/profile-themes";
 
@@ -26,16 +28,28 @@ async function champion(pid: number): Promise<boolean> {
 
 export async function themesFor(pid: number) {
   await ensure();
-  const [cards, champ, p, bosses, owned, eq] = await Promise.all([
+  const safe = <T,>(p: Promise<T>, d: T) => p.catch(() => d);
+  const [cards, champ, p, bosses, owned, eq, games, practice, pbs, series, grudges, mastery] = await Promise.all([
     playerCards(pid), champion(pid),
     rows(sql`SELECT longest_win_streak FROM players WHERE id = ${pid}`),
     rows(sql`SELECT COUNT(*)::int n FROM boss_battle_progress WHERE player_id = ${pid}`).catch(() => [{ n: 0 }]),
     rows(sql`SELECT cosmetic_id FROM player_cosmetics WHERE player_id = ${pid}`),
     rows(sql`SELECT theme_id FROM player_profile_theme WHERE player_id = ${pid}`),
+    rows(sql`SELECT COUNT(*)::int n, COALESCE(SUM(CASE WHEN winner_id = ${pid} THEN COALESCE(winner_180s, 0) ELSE COALESCE(loser_180s, 0) END), 0)::int t
+      FROM matches WHERE (winner_id = ${pid} OR loser_id = ${pid}) AND game_type !~* '^team_'`),
+    safe(rows(sql`SELECT COUNT(*)::int n FROM practice_sessions WHERE player1_id = ${pid} OR player2_id = ${pid}`), [{ n: 0 }]),
+    safe(personalBests(pid), []),
+    safe(rows(sql`SELECT COUNT(*)::int n FROM rival_series WHERE status = 'won' AND winner_id = ${pid}`), [{ n: 0 }]),
+    safe(rows(sql`SELECT COUNT(*)::int n FROM grudge_matches WHERE status = 'confirmed' AND winner_id = ${pid}`), [{ n: 0 }]),
+    safe(masteryFor(pid), null),
   ]);
   const best = Math.max(0, ...(cards?.cards ?? []).map(c => ("overall" in c && typeof c.overall === "number" ? c.overall : 0)));
+  const peaks = mastery ? Object.values(mastery.peaks).filter((x): x is { overall: number; band: any } => !!x).map(x => x.overall) : [];
   const unlocked = unlockedThemes({ bestCardOverall: best, champion: champ, longestWinStreak: Number(p[0]?.longest_win_streak ?? 0),
-    bossesBeaten: Number(bosses[0]?.n ?? 0), ownedCosmetics: owned.map(o => String(o.cosmetic_id)) });
+    bossesBeaten: Number(bosses[0]?.n ?? 0), ownedCosmetics: owned.map(o => String(o.cosmetic_id)),
+    leagueGames: Number(games[0]?.n ?? 0), league180s: Number(games[0]?.t ?? 0), practiceGames: Number(practice[0]?.n ?? 0),
+    bestCheckout: Number(pbs.find(b => b.key === "checkout")?.value ?? 0), seriesWon: Number(series[0]?.n ?? 0), grudgeWins: Number(grudges[0]?.n ?? 0),
+    cardPeaks: peaks });
   const chosen = String(eq[0]?.theme_id ?? "match-night") as ThemeId;
   // A theme you no longer qualify for (e.g. your card dropped below Elite) falls back quietly.
   return { equipped: unlocked.includes(chosen) ? chosen : "match-night", themes: PROFILE_THEMES.map(t => ({ ...t, unlocked: unlocked.includes(t.id) })) };

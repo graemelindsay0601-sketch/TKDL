@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Info, Lock, Share2 } from "lucide-react";
 import { CARD_GAME_NAME, CARD_RATINGS, type CardGame } from "@/lib/darts-rules";
 import { shareCard } from "@/lib/share-card";
+import { CardMastery, useMastery, MASTERY_LABEL } from "./CardMastery";
 import "./player-card.css";
 
 type Unlocked = {
@@ -47,6 +48,7 @@ export function PlayerCard({ playerId, avatarUrl, tier, elo, title }: { playerId
   const [how, setHow] = useState(false);
   const [shareState, setShareState] = useState<"idle" | "busy" | "done">("idle");
   const touch = useRef<number | null>(null);
+  const mastery = useMastery(playerId);
   useEffect(() => {
     setD(null); setFailed(false); setGame(null);
     fetch(`/api/players/${playerId}/card`).then(r => r.ok ? r.json() : Promise.reject()).then((x: { name: string; cards: Card[] }) => {
@@ -66,6 +68,9 @@ export function PlayerCard({ playerId, avatarUrl, tier, elo, title }: { playerId
   const info = CARD_RATINGS[game];
   const accent = c.locked ? "#6b6780" : BAND_ACCENT[c.band.id];
   const best = c.locked ? [] : info.filter(i => c.best.includes(i.key));
+  // Card Mastery: the card wears the finish for its peak band (it never drops back).
+  const peak = mastery?.peaks[game]?.band;
+  const cm = peak && peak !== "bronze" ? peak : null;
 
   const save = async () => {
     if (c.locked) return;
@@ -87,13 +92,15 @@ export function PlayerCard({ playerId, avatarUrl, tier, elo, title }: { playerId
         {d.cards.map(x => (
           <button key={x.game} type="button" role="tab" aria-selected={x.game === game} className={`${x.game === game ? "on" : ""} ${x.locked ? "locked" : ""}`} onClick={() => setGame(x.game)}>
             {x.locked && <Lock size={10} />}{TAB_NAME[x.game]}{!x.locked && <em>{x.overall}</em>}
+            {mastery?.peaks[x.game]?.band && mastery.peaks[x.game]!.band !== "bronze" && <i className={`pc-tab-cm cm-${mastery.peaks[x.game]!.band}`} aria-label="Mastered" />}
           </button>
         ))}
       </div>
-      <div className={`pc-card ${c.locked ? "is-locked" : `band-${c.band.id}`}`} style={{ ["--pc-acc" as string]: accent }}
+      <div className={`pc-card ${c.locked ? "is-locked" : `band-${c.band.id}`}${cm ? ` cm cm-${cm}` : ""}`} style={{ ["--pc-acc" as string]: accent }}
         onTouchStart={e => { touch.current = e.touches[0].clientX; }}
         onTouchEnd={e => { if (touch.current == null) return; const dx = e.changedTouches[0].clientX - touch.current; touch.current = null; if (Math.abs(dx) > 50) step(dx < 0 ? 1 : -1); }}>
         <div className="pc-shine" />
+        {cm && <><div className="pc-foil" /><div className="pc-cm-ribbon">★ {MASTERY_LABEL[cm]} Mastery</div></>}
         <div className="pc-top">
           <div className="pc-ovr">
             <b>{c.locked ? "—" : c.overall}</b>
@@ -134,6 +141,7 @@ export function PlayerCard({ playerId, avatarUrl, tier, elo, title }: { playerId
           <button type="button" onClick={save} disabled={shareState === "busy"}><Share2 size={14} />{shareState === "done" ? "Saved" : "Save card"}</button>
         </div>
       )}
+      {mastery && <CardMastery m={mastery} cards={d.cards.map(x => ({ game: x.game, overall: x.locked ? null : x.overall }))} />}
       {how && !c.locked && (
         <div className="pc-how">
           {info.map(i => (
