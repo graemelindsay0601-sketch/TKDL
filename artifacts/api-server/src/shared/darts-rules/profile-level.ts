@@ -58,6 +58,7 @@ export const XP_SOURCES: XpSource[] = [
   { key: "bosses", label: "Boss wins", each: "30 XP each", xp: n => n * 30 },
   { key: "curses", label: "Board Curse runs", each: "20 XP each", xp: n => n * 20 },
   { key: "rivals", label: "Rival series & grudge wins", each: "100 / 50 XP", xp: n => n },
+  { key: "awards", label: "Season Awards won", each: "150 XP each", xp: n => n * 150 },
 ];
 /** Counts per source (some sources pass XP already worked out, see XP_SOURCES). */
 export type XpCounts = Partial<Record<string, number>>;

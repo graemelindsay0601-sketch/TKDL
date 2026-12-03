@@ -37,11 +37,12 @@ const SHELL_STYLE: CSSProperties = {
 export default function TkdlLive() {
   const [status, setStatus] = useState<BroadcastStatus | null>(null);
   const [failed, setFailed] = useState(false);
-  const [showAwards, setShowAwards] = useState(false);
+  // ?awards=1 opens straight into the Season Awards (from a profile's awards shelf or a notification).
+  const [showAwards, setShowAwards] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("awards") === "1");
   const [showReplays, setShowReplays] = useState(false);
   const [showExtras, setShowExtras] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [showHome, setShowHome] = useState(true);
+  const [showHome, setShowHome] = useState(() => !(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("awards") === "1"));
 
   useEffect(() => {
     fetch("/api/broadcast/status", { credentials: "include" })
@@ -63,6 +64,11 @@ export default function TkdlLive() {
   // before we know whether this viewer is actually an admin.
   if (!status && !failed) {
     return <div className="fixed inset-0" style={SHELL_STYLE} />;
+  }
+
+  // The Season Awards ceremony works on its own, even before TKDL LIVE is switched on for everyone.
+  if ((failed || !status?.available) && showAwards) {
+    return <LeagueAwardsShow onClose={() => { setShowAwards(false); if (window.history.length > 1) window.history.back(); else window.location.assign("/"); }} />;
   }
 
   if (failed || !status?.available) {
