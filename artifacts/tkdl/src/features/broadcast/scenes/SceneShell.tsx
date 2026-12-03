@@ -5,6 +5,7 @@
 // themselves still each own their own arrangement of graphic + dialogue.
 import type { CSSProperties, ReactNode } from "react";
 import type { VisualTier } from "../theme";
+import { SceneHeadlineContext } from "../graphics/headline-context";
 
 export type SceneShellProps = {
   children: ReactNode;
@@ -101,7 +102,11 @@ export function StoryColumn({ eyebrow, color, tier, headline, graphic }: { eyebr
       <div className="lv-story-col">
         <SceneEyebrow label={eyebrow} color={color} />
         <SceneHeadline tier={tier}>{headline}</SceneHeadline>
-        {graphic && <div className="fade-in-up-delayed mt-4 w-full min-w-0">{graphic}</div>}
+        {graphic && (
+          <SceneHeadlineContext.Provider value={typeof headline === "string" ? headline : null}>
+            <div className="fade-in-up-delayed mt-4 w-full min-w-0">{graphic}</div>
+          </SceneHeadlineContext.Provider>
+        )}
       </div>
     </SceneShell>
   );

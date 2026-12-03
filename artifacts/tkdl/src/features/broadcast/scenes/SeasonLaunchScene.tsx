@@ -51,7 +51,7 @@ export function SeasonLaunchScene({ segment, turnsPlayed }: SceneProps) {
         <Sparkles size={20} color="#ffd24a" />
         <SceneHeadline tier="featured">{currentSeason}</SceneHeadline>
       </div>
-      <p className="mt-1 text-xs font-bold uppercase tracking-[0.16em] text-white/40">Looking back at {previousSeason} · Looking ahead together</p>
+      <p className="mt-2 text-xs font-bold uppercase tracking-[0.16em] leading-relaxed text-white/40">Looking back at {previousSeason} · Looking ahead together</p>
 
       {voice && (
         <div key={voice.interviewId} className="fade-in-up mt-4 grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[0.42fr_1fr] md:gap-6">

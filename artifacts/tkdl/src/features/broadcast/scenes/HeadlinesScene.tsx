@@ -25,14 +25,9 @@ export function HeadlinesScene({ segment }: SceneProps) {
 
   return (
     <SceneShell justify="start">
-      <SceneEyebrow label="Coming Up" color={accent} />
+      <SceneEyebrow label={segment.leagueType ? `Coming Up · ${LEAGUE_LABEL[segment.leagueType]}` : "Coming Up"} color={accent} />
       <div className="flex flex-col lg:flex-row gap-8 items-center">
         <div className="flex-1 min-w-0">
-          {segment.leagueType && (
-            <div className="uppercase font-bold mb-1" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.7rem", letterSpacing: "0.14em", color: accent }}>
-              {LEAGUE_LABEL[segment.leagueType]}
-            </div>
-          )}
           <SceneHeadline tier="tease">{headlineFor(segment)}</SceneHeadline>
         </div>
         {graphic && <div className="fade-in-up-delayed w-full lg:w-[300px] shrink-0 opacity-90">{graphic}</div>}

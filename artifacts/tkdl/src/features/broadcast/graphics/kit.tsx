@@ -95,30 +95,43 @@ export function withAlpha(color: string, alphaHex: string): string {
 // compact=true (quiet/featured tier) is the same card at a smaller scale.
 
 const OSWALD = "Oswald, sans-serif";
+import { FitText } from "./FitText";
+import { useRepeatsHeadline } from "./headline-context";
 
+/**
+ * The broadcast package's one card (v5, TKDL LIVE 2.0): the same dark glass for every graphic, a
+ * thin gold hairline across the top and the story's accent only as an edge stripe and its dots, so
+ * cards read as one package over the 3D studio instead of each tinting itself a different colour.
+ */
 function HeroCard({ accent, compact, fill = true, dense = false, maxWidth, children }: { accent: string; compact: boolean; fill?: boolean; dense?: boolean; maxWidth?: number | string; children: ReactNode }) {
   return (
     <div
-      className={`panel-slide-in relative overflow-hidden min-w-0 ${fill ? "flex w-full" : "inline-flex"} flex-col`}
+      className={`panel-slide-in lv-card relative overflow-hidden min-w-0 ${fill ? "flex w-full" : "inline-flex"} flex-col`}
       style={{
-        borderRadius: compact ? 18 : 24,
-        border: `1px solid ${withAlpha(accent, "55")}`,
-        background: `linear-gradient(160deg, ${withAlpha(accent, "2e")} 0%, #14102a 42%, #06060b 100%)`,
-        boxShadow: `0 20px 50px rgba(0,0,0,.55), 0 0 50px ${withAlpha(accent, "18")}`,
-        padding: compact ? "12px 16px 14px" : dense ? "16px 24px 18px" : "24px 30px 26px",
-        gap: compact ? 8 : dense ? 10 : 16,
+        borderRadius: compact ? 16 : 20,
+        border: "1px solid rgba(255,255,255,0.10)",
+        background: "linear-gradient(180deg, rgba(24,20,36,0.90) 0%, rgba(10,8,16,0.94) 100%)",
+        backdropFilter: "blur(14px) saturate(1.2)", WebkitBackdropFilter: "blur(14px) saturate(1.2)",
+        boxShadow: "0 22px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06)",
+        padding: compact ? "12px 16px 14px 19px" : dense ? "16px 24px 18px 27px" : "22px 30px 24px 33px",
+        gap: compact ? 8 : dense ? 10 : 14,
         maxWidth: maxWidth ?? "100%",
+        // Not shrink-to-fit: a compact card takes the room it's allowed, so names aren't squeezed.
+        width: fill ? undefined : "100%",
         minWidth: fill ? undefined : (compact ? undefined : "min(380px, 100%)"),
       }}
     >
-      <Glow x="88%" y="10%" color={accent} size={compact ? 260 : 460} opacity={0.3} />
-      <Glow x="5%" y="85%" color="#a855f7" size={compact ? 240 : 420} opacity={0.26} />
-      <DartboardBackdrop size={compact ? 300 : 520} opacity={0.07} style={{ right: compact ? -130 : -200, top: compact ? -90 : -110, transform: "rotate(8deg)" }} />
-      <div className="absolute inset-0 pointer-events-none" style={{ opacity: 0.05, background: "repeating-linear-gradient(115deg,#fff 0 1px,transparent 1px 12px)" }} />
+      <div className="absolute pointer-events-none" style={{ left: 0, right: 0, top: 0, height: 1, background: "linear-gradient(90deg, transparent, rgba(255,210,74,.85) 18%, rgba(255,236,170,.95) 50%, rgba(255,210,74,.85) 82%, transparent)" }} />
+      <div className="absolute pointer-events-none" style={{ left: 0, top: 10, bottom: 10, width: 3, borderRadius: 3, background: `linear-gradient(180deg, ${accent}, ${withAlpha(accent, "55")})`, boxShadow: `0 0 14px ${withAlpha(accent, "88")}` }} />
+      <Glow x="92%" y="0%" color={accent} size={compact ? 200 : 360} opacity={0.12} />
+      <DartboardBackdrop size={compact ? 300 : 520} opacity={0.05} style={{ right: compact ? -130 : -200, top: compact ? -90 : -110, transform: "rotate(8deg)" }} />
       <div className="relative flex flex-col min-w-0" style={{ zIndex: 1, gap: "inherit" }}>{children}</div>
     </div>
   );
 }
+
+/** The package card itself, for graphics that lay out their own content. */
+export function PackageCard(props: { accent: string; compact: boolean; children: ReactNode }) { return <HeroCard {...props} />; }
 
 export function Panel({ accent, compact = true, children }: { accent: string; compact?: boolean; children: ReactNode }) {
   return <HeroCard accent={accent} compact fill={false} maxWidth={compact ? 340 : 460}>{children}</HeroCard>;
@@ -130,14 +143,16 @@ function Kicker({ icon, kind, leagueType, accent, size }: { icon: string; kind: 
     <div className="flex items-center gap-2 flex-wrap">
       <span className="live-dot" style={{ width: 6, height: 6, background: leagueAccent }} />
       <span className="pm-lab" style={{ color: "#ffd24a", fontSize: size }}><span aria-hidden="true">{icon}</span>{kind}</span>
-      {leagueType && <span className="pm-lab" style={{ fontSize: size }}>· {LEAGUE_LABEL[leagueType]}</span>}
+      {leagueType && <span className="pm-lab" style={{ fontSize: size }}>{kind ? "· " : ""}{LEAGUE_LABEL[leagueType]}</span>}
     </div>
   );
 }
 
 /** The panel's caption: a gold kicker with the league, as on the app's hero cards. */
 export function PanelTag({ icon, kind, leagueType, accent, compact = true }: { icon: string; kind: string; leagueType: LeagueType | null; accent: string; compact?: boolean }) {
-  return <Kicker icon={icon} kind={kind} leagueType={leagueType} accent={accent} size={compact ? 9.5 : 10.5} />;
+  const repeat = useRepeatsHeadline(kind);
+  if (repeat && !leagueType) return null;
+  return <Kicker icon={repeat ? "" : icon} kind={repeat ? "" : kind} leagueType={leagueType} accent={accent} size={compact ? 9.5 : 10.5} />;
 }
 
 /**
@@ -208,31 +223,53 @@ function InitialRing({ name, accent, size }: { name: string; accent: string; siz
 }
 
 function VersusRow({ leftName, rightName, leftAccent, rightAccent, splitFraction, splitLabel, big }: { leftName: string; rightName: string; leftAccent: string; rightAccent: string; splitFraction?: number; splitLabel?: string; big: boolean }) {
-  const ring = big ? 58 : 34;
-  const reg = big ? "clamp(1rem, 4.6vw, 1.9rem)" : "clamp(0.74rem, 3.4vw, 1rem)";
-  const lng = big ? "clamp(0.8rem, 3.6vw, 1.4rem)" : "clamp(0.62rem, 2.6vw, 0.8rem)";
+  const ring = big ? 58 : 40;
+  const reg = big ? "clamp(1rem, 4.6vw, 1.9rem)" : "clamp(0.9rem, 4vw, 1.15rem)";
+  const lng = big ? "clamp(0.8rem, 3.6vw, 1.4rem)" : "clamp(0.8rem, 3.4vw, 1rem)";
+  const split = splitFraction !== undefined && (
+    <div className="flex flex-col gap-1">
+      <div className="flex overflow-hidden" style={{ height: big ? 8 : 5, borderRadius: 999, background: "rgba(255,255,255,.08)" }}>
+        <div className="bar-wipe h-full" style={{ width: `${Math.max(0, Math.min(1, splitFraction)) * 100}%`, background: leftAccent, boxShadow: `0 0 12px ${withAlpha(leftAccent, "88")}` }} />
+        <div className="h-full flex-1" style={{ background: rightAccent, opacity: 0.85 }} />
+      </div>
+      {splitLabel && <div className="pm-lab" style={{ justifyContent: "center", fontSize: big ? 11 : 9 }}>{splitLabel}</div>}
+    </div>
+  );
+  // Compact cards, and any card on a phone, stack each name under its ring, so names get the card's
+  // full half instead of the sliver left between two rings.
+  const narrow = typeof window !== "undefined" && window.innerWidth < 640;
+  if (!big || narrow) {
+    const side = (name: string, accent: string) => (
+      <div className="flex flex-col items-center min-w-0" style={{ gap: 6, flex: "1 1 0%" }}>
+        <InitialRing name={name} accent={accent} size={ring} />
+        <FitText className="pm-chrome uppercase w-full text-center" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: nameSize(name, reg, lng), lineHeight: 1.05 }}>{name}</FitText>
+      </div>
+    );
+    return (
+      <div className="flex flex-col min-w-0" style={{ gap: 8 }}>
+        <div className="flex items-center min-w-0" style={{ gap: 6 }}>
+          {side(leftName, leftAccent)}
+          <span className="pm-lab shrink-0" style={{ fontSize: 9 }}>vs</span>
+          {side(rightName, rightAccent)}
+        </div>
+        {split}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col min-w-0" style={{ gap: big ? 12 : 8 }}>
       <div className="flex items-center min-w-0" style={{ gap: big ? 14 : 8 }}>
         <div className="flex items-center min-w-0" style={{ gap: big ? 12 : 8, flex: "1 1 0%" }}>
           <InitialRing name={leftName} accent={leftAccent} size={ring} />
-          <span className="pm-chrome uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: nameSize(leftName, reg, lng), lineHeight: 1.05, whiteSpace: "nowrap" }}>{leftName}</span>
+          <FitText className="pm-chrome uppercase flex-1" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: nameSize(leftName, reg, lng), lineHeight: 1.05 }}>{leftName}</FitText>
         </div>
         <span className="pm-lab shrink-0" style={{ fontSize: big ? 12 : 9, padding: big ? "0 10px" : "0 6px" }}>vs</span>
         <div className="flex items-center justify-end min-w-0" style={{ gap: big ? 12 : 8, flex: "1 1 0%" }}>
-          <span className="pm-chrome uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: nameSize(rightName, reg, lng), lineHeight: 1.05, whiteSpace: "nowrap", textAlign: "right" }}>{rightName}</span>
+          <FitText className="pm-chrome uppercase flex-1" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: nameSize(rightName, reg, lng), lineHeight: 1.05, textAlign: "right" }}>{rightName}</FitText>
           <InitialRing name={rightName} accent={rightAccent} size={ring} />
         </div>
       </div>
-      {splitFraction !== undefined && (
-        <div className="flex flex-col gap-1">
-          <div className="flex overflow-hidden" style={{ height: big ? 8 : 5, borderRadius: 999, background: "rgba(255,255,255,.08)" }}>
-            <div className="bar-wipe h-full" style={{ width: `${Math.max(0, Math.min(1, splitFraction)) * 100}%`, background: leftAccent, boxShadow: `0 0 12px ${withAlpha(leftAccent, "88")}` }} />
-            <div className="h-full flex-1" style={{ background: rightAccent, opacity: 0.85 }} />
-          </div>
-          {splitLabel && <div className="pm-lab" style={{ justifyContent: "center", fontSize: big ? 11 : 9 }}>{splitLabel}</div>}
-        </div>
-      )}
+      {split}
     </div>
   );
 }
@@ -270,6 +307,13 @@ export function BigPanel({ accent, fill = true, dense = false, children }: { acc
 /** Gold kicker over a gold-metal title — the app's chapter/hero heading. */
 export function BigPanelHeader({ icon, kind, leagueType, accent }: { icon: string; kind: string; leagueType: LeagueType | null; accent: string }) {
   const leagueAccent = leagueType ? LEAGUE_ACCENT[leagueType] : accent;
+  const repeat = useRepeatsHeadline(kind);
+  if (repeat) return (
+    <div className="flex items-center gap-2">
+      <span className="live-dot" style={{ width: 6, height: 6, background: leagueAccent }} />
+      <span className="pm-lab" style={{ color: "#ffd24a", fontSize: 11 }}>{leagueType ? LEAGUE_LABEL[leagueType] : "TKDL LIVE"}</span>
+    </div>
+  );
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
@@ -306,7 +350,7 @@ export function BigRow({ rank, label, valueLabel, fraction, accent, delay = 0, d
       )}
       <div className={`flex-1 min-w-0 flex flex-col ${dense ? "gap-1" : "gap-1.5"}`}>
         <div className="flex items-baseline justify-between gap-3">
-          <span className="pm-chrome uppercase truncate" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: dense ? "1.02rem" : "1.18rem", letterSpacing: ".03em" }}>{label}</span>
+          <FitText className="pm-chrome uppercase flex-1" minScale={0.7} style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: dense ? "1.02rem" : "1.18rem", letterSpacing: ".03em" }}>{label}</FitText>
           <span className="pm-num tabular-nums shrink-0" style={{ color: accent, fontSize: dense ? "1.15rem" : "1.35rem", textShadow: `0 0 12px ${withAlpha(accent, "66")}` }}>{valueLabel}</span>
         </div>
         <div style={{ height: dense ? 5 : 7, borderRadius: 999, background: "rgba(255,255,255,0.07)", overflow: "hidden" }}>
@@ -321,14 +365,14 @@ export function BigRow({ rank, label, valueLabel, fraction, accent, delay = 0, d
 export function BigMove({ before, after, accent, improved }: { before: string; after: string; accent: string; improved: boolean }) {
   return (
     <div className="bug-chip-in flex flex-wrap items-center gap-x-4 gap-y-1 min-w-0">
-      <span className="tabular-nums min-w-0 uppercase" style={{ fontFamily: OSWALD, fontWeight: 600, color: "rgba(255,255,255,0.35)", fontSize: "clamp(1.1rem, 4.5vw, 2.2rem)", lineHeight: 1.15, textDecoration: "line-through", textDecorationColor: "rgba(255,255,255,0.3)", overflowWrap: "anywhere" }}>{before}</span>
+      <span className="tabular-nums min-w-0 uppercase" style={{ fontFamily: OSWALD, fontWeight: 600, color: "rgba(255,255,255,0.35)", fontSize: "clamp(1.1rem, 4.5vw, 2.2rem)", lineHeight: 1.15, textDecoration: "line-through", textDecorationColor: "rgba(255,255,255,0.3)", overflowWrap: "normal" }}>{before}</span>
       <span aria-hidden="true" className="shrink-0 flex items-center justify-center" style={{ color: accent, width: 34, height: 34 }}>
         <svg viewBox="0 0 24 24" width="34" height="34" stroke="currentColor" strokeWidth="3" fill="none" strokeLinecap="round" strokeLinejoin="round" style={{ transform: improved ? "rotate(-45deg)" : "rotate(45deg)", filter: `drop-shadow(0 0 6px ${accent})` }}>
           <line x1="5" y1="12" x2="19" y2="12" />
           <polyline points="12 5 19 12 12 19" />
         </svg>
       </span>
-      <span className="pm-metal tabular-nums min-w-0 uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: "clamp(1.3rem, 6vw, 3.2rem)", lineHeight: 1.1, overflowWrap: "anywhere" }}>{after}</span>
+      <span className="pm-metal tabular-nums min-w-0 uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: "clamp(1.3rem, 6vw, 3.2rem)", lineHeight: 1.1, overflowWrap: "normal" }}>{after}</span>
     </div>
   );
 }
@@ -383,7 +427,7 @@ export function WinnerBeat({ winner, loser, big = false }: { winner: ReactNode; 
       <div className="flex items-center min-w-0" style={{ gap: big ? 10 : 7 }}>
         {w && <InitialRing name={w} accent="#4ade80" size={ring} />}
         <div className="min-w-0">
-          <div className="pm-chrome uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: big ? "clamp(1.2rem, 3vw, 1.9rem)" : "1.05rem", lineHeight: 1.02, overflowWrap: "anywhere" }}>{winner}</div>
+          <FitText className="pm-chrome uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: big ? "clamp(1.2rem, 3vw, 1.9rem)" : "1.05rem", lineHeight: 1.02 }}>{winner}</FitText>
           <span className="pm-lab" style={{ color: "#4ade80", fontSize: big ? 10 : 8.5 }}>Winner</span>
         </div>
       </div>
@@ -391,7 +435,7 @@ export function WinnerBeat({ winner, loser, big = false }: { winner: ReactNode; 
       <div className="flex items-center min-w-0" style={{ gap: big ? 10 : 7, opacity: 0.85 }}>
         {l && <InitialRing name={l} accent="#ff6b6b" size={ring * 0.85} />}
         <div className="min-w-0">
-          <div className="pm-chrome uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: big ? "clamp(1rem, 2.4vw, 1.5rem)" : "0.92rem", lineHeight: 1.02, overflowWrap: "anywhere" }}>{loser}</div>
+          <FitText className="pm-chrome uppercase" style={{ fontFamily: OSWALD, fontWeight: 700, fontSize: big ? "clamp(1rem, 2.4vw, 1.5rem)" : "0.92rem", lineHeight: 1.02 }}>{loser}</FitText>
           <span className="pm-lab" style={{ color: "#ff6b6b", fontSize: big ? 10 : 8.5 }}>Lost</span>
         </div>
       </div>
