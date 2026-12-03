@@ -21,7 +21,7 @@ export function EvidenceConfirm() {
     setBusy(id);
     try {
       const r = await fetch(`/api/practice/x01-evidence/${id}/respond`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) });
-      if (r.ok || r.status === 409) setDone(d => ({ ...d, [id]: response }));
+      if (r.ok || r.status === 409) { setDone(d => ({ ...d, [id]: response })); window.dispatchEvent(new Event("tkdl-evidence-changed")); }
     } finally { setBusy(null); }
   };
   return (
@@ -37,7 +37,7 @@ export function EvidenceConfirm() {
             <div className="ec-what">
               <b>{it.players[0]} v {it.players[1]}</b>
               <small>{it.game} · {new Date(it.playedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
-                {it.score ? ` · ${won ? "you won" : `${them} won`} ${Math.max(...it.score)}–${Math.min(...it.score)} ${it.unit}` : ""}{it.submittedByYou ? " · saved on your account" : ""}</small>
+                {it.winner === null ? "" : ` · ${won ? "you won" : `${them} won`}`}{it.score ? ` ${Math.max(...it.score)}–${Math.min(...it.score)} ${it.unit}` : ""}{it.submittedByYou ? " · saved on your account" : ""}</small>
             </div>
             {res ? <span className="ec-done">{res === "CONFIRMED" ? <><Check size={13} /> Confirmed</> : <><X size={13} /> Not me</>}</span> : (
               <div className="ec-btns">

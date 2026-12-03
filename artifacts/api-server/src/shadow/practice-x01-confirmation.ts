@@ -16,7 +16,8 @@
  */
 import { sql } from "drizzle-orm";
 import type { ShadowExecutor } from "./observation-types.ts";
-import { assessPracticeX01Session, ensureQuarantine, QUARANTINE_RULES_VERSION, type PracticeSessionRow, type QuarantineAssessment } from "./practice-x01-quarantine.ts";
+import { assessPracticeSession } from "./practice-cricket-quarantine.ts";
+import { ensureQuarantine, QUARANTINE_RULES_VERSION, type PracticeSessionRow, type QuarantineAssessment } from "./practice-x01-quarantine.ts";
 
 export type ConfirmationResponse = "CONFIRMED" | "DISPUTED";
 export type TrustLevel = "NONE" | "REPLAY_VALID" | "ACCOUNT_LINKED" | "PARTICIPANT_CONFIRMED";
@@ -59,6 +60,12 @@ export const ensureConfirmations = (db: ShadowExecutor) => (ensured ??= (async (
     response TEXT NOT NULL CHECK (response IN ('CONFIRMED', 'DISPUTED')),
     responded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (practice_session_id, player_id))`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS shadow_evidence_preferences (
+    player_id INTEGER PRIMARY KEY,
+    practice_paused BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await db.execute(sql`COMMENT ON TABLE shadow_evidence_preferences IS
+    'A player''s own choice to pause use of their Practice X01 evidence. See shadow/practice-x01-confirmation.ts.'`);
   await db.execute(sql`COMMENT ON TABLE shadow_practice_x01_confirmations IS
     'Players confirming or disputing their own quarantined Practice X01 sessions. Never read for Shadow training; see shadow/practice-x01-confirmation.ts.'`);
 })().catch(e => { ensured = null; throw e; }));
@@ -74,9 +81,9 @@ const rowToSession = (r: Record<string, unknown>): PracticeSessionRow => ({
 export async function quarantineOne(db: ShadowExecutor, sessionId: number): Promise<QuarantineAssessment | null> {
   await ensureQuarantine(db);
   const r = (await db.execute(sql`SELECT id, player1_id, player2_id, game_type_key, winner_idx, p1_darts, p2_darts, session_data
-    FROM practice_sessions WHERE id = ${sessionId} AND session_data ? 'x01EvidenceCandidate'`)).rows[0];
+    FROM practice_sessions WHERE id = ${sessionId} AND (session_data ? 'x01EvidenceCandidate' OR session_data ? 'cricketEvidenceCandidate')`)).rows[0];
   if (!r) return null;
-  const a = assessPracticeX01Session(rowToSession(r));
+  const a = assessPracticeSession(rowToSession(r));
   await db.execute(sql`INSERT INTO shadow_practice_x01_quarantine
     (practice_session_id, candidate_hash, status, reason, detail, trust_level, attribution, summary, warnings, rules_version, validated_at)
     VALUES (${a.sessionId}, ${a.candidateHash}, ${a.status}, ${a.reason}, ${a.detail}, ${a.trustLevel}, ${JSON.stringify(a.attribution)}::jsonb,
@@ -90,6 +97,7 @@ export async function quarantineOne(db: ShadowExecutor, sessionId: number): Prom
 /** Replay-valid sessions this player was picked in and hasn't answered yet (newest first, last 60 days). */
 export async function pendingConfirmations(db: ShadowExecutor, playerId: number) {
   await ensureConfirmations(db);
+  if (await isPracticePaused(db, playerId)) return [];
   const rows = (await db.execute(sql`SELECT q.practice_session_id id, q.summary, q.attribution, ps.player1_id, ps.player2_id, ps.game_type_name, ps.winner_idx,
       ps.created_at, p1.name p1_name, p2.name p2_name
     FROM shadow_practice_x01_quarantine q
@@ -102,13 +110,15 @@ export async function pendingConfirmations(db: ShadowExecutor, playerId: number)
       AND NOT EXISTS (SELECT 1 FROM shadow_practice_x01_confirmations d WHERE d.practice_session_id = q.practice_session_id AND d.response = 'DISPUTED')
     ORDER BY ps.created_at DESC LIMIT 20`)).rows;
   return rows.map(r => {
-    const summary = r.summary as { legs?: [number, number]; sets?: [number, number]; format?: { unit?: string } } | null;
+    const summary = r.summary as { game?: string; points?: [number, number]; legs?: [number, number]; sets?: [number, number]; format?: { unit?: string } } | null;
     const mine = Number(r.player1_id) === playerId ? 0 : 1;
     return {
       sessionId: Number(r.id), game: String(r.game_type_name ?? "X01"), playedAt: new Date(String(r.created_at)).toISOString(),
       players: [String(r.p1_name ?? "Player 1"), String(r.p2_name ?? "Player 2")] as [string, string],
       you: mine as 0 | 1, winner: r.winner_idx == null ? null : Number(r.winner_idx),
-      score: summary?.format?.unit === "SETS" ? summary?.sets ?? null : summary?.legs ?? null, unit: summary?.format?.unit === "SETS" ? "sets" : "legs",
+      // A Cricket game can be won on marks alone; "0–0 points" would read as a draw, so leave it out.
+      score: summary?.game === "CRICKET" ? (summary.points && summary.points[0] + summary.points[1] > 0 ? summary.points : null) : summary?.format?.unit === "SETS" ? summary?.sets ?? null : summary?.legs ?? null,
+      unit: summary?.game === "CRICKET" ? "points" : summary?.format?.unit === "SETS" ? "sets" : "legs",
       submittedByYou: (r.attribution as { submittedByPlayerId?: number | null })?.submittedByPlayerId === playerId,
     };
   });
@@ -127,6 +137,7 @@ export async function respondToSession(db: ShadowExecutor, playerId: number, ses
   if (!q) return { error: "That session isn't waiting for confirmation", status: 404 };
   if (Number(q.player1_id) !== playerId && Number(q.player2_id) !== playerId) return { error: "You weren't one of the players", status: 403 };
   if (q.status !== "REPLAY_VALID") return { error: "That session didn't pass the replay check", status: 409 };
+  if (response === "CONFIRMED" && await isPracticePaused(db, playerId)) return { error: "You've paused using your Practice games. Turn it back on first.", status: 409 };
   const ins = await db.execute(sql`INSERT INTO shadow_practice_x01_confirmations (practice_session_id, player_id, response)
     VALUES (${sessionId}, ${playerId}, ${response}) ON CONFLICT DO NOTHING RETURNING player_id`);
   if (!ins.rows.length) return { error: "You've already answered for that session", status: 409 };
@@ -157,4 +168,30 @@ export async function trustOverview(db: ShadowExecutor) {
     for (const s of t.slots) levels[s.level]++;
   }
   return { sessions: qs.length, disputedSessions: disputed, playerSlotsByLevel: levels };
+}
+
+// ── The player's own controls ─────────────────────────────────────────────────────────────────────
+//
+// Pause: their Practice games stop being offered for confirmation and stop counting anywhere,
+// straight away, without deleting anything. Turning it back on restores what they'd confirmed.
+// Reset: forgets every "That was me" they've given and pauses. A "Not me" is kept on purpose: it
+// protects the other player from a game that one side says didn't happen as recorded.
+
+export async function isPracticePaused(db: ShadowExecutor, playerId: number): Promise<boolean> {
+  await ensureConfirmations(db);
+  const r = (await db.execute(sql`SELECT practice_paused FROM shadow_evidence_preferences WHERE player_id = ${playerId}`)).rows[0];
+  return r?.practice_paused === true;
+}
+
+export async function setPracticePaused(db: ShadowExecutor, playerId: number, paused: boolean): Promise<void> {
+  await ensureConfirmations(db);
+  await db.execute(sql`INSERT INTO shadow_evidence_preferences (player_id, practice_paused, updated_at) VALUES (${playerId}, ${paused}, NOW())
+    ON CONFLICT (player_id) DO UPDATE SET practice_paused = EXCLUDED.practice_paused, updated_at = NOW()`);
+}
+
+export async function resetPracticeConfirmations(db: ShadowExecutor, playerId: number): Promise<{ forgotten: number }> {
+  await ensureConfirmations(db);
+  const del = await db.execute(sql`DELETE FROM shadow_practice_x01_confirmations WHERE player_id = ${playerId} AND response = 'CONFIRMED' RETURNING practice_session_id`);
+  await setPracticePaused(db, playerId, true);
+  return { forgotten: del.rows.length };
 }
