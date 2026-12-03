@@ -39,6 +39,7 @@ import { createMatchLogger, downloadMatchLog } from "./card-clash/matchLogger";
 import type { MatchLogger } from "./card-clash/matchLogger";
 import { RaceTrack, TrackStats, LivesPods, TerritoryGrid, MatchStrip, ScoreTower, LimboBar, SnakesLaddersBoard, CricketBoard, type LifePod } from "@/components/party-ui";
 import "./x01-scorer.css";
+import { readScorerTheme } from "@/lib/scorer-theme";
 import { ModernX01, type ModernMode } from "./modern-x01";
 import { useScorerStyle } from "./useScorerStyle";
 import { ModernCricket } from "./modern-cricket";
@@ -4217,7 +4218,7 @@ export function KillerScorer({ p1Name, p2Name, lives = 3, botConfig, onWin, onAb
     // One-screen number pick, in the same look as the new scorers.
     const choosing = assigning === 1 && !!botConfig;
     return (
-      <div className="mx-root kp-root" role="application" aria-label="Killer: pick numbers">
+      <div className={`mx-root kp-root${readScorerTheme() === "light" ? " mx-light" : ""}`} role="application" aria-label="Killer: pick numbers">
         <div className="mx-col">
           <header className="kp-head">
             <span className="kp-kick">Killer · Pick your numbers</span>

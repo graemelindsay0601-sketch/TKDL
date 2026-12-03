@@ -3,6 +3,7 @@ import { MoreHorizontal } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
 import "./modern-x01.css";
 import "./modern-cricket.css";
+import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
 /**
  * The new Cricket scorer (signed-off mockup, Nov 2026). Presentation only:
@@ -49,6 +50,7 @@ function Mark({ n }: { n: number }) {
 export function ModernCricket(p: ModernCricketProps) {
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const [menuOpen, setMenuOpen] = useState(false);
+  const theme = useScorerTheme();
   const closedCount = (i: 0 | 1) => p.marks[i].filter(m => m >= 3).length;
   const dead = (k: number) => p.marks[0][k] >= 3 && (p.solo || p.marks[1][k] >= 3);
   const segMarks = p.visitDarts.reduce((n, d) => {
@@ -89,7 +91,7 @@ export function ModernCricket(p: ModernCricketProps) {
   };
 
   return (
-    <div className={`mx-root mc-root${p.nums.length > 7 ? " wide" : ""}`} role="application" aria-label="Cricket scorer">
+    <div className={`mx-root mc-root${p.nums.length > 7 ? " wide" : ""}${theme.cls}`} role="application" aria-label="Cricket scorer">
       <div className="mx-col">
         <header className="mx-head">
           <button className="mx-icon" aria-label="Match menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}><MoreHorizontal size={20} /></button>
@@ -97,7 +99,7 @@ export function ModernCricket(p: ModernCricketProps) {
             <span>{p.heading}</span>
             {p.legsLine && <small>{p.legsLine}</small>}
           </div>
-          <span className="mx-head-spacer" />
+          <ThemeButton t={theme} />
         </header>
 
         {menuOpen && (
@@ -105,10 +107,12 @@ export function ModernCricket(p: ModernCricketProps) {
             {p.menu.map(m => (
               <button key={m.label} role="menuitem" className={m.danger ? "danger" : ""} onClick={() => { setMenuOpen(false); m.onClick(); }}>{m.label}</button>
             ))}
+            <button role="menuitem" onClick={() => { setMenuOpen(false); theme.toggle(); }}>{theme.label}</button>
             <button role="menuitem" className="close" onClick={() => setMenuOpen(false)}>Close</button>
           </div>
         )}
 
+        <div className="mx-body"><div className="mx-side mx-l">
         {p.topBanner && <div className="mx-banner">{p.topBanner}</div>}
 
         <div className={`mc-board-cards${p.solo ? " solo" : ""}`}>
@@ -126,6 +130,7 @@ export function ModernCricket(p: ModernCricketProps) {
           ))}
         </div>
         {p.cutThroat && <div className="mc-rule">Cut-throat: lowest score wins</div>}
+        </div><div className="mx-side mx-r">
 
         <div className="mx-slots" aria-live="polite">
           {[0, 1, 2].map(k => {
@@ -162,6 +167,7 @@ export function ModernCricket(p: ModernCricketProps) {
           <button className="ghost" onClick={p.onUndo}>Undo</button>
           <button className="next" disabled={p.disabled} onClick={p.onEndVisit}>{p.visitDarts.length === 0 ? "No score" : "Next player"}</button>
         </div>
+        </div></div>
       </div>
     </div>
   );

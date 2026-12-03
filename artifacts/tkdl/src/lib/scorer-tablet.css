@@ -1,0 +1,95 @@
+/* Scorer layout wrappers. On phones they vanish (display: contents) and the scorer is the
+   familiar single column; on tablets the scorer uses the extra room. */
+.mx-body, .mx-side { display: contents; }
+.mx-head-l { display: flex; gap: 6px; flex: none; }
+.mx-theme { flex: none; }
+
+/* ── Tablet portrait: wider column, bigger targets ────────────────────────── */
+@media (min-width: 700px) and (max-aspect-ratio: 5/4) {
+  .mx-root { padding-left: 24px; padding-right: 24px; }
+  .mx-col { max-width: 720px; gap: 12px; }
+  .mx-title span { font-size: 19px; }
+  .mx-title small { font-size: 13px; }
+  .mx-card { padding: 16px 18px 14px; border-radius: 22px; }
+  .mx-name { font-size: 24px; }
+  .mx-score { font-size: 120px; }
+  .mx-last, .mx-stats { font-size: 14px; }
+  .mx-last b, .mx-stats b { font-size: 19px; }
+  .mx-strip { min-height: 76px; }
+  .mx-strip-num { font-size: 58px; }
+  .mx-quick button { height: 58px; font-size: 22px; }
+  .mx-pad button { font-size: 40px; }
+  .mx-slot { height: 70px; }
+  .mx-slot b { font-size: 28px; }
+  .mx-mult button { height: 54px; font-size: 15px; }
+  .mx-grid button { font-size: 30px; }
+  .mx-row4 button { height: 64px; font-size: 22px; }
+  .mx-note { font-size: 18px; }
+  .mp-score { font-size: 88px; }
+  .mp-row .mx-name { font-size: 20px; }
+  .mp-row-score { font-size: 44px !important; }
+  .mp-list.dense .mp-row-score { font-size: 30px !important; }
+  .mp-next { height: 60px; font-size: 17px; }
+  .mp-tpad button, .mc-pad button { height: clamp(68px, 8vh, 96px); }
+  .mp-tpad button span, .mc-pad button span { font-size: 34px; }
+  .mc-mult button { height: 52px; font-size: 15px; }
+  .mc-name { font-size: 22px; }
+  .mc-score { font-size: 64px; }
+  .mc-num { font-size: 22px; }
+  .mc-mark { width: 28px; height: 28px; }
+  .kp-grid button { height: 84px; }
+  .mp-root.has-tpad .mp-chips span { min-width: 56px; height: 50px; font-size: 22px; border-radius: 14px; }
+  .kp-grid button span { font-size: 26px; }
+}
+
+/* ── Tablet landscape (and desktop): scores on the left, input on the right ── */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .mx-root { padding-left: 24px; padding-right: 24px; }
+  .mx-col { max-width: 1240px; gap: 12px; }
+  .mx-body { display: flex; gap: 20px; flex: 1 1 auto; min-height: 0; }
+  .mx-side { display: flex; flex-direction: column; gap: 10px; flex: 1 1 0; min-width: 0; min-height: 0; }
+  .mx-r { position: relative; }
+  .mx-title span { font-size: 19px; }
+  .mx-banner { max-height: none; }
+  /* Left: the scoreboard gets the room */
+  .mx-l .mx-board { flex: 1 1 auto; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
+  .mx-l .mx-board:not(.solo) { grid-template-columns: minmax(0, 1fr); }
+  .mx-l .mx-card { justify-content: center; padding: 16px 22px; border-radius: 22px; }
+  .mx-l .mx-name { font-size: 26px; }
+  .mx-l .mx-score { font-size: clamp(90px, 15vh, 150px); }
+  .mx-l .mx-last, .mx-l .mx-stats { font-size: 14px; }
+  .mx-l .mx-last b, .mx-l .mx-stats b { font-size: 19px; }
+  .mx-l .mp-score { font-size: clamp(72px, 12vh, 120px); }
+  .mx-l .mp-list, .mx-l .mp-list.dense { max-height: none; flex: 0 1 auto; }
+  .mx-l .mp-row .mx-name { font-size: 20px; }
+  .mx-l .mp-row-score { font-size: 42px !important; }
+  .mx-l .mp-list.dense .mp-row { padding: 8px 14px; }
+  .mx-l .mp-list.dense .mx-name { font-size: 17px; }
+  .mx-l .mp-list.dense .mp-row-score { font-size: 30px !important; }
+  .mx-l .mp-panel, .mp-root.has-tpad .mx-l .mp-panel { flex: 1 1 auto; max-height: none; display: flex; align-items: center; justify-content: center; }
+  .mp-root:not(.has-tpad) .mx-l .mp-panel { max-height: none; }
+  .mx-l .mc-board-cards { grid-template-columns: 1fr 1fr; }
+  .mx-l .mc-score { font-size: 60px; }
+  .mx-l .mc-marks { flex: 1 1 auto; }
+  .mx-l .mc-num { font-size: 22px; }
+  .mx-l .mc-mark { width: 28px; height: 28px; }
+  /* Right: the pad fills the column */
+  .mx-r .mx-pad, .mx-r .mx-grid { flex: 1 1 auto; }
+  .mx-r .mx-pad button { font-size: 40px; }
+  .mx-r .mx-grid button { font-size: 30px; }
+  .mx-r .mx-quick button { height: 54px; font-size: 21px; }
+  .mx-r .mx-strip { min-height: 72px; }
+  .mx-r .mx-strip-num { font-size: 54px; }
+  .mx-r .mx-slot { height: 64px; }
+  .mx-r .mx-mult button, .mx-r .mc-mult button { height: 52px; font-size: 15px; }
+  .mx-r .mx-row4 button { height: 62px; font-size: 21px; }
+  .mx-r .mp-next { height: 58px; }
+  .mc-root .mx-r, .mp-root.has-tpad .mx-r { justify-content: flex-end; }
+  .mx-r .mc-pad button, .mx-r .mp-tpad button { height: clamp(68px, 11vh, 104px); }
+  .mp-root.has-tpad .mp-chips span { min-width: 58px; height: 52px; font-size: 22px; border-radius: 14px; }
+  .mx-r .mc-pad button span, .mx-r .mp-tpad button span { font-size: 32px; }
+  .mp-root.has-tpad .mx-r .mp-spacer { display: none; }
+  .mx-r .mx-finish { border-radius: 22px; }
+  .kp-root .mx-col { max-width: 900px; }
+  .kp-grid button { height: 76px; }
+}
