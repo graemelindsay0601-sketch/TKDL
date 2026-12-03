@@ -1,0 +1,35 @@
+.tv-root{--ac:#ff005c;position:fixed;inset:0;z-index:9999;overflow:hidden;background:#05040a;color:#fff;font-family:Oswald,sans-serif;cursor:pointer}
+.tv-half{position:absolute;top:0;bottom:0;width:62%}
+.tv-you{left:0;clip-path:polygon(0 0,100% 0,62% 100%,0 100%);background:linear-gradient(160deg,var(--ya),color-mix(in srgb,var(--ya) 35%,#05040a) 70%);animation:tv-inl .6s cubic-bezier(.2,.9,.2,1) both}
+.tv-opp{right:0;clip-path:polygon(38% 0,100% 0,100% 100%,0 100%);background:linear-gradient(200deg,var(--oa),color-mix(in srgb,var(--oa) 30%,#05040a) 70%);animation:tv-inr .6s cubic-bezier(.2,.9,.2,1) both}
+.tv-you::after,.tv-opp::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,rgba(255,255,255,.05) 0 2px,transparent 2px 14px)}
+.tv-beams{position:absolute;inset:0;pointer-events:none}
+.tv-beams i{position:absolute;top:-20%;width:18%;height:140%;background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 70%);filter:blur(6px);transform-origin:top;animation:tv-sweep 3s ease-in-out infinite alternate}
+.tv-beams i:nth-child(1){left:6%;transform:rotate(-18deg)}.tv-beams i:nth-child(2){left:30%;transform:rotate(-6deg);animation-delay:-.8s}
+.tv-beams i:nth-child(3){right:30%;transform:rotate(6deg);animation-delay:-1.6s}.tv-beams i:nth-child(4){right:6%;transform:rotate(18deg);animation-delay:-2.2s}
+.tv-head{position:absolute;top:max(18px,env(safe-area-inset-top));left:0;right:0;text-align:center;animation:tv-down .6s .2s both}
+.tv-head small{display:block;font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:rgba(255,255,255,.75)}
+.tv-head b{display:inline-block;margin-top:6px;padding:4px 14px;border-radius:99px;background:var(--ac);font-size:15px;letter-spacing:.2em;text-transform:uppercase;box-shadow:0 0 24px var(--ac)}
+.tv-side{position:absolute;max-width:48%;text-shadow:0 4px 24px rgba(0,0,0,.7)}
+.tv-l{left:6%;top:24%;animation:tv-inl .7s .25s cubic-bezier(.2,.9,.2,1) both}
+.tv-r{right:6%;bottom:22%;text-align:right;animation:tv-inr .7s .35s cubic-bezier(.2,.9,.2,1) both}
+.tv-nick{font-size:clamp(16px,4.5vw,26px);font-style:italic;letter-spacing:.06em;color:var(--yb)}
+.tv-r .tv-nick{color:var(--ob)}
+.tv-name{font-size:clamp(38px,12vw,84px);font-weight:700;line-height:.9;letter-spacing:.01em;text-transform:uppercase;overflow-wrap:anywhere}
+.tv-tag{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:99px;background:rgba(0,0,0,.4);border:1px solid rgba(255,255,255,.3);font-size:12px;letter-spacing:.2em;text-transform:uppercase}
+.tv-flag{font-size:44px;line-height:1}
+.tv-avg{margin-top:6px;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.8)}
+.tv-avg b{font-size:30px;color:#ffd24a;text-shadow:0 0 16px rgba(255,210,74,.6)}
+.tv-line{margin-top:4px;font:500 13px/1.35 Inter,sans-serif;color:rgba(255,255,255,.78)}
+.tv-vs{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);animation:tv-vs .7s .5s cubic-bezier(.2,1.6,.4,1) both}
+.tv-vs span{display:grid;place-items:center;width:96px;height:96px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6cf,#ffd24a 45%,#b67f00);color:#1a1200;font-size:40px;font-weight:700;font-style:italic;box-shadow:0 0 50px rgba(255,210,74,.7),0 0 0 6px rgba(0,0,0,.4)}
+.tv-foot{position:absolute;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:10px;animation:tv-up .6s .8s both}
+.tv-go{padding:14px 26px;border-radius:99px;border:0;background:linear-gradient(180deg,#ffe58a,#e0a800);color:#1a1200;font:700 16px Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;box-shadow:0 0 30px rgba(255,210,74,.5)}
+.tv-back{border:0;background:none;color:rgba(255,255,255,.6);font:600 13px Oswald,sans-serif;letter-spacing:.06em}
+@keyframes tv-inl{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes tv-inr{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes tv-down{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}
+@keyframes tv-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes tv-vs{from{opacity:0;transform:translate(-50%,-50%) scale(2.4) rotate(-20deg)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes tv-sweep{from{opacity:.4}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.tv-root *{animation:none!important}}

@@ -9,6 +9,9 @@ import { BOT_LEVELS, type BotLevel } from "@/lib/bot-engine";
 import { type PracticeStats } from "@/lib/stats-types";
 import { SessionHistorySection } from "@/components/session-history";
 import { useWakeLock, useZoomLock, useExitGuard } from "@/lib/nativeParity";
+import { TourVersus } from "@/components/tour/TourVersus";
+import { fetchWalkOns, hexOf, type WalkOn } from "@/components/walkon/walkon";
+import { koRoundName } from "@/lib/tour-ranking";
 
 const TIER_COLORS: Record<number, string> = {
   1: "#94a3b8", 2: "#4ade80", 3: "#38bdf8",
@@ -343,6 +346,8 @@ export default function TourRun() {
   const [advancingError, setAdvancingError] = useState<string | null>(null);
   const [bullup,      setBullup]      = useState(false);
   const [bullWinner,  setBullWinner]  = useState<0 | 1>(0);
+  const [intro, setIntro] = useState(false);
+  const [walkon, setWalkon] = useState<WalkOn | null>(null);
 
   const pendingStatsRef = useRef<PracticeStats | null>(null);
   const matchStartRef   = useRef<number>(Date.now());
@@ -359,7 +364,7 @@ export default function TourRun() {
     if (!runId) return;
     fetch(`/api/tour/runs/run/${runId}`)
       .then(r => r.json())
-      .then(data => { setRun(data); setLoading(false); })
+      .then(data => { setRun(data); setLoading(false); if (data?.player_id) fetchWalkOns([data.player_id]).then(w => setWalkon(w[data.player_id] ?? null)).catch(() => {}); })
       .catch(() => setLoading(false));
     fetch("/api/game-types")
       .then(r => r.json())
@@ -468,6 +473,21 @@ export default function TourRun() {
   const diffColor = DIFF_COLORS[run.difficulty] ?? "#94a3b8";
   const opponent = getCurrentOpponent();
   const gameType = gameTypes.find(g => g.key === run.game_type_key);
+
+  // ── Walk-on face-off, then the bull-up ────────────────────────────────────
+  const roundLabel = bracket.format === "knockout"
+    ? koRoundName((bracket as KOBracket).bracketSize, (bracket as any).currentRound ?? 1)
+    : (bracket as PLBracket).phase === "final" ? "The Final" : `Night ${(bracket as PLBracket).currentNight}`;
+  if (intro && opponent) {
+    const me = bracket.participants.find(p => p.key === "player");
+    return (
+      <TourVersus
+        you={{ name: me?.name ?? "You", nickname: walkon?.nickname || undefined, a: walkon ? hexOf(walkon.colourA) : "#ff005c", b: walkon ? hexOf(walkon.colourB, "#ffd24a") : "#ffd24a" }}
+        opp={{ name: opponent.name, nickname: opponent.nickname || undefined, flag: opponent.flag, avg: opponent.avg, line: opponent.tagline, a: tierColor, b: "#ffffff" }}
+        event={run.tour_name} round={roundLabel} accent={tierColor}
+        onGo={() => { setIntro(false); setBullup(true); }} onBack={() => setIntro(false)} />
+    );
+  }
 
   // ── Bull Up overlay ───────────────────────────────────────────────────────
   // A6.5: the canonical shared bull-up (re-throws in reverse order, bot throws
@@ -604,7 +624,7 @@ export default function TourRun() {
             onPlay={() => {
               if (!gameType) return;
               matchStartRef.current = Date.now();
-              setBullup(true);
+              setIntro(true);
             }}
           />
         </div>
@@ -614,7 +634,7 @@ export default function TourRun() {
           onPlay={() => {
             if (!gameType) return;
             matchStartRef.current = Date.now();
-            setBullup(true);
+            setIntro(true);
           }}
         />
       )}
