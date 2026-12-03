@@ -1,0 +1,24 @@
+.ec-panel{margin:0 0 14px;padding:14px;border-radius:18px;border:1px solid rgba(25,195,200,.35);background:radial-gradient(110% 70% at 0% 0%,rgba(25,195,200,.14),transparent 60%),linear-gradient(180deg,#14121d,#0b0a12)}
+.ec-head{display:flex;align-items:center;gap:7px;color:#19c3c8}
+.ec-head b{font:700 15px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff}
+.ec-head em{margin-left:auto;padding:2px 8px;border-radius:99px;font:700 9px Oswald,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#19c3c8;border:1px solid rgba(25,195,200,.45)}
+.ec-note{margin:6px 0 10px;font-size:12px;line-height:1.4;color:#a9a4bd}
+.ec-row{display:flex;align-items:center;gap:10px;padding:10px;border-radius:13px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07)}
+.ec-row + .ec-row{margin-top:6px}
+.ec-row.confirmed{border-color:rgba(74,222,128,.4)}.ec-row.disputed{border-color:rgba(255,92,138,.4)}
+.ec-what{flex:1;min-width:0}.ec-what b{display:block;font:700 14px Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ec-what small{font-size:11px;color:#a9a4bd}
+.ec-btns{display:flex;gap:5px;flex:none}
+.ec-btns button{display:flex;align-items:center;gap:3px;padding:7px 10px;border-radius:99px;font:700 11px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.ec-btns .yes{color:#0b0a12;background:#4ade80}.ec-btns .no{color:#ff8fab;background:rgba(255,45,85,.12);border:1px solid rgba(255,45,85,.4)}
+.ec-btns button:disabled{opacity:.5}
+.ec-done{display:flex;align-items:center;gap:3px;font:700 11px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#4ade80;flex:none}
+.ec-row.disputed .ec-done{color:#ff8fab}
+.ec-what small{display:block;margin-top:2px;line-height:1.35}
+@media (max-width:520px){
+  .ec-row{flex-wrap:wrap}
+  .ec-what{flex-basis:100%}
+  .ec-btns{flex:1 1 100%}
+  .ec-btns button{flex:1;justify-content:center;padding:9px 10px}
+  .ec-done{flex-basis:100%}
+}

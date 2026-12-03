@@ -9,6 +9,8 @@ import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
 import { currentLeagueId } from "../lib/currentLeague";
 import { getSettingBool } from "../lib/settingsService";
 import { getActiveUnlockIds } from "../services/self-play-unlocks-service";
+import { getFeatureFlag, getFeatureStatus, FEATURES } from "../services/feature-flags-service";
+import { quarantineOne, pendingConfirmations, respondToSession } from "../shadow/practice-x01-confirmation";
 
 const router = Router();
 
@@ -131,6 +133,15 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
     // double-count. The client still sees the same { ok: true } either way.
     if (!inserted) return;
 
+    // Shadow evidence (experimental): while the Testing Grounds preview is on, replay a just-saved
+    // X01 candidate straight into the quarantine so its players can confirm it. Never feeds Shadow.
+    if (sd.x01EvidenceCandidate !== undefined) {
+      (async () => {
+        const f = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
+        if (f?.adminTestMode || f?.enabled) await quarantineOne(db, Number((inserted as any).id));
+      })().catch(err => req.log.error({ err }, "Practice X01 quarantine (single) failed"));
+    }
+
     // Fire-and-forget: tell a shadow's owner how it got on against this player.
     // A Legend shadow game goes to the legend record instead; a haunt settles the haunt (and says so instead).
     const shadowId = Number((body.sessionData as any)?.shadowPlayerId ?? 0);
@@ -229,6 +240,37 @@ const AttemptBody = z.object({
 // deliberately does NOT do (no resume, no in-progress state stored). Same
 // no-login-required shape as POST /practice/sessions above, for the same
 // shared-device reason.
+// ── Shadow evidence: players confirm their own Practice X01 sessions (experimental) ──────────────
+// Signed-in only, and only while the Shadow Testing Grounds flag is available to this viewer.
+const evidenceGate = async (req: any): Promise<number | null> => {
+  const pid = Number(req.session?.playerId);
+  if (!Number.isSafeInteger(pid) || pid <= 0) return null;
+  const st = await getFeatureStatus(FEATURES.SHADOW_X01_TESTING_GROUNDS, !!req.session?.isAdmin);
+  return st.available ? pid : null;
+};
+router.get("/practice/x01-evidence/pending", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const pid = await evidenceGate(req);
+    if (!pid) { res.json({ available: false, pending: [] }); return; }
+    res.json({ available: true, pending: await pendingConfirmations(db, pid) });
+  } catch (err) { req.log.error({ err }, "Pending evidence failed"); res.status(500).json({ error: "Failed" }); }
+});
+const RespondBody = z.object({ response: z.enum(["CONFIRMED", "DISPUTED"]) });
+router.post("/practice/x01-evidence/:id/respond", matchSubmitRateLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const pid = await evidenceGate(req);
+    if (!pid) { res.status(403).json({ error: "Not available" }); return; }
+    const id = Number(req.params.id);
+    const body = RespondBody.safeParse(req.body);
+    if (!Number.isSafeInteger(id) || id <= 0 || !body.success) { res.status(400).json({ error: "Invalid request" }); return; }
+    const r = await respondToSession(db, pid, id, body.data.response);
+    if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Evidence response failed"); res.status(500).json({ error: "Failed" }); }
+});
+
 router.post("/practice/session-attempts", matchSubmitRateLimit, async (req, res): Promise<void> => {
   try {
     const body = AttemptBody.parse(req.body);

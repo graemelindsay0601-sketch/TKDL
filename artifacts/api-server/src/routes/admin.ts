@@ -21,6 +21,7 @@ import { getFeatureFlag, setAdminTestMode, disableFeature, FEATURES } from "../s
 import { adaptX01ProfileForShadowReplay } from "../shadow/x01-shadow-replay-adapter";
 import { runX01TestingComparison, X01_TESTING_TIERS } from "../shadow/x01-testing-simulation";
 import { runPracticeX01Quarantine, quarantineOverview } from "../shadow/practice-x01-quarantine";
+import { trustOverview } from "../shadow/practice-x01-confirmation";
 
 const router = Router();
 
@@ -123,6 +124,13 @@ router.get("/admin/shadow-testing-grounds/practice-x01/quarantine", async (req, 
   const status = req.query.status === "REPLAY_VALID" || req.query.status === "REJECTED" ? req.query.status : undefined;
   try { res.json(await quarantineOverview(db, { status })); }
   catch (error) { logger.error({ err: error }, "Practice X01 quarantine read failed"); res.status(503).json({ error: "Could not read the Practice X01 quarantine" }); }
+});
+
+router.get("/admin/shadow-testing-grounds/practice-x01/trust", async (_req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  try { res.json(await trustOverview(db)); }
+  catch (error) { logger.error({ err: error }, "Practice X01 trust overview failed"); res.status(503).json({ error: "Could not read the trust overview" }); }
 });
 
 const ShadowTestingSimulationBody = z.object({
