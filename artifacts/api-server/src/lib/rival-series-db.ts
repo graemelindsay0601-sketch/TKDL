@@ -31,7 +31,7 @@ async function scoreOf(s: any) {
   const r = (await rows(sql`SELECT
       COUNT(*) FILTER (WHERE winner_id = ${s.challenger_id})::int cw, COUNT(*) FILTER (WHERE winner_id = ${s.rival_id})::int rw,
       json_agg(json_build_object('id', id, 'w', winner_id, 'at', played_at) ORDER BY played_at) games
-    FROM matches WHERE season_id = ${s.season_id} AND game_type !~* '^team_' AND played_at >= ${s.accepted_at}
+    FROM matches WHERE season_id = ${s.season_id} AND game_type !~* '^(team_|multi_killer$|killer_[0-9]+player$)' AND played_at >= ${s.accepted_at}
       AND ((winner_id = ${s.challenger_id} AND loser_id = ${s.rival_id}) OR (winner_id = ${s.rival_id} AND loser_id = ${s.challenger_id}))`))[0];
   return { challengerWins: Number(r?.cw ?? 0), rivalWins: Number(r?.rw ?? 0), games: (r?.games ?? []) as { id: number; w: number; at: string }[] };
 }

@@ -6,8 +6,8 @@ import { ModernParty, TargetChips } from "@/lib/modern-party";
 import { useSnapState } from "@/lib/snap-state";
 import { CHECKOUTS, type Dart } from "@/lib/dartboard";
 import {
-  x01Dart, cricketDart, cricketWinner, newCricket, sequenceDart, sequenceFor,
-  type X01Rules, type CricketRules, type CricketState,
+  x01Dart, cricketDart, cricketWinner, newCricket, sequenceDart, sequenceFor, roundWinner,
+  type X01Rules, type CricketRules, type CricketState, type RoundGame, type RoundPlayer,
 } from "@/lib/group-game-rules";
 import "./group-game.css";
 
@@ -181,6 +181,74 @@ export function GroupSequenceScorer({ names, rules, gameKey, onWin, onAbandon, h
       note={target ? `${names[s.turn]} needs ${target.label}` : undefined}
       visitDarts={s.visit} visitLabel="Moved" visitValue={`+${s.visit.length ? s.pos[s.turn] - s.vstart : 0}`}
       highlight={target ? [target.seg] : []}
+      onDart={onDart} onMiss={onMiss} onUndo={undo} onAbandon={onAbandon}
+    />
+  );
+}
+
+// ── Round games (Halve-It, Bob's 27, Shanghai, Count-Up, Golf, Baseball) ────
+
+type RoundS = { players: RoundPlayer[]; round: number; turn: number; visit: Dart[]; msg: string | null; done: boolean };
+
+export function GroupRoundsScorer({ names, rules, game, onWin, onAbandon, heading }: Common & { game: RoundGame }) {
+  const n = names.length;
+  const race = game.rounds === 0;
+  const [s, setS] = useSnapState<RoundS>(`GroupRounds.${game.key}`, () => ({
+    players: names.map(() => ({ score: game.start, last: 0 })), round: 0, turn: 0, visit: [], msg: null, done: false,
+  }));
+  const { push, undo } = useUndo(s, setS);
+
+  const onDart = (d: Dart) => {
+    if (s.done || s.visit.length >= 3) return;
+    push();
+    const visit = [...s.visit, d];
+    if (visit.length < 3 && !game.endsVisit?.(d, s.round)) { setS({ ...s, visit, msg: null }); return; }
+    const p = s.turn;
+    const r = game.visit(s.players[p], visit, s.round);
+    const players = s.players.map((x, i) => (i === p ? r.player : x));
+    if (r.instantWin) {
+      setS({ ...s, players, visit, msg: r.instantWin, done: true });
+      onWin(p, `${names[p]} — ${r.instantWin}`);
+      return;
+    }
+    if (race && game.target !== undefined && r.player.score >= game.target) {
+      setS({ ...s, players, visit, msg: `${names[p]} reaches ${game.target}!`, done: true });
+      onWin(p, `${names[p]} reached ${game.target} first`);
+      return;
+    }
+    const last = p === n - 1;
+    if (last && !race && s.round + 1 >= game.rounds) {
+      const scores = players.map(x => x.score);
+      const w = roundWinner(scores, game.lowWins);
+      const tied = scores.filter(x => x === scores[w]).length > 1;
+      setS({ ...s, players, visit, msg: `${names[w]} wins!`, done: true });
+      onWin(w, `${names[w]} won with ${scores[w]} ${game.unit}${tied ? " (tie goes to the earlier thrower)" : ""}`);
+      return;
+    }
+    setS({ players, round: last ? s.round + 1 : s.round, turn: nextOf(p, n), visit: [], msg: r.flash ? `${names[p]}: ${r.flash}` : null, done: false });
+  };
+  const onMiss = () => onDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
+
+  const order = s.players.map((x, i) => ({ i, v: x.score })).sort((a, b) => (game.lowWins ? a.v - b.v : b.v - a.v));
+  const place = (i: number) => order.findIndex(o => o.i === i) + 1;
+  const pad = game.pad?.(s.round);
+  const visitValue = s.visit.reduce((t, d) => t + game.dartValue(d, s.round), 0);
+  const sub = race ? `${n} players · first to ${game.target} ${game.unit}` : `Round ${s.round + 1} of ${game.rounds} · ${game.labels[s.round] ?? ""}`;
+  return (
+    <ModernParty
+      heading={heading} sub={sub} rules={rules}
+      names={names} turn={s.turn}
+      cards={names.map((_, i) => ({
+        score: s.players[i].score, unit: game.unit,
+        line: { label: race ? "To go" : "Place", value: race ? Math.max(0, (game.target ?? 0) - s.players[i].score) : `#${place(i)}` },
+        stats: [{ label: "Last", value: s.players[i].last }],
+      }))}
+      panel={race ? undefined : <TargetChips items={game.chips ?? game.labels} current={s.round} />}
+      note={s.msg ?? game.note(s.round, s.players[s.turn])}
+      visitDarts={s.visit} visitLabel={game.key === "golf_darts" || game.key === "golf_darts_18" ? "Darts" : "Visit"}
+      visitValue={game.lowWins ? s.visit.length : visitValue}
+      targets={pad?.targets} targetLabels={pad?.labels} targetMults={pad?.mults} hiTargets={pad?.hi}
+      highlight={game.aim(s.round)}
       onDart={onDart} onMiss={onMiss} onUndo={undo} onAbandon={onAbandon}
     />
   );

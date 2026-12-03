@@ -3,6 +3,7 @@ import { MoreHorizontal, Delete, X } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
 import { isPossibleVisit, scoringVisit, finishVisit, finishOptions } from "@/lib/visit-synth";
 import "./modern-x01.css";
+import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
 /**
  * The new X01 scorer layout (Visit total / Per dart). Pure presentation: every
@@ -57,6 +58,7 @@ export function ModernX01(p: ModernX01Props) {
   const [err, setErr] = useState<string | null>(null);
   const [finishing, setFinishing] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const theme = useScorerTheme();
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const remaining = p.scores[p.turn];
   const visitSum = p.visitDarts.reduce((s, d) => s + d.value, 0);
@@ -131,10 +133,13 @@ export function ModernX01(p: ModernX01Props) {
   };
 
   return (
-    <div className="mx-root" role="application" aria-label="Scorer">
+    <div className={`mx-root${theme.cls}`} role="application" aria-label="Scorer">
       <div className="mx-col">
         <header className="mx-head">
-          <button className="mx-icon" aria-label="Match menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}><MoreHorizontal size={20} /></button>
+          <div className="mx-head-l">
+            <button className="mx-icon" aria-label="Match menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(o => !o)}><MoreHorizontal size={20} /></button>
+            {p.canTotal && <ThemeButton t={theme} />}
+          </div>
           <div className="mx-title">
             <span>{p.heading}</span>
             {p.legsLine && <small>{p.legsLine}</small>}
@@ -144,7 +149,7 @@ export function ModernX01(p: ModernX01Props) {
               <button className={p.mode === "total" ? "on" : ""} aria-pressed={p.mode === "total"} onClick={() => p.onMode("total")}>Total</button>
               <button className={p.mode === "perdart" ? "on" : ""} aria-pressed={p.mode === "perdart"} onClick={() => p.onMode("perdart")}>Per dart</button>
             </div>
-          ) : <span className="mx-head-spacer" />}
+          ) : <ThemeButton t={theme} />}
         </header>
 
         {menuOpen && (
@@ -152,16 +157,19 @@ export function ModernX01(p: ModernX01Props) {
             {p.menu.map(m => (
               <button key={m.label} role="menuitem" className={m.danger ? "danger" : ""} onClick={() => { setMenuOpen(false); m.onClick(); }}>{m.label}</button>
             ))}
+            <button role="menuitem" onClick={() => { setMenuOpen(false); theme.toggle(); }}>{theme.label}</button>
             <button role="menuitem" className="close" onClick={() => setMenuOpen(false)}>Close</button>
           </div>
         )}
 
+        <div className="mx-body"><div className="mx-side mx-l">
         {p.topBanner && <div className="mx-banner">{p.topBanner}</div>}
 
         <div className={`mx-board${p.solo ? " solo" : ""}`}>
           {card(0)}
           {!p.solo && card(1)}
         </div>
+        </div><div className="mx-side mx-r">
 
         {p.mode === "total" ? (
           <>
@@ -207,7 +215,7 @@ export function ModernX01(p: ModernX01Props) {
                 </button>
               ))}
             </div>
-            <div className="mx-grid">
+            <div className={`mx-grid mult-${mult}`}>
               {Array.from({ length: 20 }, (_, k) => 20 - k).map(n => <button key={n} disabled={p.disabled} className={p.deadKeys?.includes(n) ? "dead" : ""} title={p.deadKeys?.includes(n) ? "Scores 0 right now" : undefined} onClick={() => fire(n)}><span>{n}</span></button>)}
             </div>
             <div className="mx-row4">
@@ -231,6 +239,7 @@ export function ModernX01(p: ModernX01Props) {
             }} />
           </div>
         )}
+        </div></div>
       </div>
     </div>
   );
