@@ -1,0 +1,3 @@
+.hub-how{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;font:700 .62rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--hh);background:color-mix(in srgb,var(--hh) 12%,rgba(0,0,0,.3));border:1px solid color-mix(in srgb,var(--hh) 45%,transparent);cursor:pointer}
+.hub-how:hover{background:color-mix(in srgb,var(--hh) 22%,rgba(0,0,0,.3))}

@@ -26,6 +26,7 @@ import { DailyDrill } from "@/components/DailyDrill";
 import { RecordBanner } from "@/components/RecordBanner";
 import { LeagueTargetCard } from "@/components/league-target/LeagueTargetCard";
 import { GafferCard } from "@/components/gaffer/GafferCard";
+import { WantedBoard } from "@/components/community/WantedChip";
 import { RaidHubCard } from "@/components/boss/BossEvents";
 import { MonthlyLeagueReports } from "@/components/monthly-league-reports";
 
@@ -771,6 +772,7 @@ export default function Dashboard() {
 
       <StateBand leaderboard={leaderboard} summary={summary} currentPlayer={currentPlayer} form={formData?.results ?? null} />
 
+      <WantedBoard me={currentPlayer?.playerId ?? null} />
       <LeagueTargetCard />
 
       <GafferCard />

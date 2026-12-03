@@ -99,7 +99,8 @@
       @keyframes tkdl-glow-pulse { 0%, 100% { opacity: .5; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
       @keyframes tkdl-ring-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
       @keyframes tkdl-ring-spin-rev { from { transform: rotate(0); } to { transform: rotate(-360deg); } }
-      .tkdl-dart { position: absolute; top: 50%; left: 50%; width: 56px; height: 10px; margin-top: -5px; margin-left: -56px; transform-origin: 100% 50%; z-index: 2;
+      .tkdl-dart-svg { display: block; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)) drop-shadow(0 0 5px rgba(255,210,74,.25)); }
+      .tkdl-dart { position: absolute; top: 50%; left: 50%; width: 104px; height: 21px; margin-top: -10.5px; margin-left: -101px; transform-origin: 100% 50%; z-index: 2;
         animation: tkdl-dart-throw 2.4s cubic-bezier(.33,.9,.4,1) infinite; }
       .tkdl-dart-shaft { position: absolute; right: 5px; left: 12px; top: 50%; height: 3px; margin-top: -1.5px; background: linear-gradient(90deg,#8a8a99,#e8e8f2); border-radius: 2px; }
       .tkdl-dart-tip { position: absolute; right: -2px; top: 50%; width: 0; height: 0; margin-top: -5px; border-style: solid; border-width: 5px 0 5px 13px; border-color: transparent transparent transparent #ffd24a; filter: drop-shadow(0 0 4px rgba(255,210,74,.7)); }
@@ -150,9 +151,7 @@
           <div class="tkdl-mark-ring-inner"></div>
           <img class="tkdl-mark-img" src="/icon-192.png" alt="TKDL" />
           <div class="tkdl-dart">
-            <span class="tkdl-dart-flight"></span>
-            <span class="tkdl-dart-shaft"></span>
-            <span class="tkdl-dart-tip"></span>
+            <svg class="tkdl-dart-svg" viewBox="0 0 120 24" width="104" height="21" aria-hidden="true"><defs><linearGradient id="tksb" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fb"/><stop offset=".45" stop-color="#9aa1b2"/><stop offset=".55" stop-color="#6b7283"/><stop offset="1" stop-color="#c9ceda"/></linearGradient><linearGradient id="tksp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b7bccb"/><stop offset="1" stop-color="#7d8394"/></linearGradient><linearGradient id="tksf" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff005c"/><stop offset="1" stop-color="#ff6b9d"/></linearGradient><linearGradient id="tkss" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a4f5e"/><stop offset=".5" stop-color="#1c1f27"/><stop offset="1" stop-color="#3a3e4b"/></linearGradient></defs><path d="M1 1.5 Q15 2.5 30 11 L30 12 L5 12 Z" fill="url(#tksf)"/><path d="M1 22.5 Q15 21.5 30 13 L30 12 L5 12 Z" fill="url(#tksf)" opacity=".85"/><path d="M1 1.5 Q15 2.5 30 11" stroke="#ffd0e0" stroke-width=".8" fill="none" opacity=".8"/><rect x="27" y="10" width="28" height="4" rx="1.2" fill="url(#tkss)"/><path d="M33 10v4M38 10v4M45 10v4" stroke="#5b6070" stroke-width=".7"/><rect x="54" y="8" width="38" height="8" rx="3.2" fill="url(#tksb)"/><path d="M61 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M64 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M67 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M70 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M73 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M76 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M79 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M82 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M85 8.6v6.8" stroke="#3a3f4c" stroke-width="1.1"/><path d="M54.5 9.2h37" stroke="#fff" stroke-width=".7" opacity=".55"/><path d="M91 10.4 L116 11.5 L120 12 L116 12.5 L91 13.6 Z" fill="url(#tksp)"/></svg>
           </div>
           <div class="tkdl-impact"></div>
           <span class="tkdl-spark"></span><span class="tkdl-spark"></span><span class="tkdl-spark"></span>

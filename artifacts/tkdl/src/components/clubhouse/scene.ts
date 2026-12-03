@@ -126,6 +126,7 @@ function neonTex(text: string, colour: string) {
 
 const ord = (p: number) => (p === 1 ? "1st" : p === 2 ? "2nd" : "3rd");
 
+export type ClubSpot = "board" | "trophies" | "honours" | "chalk" | "shirt";
 export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | null, onPick: (info: ClubInfo | null) => void) {
   const T = themeFor(data.theme);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -166,8 +167,13 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   // Dartboard, cabinet surround and oche
   const cab = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 0.08), new THREE.MeshStandardMaterial({ color: 0x2a160b, roughness: 0.35 }));
   cab.position.set(0, 1.73, -D / 2 + 0.05); cab.castShadow = true; scene.add(cab);
-  const board = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 64), [new THREE.MeshStandardMaterial({ color: 0x111111 }), new THREE.MeshStandardMaterial({ map: boardTex(), roughness: 0.8 }), new THREE.MeshStandardMaterial({ color: 0x111111 })]);
-  board.rotation.x = Math.PI / 2; board.rotation.y = Math.PI; board.position.set(0, 1.73, -D / 2 + 0.12); board.castShadow = true; scene.add(board);
+  // Body is a plain black cylinder; the face is a flat disc facing the room, so the board art is upright
+  // (20 at the top). Mapping it onto the cylinder's cap had turned it 90°.
+  const board = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 64), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+  board.rotation.x = Math.PI / 2; board.position.set(0, 1.73, -D / 2 + 0.12); board.castShadow = true; scene.add(board);
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.455, 64), new THREE.MeshStandardMaterial({ map: boardTex(), roughness: 0.8 }));
+  face.position.set(0, 1.73, -D / 2 + 0.12 + 0.026); scene.add(face);
+  tag(face, { title: "The board", lines: [`${data.name}'s board, lit for match night.`] });
   tag(board, { title: "The board", lines: [`${data.name}'s board, lit for match night.`] });
   const oche = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.02, 0.05), new THREE.MeshStandardMaterial({ color: 0xffd24a, metalness: 0.8, roughness: 0.25 })); oche.position.set(0, 0.011, -D / 2 + 2.37); scene.add(oche);
 
@@ -232,20 +238,51 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   // Framed shirt on the right wall: the player's walk-on nickname and colours
   {
     const wk = data.walkon;
-    const tex = canvasTex(512, 600, g => {
-      g.fillStyle = "#120f18"; g.fillRect(0, 0, 512, 600);
+    // A proper framed walk-on shirt (back view): collar, sleeves, side panels in the second colour,
+    // name across the shoulders, monogram, TKDL crest, then a box frame with a cream mount and glass sheen.
+    const tex = canvasTex(640, 760, g => {
       const a = wk?.a ?? "#3a3644", b2 = wk?.b ?? "#6d6a7c";
-      g.fillStyle = a; g.beginPath();
-      g.moveTo(150, 90); g.lineTo(206, 70); g.quadraticCurveTo(256, 110, 306, 70); g.lineTo(362, 90); g.lineTo(450, 170); g.lineTo(400, 236); g.lineTo(366, 210);
-      g.lineTo(366, 520); g.lineTo(146, 520); g.lineTo(146, 210); g.lineTo(112, 236); g.lineTo(62, 170); g.closePath(); g.fill();
-      g.fillStyle = b2; g.fillRect(146, 250, 220, 26); g.fillRect(146, 290, 220, 10);
-      g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 44px Oswald, Arial";
-      g.fillText((wk?.nickname || data.name).toUpperCase().slice(0, 14), 256, 380);
-      g.font = "bold 110px Oswald, Arial"; g.fillStyle = b2; g.fillText(data.name.charAt(0).toUpperCase(), 256, 490);
-      g.strokeStyle = "#ffd24a"; g.lineWidth = 10; g.strokeRect(12, 12, 488, 576);
+      // frame + mount
+      const fr = g.createLinearGradient(0, 0, 640, 760); fr.addColorStop(0, "#3b2412"); fr.addColorStop(0.5, "#5c3a1c"); fr.addColorStop(1, "#2a190c");
+      g.fillStyle = fr; g.fillRect(0, 0, 640, 760);
+      g.fillStyle = "#e9e1cc"; g.fillRect(34, 34, 572, 692);
+      g.fillStyle = "#14111a"; g.fillRect(66, 66, 508, 628);
+      g.strokeStyle = "#c9a45a"; g.lineWidth = 3; g.strokeRect(62, 62, 516, 636);
+      // shirt body
+      g.save(); g.translate(320, 120);
+      const body = new Path2D("M-78 0 Q0 34 78 0 L190 52 L250 168 L180 214 L150 168 L150 520 Q0 540 -150 520 L-150 168 L-180 214 L-250 168 L-190 52 Z");
+      const sh = g.createLinearGradient(-250, 0, 250, 0);
+      sh.addColorStop(0, b2); sh.addColorStop(0.16, a); sh.addColorStop(0.5, a); sh.addColorStop(0.84, a); sh.addColorStop(1, b2);
+      g.fillStyle = sh; g.fill(body);
+      // folds / shading
+      const shade = g.createLinearGradient(0, 0, 0, 540); shade.addColorStop(0, "rgba(255,255,255,.18)"); shade.addColorStop(0.35, "rgba(255,255,255,0)"); shade.addColorStop(1, "rgba(0,0,0,.35)");
+      g.fillStyle = shade; g.fill(body);
+      g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 3; g.stroke(body);
+      // side panels + sleeve cuffs in colour B
+      g.fillStyle = b2;
+      g.fillRect(-150, 168, 22, 352); g.fillRect(128, 168, 22, 352);
+      g.beginPath(); g.moveTo(-250, 168); g.lineTo(-180, 214); g.lineTo(-170, 198); g.lineTo(-238, 152); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(250, 168); g.lineTo(180, 214); g.lineTo(170, 198); g.lineTo(238, 152); g.closePath(); g.fill();
+      // collar
+      g.fillStyle = b2; g.beginPath(); g.moveTo(-78, 0); g.quadraticCurveTo(0, 34, 78, 0); g.lineTo(70, -10); g.quadraticCurveTo(0, 20, -70, -10); g.closePath(); g.fill();
+      // name across the shoulders, monogram below, crest at the hem
+      const nick = (wk?.nickname || data.name).toUpperCase().slice(0, 14);
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `bold ${nick.length > 10 ? 40 : 50}px Oswald, Arial`; g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 6;
+      g.fillText(nick, 0, 110);
+      g.font = "bold 170px Oswald, Arial"; g.fillStyle = b2; g.strokeStyle = "#fff"; g.lineWidth = 6;
+      g.strokeText(data.name.charAt(0).toUpperCase(), 0, 280); g.fillText(data.name.charAt(0).toUpperCase(), 0, 280);
+      g.shadowBlur = 0;
+      g.fillStyle = "rgba(255,255,255,.9)"; g.beginPath(); g.arc(0, 440, 34, 0, Math.PI * 2); g.fill();
+      g.fillStyle = a; g.font = "bold 24px Oswald, Arial"; g.fillText("TKDL", 0, 442);
+      g.restore();
+      // glass sheen
+      const gl = g.createLinearGradient(66, 66, 574, 694); gl.addColorStop(0, "rgba(255,255,255,.10)"); gl.addColorStop(0.35, "rgba(255,255,255,0)"); gl.addColorStop(0.55, "rgba(255,255,255,.06)"); gl.addColorStop(0.62, "rgba(255,255,255,0)");
+      g.fillStyle = gl; g.fillRect(66, 66, 508, 628);
     });
-    const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.12, 0.05), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }), wood]);
-    shirt.rotation.y = -Math.PI / 2; shirt.position.set(W / 2 - 0.04, 2.0, -1.3); scene.add(shirt);
+    const shirt = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.37, 0.08), [wood, wood, wood, wood, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 }), wood]);
+    shirt.rotation.y = -Math.PI / 2; shirt.position.set(W / 2 - 0.06, 2.05, -1.05); shirt.castShadow = true; scene.add(shirt);
+    const spot = new THREE.SpotLight(0xfff1d6, 2.2, 3, 0.32, 0.7, 1.5); spot.position.set(W / 2 - 1.1, 3.1, -1.05); spot.target = shirt; scene.add(spot);
     tag(shirt, wk ? { title: `“${wk.nickname || data.name}”`, lines: ["Walk-on shirt, in their walk-on colours."] } : { title: "The shirt", lines: ["Set up a walk-on to put your nickname and colours on it."] });
   }
 
@@ -310,6 +347,26 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
   controls.minAzimuthAngle = -0.9; controls.maxAzimuthAngle = 0.9;
   controls.update();
 
+  // "Look at" spots: glide the camera round the room to each wall (the drag limits follow, so you can
+  // still look about from there without leaving the room).
+  const SPOTS: Record<ClubSpot, { target: [number, number, number]; pos: [number, number, number] }> = {
+    board:    { target: [0, 1.75, -1.4], pos: [0, 1.95, 3.3] },
+    trophies: { target: [-1.95, 1.9, -D / 2 + 0.2], pos: [-1.1, 1.95, 0.4] },
+    honours:  { target: [1.95, 2.05, -D / 2 + 0.1], pos: [1.1, 1.95, 0.4] },
+    chalk:    { target: [-W / 2 + 0.1, 2.0, -2.1], pos: [0.5, 1.95, -1.7] },
+    shirt:    { target: [W / 2 - 0.1, 2.05, -1.6], pos: [-0.5, 1.95, -1.3] },
+  };
+  let anim: { from: THREE.Vector3; to: THREE.Vector3; tFrom: THREE.Vector3; tTo: THREE.Vector3; t0: number } | null = null;
+  const look = (k: ClubSpot) => {
+    const sp = SPOTS[k];
+    const to = new THREE.Vector3(...sp.pos), tTo = new THREE.Vector3(...sp.target);
+    const az = Math.atan2(to.x - tTo.x, to.z - tTo.z);
+    controls.minAzimuthAngle = -Infinity; controls.maxAzimuthAngle = Infinity;
+    anim = { from: camera.position.clone(), to, tFrom: controls.target.clone(), tTo, t0: performance.now() };
+    pendingLimits = [az - 0.6, az + 0.6];
+  };
+  let pendingLimits: [number, number] | null = null;
+
   // Tap to inspect
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   let downAt = 0, downX = 0, downY = 0;
@@ -332,16 +389,22 @@ export function buildClubhouse(el: HTMLElement, data: ClubData, font: Font | nul
     if (disposed) return;
     const t = (performance.now() - t0) / 1000;
     neonGlow.intensity = 3.6 + Math.sin(t * 3.1) * 0.25 + (Math.random() < 0.01 ? -1.5 : 0);
+    if (anim) {
+      const k = Math.min(1, (performance.now() - anim.t0) / 900), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      camera.position.lerpVectors(anim.from, anim.to, e); controls.target.lerpVectors(anim.tFrom, anim.tTo, e);
+      if (k >= 1) { anim = null; if (pendingLimits) { controls.minAzimuthAngle = pendingLimits[0]; controls.maxAzimuthAngle = pendingLimits[1]; pendingLimits = null; } }
+    }
     controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(loop);
   };
   loop();
   const onResize = () => { const W2 = el.clientWidth, H2 = el.clientHeight; renderer.setSize(W2, H2); camera.aspect = W2 / H2; camera.updateProjectionMatrix(); };
   window.addEventListener("resize", onResize);
 
-  return () => {
+  const dispose = () => {
     disposed = true; cancelAnimationFrame(frame); window.removeEventListener("resize", onResize); controls.dispose();
     renderer.domElement.removeEventListener("pointerdown", onDown); renderer.domElement.removeEventListener("pointerup", onUp);
     scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); for (const mat of ([] as THREE.Material[]).concat(m.material)) { for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose(); mat.dispose(); } } });
     scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
   };
+  return { dispose, look };
 }

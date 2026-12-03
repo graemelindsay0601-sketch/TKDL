@@ -159,8 +159,11 @@ async function performSeasonResetLocked(
     // defense in depth on top of the reset lock above — belt and braces
     // against this exact loop ever recording the same player twice for one
     // season, which is precisely what the sweep report flagged.
-    for (let i = 0; i < sorted.length; i++) {
-      const p = sorted[i];
+    // Only players who actually played (or the champion) go in the final table: a player
+    // with 0 games isn't part of that season's story.
+    const finalTable = sorted.filter(p => p.seasonWins + p.seasonLosses > 0 || (champion && p.id === champion.id));
+    for (let i = 0; i < finalTable.length; i++) {
+      const p = finalTable[i];
       await db.insert(seasonStandingsTable).values({
         seasonId: currentSeason.id,
         playerId: p.id,

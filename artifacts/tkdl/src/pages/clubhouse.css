@@ -7,7 +7,7 @@
 .ch-title { text-align: center; display: flex; flex-direction: column; }
 .ch-title small { font-size: 10px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase; color: #ffd24a; }
 .ch-title b { font-family: Oswald, sans-serif; font-weight: 700; font-size: 20px; letter-spacing: .06em; text-transform: uppercase; background: linear-gradient(180deg, #fff 0%, #f1eff7 42%, #a7a3ba 52%, #e9e7f1 78%, #fff 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.ch-hint { position: absolute; left: 50%; bottom: max(22px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: rgba(8,6,12,.75); border: 1px solid rgba(255,255,255,.15); font-size: 12px; color: #d8d4e6; pointer-events: none; }
+.ch-hint { position: absolute; left: 50%; bottom: calc(max(22px, env(safe-area-inset-bottom)) + 58px); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 999px; background: rgba(8,6,12,.75); border: 1px solid rgba(255,255,255,.15); font-size: 12px; color: #d8d4e6; pointer-events: none; }
 .ch-note { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 999px; background: rgba(255,210,74,.12); border: 1px solid rgba(255,210,74,.4); color: #ffd24a; font-size: 11px; white-space: nowrap; }
 .ch-card { position: absolute; left: 12px; right: 12px; bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; border-radius: 18px; background: linear-gradient(165deg, rgba(255,210,74,.14), rgba(22,20,32,.97) 55%); border: 1px solid rgba(255,210,74,.5); box-shadow: 0 -10px 40px rgba(0,0,0,.6); }
 .ch-card b { font-family: Oswald, sans-serif; font-size: 22px; letter-spacing: .04em; text-transform: uppercase; color: #ffe58a; padding-right: 36px; }
@@ -15,3 +15,8 @@
 .ch-x { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.06); color: #c9c5d8; display: grid; place-items: center; }
 
 .ch-walk { height: 42px; padding: 0 12px; border-radius: 12px; border: 1px solid rgba(255,210,74,.5); background: rgba(255,210,74,.12); color: #ffd24a; font-family: Oswald, sans-serif; font-weight: 700; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+/* "Look at" chips: glide round the room to each wall */
+.ch-spots { position: absolute; left: 0; right: 0; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; padding: 0 8px; }
+.ch-spots button { padding: 7px 10px; border-radius: 999px; font: 700 10.5px Oswald, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #e9e3d2;
+  background: rgba(10,7,14,.72); border: 1px solid rgba(255,210,74,.28); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); cursor: pointer; }
+.ch-spots button.on { color: #1a1200; background: linear-gradient(180deg, #ffe27a, #ffd24a); border-color: #ffe9a0; box-shadow: 0 0 14px rgba(255,210,74,.45); }

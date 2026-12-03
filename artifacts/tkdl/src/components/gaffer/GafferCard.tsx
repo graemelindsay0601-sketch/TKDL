@@ -1,3 +1,4 @@
+import { HowButton, GafferExplainer, useExplainer } from "@/components/hub/Explainers";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, Crown, Lock, Vote } from "lucide-react";
@@ -37,8 +38,11 @@ export function GafferView({ g, onChange }: { g: Gaffer; onChange?: () => void }
   const c = g.challenge;
   const hit = !!c && c.value >= c.target;
   const pct = c ? Math.min(100, Math.round((c.value / Math.max(1, c.target)) * 100)) : 0;
+  const ex = useExplainer();
+  const steps = (l?: Ladder) => (l?.steps ?? []).map(s => ({ hits: s.hits, name: s.name, category: s.category, owned: s.owned }));
   return (
     <section className={`lt-card gf-card${hit ? " is-hit" : ""}`} data-testid="gaffer">
+      {ex.open && <GafferExplainer squad={steps(g.ladders?.squad)} gaffer={steps(g.ladders?.gaffer)} contributes={c?.contributes} focus={ex.open.focus} onClose={ex.close} />}
       <span className="lt-sheen" aria-hidden />
       <header className="lt-head">
         <span className="lt-icon gf-icon"><Crown className="w-4 h-4" /></span>
@@ -84,10 +88,11 @@ export function GafferView({ g, onChange }: { g: Gaffer; onChange?: () => void }
 
       {g.vote && <VoteBox vote={g.vote} onDone={onChange} />}
 
+      <div className="lt-howrow"><HowButton accent="#22c55e" onClick={() => ex.show()} /></div>
       {g.ladders && (
         <div className="lt-ladder">
-          <LadderRow title="Squad unlocks" sub={`${g.ladders.squad.hits} hit`} ladder={g.ladders.squad} />
-          <LadderRow title="Gaffer unlocks" sub={`${g.ladders.gaffer.hits} as Gaffer`} ladder={g.ladders.gaffer} />
+          <LadderRow title="Squad unlocks · tap for details" sub={`${g.ladders.squad.hits} hit`} ladder={g.ladders.squad} onPick={ex.show} />
+          <LadderRow title="Gaffer unlocks" sub={`${g.ladders.gaffer.hits} as Gaffer`} ladder={g.ladders.gaffer} onPick={ex.show} />
           <p className="lt-note">Only from The Gaffer — never in the Store.</p>
         </div>
       )}
@@ -105,7 +110,7 @@ export function GafferView({ g, onChange }: { g: Gaffer; onChange?: () => void }
   );
 }
 
-function LadderRow({ title, sub, ladder }: { title: string; sub: string; ladder: Ladder }) {
+function LadderRow({ title, sub, ladder, onPick }: { title: string; sub: string; ladder: Ladder; onPick?: (name: string) => void }) {
   return (
     <>
       <div className="lt-ladder-head gf-lhead"><span>{title}</span><span>{sub}</span></div>
@@ -113,12 +118,12 @@ function LadderRow({ title, sub, ladder }: { title: string; sub: string; ladder:
         {ladder.steps.map(s => {
           const next = !s.owned && ladder.next === s.hits;
           return (
-            <div key={s.id} className={`lt-step r-${s.rarity.toLowerCase()}${s.owned ? " owned" : ""}${next ? " next" : ""}`}>
+            <button type="button" key={s.id} onClick={() => onPick?.(s.name)} className={`lt-step r-${s.rarity.toLowerCase()}${s.owned ? " owned" : ""}${next ? " next" : ""}`}>
               <span className="lt-step-n">{s.owned ? <Check className="w-3 h-3" /> : s.hits}</span>
               <span className="lt-step-name">{s.name}</span>
               <span className="lt-step-kind">{KIND[s.category] ?? s.category}</span>
               {!s.owned && !next && <Lock className="lt-step-lock w-3 h-3" />}
-            </div>
+            </button>
           );
         })}
       </div>
