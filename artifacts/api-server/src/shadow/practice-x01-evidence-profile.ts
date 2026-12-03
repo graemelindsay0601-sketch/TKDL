@@ -22,9 +22,10 @@ import type { ActivitySnapshot, Observation, ShadowExecutor } from "./observatio
 import { validateSnapshot } from "./observation-validation.ts";
 import { replayPracticeX01Candidate, type PracticeX01Replay } from "./practice-x01-candidate-replay.ts";
 import { assessPracticeX01Session, type PracticeSessionRow } from "./practice-x01-quarantine.ts";
-import { ensureConfirmations, sessionTrust, type ConfirmationResponse, type TrustLevel } from "./practice-x01-confirmation.ts";
+import { ensureConfirmations, isPracticePaused, sessionTrust, type ConfirmationResponse, type TrustLevel } from "./practice-x01-confirmation.ts";
 import { buildX01PlayerProfile, type X01PlayerProfile } from "./x01-player-profile.ts";
 import { loadX01ActivitySnapshots } from "./x01-player-profile-store.ts";
+import { buildCoachReport } from "./x01-coach-insights.ts";
 
 export const PRACTICE_EVIDENCE_NAMESPACE = "PRACTICE_X01_CONFIRMED_EXPERIMENTAL";
 /** Sessions older than a year aren't considered. */
@@ -38,7 +39,7 @@ export type PracticeEvidenceSession = {
   level: TrustLevel;
   included: boolean;
   /** Why a session was left out (null when included). */
-  reason: null | "DISPUTED" | "NOT_CONFIRMED_BY_YOU" | "NOT_REPLAY_VALID" | "CHANGED_SINCE_VALIDATION";
+  reason: null | "PAUSED" | "DISPUTED" | "NOT_CONFIRMED_BY_YOU" | "NOT_REPLAY_VALID" | "CHANGED_SINCE_VALIDATION";
   darts: number;
 };
 
@@ -88,9 +89,11 @@ const rowToSession = (r: Record<string, unknown>): PracticeSessionRow => ({
 
 /** The player's confirmed Practice X01 evidence, re-checked, plus an account of every session considered. */
 export async function loadConfirmedPracticeEvidence(db: ShadowExecutor, playerId: number)
-  : Promise<{ snapshots: ActivitySnapshot[]; sessions: PracticeEvidenceSession[] }> {
+  : Promise<{ snapshots: ActivitySnapshot[]; sessions: PracticeEvidenceSession[]; paused: boolean }> {
   if (!Number.isSafeInteger(playerId) || playerId <= 0) throw new Error("Invalid player ID");
   await ensureConfirmations(db);
+  // The player's own pause wins over everything: none of their Practice games count while it's on.
+  const paused = await isPracticePaused(db, playerId);
   const rows = (await db.execute(sql`SELECT ps.id, ps.player1_id, ps.player2_id, ps.game_type_key, ps.winner_idx, ps.p1_darts, ps.p2_darts,
       ps.session_data, ps.created_at, q.status q_status, q.candidate_hash q_hash, q.attribution q_attribution,
       p1.name p1_name, p2.name p2_name,
@@ -117,6 +120,7 @@ export async function loadConfirmedPracticeEvidence(db: ShadowExecutor, playerId
     const out = (reason: PracticeEvidenceSession["reason"], darts = 0, included = false) =>
       sessions.push({ sessionId: session.id, playedAt, opponent, level, included, reason, darts });
 
+    if (paused) { out("PAUSED"); continue; }
     if (String(r.q_status) !== "REPLAY_VALID") { out("NOT_REPLAY_VALID"); continue; }
     if (trust.disputed) { out("DISPUTED"); continue; }
     if (level !== "PARTICIPANT_CONFIRMED") { out("NOT_CONFIRMED_BY_YOU"); continue; }
@@ -133,7 +137,7 @@ export async function loadConfirmedPracticeEvidence(db: ShadowExecutor, playerId
     snapshots.push(snapshot);
     out(null, snapshot.observations.length, true);
   }
-  return { snapshots, sessions };
+  return { snapshots, sessions, paused };
 }
 
 export type ProfileSummary = {
@@ -171,7 +175,25 @@ export async function compareX01EvidenceSources(db: ShadowExecutor, playerId: nu
   return {
     profiles,
     summary: { live: summarizeProfile(profiles.live), practice: summarizeProfile(profiles.practice), combined: summarizeProfile(profiles.combined) },
+    coach: { live: buildCoachReport(profiles.live), practice: buildCoachReport(profiles.practice), combined: buildCoachReport(profiles.combined) },
     sessions: practice.sessions,
+    paused: practice.paused,
     persistence: "NONE" as const,
+  };
+}
+
+/**
+ * The player's own view: only their confirmed Practice games (never anyone else's evidence, and not
+ * the live canonical sources), what each game counted for, and coach insights from it. Read-only.
+ */
+export async function myPracticeEvidence(db: ShadowExecutor, playerId: number, generatedAt = new Date()) {
+  const practice = await loadConfirmedPracticeEvidence(db, playerId);
+  const profile = buildX01PlayerProfile(practice.snapshots, playerId, generatedAt);
+  return {
+    paused: practice.paused,
+    summary: summarizeProfile(profile),
+    coach: buildCoachReport(profile),
+    sessions: practice.sessions.slice(0, 30),
+    totalSessions: practice.sessions.length,
   };
 }

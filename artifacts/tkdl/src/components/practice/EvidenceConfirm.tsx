@@ -21,7 +21,7 @@ export function EvidenceConfirm() {
     setBusy(id);
     try {
       const r = await fetch(`/api/practice/x01-evidence/${id}/respond`, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ response }) });
-      if (r.ok || r.status === 409) setDone(d => ({ ...d, [id]: response }));
+      if (r.ok || r.status === 409) { setDone(d => ({ ...d, [id]: response })); window.dispatchEvent(new Event("tkdl-evidence-changed")); }
     } finally { setBusy(null); }
   };
   return (

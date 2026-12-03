@@ -59,6 +59,12 @@ export const ensureConfirmations = (db: ShadowExecutor) => (ensured ??= (async (
     response TEXT NOT NULL CHECK (response IN ('CONFIRMED', 'DISPUTED')),
     responded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (practice_session_id, player_id))`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS shadow_evidence_preferences (
+    player_id INTEGER PRIMARY KEY,
+    practice_paused BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await db.execute(sql`COMMENT ON TABLE shadow_evidence_preferences IS
+    'A player''s own choice to pause use of their Practice X01 evidence. See shadow/practice-x01-confirmation.ts.'`);
   await db.execute(sql`COMMENT ON TABLE shadow_practice_x01_confirmations IS
     'Players confirming or disputing their own quarantined Practice X01 sessions. Never read for Shadow training; see shadow/practice-x01-confirmation.ts.'`);
 })().catch(e => { ensured = null; throw e; }));
@@ -90,6 +96,7 @@ export async function quarantineOne(db: ShadowExecutor, sessionId: number): Prom
 /** Replay-valid sessions this player was picked in and hasn't answered yet (newest first, last 60 days). */
 export async function pendingConfirmations(db: ShadowExecutor, playerId: number) {
   await ensureConfirmations(db);
+  if (await isPracticePaused(db, playerId)) return [];
   const rows = (await db.execute(sql`SELECT q.practice_session_id id, q.summary, q.attribution, ps.player1_id, ps.player2_id, ps.game_type_name, ps.winner_idx,
       ps.created_at, p1.name p1_name, p2.name p2_name
     FROM shadow_practice_x01_quarantine q
@@ -127,6 +134,7 @@ export async function respondToSession(db: ShadowExecutor, playerId: number, ses
   if (!q) return { error: "That session isn't waiting for confirmation", status: 404 };
   if (Number(q.player1_id) !== playerId && Number(q.player2_id) !== playerId) return { error: "You weren't one of the players", status: 403 };
   if (q.status !== "REPLAY_VALID") return { error: "That session didn't pass the replay check", status: 409 };
+  if (response === "CONFIRMED" && await isPracticePaused(db, playerId)) return { error: "You've paused using your Practice games. Turn it back on first.", status: 409 };
   const ins = await db.execute(sql`INSERT INTO shadow_practice_x01_confirmations (practice_session_id, player_id, response)
     VALUES (${sessionId}, ${playerId}, ${response}) ON CONFLICT DO NOTHING RETURNING player_id`);
   if (!ins.rows.length) return { error: "You've already answered for that session", status: 409 };
@@ -157,4 +165,30 @@ export async function trustOverview(db: ShadowExecutor) {
     for (const s of t.slots) levels[s.level]++;
   }
   return { sessions: qs.length, disputedSessions: disputed, playerSlotsByLevel: levels };
+}
+
+// ── The player's own controls ─────────────────────────────────────────────────────────────────────
+//
+// Pause: their Practice games stop being offered for confirmation and stop counting anywhere,
+// straight away, without deleting anything. Turning it back on restores what they'd confirmed.
+// Reset: forgets every "That was me" they've given and pauses. A "Not me" is kept on purpose: it
+// protects the other player from a game that one side says didn't happen as recorded.
+
+export async function isPracticePaused(db: ShadowExecutor, playerId: number): Promise<boolean> {
+  await ensureConfirmations(db);
+  const r = (await db.execute(sql`SELECT practice_paused FROM shadow_evidence_preferences WHERE player_id = ${playerId}`)).rows[0];
+  return r?.practice_paused === true;
+}
+
+export async function setPracticePaused(db: ShadowExecutor, playerId: number, paused: boolean): Promise<void> {
+  await ensureConfirmations(db);
+  await db.execute(sql`INSERT INTO shadow_evidence_preferences (player_id, practice_paused, updated_at) VALUES (${playerId}, ${paused}, NOW())
+    ON CONFLICT (player_id) DO UPDATE SET practice_paused = EXCLUDED.practice_paused, updated_at = NOW()`);
+}
+
+export async function resetPracticeConfirmations(db: ShadowExecutor, playerId: number): Promise<{ forgotten: number }> {
+  await ensureConfirmations(db);
+  const del = await db.execute(sql`DELETE FROM shadow_practice_x01_confirmations WHERE player_id = ${playerId} AND response = 'CONFIRMED' RETURNING practice_session_id`);
+  await setPracticePaused(db, playerId, true);
+  return { forgotten: del.rows.length };
 }

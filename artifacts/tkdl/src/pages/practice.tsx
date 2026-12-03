@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Dumbbell, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, Bot, Cpu, Users, Ghost, User, Target, Clock, X, Search, Star, ChevronDown, Sparkles, ArrowUp, UsersRound } from "lucide-react";
 import { groupCapable, GROUP_MIN, GROUP_MAX } from "@/lib/group-game-rules";
 import { EvidenceConfirm } from "@/components/practice/EvidenceConfirm";
+import { EvidenceSummary } from "@/components/practice/EvidenceSummary";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { RulesModal } from "@/components/rules-modal";
@@ -517,6 +518,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
       )}
 
       <EvidenceConfirm />
+      <EvidenceSummary />
 
       {/* Mode toggle */}
       <div className="practice-section-intro">

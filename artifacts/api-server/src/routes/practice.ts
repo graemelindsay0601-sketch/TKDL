@@ -10,7 +10,8 @@ import { currentLeagueId } from "../lib/currentLeague";
 import { getSettingBool } from "../lib/settingsService";
 import { getActiveUnlockIds } from "../services/self-play-unlocks-service";
 import { getFeatureFlag, getFeatureStatus, FEATURES } from "../services/feature-flags-service";
-import { quarantineOne, pendingConfirmations, respondToSession } from "../shadow/practice-x01-confirmation";
+import { quarantineOne, pendingConfirmations, respondToSession, setPracticePaused, resetPracticeConfirmations } from "../shadow/practice-x01-confirmation";
+import { myPracticeEvidence } from "../shadow/practice-x01-evidence-profile";
 
 const router = Router();
 
@@ -269,6 +270,38 @@ router.post("/practice/x01-evidence/:id/respond", matchSubmitRateLimit, async (r
     if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
     res.json(r);
   } catch (err) { req.log.error({ err }, "Evidence response failed"); res.status(500).json({ error: "Failed" }); }
+});
+
+// The player's own Practice evidence: what counts, coach insights from it, and their pause/reset controls.
+router.get("/practice/x01-evidence/me", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const pid = await evidenceGate(req);
+    if (!pid) { res.json({ available: false }); return; }
+    res.json({ available: true, ...(await myPracticeEvidence(db, pid)) });
+  } catch (err) { req.log.error({ err }, "My evidence failed"); res.status(500).json({ error: "Failed" }); }
+});
+const PauseBody = z.object({ paused: z.boolean() }).strict();
+router.post("/practice/x01-evidence/preferences", matchSubmitRateLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const pid = await evidenceGate(req);
+    if (!pid) { res.status(403).json({ error: "Not available" }); return; }
+    const body = PauseBody.safeParse(req.body);
+    if (!body.success) { res.status(400).json({ error: "Invalid request" }); return; }
+    await setPracticePaused(db, pid, body.data.paused);
+    res.json({ ok: true, paused: body.data.paused });
+  } catch (err) { req.log.error({ err }, "Evidence preference failed"); res.status(500).json({ error: "Failed" }); }
+});
+const ResetBody = z.object({ confirm: z.literal("RESET") }).strict();
+router.post("/practice/x01-evidence/reset", matchSubmitRateLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try {
+    const pid = await evidenceGate(req);
+    if (!pid) { res.status(403).json({ error: "Not available" }); return; }
+    if (!ResetBody.safeParse(req.body).success) { res.status(400).json({ error: "Invalid request" }); return; }
+    res.json({ ok: true, paused: true, ...(await resetPracticeConfirmations(db, pid)) });
+  } catch (err) { req.log.error({ err }, "Evidence reset failed"); res.status(500).json({ error: "Failed" }); }
 });
 
 router.post("/practice/session-attempts", matchSubmitRateLimit, async (req, res): Promise<void> => {

@@ -126,3 +126,38 @@ Stage 1 of the handover: a safe server-side validation workflow for Practice X01
 - **Re-runs:** results carry `rules_version`; bumping `QUARANTINE_RULES_VERSION` re-assesses every candidate. The candidate hash uses canonical JSON so jsonb key reordering doesn't look like a new candidate.
 
 Not done yet: participant confirmation (level 3), board verification (level 4), and any path from the quarantine into the experimental profile builder (Stage 3).
+
+
+## Participant confirmation checkpoint (2026-12-03, PR #241)
+
+Stage 2: each of the two selected players can answer "That was me" or "Not me" for a replay-valid Practice X01 session, from their own signed-in account only.
+
+- Trust per player: `NONE`, `REPLAY_VALID` (1), `ACCOUNT_LINKED` (2, saved from their own account), `PARTICIPANT_CONFIRMED` (3, they confirmed it). Board verification (4) is not built.
+- The first answer stands (409 on a second). A "Not me" from either player drops both players to `NONE` and stops asking the other.
+- Answers from anyone who isn't one of the two selected players are rejected.
+- Table: `shadow_practice_x01_confirmations`. Never read for Shadow training.
+
+## Confirmed evidence in the Testing Grounds (2026-12-03, PR #243)
+
+Stage 3: the Testing Grounds builds a player's profile three ways in memory: live canonical evidence, confirmed Practice only, and both combined. The simulation can optionally run on combined evidence (default stays live).
+
+- Practice snapshots use namespace `PRACTICE_X01_CONFIRMED_EXPERIMENTAL`, are built per request and never written. The live profile store never reads that namespace.
+- Each confirmed session is re-assessed at read time and must still be `REPLAY_VALID` with the same candidate hash that was confirmed, otherwise it shows "Changed since validation".
+- Only the confirmed player's own darts count. Bull-up and throw-for-choice darts are left out, as in Career.
+
+## Coach insights and player controls (2026-12-03, Stage 4)
+
+- `shadow/x01-coach-insights.ts` turns a profile into findings only above explicit thresholds: scoring average (100 replay-safe darts, 3 games), trebles (150 darts, 3 games), spread around the 20 (100 darts in 20/1/5, 3 games), off the board (100 eligible darts, 3 games). Each finding shows its denominator and confidence. Anything short of its threshold is listed as withheld with what's missing.
+- Finishing/doubles, consistency and pressure are always withheld, with the reason. Score proximity is not used to guess double attempts, and nothing claims what the player aimed at.
+- Players (while the preview is available to them) get "Your Shadow evidence" on the Practice page: which of their games count and why others don't, insights from their own confirmed Practice games only, and two controls:
+  - **Pause:** their Practice games stop counting anywhere and stop being offered for confirmation, straight away. Nothing is deleted; turning it back on restores what they'd confirmed. Saying "That was me" is refused while paused; "Not me" is still accepted.
+  - **Reset:** forgets every "That was me" they've given, then pauses. Their "Not me" answers are kept, because a dispute protects the other player.
+- Table: `shadow_evidence_preferences(player_id, practice_paused, updated_at)`.
+
+### Retention and deletion (current experimental stage)
+
+- Practice sessions themselves are unchanged: they're kept as Practice has always kept them.
+- Quarantine results (`shadow_practice_x01_quarantine`) are derived data. They can be deleted and rebuilt from the sessions at any time by re-running validation, and are re-assessed when `QUARANTINE_RULES_VERSION` changes.
+- Confirmations are the player's own statements. A player can remove all their confirmations with Reset. Disputes stay until an admin removes them.
+- No profile built from Practice evidence is stored anywhere. It's rebuilt per request, so a pause or reset takes effect on the next view with nothing left over.
+- Before any of this feeds the live Shadow: decide a retention period for confirmations and quarantine rows, add an admin tool to clear a disputed session, and get Graeme's explicit approval (see Validation gates).
