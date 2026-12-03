@@ -6,7 +6,7 @@ import rateLimit from "express-rate-limit";
 import crypto from "crypto";
 import { checkStatAchievements, checkMatchAchievements, retroactiveSweep } from "../lib/achievements";
 import { applyEloChange, calcTier } from "../lib/elo";
-import { requireAdminSession } from "../middleware/requireAdminSession";
+import { requireAdminSession, adminPathGate } from "../middleware/requireAdminSession";
 import { createAnnouncement, getNotificationAnalytics, sendTestNotification } from "../services/notificationService";
 import { createNotification as createCommunityNotification } from "../lib/communityNotify";
 import { drawDoublesTeams } from "../lib/doublesDraw";
@@ -80,7 +80,7 @@ router.post("/admin/verify-pin", pinRateLimit, (req, res): void => {
 });
 
 // ── All routes below require admin session ─────────────────────────────────────
-router.use(/^\/admin\/(?!verify-pin)/, requireAdminSession);
+router.use(adminPathGate);
 
 // Clears the admin session flag. Used by the "Lock" button in the admin UI —
 // without this, clicking Lock only hid the client-side UI while the server
