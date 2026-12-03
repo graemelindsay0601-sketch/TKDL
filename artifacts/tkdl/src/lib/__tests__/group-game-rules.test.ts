@@ -55,6 +55,6 @@ test("around the world: skips, bull steps, finish", () => {
 test("which games can be played as a group", () => {
   assert.equal(groupCapable({ key: "501_double_out", engine: "X01" }), true);
   assert.equal(groupCapable({ key: "pairs_501", engine: "X01" }), false);
-  assert.equal(groupCapable({ key: "shanghai", engine: "Sequence" }), false);
+  assert.equal(groupCapable({ key: "straight_line", engine: "Sequence" }), false);
   assert.equal(groupCapable({ key: "tennis", engine: "Custom" }), false);
 });
