@@ -2,8 +2,8 @@
  * GameScorer — orchestrator that routes any game type to its proper scorer engine.
  * Used by both /play (real matches) and /practice (practice sessions).
  */
-import { GroupX01Scorer, GroupCricketScorer, GroupSequenceScorer } from "@/lib/group-game-scorers";
-import { x01RulesFrom, cricketRulesFrom } from "@/lib/group-game-rules";
+import { GroupX01Scorer, GroupCricketScorer, GroupSequenceScorer, GroupRoundsScorer } from "@/lib/group-game-scorers";
+import { x01RulesFrom, cricketRulesFrom, roundGameFor } from "@/lib/group-game-rules";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSnapState } from "@/lib/snap-state";
 import { resolveBullUp, botBullThrow, type BullThrow, type BullUpState } from "@/lib/darts-rules";
@@ -339,6 +339,8 @@ export function GameScorer({
     }
     if (gameType.engine === "Cricket") return <GroupCricketScorer names={playerNames} heading={gameType.name} rules={rulesText} cfg={cricketRulesFrom(cfg, gameType.key)} onWin={win} onAbandon={onAbandon} />;
     if (gameType.engine === "Killer") return <MultiKillerScorer playerNames={playerNames} lives={(cfg.lives as number) ?? 3} onWin={win} onAbandon={onAbandon} newScoringUI />;
+    const roundGame = roundGameFor(gameType.key, gameType.engine, cfg as Record<string, unknown>);
+    if (roundGame) return <GroupRoundsScorer names={playerNames} heading={gameType.name} rules={rulesText} game={roundGame} onWin={win} onAbandon={onAbandon} />;
     if (gameType.engine === "Sequence") return <GroupSequenceScorer names={playerNames} heading={gameType.name} rules={rulesText} gameKey={gameType.key} onWin={win} onAbandon={onAbandon} />;
   }
   if (gameType.engine === "MultiKiller" && playerNames) {

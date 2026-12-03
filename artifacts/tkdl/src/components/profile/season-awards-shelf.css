@@ -1,0 +1,17 @@
+.sa-shelf{margin:14px 0;padding:14px;border-radius:20px;border:1px solid rgba(255,210,74,.3);
+  background:radial-gradient(110% 70% at 50% 0%,rgba(255,210,74,.12),transparent 60%),linear-gradient(180deg,#15111c,#0b0a12);box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.sa-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.sa-head span{display:flex;align-items:center;gap:6px;font:700 .7rem Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffd24a}
+.sa-head em{font:600 .62rem Oswald,sans-serif;font-style:normal;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.45)}
+.sa-row{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.sa-row::-webkit-scrollbar{display:none}
+.sa-item{flex:none;width:120px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:12px 8px 10px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--sa) 45%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--sa) 16%,transparent),rgba(255,255,255,.02))}
+.sa-ic{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;color:var(--sa);background:radial-gradient(circle,color-mix(in srgb,var(--sa) 26%,transparent),transparent 70%);
+  border:1px solid color-mix(in srgb,var(--sa) 50%,transparent);box-shadow:0 0 16px color-mix(in srgb,var(--sa) 35%,transparent);margin-bottom:3px}
+.sa-item b{font:700 .8rem/1.1 Oswald,sans-serif;letter-spacing:.02em;color:#fff}
+.sa-item small{font:600 .6rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--sa)}
+.sa-item em{font-style:normal;font-size:.62rem;color:#a9a4bd}
+.sa-none{margin:0 0 6px;font-size:.8rem;color:#bdb6cc}
+.sa-watch{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:8px;padding:10px;border-radius:12px;border:1px solid rgba(255,210,74,.35);
+  background:rgba(255,210,74,.08);color:#ffe9a3;font:700 .76rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase}
