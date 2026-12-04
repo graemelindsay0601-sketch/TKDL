@@ -7,7 +7,8 @@ import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service"
 import { ghostRecord, recordGhostRun, todaysGhost } from "../lib/shadow-ghost-run-db";
 import { unlockDarts } from "../lib/shadow-profile-db";
 import { UNLOCK_DARTS } from "../lib/shadow-profile";
-import { bountyLeg, bountyView, recordHunt } from "../lib/shadow-bounty-db";
+import { bountyLeg, bountyView, recordHunt, voidClaim } from "../lib/shadow-bounty-db";
+import { requireAdminSession } from "../middleware/requireAdminSession";
 import { monthlyReport, monthStats, prevMonth } from "../lib/shadow-monthly-report";
 import { loggedDarts } from "../lib/shadow-profile-db";
 import { londonDay } from "../lib/shadow-ghost-run";
@@ -140,8 +141,17 @@ router.get("/shadow-bounty", async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");
   if (!(await bountyOn(req))) { res.status(404).json({ error: "Not available" }); return; }
   const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
-  try { res.json(await bountyView(id)); }
+  try { res.json({ ...(await bountyView(id)), canVoid: (req.session as any)?.isAdmin === true }); }
   catch (err) { req.log.error({ err }, "Bounty read failed"); res.status(503).json({ error: "Could not load the bounty" }); }
+});
+router.post("/admin/shadow-bounty/:week/void", requireAdminSession, async (req, res): Promise<void> => {
+  try {
+    const week = String(req.params.week);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(week)) { res.status(400).json({ error: "Bad week" }); return; }
+    const r = await voidClaim(week);
+    req.log.info({ week, removed: r.removed }, "Shadow Bounty claim removed by admin");
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Bounty void failed"); res.status(503).json({ error: "Could not remove the claim" }); }
 });
 router.get("/shadow-bounty/leg", async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");

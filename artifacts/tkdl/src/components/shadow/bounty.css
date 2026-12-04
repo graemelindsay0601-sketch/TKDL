@@ -22,3 +22,5 @@
 .sb-past-row span{color:#8f8aa3}
 .sb-past-row b{color:#fff;font:600 13px Oswald,sans-serif;text-transform:uppercase}
 .sb-past-row em{color:#fcd34d;font-style:normal;font-size:12px}
+.sb-void{display:block;margin:10px auto 0;padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.14);color:#8f8aa3;font:600 11px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.sb-void.sure{border-color:#ff4d6d;color:#ff8fa3;background:rgba(255,77,109,.1)}

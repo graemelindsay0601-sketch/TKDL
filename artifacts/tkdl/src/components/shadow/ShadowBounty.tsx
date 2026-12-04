@@ -10,7 +10,7 @@ import "./bounty.css";
 
 type Bounty = { week: string; targetId: number; targetName: string; targetAvg: number; claimedBy: number | null; claimedName: string | null; claimDarts: number | null; targetDarts: number | null; claimedAt: string | null };
 type View = { locked: true; darts: number; needed: number }
-  | { locked: false; bounty: Bounty | null; block: "OWN_SHADOW" | "CLAIMED" | null; hunters: number; yourTries: number; yourBest?: number | null; past: Bounty[] };
+  | { locked: false; bounty: Bounty | null; block: "OWN_SHADOW" | "CLAIMED" | null; hunters: number; yourTries: number; yourBest?: number | null; past: Bounty[]; canVoid?: boolean };
 type Leg = { visits: GVisit[]; darts: number; finished: boolean };
 
 const weekLabel = (w: string) => `Week of ${new Date(`${w}T12:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
@@ -20,6 +20,7 @@ export function ShadowBounty() {
   const [view, setView] = useState<View | null>(null);
   const [leg, setLeg] = useState<Leg | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [voiding, setVoiding] = useState(0); // 0 idle, 1 asked to confirm, 2 removing
   const load = () => fetch("/api/shadow-bounty", { credentials: "include", cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(setView).catch(() => {});
   useEffect(() => { if (on) void load(); }, [on]);
   if (!on || !view) return null;
@@ -49,7 +50,17 @@ export function ShadowBounty() {
       </div>
       <div className="sb-reward"><Award size={15} /><span><b>Reward: BOUNTY HUNTER tag</b><small>Earned only. Never in the Store.</small></span></div>
       {b.claimedBy ? (
-        <p className="sb-claimed">Claimed by <b>{b.claimedName}</b> in {b.claimDarts} darts{b.targetDarts ? `; the Shadow needed ${b.targetDarts}` : ""}. A new bounty goes up on Monday.</p>
+        <>
+          <p className="sb-claimed">Claimed by <b>{b.claimedName}</b> in {b.claimDarts} darts{b.targetDarts ? `; the Shadow needed ${b.targetDarts}` : ""}. A new bounty goes up on Monday.</p>
+          {view.canVoid && (
+            <button className={`sb-void${voiding === 1 ? " sure" : ""}`} disabled={voiding === 2} onClick={async () => {
+              if (voiding === 0) { setVoiding(1); return; }
+              setVoiding(2);
+              await fetch(`/api/admin/shadow-bounty/${b.week}/void`, { method: "POST", credentials: "include" }).catch(() => {});
+              setVoiding(0); void load();
+            }}>{voiding === 1 ? `Tap again: remove ${b.claimedName}'s claim and their tag` : voiding === 2 ? "Removing…" : "Admin: remove claim"}</button>
+          )}
+        </>
       ) : view.block === "OWN_SHADOW" ? (
         <p className="sb-claimed">Your Shadow carries this week's bounty. Everyone's after it: {view.hunters} hunter{view.hunters === 1 ? "" : "s"} so far.</p>
       ) : (
