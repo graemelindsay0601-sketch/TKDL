@@ -7,7 +7,7 @@ import { type GameDart, cricketGameStats, atwGameStats } from "@/lib/game-stats"
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { DartInputBoard, VisitDarts, CHECKOUTS, type Dart } from "./dartboard";
-import { AlertTriangle, Trophy, Zap, RotateCcw, Target, Crosshair, Maximize, Minimize, Shuffle, Grid3X3, Dices, Rabbit, Lock, Swords, Ship, EyeOff, Footprints, Award, PawPrint, ArrowDownToLine, LayoutGrid, Flame } from "lucide-react";
+import { AlertTriangle, Trophy, Zap, RotateCcw, Target, Crosshair, Maximize, Minimize, Shuffle, Grid3X3, Dices, Rabbit, Lock, Swords, Ship, EyeOff, Footprints, Award, PawPrint, ArrowDownToLine, LayoutGrid, Flame, Sun, Moon } from "lucide-react";
 import { type BotConfig, botX01Visit, botCricketVisit, botSequenceVisit, botHareHoundsVisit, botHalveItVisit, botCountUpVisit, botFootballVisit, botGolfVisit, botKillerVisit, botGotchaVisit, botBaseballVisit, botScramVisit, botJDCVisit, botExponentialVisit, botShootingGalleryDart, botHighLowVisit, getOppositeSeg, botPickADoubleVisit, botNoughtsCrossesDart, botOcheRouletteVisit, botOneEightyVisit, botFivesVisit, botTennisVisit, botBattleshipShot, botBlindKillerVisit, botDonkeyDerbyVisit, botLimboVisit, botSnakesLaddersDart, botQuackshotVisit, botFightGameVisit, BOARD_ORDER } from "./bot-engine";
 import { type PracticeStats, type DartThrow, type LegLog } from "./stats-types";
 import { starterFor, opensLeg, resolveBullUp, corkDart, botBullThrow, type BullThrow } from "./darts-rules";
@@ -39,7 +39,8 @@ import { createMatchLogger, downloadMatchLog } from "./card-clash/matchLogger";
 import type { MatchLogger } from "./card-clash/matchLogger";
 import { RaceTrack, TrackStats, LivesPods, TerritoryGrid, MatchStrip, ScoreTower, LimboBar, SnakesLaddersBoard, CricketBoard, type LifePod } from "@/components/party-ui";
 import "./x01-scorer.css";
-import { readScorerTheme } from "@/lib/scorer-theme";
+import { readScorerTheme, useScorerTheme } from "@/lib/scorer-theme";
+import "@/lib/scorer-classic-light.css";
 import { ModernX01, type ModernMode } from "./modern-x01";
 import { useScorerStyle } from "./useScorerStyle";
 import { ModernCricket } from "./modern-cricket";
@@ -638,6 +639,14 @@ function BoardMarksHUD({ marks, names, engine, viewerIdx }: { marks: BoardMark[]
 /** Full-height layout: portrait = top/bottom stack; landscape = left/right split */
 function ScorerLayout({ top, bot }: { top: React.ReactNode; bot: React.ReactNode }) {
   const landscape = useOrientation();
+  // Same light/dark setting as the new scorers (one switch for every scorer on this device).
+  const theme = useScorerTheme();
+  const themeCls = theme.light ? " sc-light" : "";
+  const themeBtn = (
+    <button className="sc-theme" aria-label={theme.label} title={theme.label} onClick={theme.toggle}>
+      {theme.light ? <Moon size={16} /> : <Sun size={16} />}
+    </button>
+  );
 
   // Same ground as the new X01/Cricket scorers, so every game looks like one set.
   const siteBg: React.CSSProperties = {
@@ -646,7 +655,8 @@ function ScorerLayout({ top, bot }: { top: React.ReactNode; bot: React.ReactNode
 
   if (landscape) {
     return (
-      <div className="sc-root" style={{ height: "100dvh", display: "flex", flexDirection: "row", overflow: "hidden", ...siteBg }}>
+      <div className={`sc-root${themeCls}`} style={{ height: "100dvh", display: "flex", flexDirection: "row", overflow: "hidden", position: "relative", ...siteBg }}>
+        {themeBtn}
         <div style={{
           flex: "0 0 44%", overflowY: "auto", padding: "0.5rem 0.75rem",
           borderRight: "1px solid rgba(255,255,255,0.06)",
@@ -661,10 +671,11 @@ function ScorerLayout({ top, bot }: { top: React.ReactNode; bot: React.ReactNode
   }
 
   return (
-    <div className="sc-root" style={{
+    <div className={`sc-root${themeCls}`} style={{
       height: "100dvh", width: "100%", display: "flex", flexDirection: "column",
-      overflow: "hidden", padding: "0 0.5rem", ...siteBg,
+      overflow: "hidden", padding: "0 0.5rem", position: "relative", ...siteBg,
     }}>
+      {themeBtn}
       <div style={{ flex: 1, overflowY: "auto", minHeight: 0, paddingTop: "0.5rem" }}>{top}</div>
       <div style={{ flexShrink: 0, paddingBottom: "0.5rem" }}>{bot}</div>
     </div>

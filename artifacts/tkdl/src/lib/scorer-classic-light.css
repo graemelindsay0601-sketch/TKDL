@@ -1,0 +1,18 @@
+/* Light mode for the Classic scorers (everything inside ScorerLayout's .sc-root).
+   The Classic layouts colour almost everything inline, so instead of restyling thousands of
+   lines this flips the whole scorer: invert + hue-rotate keeps every colour's hue but swaps
+   dark for light, then a touch of sepia warms the white to the same cream as the new scorers'
+   light mode. Photos and canvases are flipped back so they look normal.
+   The ground below is chosen so it lands on that cream once inverted. */
+.sc-root.sc-light {
+  background: radial-gradient(120% 55% at 50% 0%, #1c1a22 0%, #1e1711 58%, #241a0f 100%) !important;
+  filter: invert(1) hue-rotate(180deg) sepia(0.1) saturate(1.9) contrast(1.16);
+}
+/* Dark-mode glows turn into a pale haze once inverted. */
+.sc-root.sc-light * { text-shadow: none !important; }
+.sc-root.sc-light img, .sc-root.sc-light canvas, .sc-root.sc-light video { filter: invert(1) hue-rotate(180deg); }
+.sc-theme {
+  position: absolute; top: 8px; left: 8px; z-index: 5; width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; color: rgba(255,255,255,.72);
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); cursor: pointer;
+}
