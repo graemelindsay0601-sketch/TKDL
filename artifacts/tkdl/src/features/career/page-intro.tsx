@@ -1,5 +1,6 @@
 import { Link, useLocation } from "wouter";
-import { ArrowRight, Info } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, Info, X } from "lucide-react";
 import { CAREER_NAV } from "./model";
 
 /** What each Career page is for, in one line, and the one thing you'd most likely do there. */
@@ -30,14 +31,26 @@ const INTROS: Record<string, { text: string; action?: { label: string; path: str
   sponsors: { text: "Who could sign you next, what your sponsors pay, and what they ask of you.", action: { label: "Your path", path: "" } },
 };
 
-/** One line under the navigation: what this page is for, and its main action. Only on a section's own page. */
+/** Tips are for learning a page, not for every visit: once closed, a page's tip stays closed on this device. */
+const SEEN_KEY = "tkdl:career-intro-closed";
+function readClosed(): Set<string> {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]") as string[]); } catch { return new Set(); }
+}
+
+/** One line under the navigation: what this page is for, and its main action. Only on a section's own page, until closed. */
 export function PageIntro({ saveId }: { saveId: string }) {
   const [location] = useLocation();
+  const [closed, setClosed] = useState(readClosed);
   const seg = location.replace(/^\/career\/[^/]+/, "").split("?")[0].replace(/\/$/, "");
   const item = CAREER_NAV.flatMap(s => s.items).find(i => i.path && i.path === seg);
   const intro = item ? INTROS[item.key] : undefined;
-  if (!intro) return null;
+  if (!intro || !item || closed.has(item.key)) return null;
+  const close = () => {
+    const next = new Set(closed); next.add(item.key); setClosed(next);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify([...next])); } catch { /* private mode: closes for this visit only */ }
+  };
   const base = `/career/${saveId}`;
   return <p className="career-page-intro"><Info aria-hidden /><span>{intro.text}</span>
-    {intro.action && <Link href={intro.action.path.startsWith("#") ? `${base}${intro.action.path}` : `${base}${intro.action.path}`} className="career-page-intro__go">{intro.action.label} <ArrowRight aria-hidden /></Link>}</p>;
+    {intro.action && <Link href={intro.action.path.startsWith("#") ? `${base}${intro.action.path}` : `${base}${intro.action.path}`} className="career-page-intro__go">{intro.action.label} <ArrowRight aria-hidden /></Link>}
+    <button type="button" className="career-page-intro__close" aria-label="Got it, hide this tip" onClick={close}><X aria-hidden /></button></p>;
 }
