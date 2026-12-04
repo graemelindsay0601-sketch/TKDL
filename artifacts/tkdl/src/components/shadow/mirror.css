@@ -1,0 +1,27 @@
+/* Mirror Season: a league table in Shadow purple; your row highlighted. */
+.ms-card{background:radial-gradient(120% 90% at 0% 0%,rgba(167,139,250,.16),transparent 55%),linear-gradient(180deg,rgba(167,139,250,.10),rgba(18,15,28,.96) 40%)}
+.ms-table{width:100%;margin-top:12px;border-collapse:separate;border-spacing:0 3px;font-variant-numeric:tabular-nums}
+.ms-table th:first-child{text-align:left}
+.ms-table th{padding:0 6px 4px;color:#6f6a82;font:600 9px Oswald,sans-serif;letter-spacing:.12em;text-align:right}
+.ms-table th:nth-child(2){text-align:left}
+.ms-table td{padding:7px 6px;background:rgba(0,0,0,.28);color:#d9d2fb;font-size:12.5px;text-align:right}
+.ms-table td:first-child{border-radius:8px 0 0 8px;color:#8f8aa3;width:28px;white-space:nowrap;text-align:left}
+.ms-table td:last-child{border-radius:0 8px 8px 0}
+.ms-table td:nth-child(2){text-align:left;color:#fff;font:600 13px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.ms-table td b{color:#fff}
+.ms-table tr.me td{background:rgba(167,139,250,.2)}
+.ms-table tr.me td:nth-child(2){color:#e9e4ff}
+.ms-table tr.ms-gap td{background:none;text-align:center;color:#6f6a82;padding:0}
+.ms-toggle{display:block;margin:6px auto 0;color:#a9a3bd;font:600 11px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.ms-block{display:flex;flex-direction:column;gap:6px;margin-top:14px}
+.ms-fix .gr-btn{flex:none;white-space:nowrap;padding:0 12px}
+.ms-fix{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 11px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(167,139,250,.22)}
+.ms-fix b{display:block;color:#fff;font:700 14px Oswald,sans-serif;text-transform:uppercase}
+.ms-fix span{display:block;color:#8f8aa3;font-size:11.5px}
+.ms-res{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.25);font-size:12.5px}
+.ms-res b{color:#bdb7d0;font:600 13px Oswald,sans-serif;text-transform:uppercase}
+.ms-res b.w{color:#fff}
+.ms-res .ms-score{color:#e9e4ff;font:700 13px Oswald,sans-serif}
+.ms-res em{color:#c4b5fd;font-style:normal;font-size:11px}
+.ms-res span.won,.ms-res span.lost{margin-left:auto;font:700 12px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.ms-res span.won{color:#ffe08a}.ms-res span.lost{color:#9eeeff}

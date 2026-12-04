@@ -13,6 +13,7 @@ import { loggedDarts } from "../lib/shadow-profile-db";
 import { londonDay } from "../lib/shadow-ghost-run";
 import { doublesView, saveDoubles } from "../lib/shadow-doubles-db";
 import { predictionsView } from "../lib/shadow-predictions-db";
+import { mirrorView, takeOver } from "../lib/shadow-mirror-db";
 import { recordRehearsal, rehearsalHistory, rehearsalOpponents, rehearsalShadow } from "../lib/shadow-rehearsal-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
@@ -207,6 +208,25 @@ router.get("/shadow-predictions", async (req, res): Promise<void> => {
   if (!(await predictionsOn(req))) { res.status(404).json({ error: "Not available" }); return; }
   try { res.json(await predictionsView()); }
   catch (err) { req.log.error({ err }, "Shadow Predictions failed"); res.status(503).json({ error: "Could not load the predictions" }); }
+});
+
+// ── Mirror Season: every Shadow plays the month's round robin; step in for your own matches (behind its switch) ──
+const mirrorOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_MIRROR_SEASON, (req.session as any)?.isAdmin === true);
+router.get("/shadow-mirror", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await mirrorOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try { res.json(await mirrorView(id)); }
+  catch (err) { req.log.error({ err }, "Mirror Season read failed"); res.status(503).json({ error: "Could not load Mirror Season" }); }
+});
+router.post("/shadow-mirror/:fixtureId/take-over", authedWriteRateLimit, async (req, res): Promise<void> => {
+  if (!(await mirrorOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const r = await takeOver(id, Number(req.params.fixtureId), Number(req.body?.legsFor), Number(req.body?.legsAgainst));
+    if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Mirror Season take-over failed"); res.status(503).json({ error: "Could not save that result" }); }
 });
 
 export default router;
