@@ -10,7 +10,7 @@ type Summary = {
 };
 type Session = {
   sessionId: number; playedAt: string; opponent: string; level: string; included: boolean;
-  reason: null | "PAUSED" | "DISPUTED" | "NOT_CONFIRMED_BY_YOU" | "NOT_REPLAY_VALID" | "CHANGED_SINCE_VALIDATION"; darts: number;
+  reason: null | "PAUSED" | "EXCLUDED" | "DISPUTED" | "NOT_CONFIRMED_BY_YOU" | "NOT_REPLAY_VALID" | "CHANGED_SINCE_VALIDATION"; darts: number;
 };
 type Coach = { insights: { id: string; title: string; detail: string; confidence: string }[]; withheld: { id: string; title: string; reason: string; have?: { darts: number; activities: number }; need?: { darts: number; activities: number } }[] };
 type Comparison = { summary: { live: Summary; practice: Summary; combined: Summary }; coach: { live: Coach; practice: Coach; combined: Coach };
@@ -20,6 +20,7 @@ type Comparison = { summary: { live: Summary; practice: Summary; combined: Summa
 
 const REASON: Record<NonNullable<Session["reason"]>, string> = {
   PAUSED: "Player paused",
+  EXCLUDED: "Excluded by admin",
   DISPUTED: "Disputed",
   NOT_CONFIRMED_BY_YOU: "Not confirmed",
   NOT_REPLAY_VALID: "Failed replay check",

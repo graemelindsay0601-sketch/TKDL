@@ -22,6 +22,7 @@ import type { ActivitySnapshot, Observation, ShadowExecutor } from "./observatio
 import { validateSnapshot } from "./observation-validation.ts";
 import { replayPracticeX01Candidate, type PracticeX01Replay } from "./practice-x01-candidate-replay.ts";
 import { assessPracticeX01Session, type PracticeSessionRow } from "./practice-x01-quarantine.ts";
+import { EVIDENCE_WINDOW_DAYS } from "./practice-x01-quarantine.ts";
 import { ensureConfirmations, isPracticePaused, sessionTrust, type ConfirmationResponse, type TrustLevel } from "./practice-x01-confirmation.ts";
 import { buildX01PlayerProfile, type X01PlayerProfile } from "./x01-player-profile.ts";
 import { loadX01ActivitySnapshots } from "./x01-player-profile-store.ts";
@@ -30,7 +31,7 @@ import { practiceCricketEvidence } from "./practice-cricket-evidence-profile.ts"
 
 export const PRACTICE_EVIDENCE_NAMESPACE = "PRACTICE_X01_CONFIRMED_EXPERIMENTAL";
 /** Sessions older than a year aren't considered. */
-const WINDOW_DAYS = 365;
+const WINDOW_DAYS = EVIDENCE_WINDOW_DAYS;
 const MAX_SESSIONS = 500;
 
 export type PracticeEvidenceSession = {
@@ -40,7 +41,7 @@ export type PracticeEvidenceSession = {
   level: TrustLevel;
   included: boolean;
   /** Why a session was left out (null when included). */
-  reason: null | "PAUSED" | "DISPUTED" | "NOT_CONFIRMED_BY_YOU" | "NOT_REPLAY_VALID" | "CHANGED_SINCE_VALIDATION";
+  reason: null | "PAUSED" | "EXCLUDED" | "DISPUTED" | "NOT_CONFIRMED_BY_YOU" | "NOT_REPLAY_VALID" | "CHANGED_SINCE_VALIDATION";
   darts: number;
 };
 
@@ -99,7 +100,8 @@ export async function loadConfirmedPracticeEvidence(db: ShadowExecutor, playerId
       ps.session_data, ps.created_at, q.status q_status, q.candidate_hash q_hash, q.attribution q_attribution,
       p1.name p1_name, p2.name p2_name,
       COALESCE((SELECT json_agg(json_build_object('playerId', c.player_id, 'response', c.response))
-        FROM shadow_practice_x01_confirmations c WHERE c.practice_session_id = ps.id), '[]'::json) responses
+        FROM shadow_practice_x01_confirmations c WHERE c.practice_session_id = ps.id), '[]'::json) responses,
+      EXISTS (SELECT 1 FROM shadow_practice_x01_exclusions x WHERE x.practice_session_id = ps.id) excluded
     FROM shadow_practice_x01_quarantine q
     JOIN practice_sessions ps ON ps.id = q.practice_session_id
     LEFT JOIN players p1 ON p1.id = ps.player1_id LEFT JOIN players p2 ON p2.id = ps.player2_id
@@ -117,13 +119,14 @@ export async function loadConfirmedPracticeEvidence(db: ShadowExecutor, playerId
     const opponent = String((slot === 0 ? r.p2_name : r.p1_name) ?? "Unknown");
     const responses = (typeof r.responses === "string" ? JSON.parse(r.responses) : r.responses) as { playerId: number; response: ConfirmationResponse }[];
     const attribution = (typeof r.q_attribution === "string" ? JSON.parse(r.q_attribution) : r.q_attribution) as Parameters<typeof sessionTrust>[0]["attribution"];
-    const trust = sessionTrust({ status: String(r.q_status), attribution }, responses);
+    const trust = sessionTrust({ status: String(r.q_status), attribution, excluded: r.excluded === true }, responses);
     const level = trust.slots[slot].level;
     const out = (reason: PracticeEvidenceSession["reason"], darts = 0, included = false) =>
       sessions.push({ sessionId: session.id, playedAt, opponent, level, included, reason, darts });
 
     if (paused) { out("PAUSED"); continue; }
     if (String(r.q_status) !== "REPLAY_VALID") { out("NOT_REPLAY_VALID"); continue; }
+    if (trust.excluded) { out("EXCLUDED"); continue; }
     if (trust.disputed) { out("DISPUTED"); continue; }
     if (level !== "PARTICIPANT_CONFIRMED") { out("NOT_CONFIRMED_BY_YOU"); continue; }
 

@@ -24,7 +24,7 @@ export type TrustLevel = "NONE" | "REPLAY_VALID" | "ACCOUNT_LINKED" | "PARTICIPA
 export const TRUST_RANK: Record<TrustLevel, number> = { NONE: 0, REPLAY_VALID: 1, ACCOUNT_LINKED: 2, PARTICIPANT_CONFIRMED: 3 };
 
 export type SlotTrust = { slot: 0 | 1; playerId: number | null; level: TrustLevel; confirmed: boolean; accountLinked: boolean };
-export type SessionTrust = { disputed: boolean; disputedBy: number[]; slots: [SlotTrust, SlotTrust] };
+export type SessionTrust = { disputed: boolean; disputedBy: number[]; excluded: boolean; slots: [SlotTrust, SlotTrust] };
 
 /**
  * Pure: per-player trust for one session, from its quarantine status, who submitted it and the
@@ -33,9 +33,11 @@ export type SessionTrust = { disputed: boolean; disputedBy: number[]; slots: [Sl
  * game didn't happen as recorded, neither side's darts can be trusted.
  */
 export function sessionTrust(
-  q: { status: string; attribution: { selected: [number | null, number | null]; submittedByPlayerId: number | null } },
+  q: { status: string; attribution: { selected: [number | null, number | null]; submittedByPlayerId: number | null }; excluded?: boolean },
   responses: { playerId: number; response: ConfirmationResponse }[],
 ): SessionTrust {
+  // An admin exclusion (after reviewing a dispute) takes the whole session out, like a dispute does.
+  const excluded = q.excluded === true;
   const selected = q.attribution.selected;
   const own = responses.filter(r => r.playerId === selected[0] || r.playerId === selected[1]);
   const disputedBy = own.filter(r => r.response === "DISPUTED").map(r => r.playerId);
@@ -45,10 +47,10 @@ export function sessionTrust(
     const accountLinked = pid !== null && q.attribution.submittedByPlayerId === pid;
     const confirmed = pid !== null && own.some(r => r.playerId === pid && r.response === "CONFIRMED");
     let level: TrustLevel = "NONE";
-    if (q.status === "REPLAY_VALID" && !disputed && pid !== null) level = confirmed ? "PARTICIPANT_CONFIRMED" : accountLinked ? "ACCOUNT_LINKED" : "REPLAY_VALID";
+    if (q.status === "REPLAY_VALID" && !disputed && !excluded && pid !== null) level = confirmed ? "PARTICIPANT_CONFIRMED" : accountLinked ? "ACCOUNT_LINKED" : "REPLAY_VALID";
     return { slot: i, playerId: pid, level, confirmed, accountLinked };
   };
-  return { disputed, disputedBy, slots: [slot(0), slot(1)] };
+  return { disputed, disputedBy, excluded, slots: [slot(0), slot(1)] };
 }
 
 let ensured: Promise<unknown> | null = null;
@@ -64,6 +66,21 @@ export const ensureConfirmations = (db: ShadowExecutor) => (ensured ??= (async (
     player_id INTEGER PRIMARY KEY,
     practice_paused BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS shadow_practice_x01_exclusions (
+    practice_session_id INTEGER PRIMARY KEY,
+    excluded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    note TEXT)`);
+  await db.execute(sql`CREATE TABLE IF NOT EXISTS shadow_evidence_admin_actions (
+    id SERIAL PRIMARY KEY,
+    practice_session_id INTEGER,
+    action TEXT NOT NULL CHECK (action IN ('EXCLUDE', 'RESTORE', 'REOPEN', 'RETENTION')),
+    note TEXT,
+    before JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`);
+  await db.execute(sql`COMMENT ON TABLE shadow_practice_x01_exclusions IS
+    'Practice sessions an admin has taken out of Shadow evidence for good after reviewing a dispute. See shadow/practice-evidence-admin.ts.'`);
+  await db.execute(sql`COMMENT ON TABLE shadow_evidence_admin_actions IS
+    'Audit log of admin dispute decisions and retention runs for Practice Shadow evidence. See shadow/practice-evidence-admin.ts.'`);
   await db.execute(sql`COMMENT ON TABLE shadow_evidence_preferences IS
     'A player''s own choice to pause use of their Practice X01 evidence. See shadow/practice-x01-confirmation.ts.'`);
   await db.execute(sql`COMMENT ON TABLE shadow_practice_x01_confirmations IS
@@ -108,6 +125,7 @@ export async function pendingConfirmations(db: ShadowExecutor, playerId: number)
       AND NOT EXISTS (SELECT 1 FROM shadow_practice_x01_confirmations c WHERE c.practice_session_id = q.practice_session_id AND c.player_id = ${playerId})
       -- Once either player has said "not me" the session is dead evidence: stop asking the other one.
       AND NOT EXISTS (SELECT 1 FROM shadow_practice_x01_confirmations d WHERE d.practice_session_id = q.practice_session_id AND d.response = 'DISPUTED')
+      AND NOT EXISTS (SELECT 1 FROM shadow_practice_x01_exclusions x WHERE x.practice_session_id = q.practice_session_id)
     ORDER BY ps.created_at DESC LIMIT 20`)).rows;
   return rows.map(r => {
     const summary = r.summary as { game?: string; points?: [number, number]; legs?: [number, number]; sets?: [number, number]; format?: { unit?: string } } | null;
@@ -132,11 +150,14 @@ export async function pendingConfirmations(db: ShadowExecutor, playerId: number)
 export async function respondToSession(db: ShadowExecutor, playerId: number, sessionId: number, response: ConfirmationResponse)
   : Promise<{ ok: true; trust: SessionTrust } | { error: string; status: number }> {
   await ensureConfirmations(db);
-  const q = (await db.execute(sql`SELECT q.status, q.attribution, ps.player1_id, ps.player2_id FROM shadow_practice_x01_quarantine q
+  const q = (await db.execute(sql`SELECT q.status, q.attribution, ps.player1_id, ps.player2_id,
+      EXISTS (SELECT 1 FROM shadow_practice_x01_exclusions x WHERE x.practice_session_id = q.practice_session_id) excluded
+    FROM shadow_practice_x01_quarantine q
     JOIN practice_sessions ps ON ps.id = q.practice_session_id WHERE q.practice_session_id = ${sessionId}`)).rows[0];
   if (!q) return { error: "That session isn't waiting for confirmation", status: 404 };
   if (Number(q.player1_id) !== playerId && Number(q.player2_id) !== playerId) return { error: "You weren't one of the players", status: 403 };
   if (q.status !== "REPLAY_VALID") return { error: "That session didn't pass the replay check", status: 409 };
+  if (q.excluded === true) return { error: "That session has been taken out of Shadow evidence", status: 409 };
   if (response === "CONFIRMED" && await isPracticePaused(db, playerId)) return { error: "You've paused using your Practice games. Turn it back on first.", status: 409 };
   const ins = await db.execute(sql`INSERT INTO shadow_practice_x01_confirmations (practice_session_id, player_id, response)
     VALUES (${sessionId}, ${playerId}, ${response}) ON CONFLICT DO NOTHING RETURNING player_id`);
@@ -146,28 +167,33 @@ export async function respondToSession(db: ShadowExecutor, playerId: number, ses
 
 export async function trustFor(db: ShadowExecutor, sessionId: number): Promise<SessionTrust> {
   await ensureConfirmations(db);
-  const q = (await db.execute(sql`SELECT status, attribution FROM shadow_practice_x01_quarantine WHERE practice_session_id = ${sessionId}`)).rows[0];
+  const q = (await db.execute(sql`SELECT status, attribution,
+      EXISTS (SELECT 1 FROM shadow_practice_x01_exclusions x WHERE x.practice_session_id = ${sessionId}) excluded
+    FROM shadow_practice_x01_quarantine WHERE practice_session_id = ${sessionId}`)).rows[0];
   const responses = (await db.execute(sql`SELECT player_id, response FROM shadow_practice_x01_confirmations WHERE practice_session_id = ${sessionId}`)).rows
     .map(r => ({ playerId: Number(r.player_id), response: r.response as ConfirmationResponse }));
-  return sessionTrust({ status: String(q?.status ?? "REJECTED"),
+  return sessionTrust({ status: String(q?.status ?? "REJECTED"), excluded: q?.excluded === true,
     attribution: (q?.attribution as SessionTrust & { selected: [number | null, number | null]; submittedByPlayerId: number | null }) ?? { selected: [null, null], submittedByPlayerId: null } }, responses);
 }
 
 /** Admin: how much quarantined evidence has reached each trust level, per player slot. */
 export async function trustOverview(db: ShadowExecutor) {
   await ensureConfirmations(db);
-  const qs = (await db.execute(sql`SELECT practice_session_id, status, attribution FROM shadow_practice_x01_quarantine`)).rows;
+  const qs = (await db.execute(sql`SELECT practice_session_id, status, attribution,
+      EXISTS (SELECT 1 FROM shadow_practice_x01_exclusions x WHERE x.practice_session_id = q.practice_session_id) excluded
+    FROM shadow_practice_x01_quarantine q`)).rows;
   const cs = (await db.execute(sql`SELECT practice_session_id, player_id, response FROM shadow_practice_x01_confirmations`)).rows;
   const by = new Map<number, { playerId: number; response: ConfirmationResponse }[]>();
   for (const c of cs) { const k = Number(c.practice_session_id); if (!by.has(k)) by.set(k, []); by.get(k)!.push({ playerId: Number(c.player_id), response: c.response as ConfirmationResponse }); }
   const levels: Record<TrustLevel, number> = { NONE: 0, REPLAY_VALID: 0, ACCOUNT_LINKED: 0, PARTICIPANT_CONFIRMED: 0 };
-  let disputed = 0;
+  let disputed = 0, excluded = 0;
   for (const q of qs) {
-    const t = sessionTrust({ status: String(q.status), attribution: q.attribution as any }, by.get(Number(q.practice_session_id)) ?? []);
+    const t = sessionTrust({ status: String(q.status), attribution: q.attribution as any, excluded: q.excluded === true }, by.get(Number(q.practice_session_id)) ?? []);
     if (t.disputed) disputed++;
+    if (t.excluded) excluded++;
     for (const s of t.slots) levels[s.level]++;
   }
-  return { sessions: qs.length, disputedSessions: disputed, playerSlotsByLevel: levels };
+  return { sessions: qs.length, disputedSessions: disputed, excludedSessions: excluded, playerSlotsByLevel: levels };
 }
 
 // ── The player's own controls ─────────────────────────────────────────────────────────────────────

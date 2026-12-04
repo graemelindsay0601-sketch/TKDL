@@ -24,6 +24,7 @@ import { runPracticeX01Quarantine, quarantineOverview } from "../shadow/practice
 import { assessPracticeSession } from "../shadow/practice-cricket-quarantine";
 import { trustOverview } from "../shadow/practice-x01-confirmation";
 import { compareX01EvidenceSources } from "../shadow/practice-x01-evidence-profile";
+import { adminActions, decideDispute, listDisputes, retentionPreview, runRetention } from "../shadow/practice-evidence-admin";
 
 const router = Router();
 
@@ -145,6 +146,34 @@ router.get("/admin/shadow-testing-grounds/practice-x01/trust", async (_req, res)
   if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
   try { res.json(await trustOverview(db)); }
   catch (error) { logger.error({ err: error }, "Practice X01 trust overview failed"); res.status(503).json({ error: "Could not read the trust overview" }); }
+});
+
+// Path to live, stage 1: dispute review and retention for Practice Shadow evidence. Admin only, preview flag only.
+router.get("/admin/shadow-testing-grounds/practice-evidence/disputes", async (_req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  try { res.json({ disputes: await listDisputes(db), actions: await adminActions(db), retention: await retentionPreview(db) }); }
+  catch (error) { logger.error({ err: error }, "Practice evidence disputes read failed"); res.status(503).json({ error: "Could not read disputes" }); }
+});
+const DisputeDecisionBody = z.object({ action: z.enum(["EXCLUDE", "RESTORE", "REOPEN"]), note: z.string().trim().max(300).optional() });
+router.post("/admin/shadow-testing-grounds/practice-evidence/disputes/:sessionId", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const sessionId = Number(req.params.sessionId);
+  if (!Number.isSafeInteger(sessionId) || sessionId <= 0) { res.status(400).json({ error: "Invalid session ID" }); return; }
+  const body = DisputeDecisionBody.safeParse(req.body ?? {});
+  if (!body.success) { res.status(400).json({ error: "action must be EXCLUDE, RESTORE or REOPEN" }); return; }
+  try {
+    const r = await decideDispute(db, sessionId, body.data.action, body.data.note || null);
+    if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (error) { logger.error({ err: error, sessionId }, "Practice evidence dispute decision failed"); res.status(503).json({ error: "Could not save that decision" }); }
+});
+router.post("/admin/shadow-testing-grounds/practice-evidence/retention", shadowTestingRateLimit, async (_req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  try { res.json(await runRetention(db)); }
+  catch (error) { logger.error({ err: error }, "Practice evidence retention failed"); res.status(503).json({ error: "Could not run retention" }); }
 });
 
 const ShadowTestingSimulationBody = z.object({

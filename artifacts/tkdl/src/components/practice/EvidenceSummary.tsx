@@ -35,7 +35,7 @@ function CoachBlock({ coach }: { coach: Coach }) {
 }
 
 const REASON: Record<string, string> = {
-  PAUSED: "Paused", DISPUTED: "Someone said “Not me”", NOT_CONFIRMED_BY_YOU: "Not confirmed",
+  PAUSED: "Paused", EXCLUDED: "Taken out after a review", DISPUTED: "Someone said “Not me”", NOT_CONFIRMED_BY_YOU: "Not confirmed",
   NOT_REPLAY_VALID: "Didn't pass the check", CHANGED_SINCE_VALIDATION: "Changed since it was checked",
 };
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });

@@ -187,3 +187,17 @@ The X01 pipeline now covers standard Practice Cricket, with the same safeguards.
 ### Not built, and why
 
 A Cricket Shadow bot isn't built. Playing Cricket like a person needs what they hit *when aiming at* each number, and which number they choose. Practice only records where darts land, so building the bot now would mean guessing aim from results, which this plan rules out. The next step for Cricket is capturing explicit aim (for example, the scorer asking for the target on each visit, as an opt-in), then a seeded Cricket comparison in the Testing Grounds like X01's.
+
+## Path to live, stage 1: disputes and retention (2026-12-04)
+
+Graeme chose "path to live" as the next Shadow direction. Three stages, each its own PR, and nothing feeds the live Shadow until he switches a player on himself:
+1. Disputes and retention (this checkpoint).
+2. Promotion readiness: a fixed, documented corpus of seeded matches and a per-player report that checks each validation gate automatically.
+3. The live switch: per player, off by default, admin-approved, instantly reversible.
+
+What stage 1 adds (`shadow/practice-evidence-admin.ts`, admin Testing Grounds only, preview flag only):
+- **Disputes:** sessions with a "Not me" are listed for review. `EXCLUDE` takes a session out for good (table `shadow_practice_x01_exclusions`); `REOPEN` clears both players' answers so each is asked again; `RESTORE` undoes an exclusion. Wrong-state actions are refused (409). An excluded session gives nobody any trust (`sessionTrust(...).excluded`), isn't offered for confirmation, can't be answered, and shows as `EXCLUDED` in the evidence lists.
+- **Audit:** every decision and retention run is logged in `shadow_evidence_admin_actions` with the session's state before the change.
+- **Retention:** `EVIDENCE_WINDOW_DAYS` (365) is now one shared constant. Games older than that never count, the validation run skips them, and retention removes their derived rows (check results, answers, exclusions) plus rows whose Practice session no longer exists. Practice sessions are never deleted. Admin sees a preview of the counts before running it.
+
+Checked locally on labelled test data (removed afterwards): each action and the wrong-state refusals through the API, the player answer refused on an excluded session, retention removing only the 400-day-old session's rows, and the audit log.

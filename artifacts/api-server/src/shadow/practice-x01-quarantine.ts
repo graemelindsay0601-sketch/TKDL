@@ -136,6 +136,9 @@ export const ensureQuarantine = (db: ShadowExecutor) => (ensured ??= (async () =
  * Validate Practice sessions that carry a candidate and haven't been assessed under the current
  * rules (or whose candidate changed). Writes only to the quarantine table.
  */
+/** Practice games older than this never count as Shadow evidence; retention removes what's derived from them. */
+export const EVIDENCE_WINDOW_DAYS = 365;
+
 export async function runPracticeX01Quarantine(db: ShadowExecutor, opts: { limit?: number; assess?: (row: PracticeSessionRow) => QuarantineAssessment } = {}) {
   // Callers pass practice-cricket-quarantine's assessPracticeSession to cover Cricket candidates too.
   const assess = opts.assess ?? assessPracticeX01Session;
@@ -145,6 +148,7 @@ export async function runPracticeX01Quarantine(db: ShadowExecutor, opts: { limit
     FROM practice_sessions ps LEFT JOIN shadow_practice_x01_quarantine q ON q.practice_session_id = ps.id
     WHERE (ps.session_data ? 'x01EvidenceCandidate' OR (${!!opts.assess} AND ps.session_data ? 'cricketEvidenceCandidate'))
       AND (q.practice_session_id IS NULL OR q.rules_version <> ${QUARANTINE_RULES_VERSION})
+      AND ps.created_at > NOW() - (${EVIDENCE_WINDOW_DAYS} * INTERVAL '1 day')
     ORDER BY ps.id LIMIT ${limit}`)).rows;
   const tally = { checked: 0, replayValid: 0, rejected: 0, withWarnings: 0 };
   for (const r of rows) {
