@@ -10,6 +10,8 @@ export type ReportSide = {
   darts?: number | null; s100?: number | null; s140?: number | null; s170?: number | null; s180?: number | null;
   coAttempts?: number | null; coHits?: number | null;
   log?: ReportDart[] | null;
+  /** Darts in each leg this player won, when the match's legs are known (match_legs). */
+  legDarts?: number[] | null;
 };
 export type ReportFacts = {
   matchId: number; gameType: string; stake: number; upset: boolean;
@@ -57,8 +59,17 @@ export function writeMatchReport(f: ReportFacts): MatchReport {
 
   // Headline: the strongest true angle wins.
   let headline: string, ticker: string | null = null;
+  // Legs, when known. Without them the darts are a whole-match total, so leg-based lines
+  // (nine-darter, "it took just N darts") only apply to a match known to be one leg.
+  const wLegs = f.winner.legDarts ?? null, lLegs = f.loser.legDarts ?? null;
+  const legsKnown = !!wLegs && !!lLegs;
+  const legScore = legsKnown ? `${wLegs!.length}–${lLegs!.length}` : null;
+  const multiLeg = legsKnown && wLegs!.length + lLegs!.length > 1;
+  const is501 = /^501(_double_out)?$/i.test(f.gameType);
+  const nineBy = legsKnown ? (wLegs!.includes(9) ? W : lLegs!.includes(9) ? L : null) : (n(f.winner.darts) === 9 && is501 ? W : null);
+  const bestW = wLegs?.length ? Math.min(...wLegs) : null;
   if (f.upset) { headline = pick(seed, [`${W} stuns ${L}`, `Upset: ${W} topples ${L}`, `${W} pulls off the upset against ${L}`]); ticker = "upset"; }
-  else if (n(f.winner.darts) === 9 && /^501(_double_out)?$/i.test(f.gameType)) { headline = `NINE-DARTER! ${W} hits perfection against ${L}`; ticker = "nine-darter"; }
+  else if (nineBy && is501) { headline = nineBy === W ? `NINE-DARTER! ${W} hits perfection against ${L}` : `${L} hits a nine-darter, but ${W} wins`; ticker = "nine-darter"; }
   else if (w180 >= 2) { headline = `${W} fires ${plural(w180, "maximum")} past ${L}`; ticker = plural(w180, "180"); }
   else if (revenge) { headline = pick(seed, [`${W} bites back against ${L}`, `${W} closes the gap on ${L}`]); ticker = "revenge win"; }
   else if (firstMeeting) { headline = `${W} wins the first meeting with ${L}`; ticker = "first meeting"; }
@@ -75,10 +86,10 @@ export function writeMatchReport(f: ReportFacts): MatchReport {
   const paras: string[] = [];
   // 1. The result.
   const open = f.upset
-    ? `${W} came into this one behind ${L} in the table and left with the win${f.stake ? ` and ${f.stake} points` : ""}.`
+    ? `${W} came into this one behind ${L} in the table and left with the win${multiLeg ? ` ${legScore}` : ""}${f.stake ? ` and ${f.stake} points` : ""}.`
     : pick(seed + 1, [
-      `${W} beat ${L} at ${gameName(f.gameType)}${f.stake ? `, taking ${f.stake} points off the table` : ""}.`,
-      `${W} took the win over ${L}${f.stake ? ` and with it ${f.stake} points` : ""}.`,
+      `${W} beat ${L}${multiLeg ? ` ${legScore}` : ""} at ${gameName(f.gameType)}${f.stake ? `, taking ${f.stake} points off the table` : ""}.`,
+      `${W} took the win over ${L}${multiLeg ? ` ${legScore}` : ""}${f.stake ? ` and with it ${f.stake} points` : ""}.`,
     ]);
   paras.push(open);
 
@@ -106,9 +117,15 @@ export function writeMatchReport(f: ReportFacts): MatchReport {
     else if (lRate > wRate + 15) fin.push(`${L} was sharper on the doubles at ${lRate}% to ${wRate}%, and still came up short.`);
     else fin.push(`Little between them on the doubles: ${wRate}% to ${lRate}%.`);
   }
-  const wDarts = n(f.winner.darts);
-  if (wDarts === 9 && /^501(_double_out)?$/i.test(f.gameType)) fin.push(`A nine-dart leg: the perfect game of darts.`);
-  else if (wDarts && isX01(f.gameType) && wDarts <= 18) fin.push(`It took just ${wDarts} darts.`);
+  if (nineBy && is501) fin.push(nineBy === W ? `A nine-dart leg: the perfect game of darts.` : `${L} threw a nine-dart leg along the way.`);
+  else if (legsKnown && isX01(f.gameType)) {
+    // Per leg: the winner's best leg, worth a line when it was quick.
+    if (multiLeg && bestW != null) fin.push(bestW <= 18 ? `${W}'s best leg took just ${bestW} darts.` : `${W}'s best leg took ${bestW} darts.`);
+    else if (bestW != null && bestW <= 18) fin.push(`It took just ${bestW} darts.`);
+  } else {
+    const wDarts = n(f.winner.darts); // legs unknown: only safe for what a single leg could be
+    if (wDarts && isX01(f.gameType) && wDarts <= 18) fin.push(`It took just ${wDarts} darts.`);
+  }
   if (fin.length) paras.push(fin.join(" "));
 
   // 4. The rivalry.
@@ -121,6 +138,8 @@ export function writeMatchReport(f: ReportFacts): MatchReport {
   }
 
   const keyStats: MatchReport["keyStats"] = [];
+  if (multiLeg) keyStats.push({ label: "Legs", winner: String(wLegs!.length), loser: String(lLegs!.length) });
+  if (multiLeg && (bestW != null || lLegs!.length)) keyStats.push({ label: "Best leg", winner: bestW != null ? `${bestW} darts` : "—", loser: lLegs!.length ? `${Math.min(...lLegs!)} darts` : "—" });
   if (wAvg != null || lAvg != null) keyStats.push({ label: "Scoring average", winner: wAvg != null ? String(wAvg) : "—", loser: lAvg != null ? String(lAvg) : "—" });
   if (wRate != null || lRate != null) keyStats.push({ label: "Doubles", winner: wRate != null ? `${wRate}%` : "—", loser: lRate != null ? `${lRate}%` : "—" });
   if (f.winner.s180 != null || f.loser.s180 != null) keyStats.push({ label: "180s", winner: String(w180), loser: String(l180) });

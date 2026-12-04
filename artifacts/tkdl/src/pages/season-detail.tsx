@@ -1,3 +1,4 @@
+import { MatchLink } from "@/components/MatchLink";
 import { useGetSeason, getGetSeasonQueryKey } from "@workspace/api-client-react";
 import { useParams, useSearch, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
@@ -611,7 +612,7 @@ export default function SeasonDetail() {
                     </div>
                     <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.3)" }}>
                       {m.gameType}
-                      {m.winnerDarts && ` · ${m.winnerDarts} darts`}
+                      {m.winnerDarts && ` · ${m.winnerDarts} darts in all`}
                       {m.winner180s > 0 && ` · ${m.winner180s}×180`}
                     </div>
                   </div>
@@ -621,6 +622,7 @@ export default function SeasonDetail() {
                       <div className="text-xs" style={{ color: "rgba(255,255,255,0.2)" }}>{m.stake}pts</div>
                     )}
                   </div>
+                  <MatchLink id={m.id} />
                 </div>
               ))}
             </div>

@@ -1,3 +1,4 @@
+import { MatchLink } from "@/components/MatchLink";
 import { Glow, DartboardBackdrop, PmCard, Chapter } from "@/components/premium/Premium";
 import { useState, useEffect, type CSSProperties } from "react";
 import { Link, useSearch } from "wouter";
@@ -420,6 +421,7 @@ export default function HeadToHead() {
                           {match.seasonName && <span>{match.seasonName}</span>}
                           {match.stake > 0 && <span><Coins /> {match.stake} pts</span>}
                           {match.eloChange > 0 && <span><Gauge /> ±{match.eloChange} Elo</span>}
+                          <MatchLink id={match.id} label="What happened" />
                         </div>
                         {match.badges.length > 0 && (
                           <div className="rivalry-event__badges">
