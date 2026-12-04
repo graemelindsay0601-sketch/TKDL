@@ -1,0 +1,20 @@
+/* Shadow Predictions: Shadow purple; the pick's share of the bar in violet, right calls gold, wrong ones coral. */
+.sp-card{background:radial-gradient(120% 90% at 100% 0%,rgba(167,139,250,.18),transparent 55%),linear-gradient(180deg,rgba(167,139,250,.10),rgba(18,15,28,.96) 40%)}
+.sp-list{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.sp-row{padding:10px 11px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07)}
+.sp-row.right{border-color:rgba(255,210,74,.4)}
+.sp-row.wrong{border-color:rgba(251,113,133,.3)}
+.sp-names{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.sp-names b{color:#bdb7d0;font:700 15px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.sp-names b.pick{color:#fff}
+.sp-names span{color:#6f6a82;font-size:12px}
+.sp-names small{margin-left:auto;color:#6f6a82;font-size:11px}
+.sp-bar{display:flex;gap:3px;height:6px;margin:7px 0}
+.sp-bar i{display:block;height:100%;min-width:3px;border-radius:999px;background:rgba(255,255,255,.12)}
+.sp-bar i.pick{background:linear-gradient(90deg,#7c5cff,#c4b5fd)}
+.sp-call{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:#a9a3bd}
+.sp-call b{color:#e9e4ff}
+.sp-call em{display:inline-flex;align-items:center;gap:4px;margin-left:auto;font-style:normal;font:600 11px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8f8aa3}
+.sp-call em.ok{color:#ffe08a}
+.sp-call em.no{color:#fda4af}
+.sp-toggle{margin-top:10px;color:#a9a3bd;font:600 11px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}

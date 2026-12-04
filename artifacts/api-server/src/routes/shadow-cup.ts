@@ -12,6 +12,7 @@ import { monthlyReport, monthStats, prevMonth } from "../lib/shadow-monthly-repo
 import { loggedDarts } from "../lib/shadow-profile-db";
 import { londonDay } from "../lib/shadow-ghost-run";
 import { doublesView, saveDoubles } from "../lib/shadow-doubles-db";
+import { predictionsView } from "../lib/shadow-predictions-db";
 import { recordRehearsal, rehearsalHistory, rehearsalOpponents, rehearsalShadow } from "../lib/shadow-rehearsal-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
@@ -197,6 +198,15 @@ router.post("/shadow-doubles/result", authedWriteRateLimit, async (req, res): Pr
     if ("error" in r) { res.status(400).json(r); return; }
     res.json(r);
   } catch (err) { req.log.error({ err }, "Shadow Doubles save failed"); res.status(503).json({ error: "Could not save that result" }); }
+});
+
+// ── Shadow Predictions: the Shadows play out this week's regular pairings (behind its switch) ──
+const predictionsOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_PREDICTIONS, (req.session as any)?.isAdmin === true);
+router.get("/shadow-predictions", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await predictionsOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  try { res.json(await predictionsView()); }
+  catch (err) { req.log.error({ err }, "Shadow Predictions failed"); res.status(503).json({ error: "Could not load the predictions" }); }
 });
 
 export default router;
