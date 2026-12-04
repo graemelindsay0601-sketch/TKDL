@@ -157,7 +157,7 @@ function ActivityPage({ ctx, kicker, title, accent, blurb, icon, children, unloc
   </div>;
 }
 
-export const MoneyMatchesPage = ({ ctx }: { ctx: ShellContext }) => <ActivityPage customLayout pageClass="money-page" ctx={ctx} kicker="Nights Out · at your club" title="Money matches" accent="#d9b96f" icon={<Coins aria-hidden />}
+export const MoneyMatchesPage = ({ ctx }: { ctx: ShellContext }) => <ActivityPage customLayout pageClass="money-page ed-page" ctx={ctx} kicker="Nights Out · at your club" title="Money matches" accent="#d9b96f" icon={<Coins aria-hidden />}
   blurb="Put money on a game against a club member. Haggle over the stake; the winner takes it."><MoneyMatches saveId={ctx.save.id} retired={!!ctx.save.retiredAt} /></ActivityPage>;
 export const RoadTripsPage = ({ ctx }: { ctx: ShellContext }) => <ActivityPage customLayout pageClass="road-trips-page" unlock="road-trips" ctx={ctx} kicker="Nights Out · on the road" title="Road trips" accent="#e08a5b" icon={<Car aria-hidden />}
   blurb="Drive to another town's club for a night and take on their locals for money. Beat a town's champion to make your name there."><RoadTrips saveId={ctx.save.id} retired={!!ctx.save.retiredAt} /></ActivityPage>;

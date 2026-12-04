@@ -1,0 +1,48 @@
+/* Shared editorial parts for Career pages (serif display, mono labels, gold accent). */
+.ed-page { --ed-gold:#e2bf63;--ed-red:#ef233c;--ed-ink:#f3eee5;--ed-muted:#aaa39a;--ed-panel:linear-gradient(145deg,#1b1c20,#111216 75%); }
+.ed-page .nights-back { margin-top:12px; }
+.ed-kicker { display:flex;align-items:center;gap:7px;margin:0;color:var(--ed-accent,#e2bf63);font:600 10px "IBM Plex Mono",monospace;letter-spacing:.13em;text-transform:uppercase; }
+.ed-kicker i { width:7px;height:7px;border-radius:50%;background:var(--ed-accent,#e2bf63);box-shadow:0 0 0 4px color-mix(in srgb,var(--ed-accent,#e2bf63) 18%,transparent); }
+.ed-kicker span { color:#ef233c; }
+.ed-kicker svg { width:14px;height:14px;color:#ef233c; }
+
+.ed-hero { position:relative;overflow:hidden;min-height:300px;display:flex;align-items:flex-end;border:1px solid color-mix(in srgb,var(--ed-accent) 45%,#222);border-radius:15px;background:#0c0d10;box-shadow:0 18px 35px #0008,inset 0 1px #ffffff12;color:#f3eee5; }
+.ed-hero>img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% center;filter:saturate(.6) brightness(.4); }
+.ed-hero:after { content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0b0c0ff2,#0b0c0fb8 52%,#0b0c0f40),linear-gradient(0deg,#08090bf0,transparent 60%),radial-gradient(ellipse at 85% 20%,color-mix(in srgb,var(--ed-accent) 16%,transparent),transparent 55%); }
+.ed-hero__copy { position:relative;z-index:1;width:100%;padding:26px clamp(18px,3vw,40px) 22px; }
+.ed-hero__copy:before { position:absolute;inset:0 auto 0 0;width:4px;content:"";background:linear-gradient(var(--ed-accent),#ef233c); }
+.ed-hero__copy h1 { margin:12px 0 10px;color:#f6f1e8;font:700 clamp(40px,5vw,64px)/.92 "Source Serif 4",Georgia,serif;letter-spacing:-.04em;text-transform:none; }
+.ed-hero__copy h1 em { color:var(--ed-accent);font-style:italic; }
+.ed-hero__lede { max-width:460px;margin:0;color:#c9c2b8;font-size:13px;line-height:1.6; }
+.ed-hero__stats { display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:start;margin:20px 0 0; }
+.ed-hero__stats>div { display:flex;min-width:0;flex-direction:column;gap:4px;padding:0 16px;border-left:1px solid #ffffff23; }
+.ed-hero__stats>div:first-child { padding-left:0;border:0; }
+.ed-hero__stats dt { color:#a9a198;font:500 9px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase; }
+.ed-hero__stats dd { margin:0;color:#f2eee5;font:600 19px "Source Serif 4",Georgia,serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.ed-hero__stats dd span { color:#aaa39a;font-size:13px; }
+.ed-hero__stats dd[data-tone="up"] { color:#7ee0a1; }
+.ed-hero__stats dd[data-tone="down"] { color:#ff9a8a; }
+.ed-hero__stats small { color:#aaa39a;font-size:10px; }
+
+.ed-strip { display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 15px;border:1px solid #51472f;border-radius:11px;background:linear-gradient(105deg,#171719,#202024 55%,#171518);box-shadow:0 8px 18px #0005,inset 0 1px #ffffff10;color:#f3eee5; }
+.ed-strip__mark { display:grid;flex:0 0 38px;width:38px;height:38px;place-items:center;border:1px solid #e2bf63;border-radius:10px;color:#e2bf63;background:linear-gradient(145deg,#241d13,#111214); }
+.ed-strip__mark svg { width:19px;height:19px; }
+.ed-strip__copy { display:flex;flex:1 1 180px;min-width:0;flex-direction:column;gap:3px; }
+.ed-strip__copy>small { color:#e2bf63;font:500 9px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase; }
+.ed-strip__copy>b { color:#f2eee5;font:600 16px "Source Serif 4",Georgia,serif; }
+.ed-strip__copy>span { color:#a6a096;font-size:12px; }
+.ed-strip__copy>span b { color:#f2eee5; }
+
+.ed-head { margin:6px 0 0;color:#f3eee5; }
+.ed-head h2 { margin:6px 0 4px;color:#f2eee5;font:600 24px "Source Serif 4",Georgia,serif;text-transform:none;letter-spacing:-.01em; }
+.ed-head>span { color:#aaa39a;font-size:12px;line-height:1.5; }
+
+.ed-card { padding:12px 14px;border:1px solid #393a3e;border-radius:12px;background:linear-gradient(145deg,#1b1c20,#111216 75%);box-shadow:0 8px 18px #0004,inset 0 1px #ffffff0c;color:#f3eee5; }
+
+@media (max-width:640px) {
+  .ed-hero { min-height:0; }
+  .ed-hero__copy { padding:20px 16px 18px 20px; }
+  .ed-hero__copy h1 { font-size:40px; }
+  .ed-hero__stats { grid-template-columns:1fr 1fr;gap:14px 0; }
+  .ed-hero__stats>div:nth-child(3) { padding-left:0;border:0; }
+}

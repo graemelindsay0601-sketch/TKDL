@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { Coins, Loader2, Scale, Users } from "lucide-react";
 import "./money-matches.css";
+import { EditorialHead, EditorialHero, EditorialStrip } from "./editorial";
 import { useDeclineMoneyMatch, useMoneyMatches, useOfferMoneyMatch, usePlayMoneyMatch, errorMessage, type MoneyGameFormat, type MoneyMatchResult, type MoneyMatchesView } from "./api";
 import { formatPence } from "./model";
 
@@ -93,30 +94,20 @@ export function MoneyMatches({ saveId, retired }: { saveId: string; retired: boo
   const legs = (d.bestOf + 1) / 2;
   return (
     <div className="money-match money-book">
-      <header className="money-book__hero">
-        <img src="/images/career-night-local.jpg" alt="" aria-hidden="true" />
-        <div className="money-book__copy">
-          <p className="money-book__kicker"><i /> NIGHTS OUT <span>·</span> SEASON {d.season} / WEEK {d.week}</p>
-          <h1>Money<br /><em>on the oche.</em></h1>
-          <p className="money-book__lede">Name a stake against someone at {d.club ?? "your club"}. First to {legs} legs, winner takes the lot. They'll put more up when they fancy it, and walk if you push too often.</p>
-          <dl className="money-book__stats">
-            <div><dt>FREE TO STAKE</dt><dd>{formatPence(d.availablePence)}</dd></div>
-            <div><dt>MOST ON ONE GAME</dt><dd>{formatPence(d.maxStakePence ?? d.availablePence)}</dd><small>half of what's free</small></div>
-            <div><dt>THIS WEEK</dt><dd>{d.playedThisWeek}<span>/{d.perWeek}</span></dd></div>
-            <div><dt>ALL-TIME</dt><dd data-tone={d.record.netPence > 0 ? "up" : d.record.netPence < 0 ? "down" : undefined}>{d.record.played ? signed(d.record.netPence) : "—"}</dd>
-              <small>{d.record.played ? `${d.record.won} won · ${lost} lost` : "none played yet"}</small></div>
-          </dl>
-        </div>
-      </header>
-      <div className="money-book__rules">
-        <span className="money-book__rules-mark"><Scale aria-hidden /></span>
-        <span className="money-book__rules-copy"><small>HOUSE RULES</small><b>First to {legs} · double out</b>
-          <span>{d.yourAverage ? <>You're averaging about <b>{d.yourAverage.toFixed(1)}</b>. </> : null}Stakes from £5.</span></span>
-        <div className="money-book__formats" role="radiogroup" aria-label="Game format">
+      <EditorialHero kicker={<>NIGHTS OUT <span>·</span> SEASON {d.season} / WEEK {d.week}</>} title="Money" accentTitle="on the oche."
+        lede={`Name a stake against someone at ${d.club ?? "your club"}. First to ${legs} legs, winner takes the lot. They'll put more up when they fancy it, and walk if you push too often.`}
+        stats={[
+          { label: "Free to stake", value: formatPence(d.availablePence) },
+          { label: "Most on one game", value: formatPence(d.maxStakePence ?? d.availablePence), sub: "half of what's free" },
+          { label: "This week", value: <>{d.playedThisWeek}<span>/{d.perWeek}</span></> },
+          { label: "All-time", value: d.record.played ? signed(d.record.netPence) : "—", tone: d.record.netPence > 0 ? "up" : d.record.netPence < 0 ? "down" : undefined,
+            sub: d.record.played ? `${d.record.won} won · ${lost} lost` : "none played yet" },
+        ]} />
+      <EditorialStrip icon={<Scale />} label="House rules" title={<>First to {legs} · double out</>}
+        aside={<div className="money-book__formats" role="radiogroup" aria-label="Game format">
           {(["301", "501", "701"] as const).map(f => <button key={f} type="button" role="radio" aria-checked={gameFormat === f} disabled={busy}
             onClick={() => setGameFormat(f)}>{f}</button>)}
-        </div>
-      </div>
+        </div>}>{d.yourAverage ? <>You're averaging about <b>{d.yourAverage.toFixed(1)}</b>. </> : null}Stakes from £5.</EditorialStrip>
       {last && <p className="money-match__result" role="status" data-tone={last.won ? "up" : "down"}>
         {last.won ? `You beat ${last.opponentName}` : `${last.opponentName} beat you`} {last.legs![0]}-{last.legs![1]} and {last.won ? "you take" : "takes"} {formatPence(last.stakePence)}.
         {last.highestCheckout ? ` Your best finish: ${last.highestCheckout}.` : ""}</p>}
@@ -137,8 +128,8 @@ export function MoneyMatches({ saveId, retired }: { saveId: string; retired: boo
         {d.liveMatches.map(m => <Link key={m.id} className="career-btn career-btn-gold"
           href={`/career/${saveId}/money-matches/${m.id}/play`}>{m.opponentName} · {m.gameFormat} · Season {m.season}, week {m.week} · {formatPence(m.stakePence)}</Link>)}
       </section>}
-      <div className="money-book__subhead"><p><Users aria-hidden /> IN THE ROOM</p><h2>Who's up for a game</h2>
-        <span>Closest to your level first. Gold edge: you're the favourite. Red edge: you're the underdog.</span></div>
+      <EditorialHead icon={<Users aria-hidden />} label="In the room" title="Who's up for a game">
+        Closest to your level first. Gold edge: you're the favourite. Red edge: you're the underdog.</EditorialHead>
       {d.members.length ? <ul className="money-match__members">
         {shown.map(m => <MemberRow key={m.key} m={m} busy={busy} canPlay={canPlay} perWeek={d.perWeek} available={d.maxStakePence ?? d.availablePence}
           onOffer={p => ask(m.key, p)} onPlay={p => go(m.key, p)} />)}

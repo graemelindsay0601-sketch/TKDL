@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Award, BookOpen, Crown, GraduationCap, Handshake, Mic2, Target, Trophy } from "lucide-react";
+import { Award, BookOpen, CalendarDays, Crown, GraduationCap, Handshake, Mic2, Target, Trophy } from "lucide-react";
 import { GameScorer } from "@/components/game-scorer";
 import type { Dart } from "@/lib/darts-rules";
 import { careerKey, errorMessage, localNightApi, useBookLocalNight, useJoinPubLeague, useLocalNights, useLocalSession } from "./api";
-import { CareerError, CareerLoading, CareerSection } from "./components";
-import { CareerPageHero } from "./page-hero";
+import { CareerError, CareerLoading } from "./components";
+import { EditorialHead, EditorialHero, EditorialStrip } from "./editorial";
 import { CareerScorerStage } from "./scorer-stage";
 import { DrillScorer } from "./pages/drill-scorer";
 import { careerBotVisit, careerGameType, recoveryFromLog, scorerLength, shouldCheckpoint } from "./live-model";
@@ -15,6 +15,7 @@ import type { LiveSession } from "./types";
 import type { ShellContext } from "./shell";
 import "./local-nights.css";
 
+const ord = (n: number) => `${n}${["th", "st", "nd", "rd"][(n % 100 - 20) % 10] ?? ["th", "st", "nd", "rd"][n % 100] ?? "th"}`;
 const ICON: Record<string, typeof Trophy> = { CHAMPIONSHIP: Crown, PUB_LEAGUE: Trophy, KNOCKOUT: Target, PRACTICE: BookOpen, FRIENDLY: Handshake, EXHIBITION: Mic2, COACHING: GraduationCap };
 
 /** Local nights: book any of this week's ordinary darts nights, and the pub league table. */
@@ -26,19 +27,33 @@ export function LocalNightsPage({ ctx }: { ctx: ShellContext }) {
   const v = q.data, retired = !!ctx.save.retiredAt;
   const pickFor = (kind: string, fixed: number | null) => fixed ?? night[kind] ?? v.freeNights[0] ?? null;
   const lg = v.pubLeague && "table" in v.pubLeague ? v.pubLeague : null;
-  return <div className="space-y-3 local-nights">
-    <CareerPageHero kicker="Nights Out · your local" title="Local nights" accent="#7ec8a4" stage={{ venue: { venueType: "social-club" }, eventClass: "GRASSROOTS" }}
-      subtitle={<p>The ordinary darts week: a pub league on Tuesdays, the club knockout on Thursdays, practice on any free night, friendlies at either end of the season, and paid nights once you're known.</p>} />
-    {v.nights.length > 0 && <CareerSection title="Booked this week" icon={<Trophy aria-hidden />} accent="#7ec8a4">
-      <ul className="local-nights__booked">{v.nights.map(n => <li key={n.id}><b>{dayLabel(n.dayOfWeek)}</b><span>{n.title}</span>
+  const done = v.pubLeague && "finished" in v.pubLeague ? v.pubLeague.finished : null;
+  const yourRow = lg?.table?.findIndex(r => r.you) ?? -1;
+  const leagueSub = lg ? (yourRow >= 0 ? `${ord(yourRow + 1)} of ${lg.table!.length} · weeks ${lg.weekStart}–${lg.weekEnd}` : `weeks ${lg.weekStart}–${lg.weekEnd}`)
+    : done ? `finished ${ord(done.position)} last time` : "not in a league";
+  return <div className="space-y-3 local-nights ed-page">
+    <EditorialHero accent="#7ec8a4" kicker={<>NIGHTS OUT <span>·</span> SEASON {v.season} / WEEK {v.week}</>} title="Your local," accentTitle="any night."
+      lede="Pub league on Tuesdays, the club knockout on Thursdays, practice whenever you're free, friendlies at either end of the season, and paid nights once you're known."
+      stats={[
+        { label: "Free nights", value: <>{v.freeNights.length}<span>/7</span></>, sub: "this week" },
+        { label: "Booked", value: v.nights.length, sub: v.nights.length ? v.nights.map(n => dayLabel(n.dayOfWeek).slice(0, 3)).join(" · ") : "nothing yet" },
+        { label: "Pub league", value: lg ? lg.division : v.division.name, sub: leagueSub },
+        { label: "Club honours", value: v.honours.length, sub: v.honours.length ? `latest: season ${Math.max(...v.honours.map(h => h.season))}` : "none yet" },
+      ]} />
+    {lg?.thisWeek && <EditorialStrip icon={<Trophy />} label="This Tuesday" title={<>v {lg.thisWeek.opponent}</>}>
+      {lg.thisWeek.legs ? `Played: ${lg.thisWeek.legs[0]}-${lg.thisWeek.legs[1]}` : `${lg.division} · first to 3`}</EditorialStrip>}
+    {v.nights.length > 0 && <section aria-label="Booked this week" className="local-nights__section">
+      <EditorialHead icon={<CalendarDays aria-hidden />} label="In the diary" title="Booked this week" />
+      <ul className="local-nights__booked">{v.nights.map(n => <li key={n.id} className="ed-card"><b className="local-nights__day">{dayLabel(n.dayOfWeek).slice(0, 3)}</b><span>{n.title}</span>
         {n.status === "BOOKED" && n.kind !== "COACHING" ? <Link className="career-btn career-btn-gold" href={`/career/${id}/local/${n.id}`}>Play</Link>
           : <small>{n.outcome ?? (n.status === "BOOKED" ? "Paid when the week's done" : n.status.toLowerCase())}</small>}</li>)}</ul>
-    </CareerSection>}
-    <CareerSection title={`Week ${v.week}: what's on`} icon={<Target aria-hidden />} accent="#7ec8a4">
+    </section>}
+    <section aria-label={`Week ${v.week}: what's on`} className="local-nights__section">
+      <EditorialHead icon={<Target aria-hidden />} label={`Week ${v.week}`} title="What's on">Fixed nights show their day; the rest you can put on any free night.</EditorialHead>
       <ul className="local-nights__list">{v.activities.map(a => { const Icon = ICON[a.kind] ?? Target, day = pickFor(a.kind, a.dayOfWeek);
         const needsLeague = a.kind === "PUB_LEAGUE" && !lg;
-        return <li key={a.kind} data-off={!!a.why || undefined}>
-          <span className="local-nights__icon" aria-hidden><Icon /></span>
+        return <li key={a.kind} className="ed-card" data-off={!!a.why || undefined}>
+          <span className="local-nights__icon" aria-hidden><Icon /><small>{a.dayOfWeek ? dayLabel(a.dayOfWeek).slice(0, 3) : "Any"}</small></span>
           <div><b>{a.name}</b><small>{a.blurb}</small>
             {a.feePence !== 0 && <small className="local-nights__fee">{a.feePence < 0 ? `${formatPence(-a.feePence)} entry` : `Pays ${formatPence(a.feePence)}`}</small>}
             {a.why && <small className="local-nights__why">{a.why}</small>}</div>
@@ -56,17 +71,18 @@ export function LocalNightsPage({ ctx }: { ctx: ShellContext }) {
           </div>
         </li>; })}</ul>
       {message && <p className="local-nights__msg" role="status">{message}</p>}
-    </CareerSection>
-    {lg && <CareerSection title={`Pub league · ${lg.division} · weeks ${lg.weekStart}–${lg.weekEnd}`} icon={<Trophy aria-hidden />} accent="#d9b96f">
-      {lg.thisWeek && <p className="local-nights__note">This Tuesday: v {lg.thisWeek.opponent}{lg.thisWeek.legs ? ` (${lg.thisWeek.legs[0]}-${lg.thisWeek.legs[1]})` : ""}</p>}
-      <table className="local-nights__table"><thead><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>Legs</th><th>Pts</th></tr></thead>
-        <tbody>{(lg.table ?? []).map((r, i) => <tr key={r.key} data-you={r.you || undefined}><td>{i + 1}</td><td>{r.name}</td><td>{r.played}</td><td>{r.won}</td><td>{r.legsFor}-{r.legsAgainst}</td><td>{r.points}</td></tr>)}</tbody></table>
-      <p className="local-nights__note">Prizes for the top three (bigger in higher divisions); the top two go up a division and the bottom two go down. Miss a Tuesday and that match is forfeited 3-0.</p>
-    </CareerSection>}
-    {v.honours.length > 0 && <CareerSection title="Club honours" icon={<Award aria-hidden />} accent="#d9b96f">
-      <ul className="local-nights__booked">{v.honours.map(h => <li key={`${h.season}:${h.award}`}><b>S{h.season}</b>
+    </section>
+    {lg && <section aria-label="Pub league table" className="local-nights__section">
+      <EditorialHead icon={<Trophy aria-hidden />} label={`Pub league · weeks ${lg.weekStart}–${lg.weekEnd}`} title={lg.division}>
+        Prizes for the top three (bigger in higher divisions); the top two go up a division and the bottom two go down. Miss a Tuesday and that match is forfeited 3-0.</EditorialHead>
+      <div className="ed-card local-nights__table-wrap"><table className="local-nights__table"><thead><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>Legs</th><th>Pts</th></tr></thead>
+        <tbody>{(lg.table ?? []).map((r, i) => <tr key={r.key} data-you={r.you || undefined}><td>{i + 1}</td><td>{r.name}</td><td>{r.played}</td><td>{r.won}</td><td>{r.legsFor}-{r.legsAgainst}</td><td>{r.points}</td></tr>)}</tbody></table></div>
+    </section>}
+    {v.honours.length > 0 && <section aria-label="Club honours" className="local-nights__section">
+      <EditorialHead icon={<Award aria-hidden />} label="On the club wall" title="Club honours" />
+      <ul className="local-nights__booked">{v.honours.map(h => <li key={`${h.season}:${h.award}`} className="ed-card"><b className="local-nights__day">S{h.season}</b>
         <span>{h.award === "CLUB_CHAMPION" ? "Club Champion" : h.award === "PLAYER_OF_THE_YEAR" ? "Club Player of the Year" : `Club Championship: reached the ${String(h.detail.reached ?? "").toLowerCase()}`}</span></li>)}</ul>
-    </CareerSection>}
+    </section>}
     <p className="nights-back"><Link href={`/career/${id}/nights`}>Back to this week's nights</Link></p>
   </div>;
 }
