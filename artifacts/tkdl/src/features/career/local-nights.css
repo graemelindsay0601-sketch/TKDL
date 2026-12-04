@@ -18,3 +18,25 @@
 .local-nights__note, .local-nights__msg { color:#9fadb4; font-size:13px; }
 .local-nights__done ul { padding-left:18px; }
 @media (max-width: 620px) { .local-nights__list li { grid-template-columns:auto minmax(0,1fr); } .local-nights__go { grid-column:1 / -1; justify-content:flex-start; } }
+
+/* Editorial layout (shared parts in editorial.css). */
+.local-nights.ed-page { display:grid;gap:14px; }
+.local-nights.ed-page>*+* { margin-top:0!important; }
+.local-nights__section { display:grid;gap:10px; }
+.local-nights.ed-page .local-nights__list li { gap:14px;padding:13px 14px; }
+.local-nights.ed-page .local-nights__list b { font:600 16px "Source Serif 4",Georgia,serif;color:#f2eee5; }
+.local-nights.ed-page .local-nights__list small { color:#aaa39a;font-size:12.5px;line-height:1.45; }
+.local-nights.ed-page .local-nights__fee { font-family:"IBM Plex Mono",monospace!important;color:#e2bf63!important; }
+.local-nights.ed-page .local-nights__icon { display:grid;justify-items:center;gap:4px; }
+.local-nights.ed-page .local-nights__icon svg { padding:9px;border:1px solid #7ec8a466;border-radius:50%;background:radial-gradient(circle at 35% 30%,#1f3a2f,#121416);color:#9fdcbc; }
+.local-nights.ed-page .local-nights__icon small { color:#7ec8a4!important;font:600 9px "IBM Plex Mono",monospace!important;letter-spacing:.1em;text-transform:uppercase; }
+.local-nights.ed-page .local-nights__list li[data-off] { opacity:.55; }
+.local-nights.ed-page .local-nights__go select { min-height:36px;border-radius:8px;background:#0b0c0f; }
+.local-nights.ed-page .local-nights__booked li { padding:11px 14px; }
+.local-nights__day { min-width:38px;color:#7ec8a4;font:600 11px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase; }
+.local-nights.ed-page .local-nights__booked li span { font:600 15px "Source Serif 4",Georgia,serif; }
+.local-nights__table-wrap { overflow-x:auto;padding:4px 8px; }
+.local-nights.ed-page .local-nights__table th { color:#a9a198;font:500 9px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase; }
+.local-nights.ed-page .local-nights__table td { color:#e9e3d9;font-variant-numeric:tabular-nums; }
+.local-nights.ed-page .local-nights__table tr[data-you] td { color:#f1d889; }
+.local-nights.ed-page .local-nights__list li,.local-nights.ed-page .local-nights__booked li { border:1px solid #393a3e;border-radius:12px;background:linear-gradient(145deg,#1b1c20,#111216 75%); }
