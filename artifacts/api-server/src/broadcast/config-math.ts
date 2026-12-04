@@ -26,6 +26,9 @@ export const BROADCAST_SETTING_KEYS = [
   "broadcast_commentary_version",
   "broadcast_programme_version",
   "broadcast_single_daily_episode",
+  "broadcast_schedule_mode",
+  "broadcast_quiet_minutes",
+  "broadcast_max_wait_minutes",
   "broadcast_news_profile",
   "broadcast_balanced_profile",
   "broadcast_magazine_profile",
@@ -64,6 +67,12 @@ export const BROADCAST_SETTING_DEFAULTS: Record<BroadcastSettingKey, string> = {
   // looking midday/evening/night refreshes. "0" restores the legacy
   // three-slot-a-day cadence for anyone who wants it back.
   broadcast_single_daily_episode: "1",
+  // TKDL matches are played whenever people are on a break, so by default a show is made once a
+  // spell of matches has finished (broadcast/activity-schedule.ts) rather than at a clock time.
+  // "fixed" restores the clock-time slots above.
+  broadcast_schedule_mode: "activity",
+  broadcast_quiet_minutes: "20",
+  broadcast_max_wait_minutes: "90",
   broadcast_news_profile: JSON.stringify(PROGRAMME_PACING_RULES.NEWS),
   broadcast_balanced_profile: JSON.stringify(PROGRAMME_PACING_RULES.BALANCED),
   broadcast_magazine_profile: JSON.stringify(PROGRAMME_PACING_RULES.MAGAZINE),
@@ -90,6 +99,10 @@ export type BroadcastConfig = {
   programmeVersion: number;
   /** When true (the default), the day has exactly one guaranteed episode (the "night" slot, fired at nightTime) instead of three separate midday/evening/night slots — see edition-slots.ts's own resolveLogicalSlot/resolveNextLogicalSlot for how this collapses slot resolution down to a single daily instant. */
   singleDailyEpisode: boolean;
+  /** "activity": a show after each spell of matches; "fixed": the clock-time slots. */
+  scheduleMode: "activity" | "fixed";
+  quietMinutes: number;
+  maxWaitMinutes: number;
   programmeProfiles: Record<OrdinaryProgrammeMode, ProgrammePacingRule>;
 };
 
@@ -185,6 +198,14 @@ export function validateBroadcastSettingValue(key: BroadcastSettingKey, raw: str
   if (key === "broadcast_single_daily_episode") {
     return raw === "0" || raw === "1" ? null : "must be \"0\" or \"1\"";
   }
+  if (key === "broadcast_schedule_mode") {
+    return raw === "activity" || raw === "fixed" ? null : "must be \"activity\" or \"fixed\"";
+  }
+  if (key === "broadcast_quiet_minutes" || key === "broadcast_max_wait_minutes") {
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 5 || n > 24 * 60) return "must be a whole number of minutes from 5 to 1440";
+    return null;
+  }
   const min = key === "broadcast_banter_level" ? 0 : 1;
   const max = key === "broadcast_simulation_count" ? MAX_BROADCAST_SIMULATION_COUNT : Infinity;
   const n = Number(raw);
@@ -207,6 +228,9 @@ export function resolveBroadcastConfig(raw: (key: BroadcastSettingKey) => string
     commentaryVersion: parseSettingInt("broadcast_commentary_version", raw("broadcast_commentary_version")),
     programmeVersion: parseSettingInt("broadcast_programme_version", raw("broadcast_programme_version")),
     singleDailyEpisode: raw("broadcast_single_daily_episode") !== "0",
+    scheduleMode: raw("broadcast_schedule_mode") === "fixed" ? "fixed" : "activity",
+    quietMinutes: parseSettingInt("broadcast_quiet_minutes", raw("broadcast_quiet_minutes") || "20", 5, 24 * 60),
+    maxWaitMinutes: parseSettingInt("broadcast_max_wait_minutes", raw("broadcast_max_wait_minutes") || "90", 5, 24 * 60),
     programmeProfiles: {
       NEWS: resolveProgrammeProfile("broadcast_news_profile", raw("broadcast_news_profile")),
       BALANCED: resolveProgrammeProfile("broadcast_balanced_profile", raw("broadcast_balanced_profile")),

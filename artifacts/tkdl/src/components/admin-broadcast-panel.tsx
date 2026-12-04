@@ -235,6 +235,7 @@ export default function AdminBroadcastPanel() {
   };
 
   const latest = status?.recentEditions[0] ?? null;
+  const cfg = (status?.config ?? {}) as { scheduleMode?: "activity" | "fixed"; quietMinutes?: number; maxWaitMinutes?: number; nightTime?: string; singleDailyEpisode?: boolean };
 
   return (
     <div style={{ padding: "1.5rem", color: D.text }}>
@@ -270,7 +271,7 @@ export default function AdminBroadcastPanel() {
                 {latest && latest.status !== "PUBLISHED" && (
                   <div style={{ marginTop: "8px", fontSize: "12px", color: STATUS_COLOR[latest.status] }}>
                     Most recent build attempt for slot <strong>{latest.slotKey}</strong>: <strong>{latest.status}</strong>
-                    {latest.diagnostic ? ` — ${latest.diagnostic}` : ""}. It won't retry on its own until the next time slot.
+                    {latest.diagnostic ? ` — ${latest.diagnostic}` : ""}. {cfg.scheduleMode === "fixed" ? "It won't retry on its own until the next time slot." : "It'll try again after the next match finishes."}
                   </div>
                 )}
               </div>
@@ -309,6 +310,8 @@ export default function AdminBroadcastPanel() {
               </div>
             </div>
           </div>
+
+          <ScheduleCard cfg={cfg} onSaved={config => setStatus(current => current ? { ...current, config } : current)} />
 
           {status?.editorialMonitor && (
             <div style={{ background: "linear-gradient(135deg,rgba(0,180,255,.07),rgba(255,0,92,.035))", border: `1px solid ${D.info}38`, borderRadius: "10px", padding: "18px", marginBottom: "1rem" }}>
@@ -425,6 +428,51 @@ export default function AdminBroadcastPanel() {
       <div style={{ marginTop: "1.5rem", padding: "14px 16px", background: D.card, border: `1px solid ${D.border}`, borderRadius: "10px", fontSize: "12px", color: D.sub, lineHeight: 1.6 }}>
         <strong style={{ color: D.warn }}>Clean Sweep</strong> is a complete editorial reset from the selected date through now. It deliberately ignores previous match airtime, rebuilds every eligible result, recalculates the expanded analysis mix, and adds the broader rotating editorial desks supported by the current data. It does not delete match, season, story, or Edition records, and the previous Edition stays live unless the replacement clears its full quality gate. After a successful sweep, <strong style={{ color: D.success }}>Create New Episode</strong> and <strong style={{ color: D.info }}>Rebuild Current Slot</strong> return to normal incremental updates.
       </div>
+    </div>
+  );
+}
+
+/**
+ * When new shows are made. "After matches": a show once a spell of matches has finished (quiet for
+ * N minutes), or after M minutes if matches keep coming; no new results, no new show. "Fixed times":
+ * the old clock-time slots.
+ */
+function ScheduleCard({ cfg, onSaved }: { cfg: { scheduleMode?: "activity" | "fixed"; quietMinutes?: number; maxWaitMinutes?: number; nightTime?: string; singleDailyEpisode?: boolean }; onSaved: (config: BroadcastAdminStatus["config"]) => void }) {
+  const [mode, setMode] = useState<"activity" | "fixed">(cfg.scheduleMode ?? "activity");
+  const [quiet, setQuiet] = useState(String(cfg.quietMinutes ?? 20));
+  const [maxWait, setMaxWait] = useState(String(cfg.maxWaitMinutes ?? 90));
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => { setMode(cfg.scheduleMode ?? "activity"); setQuiet(String(cfg.quietMinutes ?? 20)); setMaxWait(String(cfg.maxWaitMinutes ?? 90)); }, [cfg.scheduleMode, cfg.quietMinutes, cfg.maxWaitMinutes]);
+  const save = async () => {
+    setSaving(true); setNote(null);
+    try {
+      const r = await fetch("/api/admin/broadcast/settings", { method: "PATCH", headers: getAdminHeaders(), body: JSON.stringify({ broadcast_schedule_mode: mode, broadcast_quiet_minutes: quiet, broadcast_max_wait_minutes: maxWait }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { setNote({ ok: false, text: d.details ? Object.values(d.details).join("; ") : d.error ?? "Couldn't save" }); return; }
+      onSaved(d.config); setNote({ ok: true, text: "Saved. It applies from the next check (within a minute)." });
+    } finally { setSaving(false); }
+  };
+  const field = { background: "rgba(0,0,0,.25)", border: `1px solid ${D.border}`, borderRadius: "6px", color: D.text, padding: "7px", width: "90px" } as const;
+  const pill = (on: boolean) => ({ padding: "8px 13px", borderRadius: "7px", border: `1px solid ${on ? D.success : D.border}`, background: on ? `${D.success}18` : "transparent", color: on ? D.success : D.sub, fontWeight: 800, fontSize: "12px", cursor: "pointer" });
+  return (
+    <div style={{ background: D.card, border: `1px solid ${D.border}`, borderRadius: "10px", padding: "18px", marginBottom: "1rem" }}>
+      <div style={{ fontSize: "12px", fontWeight: 900, letterSpacing: ".08em" }}>SHOW SCHEDULE</div>
+      <div style={{ fontSize: "11px", color: D.sub, marginTop: "3px", marginBottom: "12px" }}>
+        {mode === "activity"
+          ? `A new show is made once matches have finished and nothing new has come in for ${quiet || "?"} minutes, or ${maxWait || "?"} minutes after the first new result if matches keep coming. No new results, no new show.`
+          : `Shows are made at fixed times (${cfg.singleDailyEpisode === false ? "midday, evening and night" : `once a day at ${cfg.nightTime ?? "00:00"}`}).`}
+      </div>
+      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "end" }}>
+        <button style={pill(mode === "activity")} onClick={() => setMode("activity")}>After matches</button>
+        <button style={pill(mode === "fixed")} onClick={() => setMode("fixed")}>Fixed times</button>
+        {mode === "activity" && <>
+          <label style={{ display: "grid", gap: "3px", fontSize: "10px", color: D.sub }}>Quiet for (mins)<input type="number" min={5} max={1440} value={quiet} onChange={e => setQuiet(e.target.value)} style={field} /></label>
+          <label style={{ display: "grid", gap: "3px", fontSize: "10px", color: D.sub }}>Longest wait (mins)<input type="number" min={5} max={1440} value={maxWait} onChange={e => setMaxWait(e.target.value)} style={field} /></label>
+        </>}
+        <button disabled={saving} onClick={() => void save()} style={{ padding: "8px 16px", borderRadius: "7px", border: "none", background: `${D.info}22`, color: D.info, fontWeight: 800, fontSize: "12px", cursor: saving ? "default" : "pointer" }}>{saving ? "Saving…" : "Save"}</button>
+      </div>
+      {note && <div style={{ marginTop: "10px", fontSize: "11px", color: note.ok ? D.success : D.danger }}>{note.text}</div>}
     </div>
   );
 }
