@@ -147,6 +147,7 @@ import { initializeCommunityTopPostScheduler } from "./services/communityTopPost
 import { initializeRoundupScheduler } from "./lib/community-roundup";
 import { initializeOcheExtrasScheduler } from "./lib/oche-extras-db";
 import { initializeShadowCupScheduler } from "./lib/shadow-cup-db";
+import { backfillMatchLegs } from "./lib/match-legs-db";
 import { initializeShadowLadderScheduler } from "./lib/shadow-ladder-db";
 import { initializeShadowLegendsScheduler } from "./lib/shadow-extras-db";
 import { ensureBossRewards } from "./lib/boss-rewards-db";
@@ -1900,7 +1901,14 @@ async function initRuntime() {
   await runInitStep("initializeRivalSeriesScheduler", initializeRivalSeriesScheduler);
   await runInitStep("initializeGrudgeScheduler", initializeGrudgeScheduler);
   await runInitStep("initializeRivalryMomentsScheduler", initializeRivalryMomentsScheduler);
-  await runInitStep("initializeCardMasteryScheduler", initializeCardMasteryScheduler);
+  // Card ratings use real legs (lib/leg-rebuild.ts). Rebuild legs for older live-scored matches first,
+  // in the background, and only then start the Card Mastery checks, so mastery is judged on the
+  // finished ratings rather than a halfway state. Doesn't hold up the rest of start-up.
+  await runInitStep("initializeCardMasteryScheduler", async () => {
+    void backfillMatchLegs()
+      .catch(err => logger.warn({ err }, "Match legs backfill failed"))
+      .finally(() => initializeCardMasteryScheduler());
+  });
   await runInitStep("initializeProfileLevelScheduler", initializeProfileLevelScheduler);
   await runInitStep("initializeSeasonAwardsScheduler", initializeSeasonAwardsScheduler);
   await runInitStep("initializeSeasonResetScheduler", initializeSeasonResetScheduler);

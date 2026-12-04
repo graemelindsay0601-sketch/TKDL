@@ -5,6 +5,8 @@
 import { Router } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { validLegsDetail } from "../lib/leg-rebuild";
+import { rebuildMatchLegs, saveMatchLegs } from "../lib/match-legs-db";
 
 const router = Router();
 export type LoggedDart = { seg: number; mult: number; val: number; phase?: string; typed?: boolean };
@@ -31,11 +33,16 @@ router.post("/matches/:id/darts", async (req, res): Promise<void> => {
   const w = clean(req.body?.winnerDarts), l = clean(req.body?.loserDarts);
   if (!Number.isInteger(id) || id <= 0 || !w || !l || (!w.length && !l.length)) { res.status(400).json({ error: "Bad dart log" }); return; }
   // Only for a match recorded in the last hour, and only once.
-  const m = (await db.execute(sql`SELECT id FROM matches WHERE id = ${id} AND played_at >= NOW() - INTERVAL '6 hours'`)).rows[0];
+  const m = (await db.execute(sql`SELECT id, winner_darts FROM matches WHERE id = ${id} AND played_at >= NOW() - INTERVAL '6 hours'`)).rows[0] as any;
   if (!m) { res.status(404).json({ error: "Match not found or too old" }); return; }
   await ensureMatchDartLogs();
   const saved = await db.execute(sql`INSERT INTO match_dart_logs (match_id, winner_darts, loser_darts) VALUES (${id}, ${JSON.stringify(w)}::jsonb, ${JSON.stringify(l)}::jsonb) ON CONFLICT (match_id) DO NOTHING RETURNING match_id`);
   res.json({ ok: true });
+  // The match's legs: as the scorer counted them, or rebuilt from these darts if it didn't send them.
+  if (saved.rows.length) {
+    const legs = validLegsDetail(req.body?.legs, m.winner_darts == null ? null : Number(m.winner_darts));
+    void (legs ? saveMatchLegs(id, legs) : rebuildMatchLegs(id)).catch(() => {});
+  }
   // A ton-plus winning finish is an Off the Oche "league moment" (once per match).
   if (saved.rows.length) void import("../lib/community-highlights-db").then(m => m.postFinishHighlight(id, w.filter(d => !d.typed))).catch(() => {});
 });

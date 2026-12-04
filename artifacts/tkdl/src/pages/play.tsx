@@ -12,6 +12,7 @@ import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } 
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { UnevenX01Card, UnevenCricketCard, UNEVEN_X01_KEY, UNEVEN_CRICKET_KEY, buildUnevenX01GameType } from "@/components/uneven-teams-picker";
 import { RulesModal } from "@/components/rules-modal";
+import { legsDetailFor } from "@/lib/leg-summary";
 import { MatchStatsCard } from "@/components/match-stats-card";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { CardEquipmentSelector } from "@/components/CardEquipmentSelector";
@@ -1876,7 +1877,9 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
         const p1Log = stats?.dartLog ?? [], p2Log = stats?.p2DartLog ?? [];
         if (p1Log.length || p2Log.length) {
           fetch(`/api/matches/${createdMatch.id}/darts`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-            body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log }) }).catch(() => {});
+            body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log,
+              // The legs, so the match page and player card can use real per-leg figures.
+              legs: legsDetailFor(stats?.legLog, wIdx as 0 | 1) }) }).catch(() => {});
         }
         // Cricket / Around the World: per-player game stats for League Records. Best effort too.
         const gs = (stats?.sessionData as any)?.gameStats;

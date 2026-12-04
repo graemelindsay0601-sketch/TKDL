@@ -1,4 +1,5 @@
 import { type PracticeStats } from "@/lib/stats-types";
+import { legSummary } from "@/lib/leg-summary";
 
 type StatRowProps = {
   label: string;
@@ -70,6 +71,7 @@ export function MatchStatsCard({
   const hasX01Stats = typeof p1Darts === "number" && typeof p1Score === "number" && p1Darts > 0;
   if (!hasX01Stats) return null;
 
+  const legs = legSummary(stats.legLog);
   const p1Avg = Math.round((p1Score! / p1Darts!) * 3 * 10) / 10;
   const p2Avg = (typeof p2Darts === "number" && typeof p2Score === "number" && p2Darts > 0)
     ? Math.round((p2Score / p2Darts) * 3 * 10) / 10
@@ -128,15 +130,20 @@ export function MatchStatsCard({
         accentColor={accentColor}
         winnerIdx={winnerIdx}
       />
-      <StatRow
-        label="Darts"
-        v1={String(p1Darts)}
-        v2={typeof p2Darts === "number" ? String(p2Darts) : "—"}
-        raw1={1 / p1Darts!}
-        raw2={typeof p2Darts === "number" ? 1 / p2Darts : 0}
-        accentColor={accentColor}
-        winnerIdx={winnerIdx}
-      />
+      {legs && legs.legs > 1 ? <>
+        {/* A multi-leg match: total darts isn't a fair comparison (the winner throws more legs), so
+            show legs, darts per leg won and the best leg; the total is shown as a plain fact. */}
+        <StatRow label="Legs" v1={String(legs.legsWon[0])} v2={String(legs.legsWon[1])}
+          raw1={legs.legsWon[0]} raw2={legs.legsWon[1]} accentColor={accentColor} winnerIdx={winnerIdx} />
+        <StatRow label="Darts / leg won" v1={legs.dartsPerLegWon[0] != null ? String(legs.dartsPerLegWon[0]) : "—"} v2={legs.dartsPerLegWon[1] != null ? String(legs.dartsPerLegWon[1]) : "—"}
+          raw1={legs.dartsPerLegWon[0] ? 1 / legs.dartsPerLegWon[0] : 0} raw2={legs.dartsPerLegWon[1] ? 1 / legs.dartsPerLegWon[1] : 0} accentColor={accentColor} winnerIdx={winnerIdx} />
+        <StatRow label="Best leg" v1={legs.bestLeg[0] != null ? `${legs.bestLeg[0]} darts` : "—"} v2={legs.bestLeg[1] != null ? `${legs.bestLeg[1]} darts` : "—"}
+          raw1={legs.bestLeg[0] ? 1 / legs.bestLeg[0] : 0} raw2={legs.bestLeg[1] ? 1 / legs.bestLeg[1] : 0} accentColor={accentColor} winnerIdx={winnerIdx} />
+        <StatRow label={`Darts · ${legs.legs} legs`} v1={String(p1Darts)} v2={typeof p2Darts === "number" ? String(p2Darts) : "—"} accentColor={accentColor} winnerIdx={winnerIdx} />
+      </> : (
+        // One leg: the loser never finished, so their darts aren't comparable either; just show both.
+        <StatRow label="Darts" v1={String(p1Darts)} v2={typeof p2Darts === "number" ? String(p2Darts) : "—"} accentColor={accentColor} winnerIdx={winnerIdx} />
+      )}
       <StatRow
         label="100+"
         v1={String(p1_100s ?? 0)}

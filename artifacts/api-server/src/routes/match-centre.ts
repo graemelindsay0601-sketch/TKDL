@@ -1,3 +1,4 @@
+import { matchLegs, rebuildMatchLegs } from "../lib/match-legs-db";
 import { Router } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -77,6 +78,9 @@ router.get("/match-centre/:key", async (req, res): Promise<void> => {
         context={meetingNumber:Number(history.prior_meetings)+1,winnerWinsBefore:Number(history.winner_wins),loserWinsBefore:Number(history.loser_wins)};
       }
       const report = teamGame ? null : (await matchReports([row.id])).get(Number(row.id)) ?? null;
+      // Legs, if known (sent by the scorer, or rebuilt from the saved darts the first time it's asked for).
+      let legs = teamGame ? null : await matchLegs(Number(row.id)).catch(() => null);
+      if (!teamGame && !legs && await rebuildMatchLegs(Number(row.id)).catch(() => null)) legs = await matchLegs(Number(row.id)).catch(() => null);
       result = {
         key: req.params.key, mode: teamGame ? "team" : "singles", isCombined: teamGame && winnerPeople.length !== loserPeople.length, isMulti: false,
         playedAt: row.played_at, seasonName: row.season_name, gameType: row.game_type, notes: row.notes, stake: row.stake,
@@ -85,6 +89,7 @@ router.get("/match-centre/:key", async (req, res): Promise<void> => {
         participants,
         context,
         report,
+        legs: legs ? { winner: legs.winner, loser: legs.loser } : null,
         stats: {
           winner: { darts: row.winner_darts, scores100: row.winner_100s, scores140: row.winner_140s, scores170: row.winner_170s, scores180: row.winner_180s, checkoutAttempts: row.winner_checkout_attempts, checkoutHits: row.winner_checkout_hits },
           loser: { darts: row.loser_darts, scores100: row.loser_100s, scores140: row.loser_140s, scores170: row.loser_170s, scores180: row.loser_180s, checkoutAttempts: row.loser_checkout_attempts, checkoutHits: row.loser_checkout_hits },
