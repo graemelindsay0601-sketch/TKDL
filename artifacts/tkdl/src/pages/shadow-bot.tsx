@@ -5,6 +5,7 @@ import { ShadowCup } from "@/components/shadow/ShadowCup";
 import { ShadowLadder, HauntAFriend } from "@/components/shadow/ShadowExtras";
 import { GhostRun } from "@/components/shadow/GhostRun";
 import { Rehearsal } from "@/components/shadow/Rehearsal";
+import { ShadowBounty } from "@/components/shadow/ShadowBounty";
 import { Lock, CircuitBoard, Trophy, Star, Ghost, Shield, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 type BotLeaderboardRow = {
@@ -143,6 +144,9 @@ export default function ShadowBot() {
 
       {/* ══ REHEARSAL (behind its switch) ══ */}
       <Rehearsal />
+
+      {/* ══ SHADOW BOUNTY (behind its switch) ══ */}
+      <ShadowBounty />
 
       {/* ══ HAUNT + LADDER ══ */}
       <HauntAFriend />

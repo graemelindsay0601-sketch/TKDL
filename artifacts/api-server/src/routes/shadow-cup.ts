@@ -7,6 +7,7 @@ import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service"
 import { ghostRecord, recordGhostRun, todaysGhost } from "../lib/shadow-ghost-run-db";
 import { unlockDarts } from "../lib/shadow-profile-db";
 import { UNLOCK_DARTS } from "../lib/shadow-profile";
+import { bountyLeg, bountyView, recordHunt } from "../lib/shadow-bounty-db";
 import { recordRehearsal, rehearsalHistory, rehearsalOpponents, rehearsalShadow } from "../lib/shadow-rehearsal-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
@@ -125,6 +126,37 @@ router.post("/shadow-rehearsal/:opponentId/result", authedWriteRateLimit, async 
     if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
     res.json(r);
   } catch (err) { req.log.error({ err }, "Rehearsal save failed"); res.status(503).json({ error: "Could not save your rehearsal" }); }
+});
+
+// ── Shadow Bounty: the week's strongest Shadow; first to beat it claims it (behind its feature switch) ──
+const bountyOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_BOUNTY, (req.session as any)?.isAdmin === true);
+router.get("/shadow-bounty", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await bountyOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try { res.json(await bountyView(id)); }
+  catch (err) { req.log.error({ err }, "Bounty read failed"); res.status(503).json({ error: "Could not load the bounty" }); }
+});
+router.get("/shadow-bounty/leg", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await bountyOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const t = await bountyLeg(id);
+    if ("error" in t) { res.status(t.status).json({ error: t.error }); return; }
+    res.json(t);
+  } catch (err) { req.log.error({ err }, "Bounty leg failed"); res.status(503).json({ error: "Could not load the bounty" }); }
+});
+router.post("/shadow-bounty/result", authedWriteRateLimit, async (req, res): Promise<void> => {
+  if (!(await bountyOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  const { visits, lastDarts } = (req.body ?? {}) as { visits?: unknown; lastDarts?: unknown };
+  if (!Array.isArray(visits) || typeof lastDarts !== "number") { res.status(400).json({ error: "visits and lastDarts required" }); return; }
+  try {
+    const r = await recordHunt(id, visits as number[], lastDarts);
+    if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Bounty save failed"); res.status(503).json({ error: "Could not save your hunt" }); }
 });
 
 export default router;

@@ -1,0 +1,24 @@
+/* Shadow Bounty: a wanted poster in Shadow purple with an amber reward. Shares Ghost Run's card and race. */
+.sb-card{background:radial-gradient(120% 90% at 0% 0%,rgba(245,158,11,.14),transparent 55%),linear-gradient(180deg,rgba(167,139,250,.10),rgba(18,15,28,.96) 40%);border-color:rgba(245,158,11,.35)}
+.sb-card .gr-tag{color:#fcd34d}
+.sb-poster{position:relative;margin-top:12px;padding:16px 14px;border-radius:14px;text-align:center;overflow:hidden;background:repeating-linear-gradient(135deg,rgba(245,158,11,.05) 0 10px,transparent 10px 20px),rgba(0,0,0,.35);border:1px dashed rgba(245,158,11,.45)}
+.sb-poster small{display:block;color:#f59e0b;font:700 12px Oswald,sans-serif;letter-spacing:.5em;padding-left:.5em}
+.sb-poster b{display:block;margin-top:4px;color:#fff;font:700 26px/1.05 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.sb-card.claimed .sb-poster{padding-bottom:34px}
+.sb-poster span{display:block;margin-top:5px;color:#bdb7d0;font-size:12.5px}
+.sb-stamp{position:absolute;right:8px;bottom:8px;transform:rotate(-8deg);padding:2px 10px;border:3px solid #ff4d6d;border-radius:6px;color:#ff4d6d;font:800 13px Oswald,sans-serif;letter-spacing:.18em;background:rgba(20,8,14,.6);box-shadow:0 0 18px rgba(255,77,109,.35)}
+.sb-reward{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);color:#fcd34d}
+.sb-reward span{display:flex;flex-direction:column}
+.sb-reward b{color:#ffe7a3;font:700 13px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.sb-reward small{color:#bdb7d0;font-size:11.5px}
+.sb-card .gr-go{background:linear-gradient(135deg,#f59e0b,#a78bfa);box-shadow:0 8px 24px rgba(245,158,11,.22)}
+.sb-meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;color:#8f8aa3;font-size:12px}
+.sb-claimed{margin:12px 0 0;color:#d9d2fb;font-size:13.5px;line-height:1.45}
+.sb-claimed b{color:#ffe7a3}
+.sb-err{margin-top:8px}
+.sb-past{display:flex;flex-direction:column;gap:5px;margin-top:14px}
+.sb-past>small{color:#8f8aa3;font:600 9px Oswald,sans-serif;letter-spacing:.14em}
+.sb-past-row{display:grid;grid-template-columns:54px 1fr auto;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(0,0,0,.3);font-size:12.5px}
+.sb-past-row span{color:#8f8aa3}
+.sb-past-row b{color:#fff;font:600 13px Oswald,sans-serif;text-transform:uppercase}
+.sb-past-row em{color:#fcd34d;font-style:normal;font-size:12px}
