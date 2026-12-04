@@ -136,3 +136,38 @@
 .bev-sent em{font:600 11.5px Oswald,sans-serif;font-style:normal;color:rgba(255,255,255,.5)}
 .bev-sent em.w{color:#4ade80}.bev-sent em.l{color:#ff8fb3}
 .bev-raid-hub{display:block;margin:0 0 14px;text-decoration:none}
+
+/* League Raid: rules, tap-to-open damage breakdown, unlock previews. */
+.bev-rules{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08)}
+.bev-rules>b,.bev-unlocks>b{display:block;margin-bottom:6px;color:#e9e4ff;font:600 10.5px Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.bev-rules ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.bev-rules li{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;color:#cfc9de}
+.bev-rules li em{font-style:normal;font:600 13px Oswald,sans-serif;color:#ffd24a}
+.bev-row{border-radius:10px;transition:background .2s}
+.bev-row.open{background:rgba(255,255,255,.05)}
+.bev-row-btn{display:grid;grid-template-columns:28px 1fr auto 14px;align-items:center;gap:8px;width:100%;padding:7px 8px;border-radius:10px;text-align:left;color:inherit}
+.bev-row-btn:disabled{cursor:default}
+.bev-row-btn span{text-align:center}
+.bev-row-btn b{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bev-row-btn em{font-style:normal;font-variant-numeric:tabular-nums}
+.bev-row-btn i{font-style:normal;color:#8f8aa3;font-size:11px}
+.bev-row.me .bev-row-btn{background:rgba(167,139,250,.14)}
+.bev-break{display:grid;gap:3px;margin:0;padding:2px 10px 9px 44px;list-style:none}
+.bev-break li{display:grid;grid-template-columns:1fr auto 58px;gap:8px;font-size:12px;color:#bdb7d0}
+.bev-break small{color:#8f8aa3}
+.bev-break em{font-style:normal;text-align:right;color:#fff;font-variant-numeric:tabular-nums}
+.bev-break li.sum{margin-top:2px;padding-top:4px;border-top:1px solid rgba(255,255,255,.1);color:#fff;font-weight:600}
+.bev-break li.sum em{color:#ffd24a}
+.bev-more{align-self:center;margin-top:4px;padding:5px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.15);color:#cfc9de;font:600 10.5px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.bev-unlocks{display:grid;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,rgba(255,210,74,.08),rgba(0,0,0,.25));border:1px solid rgba(255,210,74,.22)}
+.bev-unlock{display:flex;align-items:center;gap:10px}
+.bev-tag{flex:none;padding:3px 9px;border-radius:999px;font:800 10px Oswald,sans-serif;letter-spacing:.05em}
+.bev-unlock small{color:#bdb7d0;font-size:11.5px;line-height:1.35}
+.bev-unlock small b{color:#e9e4ff;text-transform:capitalize}
+.bev-card .bev-unlock{margin:8px 0 2px}
+.bev-raid-top div.bev-row{display:block;padding:0;background:rgba(255,255,255,.04)}
+.bev-raid-top div.bev-row.open{background:rgba(255,255,255,.07)}
+.bev-raid-top div.bev-row.me{background:rgba(255,45,85,.14);border:1px solid rgba(255,45,85,.4)}
+.bev-row.me .bev-row-btn{background:none}
+.bev-raid-top .bev-break em{font:600 12px Oswald,sans-serif;color:#fff}
+.bev-raid-top .bev-break li.sum em{color:#ffd24a}
