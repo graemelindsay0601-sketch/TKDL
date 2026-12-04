@@ -11,6 +11,7 @@ import { bountyLeg, bountyView, recordHunt } from "../lib/shadow-bounty-db";
 import { monthlyReport, monthStats, prevMonth } from "../lib/shadow-monthly-report";
 import { loggedDarts } from "../lib/shadow-profile-db";
 import { londonDay } from "../lib/shadow-ghost-run";
+import { doublesView, saveDoubles } from "../lib/shadow-doubles-db";
 import { recordRehearsal, rehearsalHistory, rehearsalOpponents, rehearsalShadow } from "../lib/shadow-rehearsal-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
@@ -177,6 +178,25 @@ router.get("/shadow-monthly-report", async (req, res): Promise<void> => {
     const darts = await loggedDarts(id);
     res.json({ report: monthlyReport(darts, month), months, thisMonthSoFar: monthStats(darts, thisMonth).darts });
   } catch (err) { req.log.error({ err }, "Monthly Shadow Report failed"); res.status(503).json({ error: "Could not build your report" }); }
+});
+
+// ── Shadow Doubles: you and a teammate's Shadow against a pair of Shadows (behind its switch) ──
+const doublesOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_DOUBLES, (req.session as any)?.isAdmin === true);
+router.get("/shadow-doubles", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await doublesOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try { res.json(await doublesView(id)); }
+  catch (err) { req.log.error({ err }, "Shadow Doubles read failed"); res.status(503).json({ error: "Could not load Shadow Doubles" }); }
+});
+router.post("/shadow-doubles/result", authedWriteRateLimit, async (req, res): Promise<void> => {
+  if (!(await doublesOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const r = await saveDoubles(id, req.body ?? {});
+    if ("error" in r) { res.status(400).json(r); return; }
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Shadow Doubles save failed"); res.status(503).json({ error: "Could not save that result" }); }
 });
 
 export default router;

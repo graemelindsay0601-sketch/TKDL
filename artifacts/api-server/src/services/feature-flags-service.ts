@@ -18,6 +18,7 @@ export const FEATURES = {
   SHADOW_REHEARSAL: "shadow_rehearsal",
   SHADOW_BOUNTY: "shadow_bounty",
   SHADOW_MONTHLY_REPORT: "shadow_monthly_report",
+  SHADOW_DOUBLES: "shadow_doubles",
 } as const;
 
 /**
@@ -66,6 +67,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Monthly Shadow Report - how your Shadow changed last month, from measured darts only (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_DOUBLES,
+        enabled: false,
+        adminTestMode: true,
+        description: "Shadow Doubles - you and a teammate's Shadow against a pair of Shadows (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,
