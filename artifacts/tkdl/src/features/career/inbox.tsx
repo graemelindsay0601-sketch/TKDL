@@ -6,6 +6,7 @@ import { milestoneLabel } from "./model";
 import { UNLOCKS, useUnlocks } from "./unlocks";
 import type { CareerSave } from "./types";
 import "./inbox.css";
+import { EditorialHead, EditorialHero } from "./editorial";
 
 type Item = InboxView["items"][number] & { local?: boolean };
 const ICON = { QUALIFIED: Trophy, OPEN: Sparkles, WAITING: InboxIcon, CLOSING: Clock, MILESTONE: CheckCircle2 } as const;
@@ -69,13 +70,21 @@ export function InboxPage({ save }: { save: CareerSave }) {
   if (q.isLoading) return <p className="career-inbox__note">Checking what's new…</p>;
   if (q.isError) return <p role="alert">{errorMessage(q.error)}</p>;
   const cats = Object.entries(q.data!.categories) as [keyof InboxView["categories"], string][];
-  return <section className="career-inbox" aria-labelledby="inbox-title">
-    <header><h1 id="inbox-title"><InboxIcon aria-hidden /> Inbox</h1>
-      <p>{q.data!.manager ? `${q.data!.manager.name} keeps you posted: what` : "What"} you've qualified for, what's opened up, offers waiting for an answer and your milestones. Nothing here changes your darts.</p></header>
+  const count = (c: Item["category"]) => items.filter(i => i.category === c).length;
+  const fresh = items.filter(i => i.isNew && !i.muted).length;
+  return <section className="career-inbox ed-page" aria-label="Inbox">
+    <EditorialHero accent="#e8c66a" kicker={<>INBOX <span>·</span> SEASON {save.currentSeason} / WEEK {save.currentWeek}</>} title="The post," accentTitle="this week."
+      lede={<>{q.data!.manager ? `${q.data!.manager.name} keeps you posted: what` : "What"} you've qualified for, what's opened up, offers waiting for an answer and your milestones. Nothing here changes your darts.</>}
+      stats={[
+        { label: "New", value: fresh, sub: fresh ? "unread" : "all caught up" },
+        { label: "Waiting on you", value: count("WAITING"), sub: "need an answer" },
+        { label: "Closing soon", value: count("CLOSING"), tone: count("CLOSING") ? "down" : undefined },
+        { label: "Qualified", value: count("QUALIFIED") },
+      ]} />
     {cats.map(([key, label]) => {
       const list = items.filter(i => i.category === key), muted = q.data!.muted.includes(key);
       return <div className="career-inbox__group" key={key} data-muted={muted || undefined}>
-        <div className="career-inbox__group-head"><h2>{label} <small>{list.length}</small></h2>
+        <div className="career-inbox__group-head"><EditorialHead label={`${list.length} ${list.length === 1 ? "item" : "items"}`} title={label} />
           <button type="button" className="career-btn career-btn-ghost" disabled={update.isPending} onClick={() => update.mutate(muted ? { unmute: key } : { mute: key })}>
             {muted ? <><Bell aria-hidden /> Unmute</> : <><BellOff aria-hidden /> Mute</>}</button></div>
         {list.length ? <ul>{list.map(i => <Row key={i.key} item={i} saveId={save.id} onDismiss={() => update.mutate({ dismiss: [i.key] })} />)}</ul>
@@ -93,10 +102,10 @@ function RecentElsewhere({ saveId }: { saveId: string }) {
   const ms = milestones.data?.milestones.slice(0, 4) ?? [], news = life.data?.news.slice(0, 4) ?? [];
   if (!ms.length && !news.length) return null;
   return <div className="career-inbox__group">
-    {ms.length > 0 && <><div className="career-inbox__group-head"><h2>Your milestones</h2></div>
+    {ms.length > 0 && <><div className="career-inbox__group-head"><EditorialHead label="Recently" title="Your milestones" /></div>
       <ul>{ms.map((m, i) => <li key={`${m.kind}-${m.season}-${i}`} className="career-inbox-item"><span className="career-inbox-item__icon" aria-hidden><Trophy /></span>
         <div className="career-inbox-item__body"><b>{milestoneLabel(m).title}</b><p>Season {m.season}{m.week ? `, week ${m.week}` : ""}</p></div></li>)}</ul></>}
-    {news.length > 0 && <><div className="career-inbox__group-head"><h2>Darts world news</h2><Link href={`/career/${saveId}/stories`}>All stories</Link></div>
+    {news.length > 0 && <><div className="career-inbox__group-head"><EditorialHead label="Around the tour" title="Darts world news" /><Link href={`/career/${saveId}/stories`}>All stories</Link></div>
       <ul>{news.map(n => <li key={n.id} className="career-inbox-item"><span className="career-inbox-item__icon" aria-hidden><Sparkles /></span>
         <div className="career-inbox-item__body"><b>{n.title}</b></div></li>)}</ul></>}
   </div>;
