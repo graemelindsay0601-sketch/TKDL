@@ -165,3 +165,25 @@ export function detectFeatureSpotlight(facts: FeatureSpotlightFacts): StoryCandi
     },
   };
 }
+
+
+// ── SHADOW_CALL ─────────────────────────────────────────────────────────────
+// A Shadow Predictions forecast that has since been settled by a real match:
+// the Shadows' pick and how sure they were, then who actually won. Reported
+// only after the fact (TKDL has no fixtures, so nothing here looks ahead).
+// Presence-only flags (commentary-math.ts checks key presence) pick the
+// "called it" or "got it wrong" lines: exactly one of the two is set.
+export type ShadowCallFacts = { winnerId: number; loserId: number; called: boolean; shadowConfidence: number };
+
+export function detectShadowCall(facts: ShadowCallFacts): StoryCandidate {
+  return {
+    storyType: "SHADOW_CALL",
+    leagueType: "singles",
+    subjectKeys: [`singles:${facts.winnerId}`, `singles:${facts.loserId}`],
+    sentiment: facts.called ? "positive" : "neutral",
+    tags: ["filler", "shadow_bot", "prediction", facts.called ? "called" : "missed"],
+    facts: { winnerId: facts.winnerId, loserId: facts.loserId, shadowConfidence: facts.shadowConfidence,
+      ...(facts.called ? { shadowCalledIt: true } : { shadowMissed: true }) },
+    components: { competitiveImportance: 3, unexpectedness: facts.called ? 2 : 8, historicalSignificance: 2, performanceAnomaly: 0, entertainmentValue: 6 },
+  };
+}

@@ -1622,6 +1622,22 @@ const FEATURE_SPOTLIGHT_PHRASES: Phrase[] = [
   ph("FEATURE_SPOTLIGHT.banter.3", "A", "banter", "You know you're going to have a look at {{featureName}} before the night is out.", "positive", { requires: FEATURE_SPOTLIGHT_REQUIRES, tone: "humour" }),
 ];
 
+// SHADOW_CALL: a settled Shadow Predictions forecast. Past tense only — the
+// match has been played — and the confidence is the Shadows' own measured
+// share of 200 simulated matches, never a presenter's guess.
+const SHADOW_CALLED = ["winnerId", "loserId", "shadowConfidence", "shadowCalledIt"];
+const SHADOW_MISSED = ["winnerId", "loserId", "shadowConfidence", "shadowMissed"];
+const SHADOW_CALL_PHRASES: Phrase[] = [
+  ph("SHADOW_CALL.qf.1", "A", "quick_fact", "The Shadows called this one before a dart was thrown: {{winnerName}} over {{loserName}}, and they had it at {{shadowConfidence}}%.", "positive", { requires: SHADOW_CALLED }),
+  ph("SHADOW_CALL.qr.1", "B", "quick_reaction", "Spooky. The Shadows are starting to know this league better than we do.", "positive", { requires: SHADOW_CALLED, tone: "humour" }),
+  ph("SHADOW_CALL.qf.2", "A", "quick_fact", "Shadow Predictions had {{winnerName}} beating {{loserName}} this week, and that's exactly how it went.", "positive", { requires: SHADOW_CALLED }),
+  ph("SHADOW_CALL.qr.2", "B", "quick_reaction", "{{shadowConfidence}}% sure, and right. Hard to argue with that.", "positive", { requires: SHADOW_CALLED }),
+  ph("SHADOW_CALL.qf.3", "A", "quick_fact", "The Shadows had {{loserName}} at {{shadowConfidence}}% against {{winnerName}}. {{winnerName}} had other ideas.", "neutral", { requires: SHADOW_MISSED }),
+  ph("SHADOW_CALL.qr.3", "B", "quick_reaction", "That's one for the real thing. The Shadows don't get them all.", "neutral", { requires: SHADOW_MISSED }),
+  ph("SHADOW_CALL.qf.4", "A", "quick_fact", "Shadow Predictions went with {{loserName}} this week. {{winnerName}} beat them anyway.", "neutral", { requires: SHADOW_MISSED }),
+  ph("SHADOW_CALL.qr.4", "B", "quick_reaction", "{{winnerName}} won't mind proving the machines wrong.", "positive", { requires: SHADOW_MISSED, tone: "humour" }),
+];
+
 const ARCADE_MILESTONE_REQUIRES = ["playerId", "arcadeMode", "milestoneLabel"];
 const ARCADE_MILESTONE_PHRASES: Phrase[] = [
   ph("ARCADE_MILESTONE.qf.1", "A", "quick_fact", "Arcade update — {{milestoneLabel}}.", "positive", { requires: ARCADE_MILESTONE_REQUIRES }),
@@ -1847,6 +1863,7 @@ export const COMMENTARY_LIBRARY: Partial<Record<StoryType, Phrase[]>> = {
   SHADOW_BOT_PROMO: SHADOW_BOT_PROMO_PHRASES,
   FEATURE_SPOTLIGHT: FEATURE_SPOTLIGHT_PHRASES,
   ARCADE_MILESTONE: ARCADE_MILESTONE_PHRASES,
+  SHADOW_CALL: SHADOW_CALL_PHRASES,
 };
 
 export { UNIVERSAL_CALLBACK_PHRASES, UNIVERSAL_BANTER_PHRASES };

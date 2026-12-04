@@ -6,6 +6,8 @@ import { entrants } from "./shadow-cup-db";
 import { mondayOf } from "./community-roundup";
 import { londonMidnightUtc } from "./londonDate";
 import { called, confidence, forecast, topPairs, PREDICTION_PAIRS } from "./shadow-predictions";
+import { postHighlight } from "./community-highlights-db";
+import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
 
 let ready: Promise<void> | null = null;
 const ensure = () => (ready ??= (async () => {
@@ -70,6 +72,25 @@ const toRow = (r: any, week: string) => {
     realWinner: r.real_winner_id == null ? null : (Number(r.real_winner_id) === Number(r.a_id) ? String(r.a_name) : String(r.b_name)) };
 };
 
+/** Off the Oche: one round-up per finished week ("the Shadows called 4 of 6"), once Predictions is live for everyone. */
+async function postRoundup(week: string): Promise<void> {
+  if (!(await isFeatureAvailable(FEATURES.SHADOW_PREDICTIONS, false).catch(() => false))) return;
+  const all = await rows(sql`SELECT * FROM shadow_predictions WHERE week = ${week}`);
+  const scored = all.filter(r => r.correct != null);
+  if (!scored.length) return;
+  const right = scored.filter(r => r.correct === true);
+  // The boldest right call (the least sure), else the biggest miss, gets the avatar.
+  const conf = (r: any) => confidence({ pA: Number(r.p_a), pick: Number(r.pick_id) === Number(r.a_id) ? "A" : "B" });
+  const star = right.sort((x, y) => conf(x) - conf(y))[0] ?? scored.sort((x, y) => conf(y) - conf(x))[0];
+  const winner = Number(star.real_winner_id), loser = winner === Number(star.a_id) ? Number(star.b_id) : Number(star.a_id);
+  const wName = winner === Number(star.a_id) ? star.a_name : star.b_name, lName = winner === Number(star.a_id) ? star.b_name : star.a_name;
+  await postHighlight({ key: `shadow-calls:${week}`, kind: "shadow_calls", playerId: winner, players: [winner, loser], link: "/shadow-bot",
+    title: "SHADOW PREDICTIONS", stat: `${right.length}/${scored.length}`, statLabel: "called",
+    line: star.correct
+      ? `The Shadows called ${right.length} of ${scored.length} last week, including ${wName} over ${lName} at ${conf(star)}%.`
+      : `The Shadows called ${right.length} of ${scored.length} last week. ${wName} beat ${lName} despite the Shadows backing ${lName} at ${conf(star)}%.` });
+}
+
 export async function predictionsView(now = new Date()) {
   await ensure();
   const week = mondayOf(now);
@@ -78,7 +99,9 @@ export async function predictionsView(now = new Date()) {
   await p;
   await settle();
   const current = (await rows(sql`SELECT * FROM shadow_predictions WHERE week = ${week} ORDER BY meetings DESC, a_name`)).map(r => toRow(r, week));
-  const last = (await rows(sql`SELECT * FROM shadow_predictions WHERE week = (SELECT MAX(week) FROM shadow_predictions WHERE week < ${week}) ORDER BY meetings DESC, a_name`)).map(r => toRow(r, week));
+  const lastRows = await rows(sql`SELECT * FROM shadow_predictions WHERE week = (SELECT MAX(week) FROM shadow_predictions WHERE week < ${week}) ORDER BY meetings DESC, a_name`);
+  if (lastRows.length) void postRoundup(String(lastRows[0].week)).catch(() => {});
+  const last = lastRows.map(r => toRow(r, week));
   const rec = (await rows(sql`SELECT COUNT(*) FILTER (WHERE correct)::int right_n, COUNT(*) FILTER (WHERE correct IS NOT NULL)::int scored FROM shadow_predictions`))[0];
   return { week, current, last, record: { right: Number(rec?.right_n ?? 0), scored: Number(rec?.scored ?? 0) } };
 }
