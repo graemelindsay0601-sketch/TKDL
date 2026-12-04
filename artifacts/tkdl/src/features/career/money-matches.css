@@ -1,0 +1,71 @@
+/* Money Matches: editorial "back-room book" layout, same family as Road Trips (serif display, mono labels, gold). */
+.money-page { --mb-gold:#e2bf63;--mb-red:#ef233c;--mb-ink:#f3eee5;--mb-muted:#aaa39a; }
+.money-page .nights-back { margin-top:12px; }
+.money-book { gap:14px;padding:0;color:var(--mb-ink); }
+.money-book button:focus-visible,.money-book input:focus-visible,.money-book summary:focus-visible { outline:2px solid var(--mb-gold);outline-offset:3px; }
+
+.money-book__hero { position:relative;overflow:hidden;min-height:300px;display:flex;align-items:flex-end;border:1px solid #6d5a2e;border-radius:15px;background:#0c0d10;box-shadow:0 18px 35px #0008,inset 0 1px #ffffff12; }
+.money-book__hero>img { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:70% center;filter:saturate(.6) brightness(.4); }
+.money-book__hero:after { content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0b0c0ff2,#0b0c0fb8 52%,#0b0c0f40),linear-gradient(0deg,#08090bf0,transparent 60%),radial-gradient(ellipse at 85% 20%,#e2bf6326,transparent 55%); }
+.money-book__copy { position:relative;z-index:1;width:100%;padding:26px clamp(18px,3vw,40px) 22px; }
+.money-book__copy:before { position:absolute;inset:0 auto 0 0;width:4px;content:"";background:linear-gradient(var(--mb-gold),var(--mb-red)); }
+.money-book__kicker { display:flex;align-items:center;gap:7px;margin:0;color:var(--mb-gold);font:600 10px "IBM Plex Mono",monospace;letter-spacing:.13em; }
+.money-book__kicker i { width:7px;height:7px;border-radius:50%;background:var(--mb-gold);box-shadow:0 0 0 4px #e2bf632b; }
+.money-book__kicker span { color:var(--mb-red); }
+.money-book__copy h1 { margin:12px 0 10px;text-transform:none;color:#f6f1e8;font:700 clamp(40px,5vw,64px)/.92 "Source Serif 4",Georgia,serif;letter-spacing:-.04em; }
+.money-book__copy h1 em { color:var(--mb-gold);font-style:italic; }
+.money-book__lede { max-width:460px;margin:0;color:#c9c2b8;font-size:13px;line-height:1.6; }
+.money-book__stats { display:grid;grid-template-columns:repeat(4,minmax(0,auto));justify-content:start;gap:0;margin:20px 0 0; }
+.money-book__stats>div { display:flex;min-width:0;flex-direction:column;gap:4px;padding:0 16px;border-left:1px solid #ffffff23; }
+.money-book__stats>div:first-child { padding-left:0;border:0; }
+.money-book__stats dt { color:#a9a198;font:500 9px "IBM Plex Mono",monospace;letter-spacing:.1em; }
+.money-book__stats dd { margin:0;color:#f2eee5;font:600 19px "Source Serif 4",Georgia,serif;white-space:nowrap; }
+.money-book__stats dd span { color:var(--mb-muted);font-size:13px; }
+.money-book__stats dd[data-tone="up"] { color:#7ee0a1; }
+.money-book__stats dd[data-tone="down"] { color:#ff9a8a; }
+.money-book__stats small { color:var(--mb-muted);font-size:10px; }
+
+.money-book__rules { display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 15px;border:1px solid #51472f;border-radius:11px;background:linear-gradient(105deg,#171719,#202024 55%,#171518);box-shadow:0 8px 18px #0005,inset 0 1px #ffffff10; }
+.money-book__rules-mark { display:grid;flex:0 0 38px;width:38px;height:38px;place-items:center;border:1px solid var(--mb-gold);border-radius:10px;color:var(--mb-gold);background:linear-gradient(145deg,#241d13,#111214); }
+.money-book__rules-mark svg { width:19px;height:19px; }
+.money-book__rules-copy { display:flex;flex:1 1 180px;min-width:0;flex-direction:column;gap:3px; }
+.money-book__rules-copy>small { color:var(--mb-gold);font:500 9px "IBM Plex Mono",monospace;letter-spacing:.1em; }
+.money-book__rules-copy>b { color:#f2eee5;font:600 16px "Source Serif 4",Georgia,serif; }
+.money-book__rules-copy>span { color:#a6a096;font-size:12px; }
+.money-book__rules-copy>span b { color:#f2eee5; }
+.money-book__formats { display:inline-flex;padding:3px;border:1px solid #ffffff24;border-radius:999px;background:#0b0c0f; }
+.money-book__formats button { min-width:52px;min-height:36px;padding:0 12px;border:0;border-radius:999px;background:none;color:#c9c2b8;font:600 14px Oswald,sans-serif;letter-spacing:.06em;cursor:pointer; }
+.money-book__formats button[aria-checked="true"] { background:linear-gradient(145deg,#f1d889,#c99a3c);color:#16120a;box-shadow:0 2px 8px #e2bf6344; }
+.money-book__formats button:disabled { opacity:.6;cursor:default; }
+
+.money-book .money-match__challenge { gap:10px;padding:16px;border:1px dashed #e2bf63aa;border-radius:13px;background:repeating-linear-gradient(135deg,#e2bf6308 0 10px,transparent 10px 20px),linear-gradient(120deg,#262015,#17171a);box-shadow:0 12px 26px #0005; }
+.money-book__slip-tag { margin:0!important;color:var(--mb-red);font:600 10px "IBM Plex Mono",monospace!important;letter-spacing:.14em; }
+.money-book .money-match__challenge p { color:#f2eee5;font-size:14px;line-height:1.5; }
+.money-book .money-match__challenge small { color:var(--mb-muted); }
+.money-book .money-match__result,.money-book .money-match__message { padding:10px 12px;border-radius:10px; }
+
+.money-book__subhead { margin:6px 0 0; }
+.money-book__subhead p { display:flex;align-items:center;gap:7px;margin:0;color:var(--mb-gold);font:600 10px "IBM Plex Mono",monospace;letter-spacing:.13em; }
+.money-book__subhead p svg { width:14px;height:14px;color:var(--mb-red); }
+.money-book__subhead h2 { margin:6px 0 4px;color:#f2eee5;font:600 24px "Source Serif 4",Georgia,serif; }
+.money-book__subhead>span { color:var(--mb-muted);font-size:12px;line-height:1.5; }
+
+.money-book .money-match__members { gap:8px; }
+.money-book .money-match__members>li { padding:12px 14px;border:1px solid #393a3e;border-radius:12px;background:linear-gradient(145deg,#1b1c20,#111216 75%);box-shadow:0 8px 18px #0004,inset 0 1px #ffffff0c; }
+.money-book .money-match__members>li[data-odds="FAVOURITE"] { border-left:3px solid var(--mb-gold); }
+.money-book .money-match__members>li[data-odds="UNDERDOG"] { border-left:3px solid var(--mb-red); }
+.money-book .money-match__avatar { border-color:#e2bf6377;border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a301b,#141518);color:#f1d889;font-family:"Source Serif 4",Georgia,serif;font-weight:700; }
+.money-book .money-match__name { font:600 16px "Source Serif 4",Georgia,serif; }
+.money-book .money-match__average { font-family:"IBM Plex Mono",monospace;font-size:11px;color:#d8cfbf; }
+.money-book .money-match__record,.money-book .money-match__history summary { color:var(--mb-muted);font-size:13px; }
+.money-book .money-match__record b { color:#f2eee5; }
+
+@media (max-width:640px) {
+  .money-book__hero { min-height:0; }
+  .money-book__copy { padding:20px 16px 18px 20px; }
+  .money-book__copy h1 { font-size:40px; }
+  .money-book__stats { grid-template-columns:1fr 1fr;gap:14px 0; }
+  .money-book__stats>div:nth-child(3) { padding-left:0;border:0; }
+  .money-book__formats { width:100%;justify-content:space-between; }
+  .money-book__formats button { flex:1; }
+}
