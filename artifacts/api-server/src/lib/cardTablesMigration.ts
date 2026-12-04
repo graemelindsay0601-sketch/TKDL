@@ -438,6 +438,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Monthly Shadow Report: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SHADOW_MONTHLY_REPORT}, false, true, ${"Monthly Shadow Report - how your Shadow changed last month, from measured darts only (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // League Target: runs silently in the background; admins can preview, unlocks only once live for everyone.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

@@ -8,6 +8,9 @@ import { ghostRecord, recordGhostRun, todaysGhost } from "../lib/shadow-ghost-ru
 import { unlockDarts } from "../lib/shadow-profile-db";
 import { UNLOCK_DARTS } from "../lib/shadow-profile";
 import { bountyLeg, bountyView, recordHunt } from "../lib/shadow-bounty-db";
+import { monthlyReport, monthStats, prevMonth } from "../lib/shadow-monthly-report";
+import { loggedDarts } from "../lib/shadow-profile-db";
+import { londonDay } from "../lib/shadow-ghost-run";
 import { recordRehearsal, rehearsalHistory, rehearsalOpponents, rehearsalShadow } from "../lib/shadow-rehearsal-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
@@ -157,6 +160,23 @@ router.post("/shadow-bounty/result", authedWriteRateLimit, async (req, res): Pro
     if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
     res.json(r);
   } catch (err) { req.log.error({ err }, "Bounty save failed"); res.status(503).json({ error: "Could not save your hunt" }); }
+});
+
+// ── Monthly Shadow Report: how your Shadow changed last month, measured darts only (behind its switch) ──
+const reportOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_MONTHLY_REPORT, (req.session as any)?.isAdmin === true);
+router.get("/shadow-monthly-report", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await reportOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const thisMonth = londonDay().slice(0, 7), latest = prevMonth(thisMonth);
+    // Any of the last 12 complete months; the latest by default.
+    const months: string[] = []; for (let m = latest; months.length < 12; m = prevMonth(m)) months.push(m);
+    const ask = typeof req.query.month === "string" ? req.query.month : latest;
+    const month = months.includes(ask) ? ask : latest;
+    const darts = await loggedDarts(id);
+    res.json({ report: monthlyReport(darts, month), months, thisMonthSoFar: monthStats(darts, thisMonth).darts });
+  } catch (err) { req.log.error({ err }, "Monthly Shadow Report failed"); res.status(503).json({ error: "Could not build your report" }); }
 });
 
 export default router;
