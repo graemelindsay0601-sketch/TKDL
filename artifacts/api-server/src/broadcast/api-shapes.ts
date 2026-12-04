@@ -372,7 +372,7 @@ export function serializeSegment(segment: ProgrammeSegment, segmentId: string): 
 // endpoint (Hub rework) can build a slot label without pulling in the full
 // EditionProgramme editionTitle() below requires.
 export const SLOT_TYPE_LABELS: Record<Exclude<SlotType, "manual">, string> = {
-  midday: "Midday", evening: "Evening", night: "Late Night",
+  midday: "Midday", evening: "Evening", night: "Late Night", activity: "Latest",
 };
 
 /**

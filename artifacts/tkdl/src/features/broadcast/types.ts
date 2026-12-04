@@ -48,7 +48,7 @@ export type Segment = {
   estimatedSeconds: number;
 };
 
-export type SlotType = "midday" | "evening" | "night" | "manual";
+export type SlotType = "midday" | "evening" | "night" | "manual" | "activity";
 export type ProgrammeMode = "NEWS" | "BALANCED" | "MAGAZINE" | "SEASON_REVIEW" | "WEEKLY_HIGHLIGHTS";
 
 // ── 14.4 current-edition response ───────────────────────────────────────

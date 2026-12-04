@@ -9,7 +9,7 @@ type ArchiveItem = {
   id: number;
   title: string;
   mode: ProgrammeMode;
-  slotType: "midday" | "evening" | "night" | "manual";
+  slotType: "midday" | "evening" | "night" | "manual" | "activity";
   publishedAt: string;
   durationSeconds: number;
   segmentCount: number;
@@ -139,7 +139,7 @@ export function ReplayLibrary({ onClose, onOpenAwards }: { onClose: () => void; 
                   <div className="replay-card__visual">
                     <div className="replay-card__number">{String(index + 1).padStart(2, "0")}</div>
                     {item.mode === "SEASON_REVIEW" ? <Trophy /> : <Sparkles />}
-                    <span>{item.mode === "SEASON_REVIEW" ? "Season Review" : `${item.slotType} edition`}</span>
+                    <span>{item.mode === "SEASON_REVIEW" ? "Season Review" : item.slotType === "activity" ? "Latest edition" : `${item.slotType} edition`}</span>
                     <button disabled={episodeLoading} onClick={() => void playEdition(item)} aria-label={`Play ${item.title}`}><Play /></button>
                   </div>
                   <div className="replay-card__copy">

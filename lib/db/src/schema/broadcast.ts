@@ -23,7 +23,8 @@ import { z } from "zod/v4";
 
 // ── 13.1 broadcast_editions ─────────────────────────────────────────────
 
-export const SLOT_TYPES = ["midday", "evening", "night", "manual"] as const;
+// "activity": built after a spell of matches finishes (broadcast/activity-schedule.ts), not at a clock time.
+export const SLOT_TYPES = ["midday", "evening", "night", "manual", "activity"] as const;
 export type SlotType = (typeof SLOT_TYPES)[number];
 
 export const EDITION_STATUSES = ["BUILDING", "PUBLISHED", "SKIPPED", "FAILED"] as const;

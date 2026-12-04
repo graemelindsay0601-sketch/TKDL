@@ -51,6 +51,7 @@ import {
   type BroadcastEdition, type EditionStatus, type LeagueType, type BroadcastStory,
 } from "@workspace/db";
 import { getBroadcastConfig, type BroadcastConfig } from "./config.ts";
+import { decideActivityEdition } from "./activity-schedule.ts";
 import { maybeAutoResetLeagueSeasons } from "../lib/seasonReset.ts";
 import { londonMidnightUtc } from "../lib/londonDate.ts";
 import {
@@ -1957,11 +1958,45 @@ async function buildEdition(params: {
  * Steps 5-7 live in buildEdition() above; this function is steps 1-4 plus
  * the step-8 error boundary around the call into it.
  */
+/**
+ * Activity mode (broadcast/activity-schedule.ts): the slot for a show covering the spell of matches
+ * that has just finished, or null if no show is due yet. Reads only finish times of league matches
+ * (singles and doubles) played since the last published edition.
+ */
+async function resolveActivitySlot(now: Date, config: BroadcastConfig): Promise<ResolvedSlot | null> {
+  const previous = await latestPublishedEdition();
+  // First ever show: look back a day rather than to the beginning of time.
+  const since = previous?.dataCutoff ?? new Date(now.getTime() - 24 * 60 * 60_000);
+  // Every league result counts as activity: singles (all of `matches`) plus each doubles and Shift
+  // Wars format, which live in their own tables.
+  const rows = (await db.execute(sql`
+    SELECT played_at AS at FROM matches WHERE played_at > ${since} AND played_at <= ${now}
+    UNION ALL SELECT played_at FROM doubles_matches WHERE played_at > ${since} AND played_at <= ${now}
+    UNION ALL SELECT played_at FROM doubles_combined_matches WHERE played_at > ${since} AND played_at <= ${now}
+    UNION ALL SELECT played_at FROM doubles_multi_matches WHERE played_at > ${since} AND played_at <= ${now}
+    UNION ALL SELECT played_at FROM shift_wars_matches WHERE played_at > ${since} AND played_at <= ${now}
+    UNION ALL SELECT played_at FROM shift_wars_multi_matches WHERE played_at > ${since} AND played_at <= ${now}
+    UNION ALL SELECT played_at FROM shift_wars_combined_matches WHERE played_at > ${since} AND played_at <= ${now}
+  `)).rows as { at: string | Date }[];
+  const playedAt = rows.map(r => new Date(r.at));
+  const decision = decideActivityEdition(now, playedAt, { quietMinutes: config.quietMinutes, maxWaitMinutes: config.maxWaitMinutes }, config.timezone);
+  if (!decision.due) return null;
+  return { slotType: "activity", slotDate: decision.slotDate, slotKey: decision.slotKey, scheduledFor: now };
+}
+
 export async function ensureCurrentBroadcastEdition(now: Date = new Date()): Promise<BroadcastEdition | null> {
   const config = await getBroadcastConfig();
-  const slot = resolveLogicalSlot(now, { middayTime: config.middayTime, eveningTime: config.eveningTime, nightTime: config.nightTime, timezone: config.timezone, singleDailyEpisode: config.singleDailyEpisode });
-
   await maybeAutoResetLeagueSeasons(now);
+
+  let slot: ResolvedSlot;
+  if (config.scheduleMode === "activity") {
+    const due = await resolveActivitySlot(now, config);
+    // Nothing new, or a spell of matches still going: keep the current show on air.
+    if (!due) return latestPublishedEdition();
+    slot = due;
+  } else {
+    slot = resolveLogicalSlot(now, { middayTime: config.middayTime, eveningTime: config.eveningTime, nightTime: config.nightTime, timezone: config.timezone, singleDailyEpisode: config.singleDailyEpisode });
+  }
 
   const claim = await claimBuildOwnership(slot, now, config.programmeVersion);
   if (claim.kind === "terminal") {
