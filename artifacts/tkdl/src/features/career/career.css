@@ -2201,3 +2201,27 @@
 }
 .career-event-verdict__instead { color:#c9d3da; font-size:13px; }
 .career-event-verdict__instead a { color:#ecd084; text-decoration:underline; text-underline-offset:2px; }
+
+/* ── Slimmer shared Career header and tips (phones) ─────────────────────────────────────────────
+   The same header block sat above every Career page and took ~40% of a phone screen before any
+   content. On phones: the name goes to one line, the details shrink, the Continue button slims down,
+   and tips are a single compact line that can be closed for good (page-intro.tsx). */
+.career-page-intro { position: relative; }
+.career-page-intro__close { flex: none; display: grid; place-items: center; width: 28px; height: 28px; margin: -4px -6px -4px 0; border-radius: 8px; color: #ffffff80; }
+.career-page-intro__close:hover { background: #ffffff12; color: #fff; }
+.career-page-intro__close svg { width: 15px; height: 15px; }
+@media (max-width: 640px) {
+  .career-root .career-header { padding: 10px 12px !important; }
+  .career-root .career-header > * + * { margin-top: 8px !important; }
+  .career-root .career-hero--stage { min-height: 0; }
+  .career-header .career-hero__title { font-size: 1.12rem !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; word-break: normal; line-height: 1.15; }
+  .career-header .career-hero__when { font-size: 11px; margin-top: 1px; }
+  .career-header .flex.flex-col.sm\:flex-row { gap: 8px; }
+  .career-header .career-btn { min-height: 38px; padding-top: 7px; padding-bottom: 7px; font-size: 13px; }
+  .career-header .career-header-tools { padding-top: 6px; }
+  .career-page-intro { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 6px 9px; padding: 8px 10px; font-size: 12.5px; line-height: 1.35; }
+  .career-page-intro > svg { margin-top: 2px; }
+  .career-page-intro > span { flex: none; }
+  .career-page-intro__go { grid-column: 2; justify-self: start; padding: 3px 10px; font-size: 11.5px; }
+  .career-page-intro__close { grid-column: 3; grid-row: 1; }
+}
