@@ -1876,7 +1876,11 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
         const p1Log = stats?.dartLog ?? [], p2Log = stats?.p2DartLog ?? [];
         if (p1Log.length || p2Log.length) {
           fetch(`/api/matches/${createdMatch.id}/darts`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-            body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log }) }).catch(() => {});
+            body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log,
+              // The full match: every leg (with its set, who threw first, visits and finish) and the
+              // length chosen before the match, so the match page, report and player card are exact.
+              legLog: stats?.legLog ?? [], winnerIdx: wIdx,
+              format: data.setsToWin ? { unit: "sets", bestOfSets: data.setsToWin, bestOfLegsPerSet: data.legsToWinSet ?? 3 } : { unit: "legs", bestOf: data.legs ?? 1 } }) }).catch(() => {});
         }
         // Cricket / Around the World: per-player game stats for League Records. Best effort too.
         const gs = (stats?.sessionData as any)?.gameStats;

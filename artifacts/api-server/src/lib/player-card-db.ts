@@ -4,6 +4,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { ensureMatchGameStats } from "../routes/match-game-stats";
+import { ensureMatchLegs } from "./match-legs-db";
 import { CARD_GAMES, MIN_MATCHES, cardBand, cardGameOf, gameCard, type CardGame, type CardMatch, type GameCardRatings } from "../shared/darts-rules/player-ratings";
 
 type Row = { playerId: number; name: string; cards: Record<CardGame, GameCardRatings | null>; played: Record<CardGame, number> };
@@ -15,6 +16,7 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 async function allRows(): Promise<Row[]> {
   if (cache && Date.now() - cache.at < 5 * 60_000) return cache.rows;
   await ensureMatchGameStats(); // the Cricket/ATW detail table is created on first use
+  await ensureMatchLegs();
   const players = (await db.execute(sql`SELECT id, name FROM players WHERE COALESCE(is_active, true) AND status <> 'INACTIVE'`)).rows as any[];
   // Each player's recent league matches, from their side, with the live-scorer detail for Cricket/ATW.
   const m = (await db.execute(sql`
@@ -27,8 +29,9 @@ async function allRows(): Promise<Row[]> {
         COALESCE(CASE WHEN mt.winner_id = p.id THEN mt.winner_180s ELSE mt.loser_180s END, 0) t180,
         CASE WHEN mt.winner_id = p.id THEN mt.winner_checkout_attempts ELSE mt.loser_checkout_attempts END co_att,
         CASE WHEN mt.winner_id = p.id THEN mt.winner_checkout_hits ELSE mt.loser_checkout_hits END co_hit,
-        g.game detail_game, CASE WHEN mt.winner_id = p.id THEN g.winner ELSE g.loser END detail
-      FROM matches mt LEFT JOIN match_game_stats g ON g.match_id = mt.id
+        g.game detail_game, CASE WHEN mt.winner_id = p.id THEN g.winner ELSE g.loser END detail,
+        CASE WHEN mt.winner_id = p.id THEN ml.winner_leg_darts ELSE ml.loser_leg_darts END leg_darts
+      FROM matches mt LEFT JOIN match_game_stats g ON g.match_id = mt.id LEFT JOIN match_legs ml ON ml.match_id = mt.id
       WHERE mt.winner_id = p.id OR mt.loser_id = p.id
       ORDER BY mt.played_at DESC LIMIT 240
     ) x
@@ -41,7 +44,7 @@ async function allRows(): Promise<Row[]> {
     const list = byPlayer.get(Number(r.pid)) ?? [];
     list.push({
       game, won: !!r.won, eloChange: Number(r.elo_change ?? 16),
-      darts: num(r.darts), t100: Number(r.t100), t140: Number(r.t140), t180: Number(r.t180), coAttempts: num(r.co_att), coHits: num(r.co_hit),
+      darts: num(r.darts), legDarts: Array.isArray(r.leg_darts) ? (r.leg_darts as number[]) : null, t100: Number(r.t100), t140: Number(r.t140), t180: Number(r.t180), coAttempts: num(r.co_att), coHits: num(r.co_hit),
       cricket: r.detail_game === "cricket" && d ? { darts: +d.darts, visits: +d.visits, marks: +d.marks, bestVisit: +d.bestVisit, nineMarkVisits: +d.nineMarkVisits, blankVisits: +d.blankVisits } : null,
       atw: r.detail_game === "atw" && d ? { darts: +d.darts, visits: +d.visits, trebleSkips: +d.trebleSkips, doubleSkips: +d.doubleSkips, bullDarts: +d.bullDarts, blankVisits: +d.blankVisits } : null,
     });

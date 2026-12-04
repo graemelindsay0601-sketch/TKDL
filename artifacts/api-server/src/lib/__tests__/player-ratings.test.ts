@@ -32,14 +32,14 @@ test("ratings stay 40-99 and better darts rate higher", () => {
 });
 
 test("consistency rewards steady legs", () => {
-  const steady = gameCard("501", [18, 19, 18, 20, 19, 18].map(d => x01({ darts: d })))!;
-  const streaky = gameCard("501", [12, 40, 15, 36, 13, 39].map(d => x01({ darts: d })))!;
+  const steady = gameCard("501", [18, 19, 18, 20, 19, 18].map(d => x01({ darts: d, legDarts: [d] })))!;
+  const streaky = gameCard("501", [12, 40, 15, 36, 13, 39].map(d => x01({ darts: d, legDarts: [d] })))!;
   assert.ok(steady.ratings.CON! > streaky.ratings.CON!);
 });
 
 test("301 pace is scaled for the shorter game", () => {
-  const c = gameCard("301", Array(6).fill(x01({ game: "301", darts: 15 })))!;
-  assert.ok(c.ratings.PAC! > gameCard("501", Array(6).fill(x01({ darts: 15 })))!.ratings.PAC! - 30);
+  const c = gameCard("301", Array(6).fill(x01({ game: "301", darts: 15, legDarts: [15] })))!;
+  assert.ok(c.ratings.PAC! > gameCard("501", Array(6).fill(x01({ darts: 15, legDarts: [15] })))!.ratings.PAC! - 30);
   assert.ok(c.ratings.PAC! >= 70);
 });
 
@@ -62,4 +62,21 @@ test("cricket and ATW detail only from live-scored games", () => {
 
 test("bands", () => {
   assert.equal(cardBand(59).id, "bronze"); assert.equal(cardBand(60).id, "silver"); assert.equal(cardBand(75).id, "gold"); assert.equal(cardBand(80).id, "elite");
+});
+
+test("pace counts real legs: a 3-0 in 67 darts is three legs of about 22, not one of 67", () => {
+  const asOneLeg = gameCard("501", Array(6).fill(x01({ darts: 67, legDarts: [67] })))!;
+  const asThreeLegs = gameCard("501", Array(6).fill(x01({ darts: 67, legDarts: [21, 24, 22] })))!;
+  assert.equal(asThreeLegs.raw.avgLegDarts, 22.3);
+  assert.ok(asThreeLegs.ratings.PAC! > asOneLeg.ratings.PAC! + 40);
+});
+
+test("legs won in a lost match count; matches with unknown legs don't", () => {
+  const c = gameCard("501", [
+    x01({ darts: 60, legDarts: [20, 22] }),                 // won 2-1
+    x01({ won: false, darts: 70, legDarts: [18] }),         // lost 1-2, but won a leg in 18
+    x01({ darts: 67, legDarts: null }),                     // legs unknown: left out
+    ...Array(3).fill(x01({ darts: 21, legDarts: [21] })),
+  ])!;
+  assert.equal(c.raw.avgLegDarts, 20.5); // (20 + 22 + 18 + 21 + 21 + 21) / 6
 });

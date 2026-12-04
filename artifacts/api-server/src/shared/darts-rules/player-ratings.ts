@@ -40,7 +40,10 @@ export const CARD_RATINGS: Record<CardGame, Info[]> = {
 /** One league match from this player's side. `eloChange` is what the winner gained. */
 export type CardMatch = {
   game: CardGame; won: boolean; eloChange: number;
-  darts?: number | null; t100?: number; t140?: number; t180?: number; coAttempts?: number | null; coHits?: number | null;
+  darts?: number | null;
+  /** Darts in each leg this player won in the match (null when the legs aren't known). */
+  legDarts?: number[] | null;
+  t100?: number; t140?: number; t180?: number; coAttempts?: number | null; coHits?: number | null;
   cricket?: { darts: number; visits: number; marks: number; bestVisit: number; nineMarkVisits: number; blankVisits: number } | null;
   atw?: { darts: number; visits: number; trebleSkips: number; doubleSkips: number; bullDarts: number; blankVisits: number } | null;
 };
@@ -107,7 +110,9 @@ export function gameCard(game: CardGame, all: CardMatch[]): GameCardRatings | nu
     const visits = scored.reduce((s, m) => s + (m.darts ?? 0) / 3, 0);
     const big = scored.reduce((s, m) => s + (m.t100 ?? 0) + 1.5 * (m.t140 ?? 0) + 2.5 * (m.t180 ?? 0), 0);
     const att = scored.reduce((s, m) => s + (m.coAttempts ?? 0), 0), hit = scored.reduce((s, m) => s + (m.coHits ?? 0), 0);
-    const legs = scored.filter(m => m.won).map(m => m.darts as number);
+    // Pace and Consistency need real legs: a match's total darts covers every leg played, so only
+    // matches whose legs are known count (every leg the player won, in matches won or lost).
+    const legs = ms.flatMap(m => m.legDarts ?? []);
     const [fast, slow] = game === "501" ? [15, 48] : [9, 33];
     r.SCO = scored.length >= MIN_DETAIL && visits ? scale(big / visits, 0.02, 0.4) : null;
     r.FIN = att ? scale(hit / att, 0.05, 0.45) : null;

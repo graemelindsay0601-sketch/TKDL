@@ -1,3 +1,4 @@
+import { MatchLink } from "@/components/MatchLink";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { GafferArmband } from "@/components/gaffer/Armband";
 import { WantedChip } from "@/components/community/WantedChip";
@@ -1071,6 +1072,7 @@ export default function PlayerDetail() {
                       {isWin ? "+" : "−"}{m.eloChange} ELO
                     </div>
                   </div>
+                  <MatchLink id={m.id} />
                 </div>
               );
             })}
@@ -1172,6 +1174,7 @@ export default function PlayerDetail() {
                               {m.isWin ? "+" : "-"}{m.eloChange} ELO
                             </div>
                           </div>
+                          <MatchLink id={m.id} />
                         </div>
                       ))}
                       {h.matches.length > 10 && (

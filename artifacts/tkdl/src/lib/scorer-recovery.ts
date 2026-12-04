@@ -14,6 +14,8 @@ export type X01RecoveryState = {
   p1Stats: X01StatsAccumulator; p2Stats: X01StatsAccumulator;
   /** A6.5 (optional, absent in older snapshots): leg counters and the canonical dart log. */
   legNo?: number; legInSet?: number; dartLog?: Dart[];
+  /** Every finished leg so far (optional, absent in older snapshots), so a resumed match still records its earlier legs. */
+  legLog?: import("./stats-types").LegLog[];
   /** Soft-tip round-limit cork in progress (optional). */
   cork?: { starter: 0 | 1; throws: ("INNER" | "OUTER" | "MISS")[] } | null;
 };

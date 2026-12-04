@@ -1,3 +1,4 @@
+import { MatchLink } from "@/components/MatchLink";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { Chapter, PmCard, Glow, DartboardBackdrop, Tile, TileGrid, Dots } from "@/components/premium/Premium";
 import { useState, useEffect, useMemo } from "react";
@@ -843,6 +844,7 @@ export default function Dashboard() {
                   <div className="pm-num" style={{ fontSize: 17, color: "#4ade80" }}>+{m.pointsAwarded ?? 0} pts</div>
                   <div style={{ fontSize: 11, color: "#9cc6ff", marginTop: 2 }}>{m.eloChange ? `${m.eloChange > 0 ? "+" : ""}${m.eloChange} ELO` : ""}</div>
                 </div>
+                <MatchLink id={m.matchId} />
               </div>
             ))}
             {(!recent || recent.length === 0) && <div className="py-8 text-center text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>No matches yet</div>}

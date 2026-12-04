@@ -67,3 +67,26 @@ test("a 501 won in nine darts is called a nine-darter", () => {
   assert.match(r.headline, /^NINE-DARTER!/);
   assert.match(r.paragraphs.join(" "), /perfect game/);
 });
+
+test("with legs known, the report gives the leg score and best leg, not a 67-dart 'game'", () => {
+  const r = writeMatchReport({ ...base, winner: { name: "Graeme", darts: 67, legDarts: [21, 24, 22] }, loser: { name: "Sean", darts: 63, legDarts: [] } });
+  const text = r.paragraphs.join(" ");
+  assert.match(text, /3–0/);
+  assert.match(text, /best leg took 21 darts/);
+  assert.doesNotMatch(text, /67/);
+  assert.deepEqual(r.keyStats.find(k => k.label === "Legs"), { label: "Legs", winner: "3", loser: "0" });
+  assert.deepEqual(r.keyStats.find(k => k.label === "Best leg"), { label: "Best leg", winner: "21 darts", loser: "—" });
+});
+
+test("a nine-dart leg inside a longer match is found from the legs", () => {
+  const r = writeMatchReport({ ...base, winner: { name: "Graeme", darts: 40, legDarts: [9, 21] }, loser: { name: "Sean", darts: 33, legDarts: [18] } });
+  assert.match(r.headline, /NINE-DARTER/);
+  assert.match(r.paragraphs.join(" "), /2–1/);
+});
+
+test("without legs, two quick legs no longer read as one 18-dart game unless it could be one leg", () => {
+  const known = writeMatchReport({ ...base, winner: { name: "Graeme", darts: 18, legDarts: [9, 9] }, loser: { name: "Sean", darts: 12, legDarts: [] } });
+  assert.doesNotMatch(known.paragraphs.join(" "), /It took just 18 darts/);
+  const oneLeg = writeMatchReport({ ...base, winner: { name: "Graeme", darts: 15, legDarts: [15] }, loser: { name: "Sean", darts: 12, legDarts: [] } });
+  assert.match(oneLeg.paragraphs.join(" "), /It took just 15 darts/);
+});
