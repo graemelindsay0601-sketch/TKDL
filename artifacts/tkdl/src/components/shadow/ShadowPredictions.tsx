@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { Sparkles, Check, X as Cross, Clock } from "lucide-react";
 import { useFeature } from "@/lib/useFeature";
+import { Link } from "wouter";
 import { MatchLink } from "@/components/MatchLink";
 import "./ghost-run.css";
 import "./predictions.css";
@@ -56,6 +57,32 @@ function PredRow({ r }: { r: Row }) {
           : <em><Clock size={12} /> To be played</em>}
         {r.matchId && <MatchLink id={r.matchId} />}
       </div>
+    </div>
+  );
+}
+
+/** The Hub's short version: three of this week's calls and a way in. Same switch as the full card. */
+export function HubShadowCalls() {
+  const on = useFeature("shadow_predictions");
+  const [view, setView] = useState<View | null>(null);
+  useEffect(() => { if (on) fetch("/api/shadow-predictions", { credentials: "include", cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(setView).catch(() => {}); }, [on]);
+  if (!on || !view || !view.current.length) return null;
+  const rows = [...view.current].sort((a, b) => Number(!!b.result) - Number(!!a.result)).slice(0, 3);
+  return (
+    <div className="gr-card sp-card sp-hub">
+      <div className="gr-top"><span className="gr-tag"><Sparkles size={12} /> The Shadows' calls</span>
+        {view.record.scored > 0 && <span className="gr-dim">{view.record.right} of {view.record.scored} right</span>}</div>
+      <div className="sp-list">
+        {rows.map(r => (
+          <div key={`${r.a.id}-${r.b.id}`} className={`sp-row ${r.result ? r.result.toLowerCase() : "open"}`}>
+            <div className="sp-call">
+              <span><b>{r.a.name}</b> v <b>{r.b.name}</b> · Shadows pick <b>{r.pickName}</b> {r.confidence}%</span>
+              {r.result === "RIGHT" ? <em className="ok"><Check size={13} /> Called it</em> : r.result === "WRONG" ? <em className="no"><Cross size={13} /> {r.realWinner} won</em> : <em><Clock size={12} /> To play</em>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <Link href="/shadow-bot" className="sp-more">All this week's calls →</Link>
     </div>
   );
 }

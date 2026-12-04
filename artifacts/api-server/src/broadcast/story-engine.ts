@@ -125,7 +125,8 @@ import { detectDoublesMatchStories, detectDoublesFormStories, type DoublesMatchR
 import { detectShiftWarsStories, type ShiftWarsStandingsFacts, type ShiftWarsTeamStanding, type ShiftWarsDeficitWindow } from "./story-detectors-shift-wars";
 import { detectArchiveH2HStories, detectSeasonComparison, type ArchiveH2HFacts, type SeasonComparisonFacts } from "./story-detectors-archive";
 import { detectTeamResult, type TeamResultFacts } from "./story-detectors-team-result";
-import { detectShadowBotPromo, detectPracticeActivity, detectFeatureSpotlight, detectArcadeMilestone, type PracticeActivityFacts } from "./story-detectors-filler";
+import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
+import { detectShadowBotPromo, detectShadowCall, detectPracticeActivity, detectFeatureSpotlight, detectArcadeMilestone, type PracticeActivityFacts } from "./story-detectors-filler";
 import { listEnabledFeatureSpotlights } from "./feature-spotlight-registry";
 import { factsWithSnapshotCutoff } from "./cutoff-snapshot-math";
 import { logger } from "../lib/logger";
@@ -2153,6 +2154,23 @@ export async function detectAndUpdateStories(opts?: { cutoffStart?: Date; cutoff
       milestoneKind:event.milestone_kind,
       milestoneLabel:event.milestone_label,
     }), 100, null);
+  }
+
+  // Shadow Predictions settled since the previous cutoff: what the Shadows
+  // called and who actually won. Only once Predictions is switched on for
+  // everyone (TKDL LIVE is public, so an admin preview never reaches it),
+  // and only after the real match: nothing here looks ahead.
+  if (await isFeatureAvailable(FEATURES.SHADOW_PREDICTIONS, false).catch(() => false)) {
+    const settledCalls = (await db.execute(sql`
+      SELECT a_id, b_id, p_a, pick_id, real_winner_id, correct FROM shadow_predictions
+      WHERE settled_at > ${cutoffStart} AND settled_at <= ${cutoffEnd} AND real_winner_id IS NOT NULL
+    `).catch(() => ({ rows: [] }))).rows as { a_id: number; b_id: number; p_a: number; pick_id: number; real_winner_id: number; correct: boolean }[];
+    for (const c of settledCalls) {
+      const winnerId = Number(c.real_winner_id), loserId = winnerId === Number(c.a_id) ? Number(c.b_id) : Number(c.a_id);
+      const pickIsA = Number(c.pick_id) === Number(c.a_id);
+      await recordUpsert(detectShadowCall({ winnerId, loserId, called: c.correct === true,
+        shadowConfidence: Math.round((pickIsA ? Number(c.p_a) : 1 - Number(c.p_a)) * 100) }), 100, null);
+    }
   }
 
   // ── Time-based ARCHIVED sweep — see this file's own section header above

@@ -235,6 +235,32 @@ export function ResultGraphic({ leagueType, data, compact }: { leagueType: Leagu
     );
   }
 
+  // SHADOW_CALL — a settled Shadow Predictions forecast: the real result, and
+  // whether the Shadows called it (their measured confidence alongside).
+  const shadowConfidence = num(data, "shadowConfidence");
+  if (shadowConfidence !== null && str(data, "winnerName") && str(data, "loserName")) {
+    const calledIt = bool(data, "shadowCalledIt") === true;
+    const tone = calledIt ? "#a78bfa" : "#38e1ff";
+    const kind = calledIt ? "Shadows Called It" : "Shadows Got It Wrong";
+    const line = calledIt ? `The Shadows' pick · ${shadowConfidence}% sure` : `The Shadows went the other way · ${shadowConfidence}% sure`;
+    if (big) {
+      return (
+        <BigPanel accent={tone} fill={false}>
+          <BigPanelHeader icon="👻" kind={kind} leagueType={leagueType} accent={tone} />
+          <WinnerBeat winner={str(data, "winnerName")!} loser={str(data, "loserName")!} big />
+          <BigLine>{line}</BigLine>
+        </BigPanel>
+      );
+    }
+    return (
+      <Panel accent={tone} compact>
+        <PanelTag icon="👻" kind={kind} leagueType={leagueType} accent={tone} compact />
+        <WinnerBeat winner={str(data, "winnerName")!} loser={str(data, "loserName")!} />
+        <PanelLine>{line}</PanelLine>
+      </Panel>
+    );
+  }
+
   // ELIMINATION / DROUGHT_ENDED — a result strip with a streak/stake context.
   const winnerName = str(data, "winnerName");
   const loserName = str(data, "loserName");
