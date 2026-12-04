@@ -16,6 +16,7 @@ export const FEATURES = {
   SHADOW_X01_TESTING_GROUNDS: "shadow_x01_testing_grounds",
   SHADOW_GHOST_RUN: "shadow_ghost_run",
   SHADOW_REHEARSAL: "shadow_rehearsal",
+  SHADOW_BOUNTY: "shadow_bounty",
 } as const;
 
 /**
@@ -52,6 +53,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Rehearsal - warm up against your next opponent's Shadow, then compare with the real match (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_BOUNTY,
+        enabled: false,
+        adminTestMode: true,
+        description: "Shadow Bounty - the week's strongest Shadow; first to beat it claims the Bounty Hunter tag (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,

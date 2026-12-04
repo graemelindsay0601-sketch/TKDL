@@ -61,10 +61,12 @@ export async function postJson(url: string, body: unknown): Promise<any> {
 }
 
 /** The race overlay: you enter visits, the rival's matching visit appears beside each. Shared by Ghost Run and Rehearsal. */
-export function GhostRace({ ghost, onClose, post, tag = "Ghost Run", rival = "YOUR GHOST", rivalShort = "Ghost", words }: {
+export function GhostRace({ ghost, onClose, post, tag = "Ghost Run", rival = "YOUR GHOST", rivalShort = "Ghost", words, allowAgain }: {
   ghost: { visits: GVisit[]; darts: number; finished: boolean }; onClose: () => void;
   post: (visits: number[], lastDarts: number) => Promise<RaceResult>;
   tag?: string; rival?: string; rivalShort?: string; words?: { beat: string; tied: string; lost: string };
+  /** Whether "Again" is offered after this result (default: always). */
+  allowAgain?: (r: RaceResult) => boolean;
 }) {
   const [mine, setMine] = useState<number[]>([]);    // visit totals (a bust is 0)
   const [entry, setEntry] = useState("");
@@ -114,7 +116,7 @@ export function GhostRace({ ghost, onClose, post, tag = "Ghost Run", rival = "YO
           <div className={`gr-result ${result.verdict.toLowerCase()}`}>
             <b>{result.verdict === "BEAT" ? (words?.beat ?? "Ghost beaten!") : result.verdict === "TIED" ? (words?.tied ?? "Dead heat") : (words?.lost ?? "Your ghost wins")}</b>
             <span>You {result.yourDarts} darts · {rivalShort} {ghost.finished ? `${result.ghostDarts} darts` : "didn't finish"}</span>
-            <div className="gr-actions"><button className="gr-btn" onClick={() => { setMine([]); setResult(null); setNote(null); }}><RotateCcw size={14} /> Again</button>
+            <div className="gr-actions">{(allowAgain?.(result) ?? true) && <button className="gr-btn" onClick={() => { setMine([]); setResult(null); setNote(null); }}><RotateCcw size={14} /> Again</button>}
               <button className="gr-btn" onClick={onClose}>Done</button></div>
           </div>
         ) : finishing != null ? (
