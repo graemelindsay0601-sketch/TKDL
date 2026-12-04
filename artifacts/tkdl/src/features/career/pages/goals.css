@@ -106,3 +106,23 @@
   .career-goals__context { gap:4px 6px; }
   .career-goals__creator-next { align-items:flex-start; flex-direction:column; }
 }
+
+/* Editorial layout (shared parts in ../editorial.css). */
+.career-goals-page.ed-page .career-goals { display:grid;gap:14px; }
+.career-goals-page.ed-page .career-goals__overview { gap:12px; }
+.career-goals-page.ed-page .career-goals__focus-panel,.career-goals-page.ed-page .career-goals__ambition,.career-goals-page.ed-page .career-goals__routes-panel,.career-goals-page.ed-page .career-goals__history {
+  padding:14px 16px;border:1px solid #393a3e;border-radius:13px;background:linear-gradient(145deg,#1b1c20,#111216 75%);box-shadow:0 10px 22px #0005,inset 0 1px #ffffff0c;color:#f3eee5; }
+.career-goals-page.ed-page .career-goals__panel-heading span { color:#e8c66a;font:600 10px "IBM Plex Mono",monospace;letter-spacing:.13em; }
+.career-goals-page.ed-page .career-goals__panel-heading h3 { margin:6px 0 10px;color:#f2eee5;font:600 20px "Source Serif 4",Georgia,serif;text-transform:none;letter-spacing:-.01em; }
+.career-goals-page.ed-page .career-goals__ambition-title { font:600 18px "Source Serif 4",Georgia,serif;color:#f1d889; }
+.career-goals-page.ed-page .career-goals__description,.career-goals-page.ed-page .career-goals__context,.career-goals-page.ed-page .career-goals__evidence { color:#aaa39a;font-size:13px;line-height:1.55; }
+.career-goals-page.ed-page select { border-radius:9px;background:#0b0c0f;border-color:#ffffff24; }
+.career-goals-page.ed-page .ed-head a { color:#e8c66a; }
+.career-goals-page.ed-page .career-goals__route { border:1px solid #393a3e;border-radius:12px;background:#ffffff05; }
+.career-goals-page.ed-page .career-goals__route.is-recommended { border-color:#e8c66a88;border-left:3px solid #e8c66a;background:linear-gradient(120deg,#262015,#17171a); }
+.career-goals-page.ed-page .career-goals__route-label { color:#e8c66a;font:600 9px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase; }
+.career-goals-page.ed-page .career-goals__route-title { font:600 18px "Source Serif 4",Georgia,serif;color:#f2eee5; }
+.career-goals-page.ed-page .career-goals__history-group h4 { margin:14px 0 8px;color:#a9a198;font:600 10px "IBM Plex Mono",monospace;letter-spacing:.12em;text-transform:uppercase; }
+.career-goals-page.ed-page .career-goal-card { border-color:#393a3e;border-radius:12px;background:linear-gradient(145deg,#1f2024,#141518); }
+.career-goals-page.ed-page .career-goal-card.is-completed { border-color:#e8c66a66;border-left:3px solid #e8c66a;background:linear-gradient(120deg,#262015,#17171a); }
+.career-goals-page.ed-page .career-goal-card h5 { font:600 16px "Source Serif 4",Georgia,serif; }

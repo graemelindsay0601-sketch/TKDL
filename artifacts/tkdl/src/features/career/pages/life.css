@@ -59,3 +59,17 @@
   .career-club-progress__header { align-items:flex-start; }
   .career-club-progress__status { margin-top:3px; }
 }
+
+/* Recognition: editorial layout (shared parts in ../editorial.css). */
+.career-recognition--editorial { display:grid;gap:14px; }
+.career-recognition--editorial .career-recognition__body { display:grid;gap:10px; }
+.career-recognition--editorial .career-recognition__body>div { padding:0!important; }
+.career-recognition--editorial .ed-hero__stats { grid-template-columns:repeat(5,minmax(0,auto)); }
+.career-recognition--editorial .ed-hero__stats dd { font-size:16px; }
+.career-recognition--editorial .ed-hero__copy h1 { font-size:clamp(34px,4.4vw,56px); }
+.career-recognition--editorial .career-note { border-radius:11px;border:1px solid #51472f;background:#17171a;color:#c9c2b8; }
+.career-recognition--editorial .career-recog-card { border:1px solid #393a3e;border-top:3px solid #ffffff26;border-radius:12px;background:linear-gradient(145deg,#1b1c20,#111216 75%);box-shadow:0 8px 18px #0004; }
+.career-recognition--editorial .career-recog-card[data-level="ELITE"] { border-top-color:#e8c66a;background:radial-gradient(80% 100% at 100% 0,#e8c66a17,transparent 60%),linear-gradient(145deg,#1f1d18,#111216); }
+.career-recognition--editorial .career-recog-card h3,.career-recognition--editorial section>h3 { font:600 18px "Source Serif 4",Georgia,serif;text-transform:none;letter-spacing:-.01em;color:#f2eee5; }
+.career-recognition--editorial .career-recog-card h4 { color:#a9a198!important;font:500 9px "IBM Plex Mono",monospace;letter-spacing:.1em;text-transform:uppercase; }
+@media (max-width:640px) { .career-recognition--editorial .ed-hero__stats { grid-template-columns:1fr 1fr; } .career-recognition--editorial .ed-hero__stats>div:nth-child(odd) { padding-left:0;border:0; } .career-recognition--editorial .ed-hero__stats>div:nth-child(even) { padding-left:16px;border-left:1px solid #ffffff23; } }
