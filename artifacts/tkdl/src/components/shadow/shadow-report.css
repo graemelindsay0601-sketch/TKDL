@@ -1,0 +1,23 @@
+/* Monthly Shadow Report: Shadow purple; green for better, coral for worse, grey for steady. */
+.sr-card{background:radial-gradient(120% 90% at 100% 0%,rgba(52,211,153,.10),transparent 55%),linear-gradient(180deg,rgba(167,139,250,.10),rgba(18,15,28,.96) 40%)}
+.sr-nav{display:flex;align-items:center;gap:4px;color:#d9d2fb;font:600 12px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.sr-nav button{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);color:#d9d2fb}
+.sr-nav button:disabled{opacity:.3}
+.sr-quiet{margin-top:12px}
+.sr-lines{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.sr-line{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:10px;padding:10px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07)}
+.sr-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.06);color:#a9a3bd}
+.sr-line.good .sr-icon{background:rgba(52,211,153,.15);color:#6ee7b7}
+.sr-line.bad .sr-icon{background:rgba(251,113,133,.15);color:#fda4af}
+.sr-line.good{border-color:rgba(52,211,153,.3)}
+.sr-line.bad{border-color:rgba(251,113,133,.3)}
+.sr-line b{display:block;color:#fff;font:600 13px Inter,sans-serif}
+.sr-line small{display:block;margin-top:1px;color:#a9a3bd;font-size:12px}
+.sr-vals{display:flex;align-items:baseline;gap:6px;font-variant-numeric:tabular-nums}
+.sr-vals s{color:#6f6a82;font-size:12px}
+.sr-vals strong{color:#fff;font:700 18px Oswald,sans-serif}
+.sr-line.good .sr-vals strong{color:#6ee7b7}
+.sr-line.bad .sr-vals strong{color:#fda4af}
+.sr-grid{margin-top:10px}
+.sr-foot{margin:10px 0 0;color:#8f8aa3;font-size:11.5px;line-height:1.4}
+.sr-soon{margin:8px 0 0;color:#6f6a82;font-size:11px}

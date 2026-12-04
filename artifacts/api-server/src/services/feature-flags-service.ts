@@ -17,6 +17,7 @@ export const FEATURES = {
   SHADOW_GHOST_RUN: "shadow_ghost_run",
   SHADOW_REHEARSAL: "shadow_rehearsal",
   SHADOW_BOUNTY: "shadow_bounty",
+  SHADOW_MONTHLY_REPORT: "shadow_monthly_report",
 } as const;
 
 /**
@@ -59,6 +60,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Shadow Bounty - the week's strongest Shadow; first to beat it claims the Bounty Hunter tag (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_MONTHLY_REPORT,
+        enabled: false,
+        adminTestMode: true,
+        description: "Monthly Shadow Report - how your Shadow changed last month, from measured darts only (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,
