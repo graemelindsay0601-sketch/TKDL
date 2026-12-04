@@ -14,6 +14,7 @@ export const FEATURES = {
   GAFFER: "gaffer",
   TOUR_CAREER_2: "tour_career_2",
   SHADOW_X01_TESTING_GROUNDS: "shadow_x01_testing_grounds",
+  SHADOW_GHOST_RUN: "shadow_ghost_run",
 } as const;
 
 /**
@@ -38,6 +39,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: false,
         description: "Shadow X01 Testing Grounds — isolated admin-only preview of the evidence-aware X01 profile",
+      },
+      {
+        featureName: FEATURES.SHADOW_GHOST_RUN,
+        enabled: false,
+        adminTestMode: true,
+        description: "Ghost Run - race one leg of 501 against your own Shadow (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,

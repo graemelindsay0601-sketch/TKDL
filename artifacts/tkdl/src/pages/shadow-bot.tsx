@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Link } from "wouter";
 import { ShadowCup } from "@/components/shadow/ShadowCup";
 import { ShadowLadder, HauntAFriend } from "@/components/shadow/ShadowExtras";
+import { GhostRun } from "@/components/shadow/GhostRun";
 import { Lock, CircuitBoard, Trophy, Star, Ghost, Shield, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 type BotLeaderboardRow = {
@@ -135,6 +136,9 @@ export default function ShadowBot() {
           </div>
         </>
       )}
+
+      {/* ══ GHOST RUN (behind its switch) ══ */}
+      <GhostRun />
 
       {/* ══ HAUNT + LADDER ══ */}
       <HauntAFriend />

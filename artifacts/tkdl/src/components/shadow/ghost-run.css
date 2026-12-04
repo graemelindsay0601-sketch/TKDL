@@ -1,0 +1,54 @@
+/* Ghost Run: Shadow page card + full-screen race. Shadow purple; the ghost is cyan. */
+.gr-card{position:relative;border-radius:20px;padding:16px;background:radial-gradient(120% 90% at 100% 0%,rgba(56,225,255,.13),transparent 55%),linear-gradient(180deg,rgba(167,139,250,.10),rgba(18,15,28,.96) 40%);border:1px solid rgba(167,139,250,.28);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.gr-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.gr-tag{display:inline-flex;align-items:center;gap:5px;font:600 10px Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#c4b5fd}
+.gr-dim{color:#8f8aa3;font-size:11.5px}
+.gr-title{margin:10px 0 4px;color:#fff;font:700 19px/1.2 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.gr-sub{margin:4px 0 0;color:#bdb7d0;font-size:13px;line-height:1.45}
+.gr-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.gr-stats>div{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07)}
+.gr-stats small{color:#8f8aa3;font:600 9px Oswald,sans-serif;letter-spacing:.12em}
+.gr-stats b{color:#fff;font:700 18px Oswald,sans-serif}
+.gr-stats b span{color:#8f8aa3;font-size:13px}
+.gr-stats>div>span{color:#8f8aa3;font-size:11px}
+.gr-go{display:flex;width:100%;align-items:center;justify-content:center;gap:8px;margin-top:12px;min-height:46px;border-radius:14px;background:linear-gradient(135deg,#38e1ff,#a78bfa);color:#0d0a16;font:700 14px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;box-shadow:0 8px 24px rgba(56,225,255,.25)}
+
+.gr-overlay{position:fixed;inset:0;z-index:2147483000;display:flex;justify-content:center;background:#07060b;overflow-y:auto}
+.gr-race{width:100%;max-width:460px;padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;flex-direction:column;gap:10px}
+.gr-x{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(15,12,24,.7);color:#e9e4ff}
+.gr-board{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gr-side{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.09)}
+.gr-side small{color:#a9a3bd;font:600 10px Oswald,sans-serif;letter-spacing:.14em}
+.gr-side b{color:#fff;font:700 52px/1 Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.gr-side span{color:#8f8aa3;font-size:12px}
+.gr-side.you{border-color:rgba(167,139,250,.5);box-shadow:inset 0 0 0 1px rgba(167,139,250,.25),0 0 24px rgba(167,139,250,.18)}
+.gr-side.ghost b{color:#9eeeff;text-shadow:0 0 18px rgba(56,225,255,.45)}
+.gr-side.ghost.done{border-color:rgba(56,225,255,.6)}
+.gr-log{display:flex;flex-direction:column;gap:5px;max-height:30vh;margin:0;padding:0;overflow-y:auto;list-style:none}
+.gr-log li{display:grid;grid-template-columns:56px 1fr;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.03)}
+.gr-me{color:#fff;font:700 17px Oswald,sans-serif;text-align:center}
+.gr-ghost{display:flex;align-items:center;gap:5px;color:#9eeeff}
+.gr-ghost i{padding:2px 6px;border-radius:6px;background:rgba(56,225,255,.1);color:#bdf4ff;font:600 12px Oswald,sans-serif;font-style:normal}
+.gr-ghost i.t{background:rgba(255,0,92,.2);color:#ff9cbc}
+.gr-ghost i.d{background:rgba(34,197,94,.2);color:#8ff0b5}
+.gr-ghost b{margin-left:auto;font:700 16px Oswald,sans-serif}
+.gr-ghost em{color:#8f8aa3;font-size:12px}
+.gr-entry{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:62px;border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.1)}
+.gr-entry span{color:#fff;font:700 30px Oswald,sans-serif}
+.gr-entry em{color:#ffb36b;font-size:12px;font-style:normal}
+.gr-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gr-pad button{display:grid;place-items:center;min-height:54px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);color:#fff;font:600 22px Oswald,sans-serif}
+.gr-pad button:active{background:rgba(167,139,250,.3)}
+.gr-pad .ok{background:linear-gradient(135deg,#a78bfa,#7c5cff);color:#0d0a16;font-size:16px;letter-spacing:.1em;text-transform:uppercase}
+.gr-pad .ok:disabled{opacity:.4}
+.gr-actions{display:flex;justify-content:center;gap:8px}
+.gr-btn{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(196,181,253,.4);background:rgba(15,12,24,.78);color:#d9d2fb;font:600 12px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.gr-btn.big{min-width:64px;font-size:22px}
+.gr-btn:disabled{opacity:.35}
+.gr-link{align-self:center;color:#8f8aa3;font-size:12px;text-decoration:underline}
+.gr-finish,.gr-result{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);text-align:center}
+.gr-finish b,.gr-result b{color:#fff;font:700 18px Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase}
+.gr-result span{color:#c9c2db;font-size:14px}
+.gr-result.beat{border-color:#ffd24a;background:linear-gradient(180deg,rgba(255,210,74,.14),rgba(255,255,255,.02))}
+.gr-result.beat b{color:#ffe08a;text-shadow:0 0 16px rgba(255,210,74,.5)}
+.gr-result.lost b{color:#9eeeff}

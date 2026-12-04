@@ -3,6 +3,8 @@ import { authedWriteRateLimit } from "../middleware/writeRateLimit";
 import { currentCup, cupMatch } from "../lib/shadow-cup-db";
 import { shadowSlayers } from "../lib/shadow-duels";
 import { ladderTable, ladderMatch } from "../lib/shadow-ladder-db";
+import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
+import { ghostRecord, recordGhostRun, todaysGhost } from "../lib/shadow-ghost-run-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
 const router = Router();
@@ -30,6 +32,30 @@ router.get("/shadow-ladder/matches/:id", async (req, res): Promise<void> => {
   const m = await ladderMatch(Number(req.params.id)).catch(() => null);
   if (!m) { res.status(404).json({ error: "Not found" }); return; }
   res.json(m);
+});
+
+// ── Ghost Run: one leg against your own Shadow (behind its feature switch) ──
+const ghostOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_GHOST_RUN, (req.session as any)?.isAdmin === true);
+router.get("/shadow-ghost-run", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await ghostOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const t = await todaysGhost(id);
+    if ("locked" in t) { res.json({ locked: true, darts: t.darts, needed: t.needed }); return; }
+    res.json({ locked: false, day: t.day, ghost: t.ghost, record: await ghostRecord(id, t.day) });
+  } catch (err) { req.log.error({ err }, "Ghost Run read failed"); res.status(503).json({ error: "Could not load your ghost" }); }
+});
+router.post("/shadow-ghost-run/result", authedWriteRateLimit, async (req, res): Promise<void> => {
+  if (!(await ghostOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  const { visits, lastDarts } = (req.body ?? {}) as { visits?: unknown; lastDarts?: unknown };
+  if (!Array.isArray(visits) || typeof lastDarts !== "number") { res.status(400).json({ error: "visits and lastDarts required" }); return; }
+  try {
+    const r = await recordGhostRun(id, visits as number[], lastDarts);
+    if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Ghost Run save failed"); res.status(503).json({ error: "Could not save your run" }); }
 });
 
 // ── Haunt a friend ──
