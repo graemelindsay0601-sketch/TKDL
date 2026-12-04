@@ -7,6 +7,8 @@ import type { ShellContext } from "../shell";
 import type { Focus, GoalDefinition, GoalView } from "../../../../../api-server/src/career/goals/types";
 import "./goals.css";
 import { markVisited } from "../welcome";
+import { EditorialHead, EditorialHero, EditorialStrip } from "../editorial";
+import { Compass, Flag, ListChecks } from "lucide-react";
 
 export function GoalsPage({ctx}: {ctx:ShellContext}) {
   useEffect(() => { markVisited(ctx.save.id, "goals"); }, [ctx.save.id]);
@@ -15,9 +17,8 @@ export function GoalsPage({ctx}: {ctx:ShellContext}) {
   const [selected,setSelected]=useState(""),[message,setMessage]=useState<string|null>(null);
   const request=useRef<{definition:string;key:string}|null>(null);
   const busy=focus.isPending || create.isPending || abandon.isPending || setMain.isPending || setRoute.isPending;
-  return <div className="career-goals-page">
-    <CareerSection title="Focus & personal goals">
-      <p className="career-goals__intro">Choose what you want Career to help you pursue. Your focus changes recommendations only: it does not restrict eligibility, events, rewards or other routes.</p>
+  return <div className="career-goals-page ed-page">
+    <div>
       <QueryState query={query} label="Reading your Career direction">{data=>{
         const detail=data.focusOptions.find(f=>f.value===data.focus)!;
         const active=data.goals.filter(g=>g.status==="ACTIVE");
@@ -25,7 +26,18 @@ export function GoalsPage({ctx}: {ctx:ShellContext}) {
         const selectedRoute=data.opportunities.find(e=>e.id===data.nearTermEventId);
         const available=data.options.filter(o=>!active.some(g=>JSON.stringify(g.definition)===JSON.stringify(o.definition)));
         const choice=available.some(o=>JSON.stringify(o.definition)===selected) ? selected : available[0] ? JSON.stringify(available[0].definition) : "";
+        const done=data.goals.filter(g=>g.status==="COMPLETED").length;
         return <div className="career-goals">
+          <EditorialHero accent="#e8c66a" kicker={<>YOUR CAREER <span>·</span> SEASON {ctx.save.currentSeason} / WEEK {ctx.save.currentWeek}</>} title="Where you're" accentTitle="heading."
+            lede={detail.description}
+            stats={[
+              { label: "Focus", value: detail.label },
+              { label: "Main ambition", value: main ? main.label : "None yet", sub: main ? (main.status==="COMPLETED" ? "achieved" : "in progress") : "pick one below" },
+              { label: "Active goals", value: <>{active.length}<span>/{data.activeLimit}</span></> },
+              { label: "Achieved", value: done, sub: data.context.currentRank===null ? "unranked" : `world #${data.context.currentRank}` },
+            ]} />
+          <EditorialStrip icon={<Compass />} label="How focus works" title="It guides, it never restricts">
+            Your focus changes recommendations only: every event, reward and route stays open.</EditorialStrip>
           {data.retired && <p className="career-goals__notice">Retired Career: focus and goal history remain readable. No new goals or sporting progression.</p>}
           <div className="career-goals__overview">
           <section className="career-goals__focus-panel">
@@ -52,10 +64,8 @@ export function GoalsPage({ctx}: {ctx:ShellContext}) {
           </section>
           </div>
           <section className="career-goals__routes-panel">
-          <div className="career-goals__route-heading"><div><span>YOUR NEXT MOVE</span><h3>Recommended next step</h3></div>
-          <p>Suggestions use your focus, current ambition and upcoming opportunities. They guide you; every eligible route stays open.</p>
-          <Link href={`/career/${ctx.save.id}/calendar`}>Browse every route <span aria-hidden>↗</span></Link>
-          </div>
+          <EditorialHead icon={<Flag aria-hidden />} label="Your next move" title="Recommended next step">
+            Suggestions use your focus, current ambition and upcoming opportunities. They guide you; every eligible route stays open. <Link href={`/career/${ctx.save.id}/calendar`}>Browse every route ↗</Link></EditorialHead>
           {data.focus==="DARTCAST_CREATOR" && <section className="career-goals__creator-next" aria-label="DartCast next step">
             <div><span className="career-goals__route-label">CREATOR PATH</span>
               <h4>{streaming.data?.pathway.focus==="DARTCAST" ? "Keep building your channel" : "Set up your first stream week"}</h4>
@@ -88,8 +98,8 @@ export function GoalsPage({ctx}: {ctx:ShellContext}) {
           {data.nearTermEventId && <button type="button" className="career-btn career-btn-ghost" disabled={busy||data.retired} onClick={()=>setRoute.mutate(null,{onSuccess:()=>setMessage("Near-term route cleared."),onError:error=>setMessage(errorMessage(error))})}>Clear near-term route</button>}
           </section>
           <div className="career-goals__history">
-          <div className="career-goals__route-heading"><div><span>RECORDED AMBITIONS</span><h3>Goal history <small>{active.length} active</small></h3></div></div>
-          <p className="career-goals__section-copy">Your other goals still count; they just aren't your main one. Each ticks off when you actually achieve it.</p>
+          <EditorialHead icon={<ListChecks aria-hidden />} label={`Recorded ambitions · ${active.length} active`} title="Goal history">
+            Your other goals still count; they just aren't your main one. Each ticks off when you actually achieve it.</EditorialHead>
           {!data.retired && available.length>0 && <form className="career-goals__add-form" onSubmit={e=>{
             e.preventDefault();if(!choice)return;setMessage(null);
             if (request.current?.definition!==choice) request.current={definition:choice,key:crypto.randomUUID()};
@@ -116,7 +126,7 @@ export function GoalsPage({ctx}: {ctx:ShellContext}) {
           </div>
         </div>;
       }}</QueryState>
-    </CareerSection>
+    </div>
   </div>;
 }
 export function GoalCard({goal:g,saveId,onAbandon,onSetMain,isMain=false,busy=false}: {goal:GoalView;saveId:string;onAbandon?:()=>void;onSetMain?:()=>void;isMain?:boolean;busy?:boolean}) {

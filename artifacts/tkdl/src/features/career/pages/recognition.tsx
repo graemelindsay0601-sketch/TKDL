@@ -5,7 +5,8 @@ import type { ShellContext } from "../shell";
 import type { Tone } from "../model";
 import type { RecognitionLevel, RecognitionView } from "../../../../../api-server/src/career/recognition/types";
 import { FactLine } from "./facts-panels";
-import { CareerPageHero, type HeroStat } from "../page-hero";
+import { EditorialHead, EditorialHero } from "../editorial";
+import { Award } from "lucide-react";
 import "./life.css";
 import { NpcHero } from "../npc-hero";
 
@@ -13,18 +14,25 @@ const tone = (level:RecognitionLevel):Tone => level==="ELITE" ? "gold" : level==
 export function RecognitionPage({ctx,npcId}: {ctx:ShellContext;npcId?:string}) {
   const human=useCareerRecognition(ctx.save.id,!npcId),npc=useNpcRecognition(ctx.save.id,npcId);
   const query=npcId ? npc : human;
-  const heroTone=(level:RecognitionLevel):HeroStat["tone"]=>level==="ELITE"?"gold":level==="HIGHLY_REGARDED"||level==="ESTABLISHED"?"good":"neutral";
-  return <div className="space-y-3 career-recognition">
-    {npcId&&<NpcHero ctx={ctx} npcId={npcId} current="recognition" kicker="Sporting recognition"/>}
-    {!npcId&&query.data&&<CareerPageHero kicker="Career standing" title={query.data.standing.label} accent="#e8c66a"
-      stage={{venue:{venueType:"hotel-ballroom"},eventClass:"MAJOR"}} archival={query.data.subject.retired}
-      subtitle={<p>{query.data.standing.description}</p>}
-      stats={query.data.contexts.map(c=>({label:c.label,value:c.levelLabel,sub:`${c.evidence.length} ${c.evidence.length===1?"fact":"facts"}`,tone:heroTone(c.level)}))}/>}
-    <CareerSection title={npcId ? "Public opponent recognition" : "Career standing & recognition"} accent="#e8c66a">
-      <details className="career-note mx-4 mt-4"><summary>What recognition is</summary><p>Earned sporting recognition, not points to collect. Local, amateur, professional, major-stage and international standing develop independently. Focus and personal goals do not grant recognition.</p></details>
-      <QueryState query={query} label="Reading sporting recognition">{data=><RecognitionDetails data={data} saveId={ctx.save.id} hideStanding={!npcId}/>}</QueryState>
+  const what=<details className="career-note"><summary>What recognition is</summary><p>Earned sporting recognition, not points to collect. Local, amateur, professional, major-stage and international standing develop independently. Focus and personal goals do not grant recognition.</p></details>;
+  if (npcId) return <div className="space-y-3 career-recognition">
+    <NpcHero ctx={ctx} npcId={npcId} current="recognition" kicker="Sporting recognition"/>
+    <CareerSection title="Public opponent recognition" accent="#e8c66a">
+      <div className="mx-4 mt-4">{what}</div>
+      <QueryState query={query} label="Reading sporting recognition">{data=><RecognitionDetails data={data} saveId={ctx.save.id}/>}</QueryState>
     </CareerSection>
-    <Link className="career-btn career-btn-ghost" href={`/career/${ctx.save.id}/${npcId ? "relationships" : "history"}`}>{npcId ? "Back to relationships" : "Career history"}</Link>
+    <Link className="career-btn career-btn-ghost" href={`/career/${ctx.save.id}/relationships`}>Back to relationships</Link>
+  </div>;
+  return <div className="career-recognition ed-page career-recognition--editorial">
+    {query.data&&<EditorialHero accent="#e8c66a" kicker={<>CAREER STANDING <span>·</span> SEASON {ctx.save.currentSeason}</>}
+      title={query.data.standing.label} lede={query.data.standing.description}
+      stats={query.data.contexts.map(c=>({label:c.label,value:c.levelLabel,sub:`${c.evidence.length} ${c.evidence.length===1?"fact":"facts"}`}))}/>}
+    <section className="career-recognition__body" aria-label="Career standing & recognition">
+      <EditorialHead icon={<Award aria-hidden/>} label="Earned, not collected" title="Why you're recognised">Each level develops on its own, from real results.</EditorialHead>
+      {what}
+      <QueryState query={query} label="Reading sporting recognition">{data=><RecognitionDetails data={data} saveId={ctx.save.id} hideStanding/>}</QueryState>
+    </section>
+    <Link className="career-btn career-btn-ghost" href={`/career/${ctx.save.id}/history`}>Career history</Link>
   </div>;
 }
 export function RecognitionDetails({data,saveId,hideStanding=false}: {data:RecognitionView;saveId:string;hideStanding?:boolean}) {
