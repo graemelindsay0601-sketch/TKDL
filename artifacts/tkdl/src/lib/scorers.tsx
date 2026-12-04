@@ -803,7 +803,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   const [history, setHistory]       = useSnapState<{ turn: 0|1; score: number; left: number; darts: Dart[]; boardMarkNotes?: BoardMarkVisitNote[]; leg?: number; openedBefore?: boolean }[]>("X01Scorer.history", () => initialRecovery?.history ?? []);
   // Every leg's visits for both players, kept for the end-of-game breakdown (shadow coach).
   const historyRef = useRef(history); historyRef.current = history;
-  const legLogRef = useRef<LegLog[]>([]);
+  const legLogRef = useRef<LegLog[]>(initialRecovery?.legLog ? [...initialRecovery.legLog] : []);
   // Darts made up from a typed visit total, so the breakdown doesn't read made-up darts as real ones.
   const typedDartsRef = useRef(new WeakSet<Dart>());
   useEffect(() => {
@@ -937,6 +937,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     if (visitDarts.length > 0 && scores[turn] - visitTotal === 0) return; // winning dart is awaiting its leg/match transition
     recoveryCallbackRef.current?.({
       scores, legWins, setWins, legHistory, started, turn, legStarter, visitDarts, history, legNo, legInSet, dartLog: [...dartLogRef.current], cork,
+      legLog: [...legLogRef.current],
       p1Stats: { ...p1StatsRef.current, dartLog: [...p1StatsRef.current.dartLog] },
       p2Stats: { ...p2StatsRef.current, dartLog: [...p2StatsRef.current.dartLog] },
     });
@@ -986,7 +987,10 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
         .map(h => ({ p: h.turn, score: h.score, left: h.left, darts: h.darts.map(d => d.value), typed: h.darts.some(d => typedDartsRef.current.has(d)) }));
       if (darts.length) visits.push({ p: winnerIdx, score: scores[winnerIdx], left: 0, darts: darts.map(d => d.value), typed: darts.some(d => typedDartsRef.current.has(d)) });
       const firstLeft = (p: 0 | 1) => { const v = visits.find(x => x.p === p); return v ? v.left + v.score : scores[p]; };
-      legLogRef.current.push({ winner: winnerIdx, start: [firstLeft(0), firstLeft(1)], visits });
+      legLogRef.current.push({ winner: winnerIdx, start: [firstLeft(0), firstLeft(1)], visits,
+        // Where this leg sits in the match (sets, if set play), who threw first and the finishing dart.
+        ...(setsToWin > 0 ? { set: setWins[0] + setWins[1] + 1, legInSet } : { legInSet: legNo }),
+        starter: legStarter, ...(darts.length ? { finish: darts[darts.length - 1].label } : {}) });
     }
     const getStats = () => ({
       p1Darts: p1StatsRef.current.darts, p1Score: p1StatsRef.current.score,

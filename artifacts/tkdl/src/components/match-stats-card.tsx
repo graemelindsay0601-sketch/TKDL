@@ -133,6 +133,8 @@ export function MatchStatsCard({
       {legs && legs.legs > 1 ? <>
         {/* A multi-leg match: total darts isn't a fair comparison (the winner throws more legs), so
             show legs, darts per leg won and the best leg; the total is shown as a plain fact. */}
+        {legs.setsWon && <StatRow label="Sets" v1={String(legs.setsWon[0])} v2={String(legs.setsWon[1])}
+          raw1={legs.setsWon[0]} raw2={legs.setsWon[1]} accentColor={accentColor} winnerIdx={winnerIdx} />}
         <StatRow label="Legs" v1={String(legs.legsWon[0])} v2={String(legs.legsWon[1])}
           raw1={legs.legsWon[0]} raw2={legs.legsWon[1]} accentColor={accentColor} winnerIdx={winnerIdx} />
         <StatRow label="Darts / leg won" v1={legs.dartsPerLegWon[0] != null ? String(legs.dartsPerLegWon[0]) : "—"} v2={legs.dartsPerLegWon[1] != null ? String(legs.dartsPerLegWon[1]) : "—"}

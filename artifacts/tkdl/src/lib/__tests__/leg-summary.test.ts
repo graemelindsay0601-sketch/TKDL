@@ -29,10 +29,10 @@ test("only darts in legs a player won count towards their per-leg figures", () =
 
 test("no leg log, no summary", () => { assert.equal(legSummary(undefined), null); assert.equal(legSummary([]), null); });
 
-test("legs are sent from the match winner's side", async () => {
-  const { legsDetailFor } = await import("../leg-summary.ts");
-  // Player 2 (index 1) wins 2-1: legs of 18 and 20; player 1 won one in 15.
-  assert.deepEqual(legsDetailFor([leg(1, 18, 15), leg(0, 15, 12), leg(1, 20, 18)], 1),
-    { winner: { legs: 2, legDarts: [18, 20] }, loser: { legs: 1, legDarts: [15] } });
-  assert.equal(legsDetailFor(undefined, 0), undefined);
+
+test("sets are counted when the scorer recorded them", () => {
+  const set = (n: number, l: ReturnType<typeof leg>) => ({ ...l, set: n });
+  const s = legSummary([set(1, leg(0, 18, 15)), set(1, leg(0, 18, 15)), set(1, leg(0, 18, 15)), set(2, leg(1, 18, 15)), set(2, leg(1, 18, 15)), set(2, leg(1, 18, 15)), set(3, leg(0, 18, 15)), set(3, leg(0, 18, 15)), set(3, leg(0, 18, 15))])!;
+  assert.deepEqual(s.setsWon, [2, 1]);
+  assert.equal(legSummary([leg(0, 18, 15), leg(0, 18, 15)])!.setsWon, null);
 });

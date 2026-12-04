@@ -65,5 +65,19 @@ export type PracticeStats = {
   legLog?: LegLog[];
 };
 
-/** One leg of an X01 game: who won, and each visit's darts (values), score and what was left after it. */
-export type LegLog = { winner: 0 | 1; start: [number, number]; visits: { p: 0 | 1; score: number; left: number; darts: number[]; typed?: boolean }[] };
+/**
+ * One leg of an X01 game: who won, and each visit's darts (values), score and what was left after it.
+ * set / legInSet (set play only), starter and finish were added later, so older logs may not have them.
+ */
+export type LegLog = {
+  winner: 0 | 1; start: [number, number];
+  visits: { p: 0 | 1; score: number; left: number; darts: number[]; typed?: boolean }[];
+  /** Which set (1-based) this leg was in, in set play. */
+  set?: number;
+  /** Which leg of its set (1-based), in set play; otherwise the leg number. */
+  legInSet?: number;
+  /** Who threw first in this leg. */
+  starter?: 0 | 1;
+  /** The finishing dart, e.g. "D16" or "Bull". */
+  finish?: string;
+};
