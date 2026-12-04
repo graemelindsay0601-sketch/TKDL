@@ -20,6 +20,7 @@ export const FEATURES = {
   SHADOW_MONTHLY_REPORT: "shadow_monthly_report",
   SHADOW_DOUBLES: "shadow_doubles",
   SHADOW_PREDICTIONS: "shadow_predictions",
+  SHADOW_MIRROR_SEASON: "shadow_mirror_season",
 } as const;
 
 /**
@@ -80,6 +81,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Shadow Predictions - the Shadows forecast this week's regular pairings, scored against real results (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_MIRROR_SEASON,
+        enabled: false,
+        adminTestMode: true,
+        description: "Mirror Season - every Shadow plays the month's round robin; step in and play your own Shadow's matches (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,

@@ -19,7 +19,7 @@ type Recent = { partner: string; opponents: [string, string]; legsFor: number; l
 type View = { players: P[]; record: { played: number; won: number }; recent: Recent[] };
 type Match = { bestOf: number; partner: P; opponents: [P, P]; sides: DoublesSides };
 
-async function profileOf(p: P): Promise<ShadowProfile> {
+export async function profileOf(p: P): Promise<ShadowProfile> {
   const r = await fetch(`/api/players/${p.id}/shadow-profile`, { credentials: "include" });
   const d = await r.json().catch(() => null);
   if (!r.ok || !d || d.locked) throw new Error(`${p.name}'s Shadow isn't available`);

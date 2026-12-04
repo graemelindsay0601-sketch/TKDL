@@ -459,6 +459,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Mirror Season: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SHADOW_MIRROR_SEASON}, false, true, ${"Mirror Season - every Shadow plays the month's round robin; step in and play your own Shadow's matches (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // League Target: runs silently in the background; admins can preview, unlocks only once live for everyone.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
