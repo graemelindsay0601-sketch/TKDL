@@ -3,6 +3,7 @@ import { Activity, AlertTriangle, Database, RefreshCw, ShieldCheck, Sparkles } f
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { PracticeEvidenceComparison } from "./shadow-practice-evidence";
+import { EvidenceReview } from "./shadow-evidence-review";
 
 type PlayerOption = { id: number; name: string };
 type SimulationResult = {
@@ -271,6 +272,8 @@ export function ShadowTestingGrounds() {
           </div>
 
           <PracticeEvidenceComparison playerId={playerId} />
+
+          <EvidenceReview />
 
           {p && profile && (
             <div className="space-y-4">
