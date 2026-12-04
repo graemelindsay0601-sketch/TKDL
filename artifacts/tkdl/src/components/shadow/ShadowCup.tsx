@@ -1,7 +1,7 @@
 // The weekly Shadow Cup on the Shadow Bot page: the bracket (rounds revealed
 // through the week, final on Friday), a dart-by-dart replay of any revealed
 // match, and the Shadow Slayer table.
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
 import { Trophy, Play, X, FastForward, Ghost, Swords } from "lucide-react";
 import { useFetch } from "@/hooks/use-fetch";
@@ -30,8 +30,24 @@ function call(name: string, v: CupVisit): string | null {
   return null;
 }
 
-export function Replay({ id, onClose, src = "/api/shadow-cup/matches", tag = "Shadow Cup" }: { id: number; onClose: () => void; src?: string; tag?: string }) {
+// The 3D oche replay; three.js only downloads when someone opens a replay.
+const OcheReplay = lazy(() => import("./oche3d/OcheReplay"));
+function webglOk() {
+  try { const c = document.createElement("canvas"); return !!(c.getContext("webgl2") || c.getContext("webgl")); } catch { return false; }
+}
+
+export function Replay(props: { id: number; onClose: () => void; src?: string; tag?: string }) {
+  const { id, onClose, src = "/api/shadow-cup/matches", tag = "Shadow Cup" } = props;
   const { data } = useFetch<MatchView>(`${src}/${id}`);
+  const [three] = useState(webglOk);
+  if (!data) return <div className="sc-overlay"><div className="sc-replay"><p className="sc-dim">Loading the match…</p></div></div>;
+  if (three) return <Suspense fallback={<div className="sc-overlay"><div className="sc-replay"><p className="sc-dim">Setting up the oche…</p></div></div>}>
+    <OcheReplay data={data} tag={tag} onClose={onClose} /></Suspense>;
+  return <ClassicReplay data={data} onClose={onClose} tag={tag} />;
+}
+
+/** The flat replay, for phones that can't run 3D. */
+function ClassicReplay({ data, onClose, tag }: { data: MatchView; onClose: () => void; tag: string }) {
   const steps = useMemo(() => {
     if (!data) return [];
     const out: { leg: number; v: CupVisit; legs: [number, number] }[] = [];
@@ -51,7 +67,6 @@ export function Replay({ id, onClose, src = "/api/shadow-cup/matches", tag = "Sh
     timer.current = window.setTimeout(() => setI(n => n + 1), fast ? 220 : steps[i].v.score >= 100 || steps[i].v.checkout ? 1700 : 950);
     return () => { if (timer.current) window.clearTimeout(timer.current); };
   }, [i, steps, fast]);
-  if (!data) return <div className="sc-overlay"><div className="sc-replay"><p className="sc-dim">Loading the match…</p></div></div>;
   const names = [`Shadow ${data.p1.name}`, `Shadow ${data.p2.name}`];
   const s = steps[i];
   // Score left for each player as of this visit, in this leg.
