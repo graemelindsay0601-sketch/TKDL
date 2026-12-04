@@ -1879,7 +1879,9 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
           fetch(`/api/matches/${createdMatch.id}/darts`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
             body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log,
               // The legs, so the match page and player card can use real per-leg figures.
-              legs: legsDetailFor(stats?.legLog, wIdx as 0 | 1) }) }).catch(() => {});
+              legs: legsDetailFor(stats?.legLog, wIdx as 0 | 1),
+              // The match length picked before the match started.
+              format: data.setsToWin ? { unit: "sets", bestOfSets: data.setsToWin, bestOfLegsPerSet: data.legsToWinSet ?? 3 } : { unit: "legs", bestOf: data.legs ?? 1 } }) }).catch(() => {});
         }
         // Cricket / Around the World: per-player game stats for League Records. Best effort too.
         const gs = (stats?.sessionData as any)?.gameStats;

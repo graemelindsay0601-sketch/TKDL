@@ -76,3 +76,15 @@ export function validLegsDetail(x: unknown, winnerDarts: number | null | undefin
   if (typeof winnerDarts === "number" && o.winner.legDarts.reduce((a: number, b: number) => a + b, 0) > winnerDarts) return null;
   return { winner: { legs: o.winner.legs, legDarts: o.winner.legDarts }, loser: { legs: o.loser.legs, legDarts: o.loser.legDarts }, source: "scorer" };
 }
+
+/** The match length chosen before the match started. */
+export type MatchFormat = { unit: "legs"; bestOf: number } | { unit: "sets"; bestOfSets: number; bestOfLegsPerSet: number };
+
+export function validFormat(x: unknown): MatchFormat | null {
+  const o = x as Record<string, unknown> | null;
+  const odd = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 25 && (n as number) % 2 === 1;
+  if (o?.unit === "legs" && odd(o.bestOf)) return { unit: "legs", bestOf: o.bestOf as number };
+  if (o?.unit === "sets" && odd(o.bestOfSets) && odd(o.bestOfLegsPerSet)) return { unit: "sets", bestOfSets: o.bestOfSets as number, bestOfLegsPerSet: o.bestOfLegsPerSet as number };
+  return null;
+}
+

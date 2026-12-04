@@ -89,7 +89,7 @@ router.get("/match-centre/:key", async (req, res): Promise<void> => {
         participants,
         context,
         report,
-        legs: legs ? { winner: legs.winner, loser: legs.loser } : null,
+        legs: legs ? { winner: legs.winner, loser: legs.loser, format: legs.format } : null,
         stats: {
           winner: { darts: row.winner_darts, scores100: row.winner_100s, scores140: row.winner_140s, scores170: row.winner_170s, scores180: row.winner_180s, checkoutAttempts: row.winner_checkout_attempts, checkoutHits: row.winner_checkout_hits },
           loser: { darts: row.loser_darts, scores100: row.loser_100s, scores140: row.loser_140s, scores170: row.loser_170s, scores180: row.loser_180s, checkoutAttempts: row.loser_checkout_attempts, checkoutHits: row.loser_checkout_hits },

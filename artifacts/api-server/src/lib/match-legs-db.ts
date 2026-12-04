@@ -4,7 +4,8 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { logger } from "./logger";
-import { rebuildLegs, x01Start, type LegsDetail, type LogDart } from "./leg-rebuild";
+import { rebuildLegs, x01Start, type LegsDetail, type LogDart, type MatchFormat } from "./leg-rebuild";
+export { validFormat, type MatchFormat } from "./leg-rebuild";
 
 let ready: Promise<unknown> | null = null;
 export const ensureMatchLegs = () => (ready ??= db.execute(sql`CREATE TABLE IF NOT EXISTS match_legs (
@@ -12,12 +13,13 @@ export const ensureMatchLegs = () => (ready ??= db.execute(sql`CREATE TABLE IF N
   winner_leg_darts JSONB NOT NULL,
   loser_leg_darts JSONB NOT NULL,
   source TEXT NOT NULL CHECK (source IN ('scorer', 'rebuilt')),
+  format JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`).catch(e => { ready = null; throw e; }));
 
-export async function saveMatchLegs(matchId: number, d: LegsDetail): Promise<void> {
+export async function saveMatchLegs(matchId: number, d: LegsDetail, format: MatchFormat | null = null): Promise<void> {
   await ensureMatchLegs();
-  await db.execute(sql`INSERT INTO match_legs (match_id, winner_leg_darts, loser_leg_darts, source)
-    VALUES (${matchId}, ${JSON.stringify(d.winner.legDarts)}::jsonb, ${JSON.stringify(d.loser.legDarts)}::jsonb, ${d.source})
+  await db.execute(sql`INSERT INTO match_legs (match_id, winner_leg_darts, loser_leg_darts, source, format)
+    VALUES (${matchId}, ${JSON.stringify(d.winner.legDarts)}::jsonb, ${JSON.stringify(d.loser.legDarts)}::jsonb, ${d.source}, ${format ? JSON.stringify(format) : null}::jsonb)
     ON CONFLICT (match_id) DO NOTHING`);
 }
 
@@ -44,8 +46,8 @@ export async function backfillMatchLegs(): Promise<{ checked: number; rebuilt: n
 }
 
 /** Legs for one match, from the winner's and loser's side, or null if unknown. */
-export async function matchLegs(matchId: number): Promise<{ winner: number[]; loser: number[]; source: string } | null> {
+export async function matchLegs(matchId: number): Promise<{ winner: number[]; loser: number[]; source: string; format: MatchFormat | null } | null> {
   await ensureMatchLegs();
-  const r = (await db.execute(sql`SELECT winner_leg_darts, loser_leg_darts, source FROM match_legs WHERE match_id = ${matchId}`)).rows[0] as any;
-  return r ? { winner: r.winner_leg_darts as number[], loser: r.loser_leg_darts as number[], source: String(r.source) } : null;
+  const r = (await db.execute(sql`SELECT winner_leg_darts, loser_leg_darts, source, format FROM match_legs WHERE match_id = ${matchId}`)).rows[0] as any;
+  return r ? { winner: r.winner_leg_darts as number[], loser: r.loser_leg_darts as number[], source: String(r.source), format: (r.format as MatchFormat | null) ?? null } : null;
 }

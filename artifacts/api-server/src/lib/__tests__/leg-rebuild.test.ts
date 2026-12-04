@@ -68,3 +68,12 @@ test("legs sent by the scorer are checked before they're stored", () => {
   assert.equal(validLegsDetail({ winner: { legs: 3, legDarts: [30, 30, 30] }, loser: { legs: 0, legDarts: [] } }, 67), null); // more than thrown
   assert.equal(validLegsDetail("3-0", 67), null);
 });
+
+test("the match length picked before the match is checked before it's stored", async () => {
+  const { validFormat } = await import("../leg-rebuild.ts");
+  assert.deepEqual(validFormat({ unit: "legs", bestOf: 5 }), { unit: "legs", bestOf: 5 });
+  assert.deepEqual(validFormat({ unit: "sets", bestOfSets: 3, bestOfLegsPerSet: 5 }), { unit: "sets", bestOfSets: 3, bestOfLegsPerSet: 5 });
+  assert.equal(validFormat({ unit: "legs", bestOf: 4 }), null);   // best of is always odd
+  assert.equal(validFormat({ unit: "legs", bestOf: 99 }), null);
+  assert.equal(validFormat("best of 5"), null);
+});
