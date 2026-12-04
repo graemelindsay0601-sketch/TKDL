@@ -27,3 +27,34 @@
 .career-nav-inbox-badge { position:absolute; top:4px; right:6px; min-width:16px; height:16px; padding:0 4px; border-radius:8px; background:var(--red,#e94a56); color:#fff; font:700 10px/16px "DM Mono",monospace; text-align:center; }
 @media (max-width: 620px) { .career-inbox-item { grid-template-columns:auto minmax(0,1fr); } .career-inbox-item__actions { grid-column:1 / -1; } }
 .career-nav-link { position: relative; }
+
+/* Editorial layout (shared parts in editorial.css). */
+.career-inbox.ed-page { gap:14px; padding:0 0 40px; }
+.career-inbox.ed-page .career-inbox__group { gap:10px; padding:14px 16px; border:1px solid #393a3e; border-radius:13px; background:linear-gradient(145deg,#1b1c20,#111216 75%); box-shadow:0 10px 22px #0005,inset 0 1px #ffffff0c; }
+.career-inbox.ed-page .career-inbox__group-head { align-items:flex-end; }
+.career-inbox.ed-page .career-inbox__group-head .ed-head { margin:0; }
+.career-inbox.ed-page .career-inbox__group-head .ed-head h2 { margin-bottom:0; font-size:20px; }
+.career-inbox.ed-page .career-inbox__group-head>a { color:#e8c66a; font:500 10px "IBM Plex Mono",monospace; letter-spacing:.1em; text-transform:uppercase; }
+.career-inbox.ed-page .career-inbox-item { border:1px solid #393a3e; border-radius:11px; background:#ffffff05; }
+.career-inbox.ed-page .career-inbox-item[data-new] { border-left:3px solid #e8c66a; box-shadow:none; background:linear-gradient(120deg,#262015,#17171a); }
+.career-inbox.ed-page .career-inbox-item[data-category="CLOSING"] { border-left:3px solid #ef233c; box-shadow:none; }
+.career-inbox.ed-page .career-inbox-item__icon svg { border-radius:50%; border-color:#e8c66a66; background:radial-gradient(circle at 35% 30%,#3a301b,#141518); color:#f1d889; }
+.career-inbox.ed-page .career-inbox-item__body b { font:600 15px "Source Serif 4",Georgia,serif; color:#f2eee5; }
+.career-inbox.ed-page .career-inbox-item__from { color:#a9a198; font-family:"IBM Plex Mono",monospace; }
+.career-inbox.ed-page .career-inbox-item__body p { color:#aaa39a; }
+.career-inbox.ed-page .career-inbox-item__body b i { border-radius:4px; border-color:#e8c66a; color:#f1d889; font-family:"IBM Plex Mono",monospace; }
+.career-inbox.ed-page .career-inbox__note { color:#8f887f; }
+
+/* Today: the "What's new" strip in the editorial style. */
+.career-home--guide .career-inbox-strip { gap:10px; padding:14px 16px; border:1px solid #6d5a2e; border-radius:13px; background:linear-gradient(120deg,#262015,#17171a 60%); box-shadow:0 10px 22px #0005,inset 0 1px #ffffff0c; }
+.career-home--guide .career-inbox-strip__head b { color:#e8c66a; font:600 10px "IBM Plex Mono",monospace; letter-spacing:.13em; }
+.career-home--guide .career-inbox-strip__head a { color:#e8c66a; font-family:"IBM Plex Mono",monospace; }
+.career-home--guide .career-inbox-strip .career-inbox-item { border:1px solid #393a3e; border-radius:11px; background:#0b0c0f99; box-shadow:none; }
+.career-home--guide .career-inbox-strip .career-inbox-item[data-new] { border-left:3px solid #e8c66a; }
+.career-home--guide .career-inbox-strip .career-inbox-item__icon svg { border-radius:50%; border-color:#e8c66a66; background:radial-gradient(circle at 35% 30%,#3a301b,#141518); color:#f1d889; }
+.career-home--guide .career-inbox-strip .career-inbox-item__body b { font:600 15px "Source Serif 4",Georgia,serif; color:#f2eee5; }
+.career-home--guide .career-inbox-strip .career-inbox-item__body p { color:#aaa39a; }
+.career-inbox.ed-page header.ed-hero h1 { display:block; margin:12px 0 10px; font:700 40px/.92 "Source Serif 4",Georgia,serif; letter-spacing:-.04em; text-transform:none; }
+.career-inbox.ed-page header.ed-hero p.ed-hero__lede { color:#c9c2b8; font-size:13px; }
+@media (min-width:641px) { .career-inbox.ed-page header.ed-hero h1 { font-size:clamp(40px,5vw,64px); } }
+.career-inbox.ed-page header.ed-hero p.ed-kicker { color:var(--ed-accent); font:600 10px "IBM Plex Mono",monospace; letter-spacing:.13em; }

@@ -60,3 +60,12 @@
 .guide-home__pick { display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:4px; }
 .guide-home__pick select { padding:6px 8px; border-radius:8px; background:#0c1018; color:#fff; border:1px solid #ffffff2a; }
 .guide-home__pick small { color:#9fadb4; }
+
+/* Today: editorial touches around the shared guide cards. */
+.career-home--guide .guide-today .guide-today__day { font:700 34px/1 "Source Serif 4",Georgia,serif; letter-spacing:-.03em; }
+.career-home--guide>.ed-head { margin:4px 0 -4px; }
+.career-home--guide .career-home__explore { grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+.career-home--guide .career-home__explore a { position:relative; padding:13px 14px 13px 16px; border:1px solid #393a3e; border-radius:12px; background:linear-gradient(145deg,#1b1c20,#111216 75%); box-shadow:0 8px 18px #0004,inset 0 1px #ffffff0c; color:#f2eee5; font:600 16px "Source Serif 4",Georgia,serif; text-decoration:none; }
+.career-home--guide .career-home__explore a:before { content:""; position:absolute; inset:12px auto 12px 0; width:3px; border-radius:2px; background:linear-gradient(#e8c66a,#ef233c); }
+.career-home--guide .career-home__explore a:after { content:"↗"; position:absolute; top:11px; right:12px; color:#e8c66a; font:500 13px "IBM Plex Mono",monospace; }
+.career-home--guide .career-home__explore a small { margin-top:4px; color:#aaa39a; font:400 12px/1.4 Inter,sans-serif; }

@@ -16,6 +16,7 @@ import {
 } from "../model";
 import { CareerShirt, CareerEventIdentity } from "../identity";
 import { CareerPageHero } from "../page-hero";
+import { EditorialHead } from "../editorial";
 import { CareerEventAtmosphere, atmosphereFromCalendarEvent } from "../atmosphere";
 import { ContextHelp } from "../guidance";
 import { TournamentResume } from "./tournament";
@@ -47,7 +48,7 @@ function TodayHome({ ctx }: { ctx: ShellContext }) {
     onError: error => setMessage(errorMessage(error)),
   });
   return (
-    <div className="career-home career-home--guide">
+    <div className="career-home career-home--guide ed-page">
       {/* New Careers land here: the first-season checklist (it hides itself after season 1, when done or when dismissed). */}
       <CareerWelcome save={save} entered={events.some(e => !!e.human?.entryStatus && e.human.entryStatus !== "WITHDRAWN")} />
       <CareerGuide save={save} overview={ctx.overview}>
@@ -55,6 +56,7 @@ function TodayHome({ ctx }: { ctx: ShellContext }) {
           onEnter={onEnter} entering={enter.isPending} message={message} embedded />
       </CareerGuide>
       <InboxStrip save={save} />
+      <EditorialHead label="More of your career" title="Go deeper" />
       <nav className="career-home__explore" aria-label="More of your career">
         <Link href={`/career/${id}/details`}>Career details<small>Rankings, results, news, your pathway</small></Link>
         <Link href={`/career/${id}/calendar`}>Calendar<small>Every event this season</small></Link>
