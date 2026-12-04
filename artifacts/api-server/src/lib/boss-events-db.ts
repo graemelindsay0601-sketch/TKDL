@@ -66,6 +66,8 @@ export async function eventsFor(me: number | null, now = new Date()) {
   for (const kind of ["daily", "weekly"] as const) {
     const e = currentEvent(kind, now);
     out[kind] = { ...e, twistInfo: TWISTS.find(t => t.id === e.twist), ...(await board(kind, e.period, me)),
+      unlock: kind === "weekly" ? { ...EVENT_UNLOCKS.weekly, who: "Fastest kill of the week" } : null,
+      raidDamage: { win: RAID_DAMAGE.eventWin, loss: RAID_DAMAGE.eventLoss },
       endsAt: kind === "daily" ? londonMidnightUtc(londonDay(new Date(now.getTime() + 86400000))).toISOString() : londonMidnightUtc(mondayOf(new Date(now.getTime() + 7 * 86400000))).toISOString() };
   }
   out.raid = await raidState(me, now);
@@ -107,23 +109,46 @@ export async function settleWeekly(now = new Date()): Promise<void> {
 
 // ── The League Raid ─────────────────────────────────────────────────────────
 
-/** Everyone's damage this month, from league matches, boss fights and event runs. */
-async function raidDamage(month: string): Promise<Map<number, number>> {
+/** What one player has done to the raid boss this month, and the damage it added up to. */
+export type RaidBreakdown = {
+  damage: number; leagueMatches: number; leagueWins: number; maxes: number;
+  bossWins: number; bossLosses: number; eventWins: number; eventLosses: number;
+};
+const emptyBreakdown = (): RaidBreakdown => ({ damage: 0, leagueMatches: 0, leagueWins: 0, maxes: 0, bossWins: 0, bossLosses: 0, eventWins: 0, eventLosses: 0 });
+
+/** Everyone's damage this month, from league matches, boss fights and event runs, with what earned it. */
+async function raidDamage(month: string): Promise<Map<number, RaidBreakdown>> {
   const from = londonMidnightUtc(`${month}-01`), to = londonMidnightUtc(`${nextMonth(month)}-01`);
-  const dmg = new Map<number, number>();
-  const add = (id: number, n: number) => dmg.set(id, (dmg.get(id) ?? 0) + n);
+  const dmg = new Map<number, RaidBreakdown>();
+  const of = (id: number) => { let b = dmg.get(id); if (!b) { b = emptyBreakdown(); dmg.set(id, b); } return b; };
   for (const r of await rows(sql`SELECT winner_id, loser_id, COALESCE(winner_180s,0) w180, COALESCE(loser_180s,0) l180 FROM matches WHERE played_at >= ${from} AND played_at < ${to}`)) {
-    if (r.winner_id) add(Number(r.winner_id), leagueMatchDamage(true, Number(r.w180)));
-    if (r.loser_id) add(Number(r.loser_id), leagueMatchDamage(false, Number(r.l180)));
+    for (const [id, won, maxes] of [[r.winner_id, true, Number(r.w180)], [r.loser_id, false, Number(r.l180)]] as const) {
+      if (!id) continue;
+      const b = of(Number(id)); b.leagueMatches++; if (won) b.leagueWins++; b.maxes += Math.max(0, maxes);
+      b.damage += leagueMatchDamage(won, maxes);
+    }
   }
   for (const r of await rows(sql`SELECT player_id, outcome FROM arcade_runs WHERE mode = 'boss_battle' AND played_at >= ${from} AND played_at < ${to}`)) {
-    add(Number(r.player_id), r.outcome === "win" ? RAID_DAMAGE.bossWin : RAID_DAMAGE.bossLoss);
+    const b = of(Number(r.player_id));
+    if (r.outcome === "win") { b.bossWins++; b.damage += RAID_DAMAGE.bossWin; } else { b.bossLosses++; b.damage += RAID_DAMAGE.bossLoss; }
   }
   for (const r of await rows(sql`SELECT player_id, won FROM boss_event_runs WHERE created_at >= ${from} AND created_at < ${to}`)) {
-    add(Number(r.player_id), r.won ? RAID_DAMAGE.eventWin : RAID_DAMAGE.eventLoss);
+    const b = of(Number(r.player_id));
+    if (r.won) { b.eventWins++; b.damage += RAID_DAMAGE.eventWin; } else { b.eventLosses++; b.damage += RAID_DAMAGE.eventLoss; }
   }
   return dmg;
 }
+
+/** How damage is earned, for the "how it works" list (straight from RAID_DAMAGE, so it can't drift). */
+export const RAID_RULES = [
+  { key: "leagueMatch", label: "Playing a league match", damage: RAID_DAMAGE.leagueMatch },
+  { key: "leagueWin", label: "Winning it (on top)", damage: RAID_DAMAGE.leagueWin },
+  { key: "perMax", label: "Each 180 in a league match", damage: RAID_DAMAGE.perMax },
+  { key: "bossWin", label: "Beating a Boss Battle boss", damage: RAID_DAMAGE.bossWin },
+  { key: "bossLoss", label: "Losing a Boss Battle", damage: RAID_DAMAGE.bossLoss },
+  { key: "eventWin", label: "Beating the Daily or Weekly Boss", damage: RAID_DAMAGE.eventWin },
+  { key: "eventLoss", label: "Losing to the Daily or Weekly Boss", damage: RAID_DAMAGE.eventLoss },
+];
 
 export async function raidState(me: number | null, now = new Date()) {
   await ensureBossEvents();
@@ -135,17 +160,23 @@ export async function raidState(me: number | null, now = new Date()) {
     raid = (await rows(sql`SELECT * FROM boss_raids WHERE month = ${month}`))[0];
   }
   const dmg = await raidDamage(month);
-  const total = [...dmg.values()].reduce((a, b) => a + b, 0);
+  const total = [...dmg.values()].reduce((a, b) => a + b.damage, 0);
   const hp = Number(raid.hp);
   const names = new Map((await rows(sql`SELECT id, name FROM players`)).map(r => [Number(r.id), String(r.name)]));
-  const ranked = [...dmg.entries()].sort((a, b) => b[1] - a[1]).map(([id, d]) => ({ playerId: id, name: names.get(id) ?? "?", damage: d }));
+  const ranked = [...dmg.entries()].sort((a, b) => b[1].damage - a[1].damage)
+    .map(([id, d]) => ({ playerId: id, name: names.get(id) ?? "?", damage: d.damage, breakdown: d }));
   if (total >= hp && !raid.killed_at && ranked.length) await killRaid(month, ranked);
   const killed = total >= hp || !!raid.killed_at;
   const boss = raidFor(month);
   return {
     month, boss, hp, damage: Math.min(total, hp), health: killed ? 0 : Math.max(0, 1 - total / hp), killed,
-    contributors: ranked.length, top: ranked.slice(0, 5),
-    mine: me ? { damage: dmg.get(me) ?? 0, rank: ranked.findIndex(r => r.playerId === me) + 1 } : null,
+    contributors: ranked.length, top: ranked.slice(0, 5), all: ranked,
+    mine: me ? { damage: dmg.get(me)?.damage ?? 0, rank: ranked.findIndex(r => r.playerId === me) + 1, breakdown: dmg.get(me) ?? emptyBreakdown() } : null,
+    rules: RAID_RULES,
+    unlocks: [
+      { ...EVENT_UNLOCKS.raider, who: "Everyone who hits the boss before it falls" },
+      { ...EVENT_UNLOCKS.leader, who: "Whoever dealt the most damage when it falls" },
+    ],
     endsAt: londonMidnightUtc(`${nextMonth(month)}-01`).toISOString(),
   };
 }

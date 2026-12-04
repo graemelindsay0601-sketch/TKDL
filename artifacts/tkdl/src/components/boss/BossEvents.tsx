@@ -1,17 +1,28 @@
 // Boss Battle events panel: the Daily and Weekly Boss (same for everyone, with a twist and a
 // fastest-kill board), the monthly League Raid, and Be the Boss.
 import { useEffect, useState } from "react";
-import { CalendarDays, CalendarRange, Swords, Crown, Send, Timer, Users } from "lucide-react";
+import { CalendarDays, CalendarRange, Swords, Crown, Send, Timer } from "lucide-react";
 import { BossPortrait } from "./BossPortrait";
 import { getBossById, customBoss, BOSSES, moveForPhase, type Boss } from "@/lib/boss-battles-data";
 import type { TwistId } from "@/lib/darts-rules";
+import { leaderboardTagStyle, type CosmeticDefinition } from "@/lib/cosmetics";
+import { breakdownLines, type RaidBreakdown, type RaidRule } from "@/lib/raid-breakdown";
 import "./boss.css";
 
 type Board = { playerId: number; name: string; best: number | null; tries: number; won: boolean };
+type Unlock = { id: string; name: string; color: string; rarity: string; who: string };
 type Ev = { kind: "daily" | "weekly"; period: string; bossId: string; twist: TwistId; twistInfo: { name: string; description: string };
-  board: Board[]; fighters: number; mine: Board | null; endsAt: string };
+  board: Board[]; fighters: number; mine: Board | null; endsAt: string; unlock?: Unlock | null; raidDamage?: { win: number; loss: number } };
+type RaidRow = { playerId: number; name: string; damage: number; breakdown?: RaidBreakdown };
 type Raid = { month: string; boss: { name: string; title: string; lore: string; portrait: Boss["portrait"] }; hp: number; damage: number; health: number;
-  killed: boolean; contributors: number; top: { playerId: number; name: string; damage: number }[]; mine: { damage: number; rank: number } | null; endsAt: string };
+  killed: boolean; contributors: number; top: RaidRow[]; all?: RaidRow[]; mine: { damage: number; rank: number; breakdown?: RaidBreakdown } | null; endsAt: string;
+  rules?: RaidRule[]; unlocks?: Unlock[] };
+
+/** An unlock exactly as it shows on the leaderboard, with who gets it. */
+function UnlockPreview({ u }: { u: Unlock }) {
+  return <div className="bev-unlock"><span className="bev-tag" style={leaderboardTagStyle({ color: u.color } as CosmeticDefinition)}>{u.name}</span>
+    <small><b>{u.rarity.toLowerCase()}</b> tag · {u.who}. Earned only, never in the Store.</small></div>;
+}
 type Custom = { id: number; fromId: number; fromName: string; toId: number; toName: string; curses: string[]; message: string | null; played: boolean; targetWon: boolean | null; seconds: number | null };
 
 export type EventFight = { kind: "daily" | "weekly"; twist: TwistId } | { kind: "custom"; customId: number; fromId: number };
@@ -57,8 +68,9 @@ function EventCard({ ev, playerId, onFight }: { ev: Ev; playerId: number | null;
         )) : <p>No kills yet. Fastest kill wins{ev.kind === "weekly" ? " the Weekly Slayer tag" : " the day"}.</p>}
         {ev.mine && !ev.board.slice(0, 3).some(r => r.playerId === playerId) && <div className="me"><span>·</span><b>You</b><em>{ev.mine.won && ev.mine.best != null ? fmt(ev.mine.best) : `${ev.mine.tries} tries`}</em></div>}
       </div>
+      {ev.unlock && <UnlockPreview u={ev.unlock} />}
       <button className="bev-fight" disabled={!playerId} onClick={() => onFight(boss, { kind: ev.kind, twist: ev.twist })}><Swords size={14} /> Fight</button>
-      <small className="bev-foot">{ev.fighters} fighting · open to everyone</small>
+      <small className="bev-foot">{ev.fighters} fighting · open to everyone{ev.raidDamage ? ` · raid damage: +${ev.raidDamage.win} for a kill, +${ev.raidDamage.loss} for a try` : ""}</small>
     </div>
   );
 }
@@ -76,13 +88,46 @@ function RaidCard({ raid }: { raid: Raid }) {
         </div>
       </div>
       <div className="bev-raid-bar"><i style={{ width: `${pct}%` }} /><span>{raid.killed ? "DEFEATED" : `${raid.damage.toLocaleString("en-GB")} / ${raid.hp.toLocaleString("en-GB")} damage`}</span></div>
-      <p className="bev-raid-how">Every league match hits it (more for a win, more again for each 180), and so does every boss fight. Everyone who hits it gets the Raider tag when it falls; the top hitter becomes Raid Leader.</p>
-      <div className="bev-raid-top">
-        {raid.top.slice(0, 3).map((r, i) => <div key={r.playerId}><span>{["🥇", "🥈", "🥉"][i]}</span><b>{r.name}</b><em>{r.damage.toLocaleString("en-GB")}</em></div>)}
-        {raid.mine && <div className="me"><span><Users size={11} /></span><b>You{raid.mine.rank ? ` · #${raid.mine.rank}` : ""}</b><em>{raid.mine.damage.toLocaleString("en-GB")}</em></div>}
-      </div>
+      <p className="bev-raid-how">Everything you do this month hits the boss. Tap anyone's damage to see what it came from.</p>
+      {raid.rules && <div className="bev-rules" aria-label="How damage works">
+        <b>How damage works</b>
+        <ul>{raid.rules.map(r => <li key={r.key}><span>{r.label}</span><em>+{r.damage.toLocaleString("en-GB")}</em></li>)}</ul>
+      </div>}
+      <RaidTable raid={raid} />
+      {raid.unlocks && raid.unlocks.length > 0 && <div className="bev-unlocks">
+        <b>{raid.killed ? "Unlocked when it fell" : "Unlocks when it falls"}</b>
+        {raid.unlocks.map(u => <UnlockPreview key={u.id} u={u} />)}
+      </div>}
     </div>
   );
+}
+
+/** Everyone's damage; tap a row to see what it came from. */
+function RaidTable({ raid }: { raid: Raid }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const [all, setAll] = useState(false);
+  const rows = raid.all ?? raid.top;
+  const shown = all ? rows : rows.slice(0, 5);
+  const meRow = raid.mine && raid.mine.rank > 5 && !all ? rows.find((_, i) => i === raid.mine!.rank - 1) : null;
+  const Row = ({ r, i, me }: { r: RaidRow; i: number; me?: boolean }) => {
+    const lines = r.breakdown && raid.rules ? breakdownLines(r.breakdown, raid.rules) : [];
+    const isOpen = open === r.playerId;
+    return <div className={`bev-row${me ? " me" : ""}${isOpen ? " open" : ""}`}>
+      <button type="button" className="bev-row-btn" aria-expanded={isOpen} disabled={!lines.length} onClick={() => setOpen(isOpen ? null : r.playerId)}>
+        <span>{i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</span><b>{r.name}</b><em>{r.damage.toLocaleString("en-GB")}</em>{lines.length > 0 && <i aria-hidden>{isOpen ? "▴" : "▾"}</i>}
+      </button>
+      {isOpen && <ul className="bev-break">
+        {lines.map(l => <li key={l.label}><span>{l.count} × {l.label}</span><small>× {l.each}</small><em>{l.total.toLocaleString("en-GB")}</em></li>)}
+        <li className="sum"><span>Total</span><small /><em>{r.damage.toLocaleString("en-GB")}</em></li>
+      </ul>}
+    </div>;
+  };
+  if (!rows.length) return <p className="bev-dim">Nobody's hit it yet this month.</p>;
+  return <div className="bev-raid-top">
+    {shown.map((r, i) => <Row key={r.playerId} r={r} i={i} me={raid.mine?.rank === i + 1} />)}
+    {meRow && <Row r={meRow} i={raid.mine!.rank - 1} me />}
+    {rows.length > 5 && <button type="button" className="bev-more" onClick={() => setAll(a => !a)}>{all ? "Show top 5" : `Show all ${rows.length}`}</button>}
+  </div>;
 }
 
 function BeTheBoss({ meId, defeated, onFight, refreshKey }: { meId: number; defeated: Set<string>; onFight: (b: Boss, e: EventFight) => void; refreshKey: number }) {
