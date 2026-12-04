@@ -1,0 +1,85 @@
+/* TKDL LIVE channel home v2: a streaming-style front page. The hero plays the 3D studio silently
+   behind the latest show; shelves of cards scroll sideways below. Cards share the broadcast
+   package's look (dark glass, gold hairline). */
+
+/* ── Hero ─────────────────────────────────────────────────────────────── */
+.ch2-hero { position: relative; height: min(74dvh, 640px); min-height: 430px; overflow: hidden; background: radial-gradient(120% 80% at 50% 0%, #1a0a2a 0%, #05030b 70%); }
+.ch2-hero__studio { position: absolute; inset: 0; }
+.ch2-hero__shade { position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(5,3,11,.55) 0%, rgba(5,3,11,0) 26%, rgba(5,3,11,0) 44%, rgba(5,3,11,.86) 76%, #05030b 100%),
+    linear-gradient(90deg, rgba(5,3,11,.7) 0%, rgba(5,3,11,0) 55%); }
+.ch2-hero__copy { position: absolute; left: 0; right: 0; bottom: 0; padding: 0 clamp(18px, 5vw, 64px) clamp(22px, 4vw, 44px); max-width: 760px; }
+.ch2-hero__tag { display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #ffb3c9; background: rgba(255,0,92,.14); border: 1px solid rgba(255,0,92,.45); }
+.ch2-hero__tag .live-dot { width: 6px; height: 6px; }
+.ch2-hero__brand { margin-top: 12px; font-weight: 700; font-size: clamp(1.1rem, 3vw, 1.5rem); letter-spacing: .1em; line-height: 1; }
+.ch2-hero__brand .pm-metal { margin-left: 4px; }
+.ch2-hero h1 { margin: 6px 0 0; font-size: clamp(2.1rem, 8.4vw, 4.4rem); line-height: .98; font-weight: 700; text-transform: uppercase; letter-spacing: .01em;
+  background: linear-gradient(180deg, #fff 0%, #ffe7a3 70%, #f5c242 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 20px rgba(0,0,0,.6)); }
+.ch2-hero__meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-family: Inter, sans-serif; font-size: 12.5px; color: rgba(255,255,255,.72); }
+.ch2-hero__meta span { display: inline-flex; align-items: center; gap: 5px; }
+.ch2-hero__watch { margin-top: 16px; display: inline-flex; align-items: center; gap: 9px; padding: 13px 26px; border-radius: 999px; font-size: 15px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #160f00;
+  background: linear-gradient(180deg, #ffe58a, #e0a800); box-shadow: 0 0 0 1px rgba(255,255,255,.25) inset, 0 10px 30px rgba(224,168,0,.35); transition: transform .15s ease; }
+.ch2-hero__watch:active { transform: scale(.97); }
+
+/* ── Content and shelves ─────────────────────────────────────────────── */
+.channel-home__content.ch2-content { padding-top: 6px; }
+.ch2-row { margin-top: 26px; }
+.ch2-row__head { display: flex; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.ch2-row__head h2 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #fff; }
+.ch2-row__head small { display: block; margin-top: 2px; font-family: Inter, sans-serif; font-size: 11.5px; color: rgba(255,255,255,.45); }
+.ch2-row__head button { display: inline-flex; align-items: center; gap: 2px; flex: none; font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #ffd24a; }
+.ch2-row__track { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 2px 2px 8px;
+  margin: 0 -16px; padding-left: 16px; padding-right: 16px; scroll-padding-left: 16px;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 16px, #000 calc(100% - 28px), transparent 100%); }
+.ch2-row__track::-webkit-scrollbar { display: none; }
+.ch2-row__track > * { scroll-snap-align: start; flex: none; text-align: left; position: relative; overflow: hidden; border-radius: 16px;
+  border: 1px solid rgba(255,255,255,.10); background: linear-gradient(180deg, rgba(24,20,36,.92), rgba(10,8,16,.96)); box-shadow: 0 12px 30px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.05); }
+.ch2-row__track > *::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(255,210,74,.75) 25%, rgba(255,236,170,.9) 50%, rgba(255,210,74,.75) 75%, transparent); }
+.ch2-row__track > button { cursor: pointer; transition: transform .15s ease, border-color .15s ease; }
+.ch2-row__track > button:active { transform: scale(.98); }
+
+/* result cards */
+.ch2-result { width: 168px; padding: 12px 13px 12px; display: flex; flex-direction: column; gap: 3px; }
+.ch2-result small { display: flex; align-items: center; gap: 6px; font-family: Inter, sans-serif; font-size: 10.5px; color: rgba(255,255,255,.5); }
+.ch2-result small i { width: 7px; height: 7px; border-radius: 50%; }
+.ch2-result strong { margin-top: 4px; font-size: 19px; line-height: 1.05; text-transform: uppercase; color: #fff; overflow-wrap: normal; word-break: keep-all; }
+.ch2-result span { font-family: Inter, sans-serif; font-size: 12px; color: rgba(255,255,255,.6); }
+.ch2-result em { margin-top: 6px; align-self: flex-start; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #ffd24a; padding: 3px 8px; border-radius: 999px; background: rgba(255,210,74,.1); border: 1px solid rgba(255,210,74,.3); }
+
+/* rivalry cards */
+.ch2-rival { width: 250px; padding: 13px 14px; display: flex; flex-direction: column; gap: 8px; }
+.ch2-rival small { font-family: Inter, sans-serif; font-size: 10.5px; color: rgba(255,255,255,.5); }
+.ch2-rival__vs { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #ff4d8a; }
+.ch2-rival__vs span { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ch2-rival__vs b { font-size: 15px; text-transform: uppercase; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ch2-rival__vs em { font-style: normal; font-size: 26px; font-weight: 700; color: #ffd24a; line-height: 1; }
+.ch2-rival p { margin: 0; font-family: Inter, sans-serif; font-size: 11.5px; color: rgba(255,255,255,.6); }
+
+/* match day cards */
+.ch2-day { width: 196px; padding: 12px; display: flex; align-items: center; gap: 12px; }
+.ch2-day__date { flex: none; width: 50px; height: 54px; border-radius: 11px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #ffb3c9; background: rgba(255,0,92,.12); border: 1px solid rgba(255,0,92,.35); }
+.ch2-day__date b { font-size: 22px; line-height: 1; color: #fff; letter-spacing: 0; }
+.ch2-day strong { display: block; font-size: 16px; text-transform: uppercase; color: #fff; }
+.ch2-day small { display: block; margin-top: 2px; font-family: Inter, sans-serif; font-size: 11px; color: rgba(255,255,255,.55); }
+
+/* season documentary posters */
+.ch2-doc { width: 150px; height: 200px; padding: 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+.ch2-doc > svg { position: absolute; top: 14px; left: 14px; color: #ffd24a; }
+.ch2-doc::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 70% at 100% 0%, var(--doc, rgba(255,0,92,.28)), transparent 60%); }
+.ch2-doc--doubles { --doc: rgba(59,130,246,.3); } .ch2-doc--shift_wars { --doc: rgba(245,158,11,.28); }
+.ch2-doc small { position: relative; font-family: Inter, sans-serif; font-size: 10px; color: rgba(255,255,255,.5); }
+.ch2-doc strong { position: relative; font-size: 18px; line-height: 1.05; text-transform: uppercase; color: #fff; }
+.ch2-doc span { position: relative; font-family: Inter, sans-serif; font-size: 11.5px; color: #ffd24a; }
+
+/* tiles */
+.ch2-tile { width: 160px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+.ch2-tile svg { width: 22px; height: 22px; color: #ff4d8a; margin-bottom: 8px; }
+.ch2-tile b { font-size: 15px; letter-spacing: .03em; text-transform: uppercase; color: #fff; }
+.ch2-tile small { font-family: Inter, sans-serif; font-size: 11px; color: rgba(255,255,255,.5); }
+
+@media (min-width: 900px) {
+  .ch2-row__track { margin: 0; padding-left: 2px; padding-right: 2px; -webkit-mask-image: none; mask-image: none; flex-wrap: nowrap; }
+  .ch2-result { width: 190px; } .ch2-rival { width: 280px; } .ch2-doc { width: 170px; height: 220px; }
+}
