@@ -2317,7 +2317,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
         if (!co) return null;
         return <CheckoutBar key={i} checkout={co} playerName={names[i]} playerIdx={i as 0|1} active={i === turn} />;
       })}
-      {bust ? <BustBanner msg={bustMsg} /> : partnerTurn ? <TurnBanner name={names[0]} turn={0} msg="— PARTNER THROWING…" className="x01-turn-banner--plain" /> : isBotTurnX01 ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" className="x01-turn-banner--plain" /> : <TurnBanner name={names[turn]} turn={turn} msg={doubleIn && !started[turn] ? "— hit a double to start" : undefined} className={doubleIn && !started[turn] ? "" : "x01-turn-banner--plain"} />}
+      {bust ? <BustBanner msg={bustMsg} /> : partnerTurn ? <TurnBanner name={names[0]} turn={0} msg="— PARTNER THROWING…" className="x01-turn-banner--plain" /> : isBotTurnX01 ? <TurnBanner name={names[1]} turn={1} msg={botConfig?.shadowProfile ? "— SHADOW THROWING…" : "— CPU THROWING…"} className="x01-turn-banner--plain" /> : <TurnBanner name={names[turn]} turn={turn} msg={doubleIn && !started[turn] ? "— hit a double to start" : undefined} className={doubleIn && !started[turn] ? "" : "x01-turn-banner--plain"} />}
       <div className="x01-visit-card">
         <SectionCard accentColor={scorerThemeColor}>
           <div className="x01-visit-heading"><span>THIS VISIT</span><b>{names[turn]}</b><i>{visitDarts.length}/3 DARTS{visitDarts.length > 0 && <em className="x01-visit-heading__leaves"> · LEAVES {(scores[turn] - cappedCum) >= 0 ? scores[turn] - cappedCum : "BUST"}</em>}</i></div>

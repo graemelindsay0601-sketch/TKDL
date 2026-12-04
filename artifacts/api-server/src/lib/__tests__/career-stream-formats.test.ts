@@ -98,7 +98,9 @@ test("King of the Oche: viewer after viewer, one leg each, until one beats you",
   const r1 = await streaming.darts(actor, id, s.id, { darts: legYouFirst });
   assert.equal(r1.session.status, "LIVE"); assert.equal(r1.session.round, 1); assert.deepEqual(r1.session.darts, [], "a fresh leg");
   assert.notEqual(r1.session.challenger.name, first); assert.equal(r1.session.firstThrower, 1, "the next viewer throws first");
-  assert.ok(r1.session.challenger.avg > s.challenger.avg - 10);
+  // Each viewer is the follower-count level ±8 (random), plus 2.5 a round: the next one sits around a higher level.
+  const level = 34 + Math.min(22, Math.log10(1 + 300) * 5);
+  assert.ok(Math.abs(r1.session.challenger.avg - (level + 2.5)) <= 8.05, `round-1 viewer ${r1.session.challenger.avg} near ${level + 2.5}`);
   const r2 = await streaming.darts(actor, id, s.id, { darts: legThemFirst });
   assert.equal(r2.session.round, 2); assert.equal(r2.session.firstThrower, 0);
   const r3 = await streaming.darts(actor, id, s.id, { darts: legLostYouFirst });

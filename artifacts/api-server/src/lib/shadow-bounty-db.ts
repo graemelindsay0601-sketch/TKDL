@@ -121,3 +121,17 @@ export async function recordHunt(playerId: number, visits: number[], lastDarts: 
   }
   return { verdict: v, yourDarts: check.darts, targetDarts: t.leg.darts, claimed, ...(v === "BEAT" && !claimed ? { block: "CLAIMED" as const } : {}) };
 }
+
+/** Admin: remove a claim (hunts are entered on a keypad, so a claim can be wrong). The bounty opens again; the
+ * Bounty Hunter tag goes too, unless that player claimed another bounty. Returns who lost it, if anyone. */
+export async function voidClaim(week: string): Promise<{ removed: string | null }> {
+  await ensureBounties();
+  const b = (await rows(sql`SELECT * FROM shadow_bounties WHERE week = ${week}`))[0];
+  if (!b || b.claimed_by == null) return { removed: null };
+  const who = Number(b.claimed_by);
+  await db.execute(sql`UPDATE shadow_bounties SET claimed_by = NULL, claimed_name = NULL, claim_darts = NULL, target_darts = NULL, claimed_at = NULL WHERE week = ${week}`);
+  await db.execute(sql`DELETE FROM shadow_bounty_hunts WHERE week = ${week} AND player_id = ${who} AND verdict = 'BEAT'`);
+  const other = (await rows(sql`SELECT 1 FROM shadow_bounties WHERE claimed_by = ${who} LIMIT 1`)).length > 0;
+  if (!other) await db.execute(sql`DELETE FROM player_cosmetics WHERE player_id = ${who} AND cosmetic_id = ${BOUNTY_UNLOCK.id}`);
+  return { removed: String(b.claimed_name) };
+}
