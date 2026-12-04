@@ -265,6 +265,19 @@ router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, as
   }
 });
 
+// Path to live, stage 2: every validation gate for one player, checked automatically. Read-only.
+router.get("/admin/shadow-testing-grounds/players/:playerId/readiness", shadowTestingRateLimit, async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const playerId = Number(req.params.playerId);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { res.status(400).json({ error: "Invalid player ID" }); return; }
+  const evidence = req.query.evidence === "live" ? "live" : "combined";
+  try {
+    const { promotionReadiness } = await import("../shadow/promotion-readiness-db");
+    res.json(await promotionReadiness(db, playerId, evidence));
+  } catch (error) { logger.error({ err: error, playerId }, "Shadow promotion readiness failed"); res.status(503).json({ error: "Could not check promotion readiness" }); }
+});
+
 router.post("/admin/shadow-testing-grounds/preview", async (req, res): Promise<void> => {
   const { enabled } = req.body as { enabled?: boolean };
   if (typeof enabled !== "boolean") { res.status(400).json({ error: "enabled must be a boolean" }); return; }

@@ -201,3 +201,24 @@ What stage 1 adds (`shadow/practice-evidence-admin.ts`, admin Testing Grounds on
 - **Retention:** `EVIDENCE_WINDOW_DAYS` (365) is now one shared constant. Games older than that never count, the validation run skips them, and retention removes their derived rows (check results, answers, exclusions) plus rows whose Practice session no longer exists. Practice sessions are never deleted. Admin sees a preview of the counts before running it.
 
 Checked locally on labelled test data (removed afterwards): each action and the wrong-state refusals through the API, the player answer refused on an excluded session, retention removing only the 400-day-old session's rows, and the audit log.
+
+## Path to live, stage 2: promotion readiness (2026-12-04)
+
+A per-player report in the admin Testing Grounds ("Promotion readiness", `shadow/promotion-readiness.ts`, read-only) that checks each validation gate automatically against the player's own evidence (live only, or live plus confirmed Practice):
+
+| Gate | How it's checked |
+|---|---|
+| Enough evidence | The replay adapter's own rule: 100 replay-safe darts across 3 games. |
+| Deterministic | The profile is built twice from the same evidence in a different order, and the two must be identical. |
+| Only eligible human X01 | Every game is copied as BOT, NPC, SIMULATION, REPLAY_GENERATED, UNKNOWN, UNVERIFIED, Cricket and SUPERSEDED, and the profile must not change at all. |
+| Corrections and retractions | Each of the 20 most recent games is superseded in turn: exactly its darts and its watermark must drop out. A corrected revision (one dart fewer) must replace the old revision. |
+| Disputed and excluded games | No withheld Practice session (disputed, excluded, paused, unconfirmed or changed) may appear in the evidence. |
+| Denominators | Every coach finding has a sample size, game count, confidence and a "measured" basis. Everything else is withheld with a reason. |
+| Fixed corpus | `PROMOTION_CORPUS` v1: 25 seeded matches against each of amateur, club, county and pro bots (seeds `tkdl-promotion-corpus-v1:<tier>`). It's run twice and must be identical, and it's compared with today's Shadow. A change to the corpus is a new version. |
+| CI | Manual: it runs on every code change, not per player. |
+| Approval | Manual: Graeme switches a player on himself (stage 3). |
+
+- **Not run:** a check with nothing to test (no games yet) shows as "not run", never "pass".
+- **Ready for review:** shown only when every automatic gate passes.
+
+**Finding for stage 3:** the experimental Shadow's scoring is measured, but its finishing borrows the opponent's skill level, because there's no measured finishing evidence yet. In the corpus it therefore finishes like an amateur against amateurs and like a pro against pros. On local test evidence it won 0% against every level while today's Shadow won 84% against amateurs. A finishing policy for experimental Shadows needs deciding before anyone is switched on. One option is the player's own league finishing rate from today's profile.
