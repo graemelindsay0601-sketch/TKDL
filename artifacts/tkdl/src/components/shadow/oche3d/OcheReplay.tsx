@@ -59,6 +59,7 @@ export default function OcheReplay(props: { data: OcheMatch; tag: string; onClos
     if (!host.current) return;
     const o = buildOche(host.current); oche.current = o;
     if (steps[0]) o.stepUp(steps[0].v.p, true);
+    o.setNames([data.p1.name, data.p2.name]);
     return () => { o.dispose(); oche.current = null; };
   }, [steps]);
 

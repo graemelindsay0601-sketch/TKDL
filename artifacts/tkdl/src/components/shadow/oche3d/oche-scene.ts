@@ -58,6 +58,12 @@ function boardTexture() {
   });
 }
 
+/** A soft round puff for smoke particles. */
+function puffTexture() {
+  return canvasTex(64, (g, n) => { const r = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
+    r.addColorStop(0, "rgba(255,255,255,0.9)"); r.addColorStop(0.4, "rgba(255,255,255,0.35)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, n, n); });
+}
+
 /** A dark wall with a soft brick texture and a vignette. */
 function wallTexture() {
   return canvasTex(1024, (g, s) => {
@@ -76,11 +82,20 @@ function wallTexture() {
  */
 function makeFigure(colour: number) {
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.55, metalness: 0.15, emissive: colour, emissiveIntensity: 0.04 });
-  const glow = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.3, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const add = (geo: THREE.BufferGeometry, parent: THREE.Object3D, at: [number, number, number] = [0, 0, 0], shell = 1.07) => {
+  // One dark, slightly glossy material for the whole body, lit at its edges by a rim light in the
+  // player's colour (a fresnel term added to the emissive), so the figure reads as one silhouette.
+  const rim = { value: 0.9 };
+  const body = new THREE.MeshStandardMaterial({ color: 0x0a0a0e, roughness: 0.42, metalness: 0.25 });
+  body.onBeforeCompile = sh => {
+    sh.uniforms.uRim = { value: new THREE.Color(colour) }; sh.uniforms.uRimStrength = rim;
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform vec3 uRim;\nuniform float uRimStrength;")
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        float fres = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.4);
+        totalEmissiveRadiance += uRim * (fres * 1.25 + 0.012) * uRimStrength;`);
+  };
+  const add = (geo: THREE.BufferGeometry, parent: THREE.Object3D, at: [number, number, number] = [0, 0, 0]) => {
     const m = new THREE.Mesh(geo, body); m.position.set(...at); parent.add(m);
-    const o = new THREE.Mesh(geo, glow); o.scale.setScalar(shell); m.add(o);
     return m;
   };
   const joint = (r: number, parent: THREE.Object3D, at: [number, number, number]) => add(new THREE.SphereGeometry(r, 16, 12), parent, at);
@@ -102,7 +117,7 @@ function makeFigure(colour: number) {
   // legs (hip -> knee -> ankle) and feet; right foot forward at the oche
   const leg = (x: number, forward: number) => {
     const hip = new THREE.Group(); hip.position.set(x, 0, 0); hip.rotation.x = forward; torso.add(hip);
-    add(down(0.075, 0.058, 0.46), hip); joint(0.056, hip, [0, -0.46, 0]);
+    add(down(0.085, 0.062, 0.46), hip); joint(0.056, hip, [0, -0.46, 0]);
     const knee = new THREE.Group(); knee.position.y = -0.46; knee.rotation.x = -forward * 0.4; hip.add(knee);
     add(down(0.055, 0.04, 0.45), knee);
     add(new THREE.CapsuleGeometry(0.04, 0.16, 4, 10).rotateX(Math.PI / 2), knee, [0, -0.47, -0.06]);
@@ -131,7 +146,45 @@ function makeFigure(colour: number) {
     held.visible = holding; held.rotation.x = -(lift + fold); // the dart keeps pointing at the board
   };
   setArm(-1.4, 0.2, false);
-  return { group: g, setArm, glow };
+  // Darts shirt: the player's name across the back, in their colour, like the pros.
+  const nameTex = { tex: null as THREE.CanvasTexture | null };
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.075), new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+  back.position.set(0, 0.4, 0.108); lean.add(back); // just off the back of the shirt (the back faces +z)
+  const setName = (name: string) => {
+    nameTex.tex?.dispose();
+    const t = canvasTex(512, (c, n) => {
+      c.clearRect(0, 0, n, n); c.textAlign = "center"; c.textBaseline = "middle";
+      c.font = `700 ${n * 0.2}px "Oswald", "Arial Narrow", sans-serif`; c.fillStyle = "#" + new THREE.Color(colour).getHexString();
+      c.shadowColor = c.fillStyle; c.shadowBlur = n * 0.03;
+      const word = name.toUpperCase().slice(0, 12); let size = n * 0.2;
+      while (c.measureText(word).width > n * 0.94 && size > 20) { size -= 4; c.font = `700 ${size}px "Oswald", "Arial Narrow", sans-serif`; }
+      c.fillText(word, n / 2, n / 2);
+    });
+    t.repeat.set(1, 0.25); t.offset.set(0, 0.375); nameTex.tex = t;
+    (back.material as THREE.MeshBasicMaterial).map = t; (back.material as THREE.MeshBasicMaterial).needsUpdate = true;
+  };
+  // Shadow smoke: soft wisps rising off the body, stronger on the player at the oche.
+  const N = 46, pos = new Float32Array(N * 3), life = new Float32Array(N), speed = new Float32Array(N);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  const smoke = new THREE.Points(geo, new THREE.PointsMaterial({ color: colour, size: 0.2, map: puffTexture(), transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending, sizeAttenuation: true }));
+  smoke.frustumCulled = false; g.add(smoke);
+  const spawn = (i: number) => {
+    const part = Math.random(); // head, shoulders or back
+    const y = part < 0.25 ? 1.72 + Math.random() * 0.08 : part < 0.6 ? 1.42 + Math.random() * 0.06 : 1.0 + Math.random() * 0.4;
+    const w = part < 0.25 ? 0.08 : 0.2;
+    pos.set([(Math.random() - 0.5) * w * 2, y, (Math.random() - 0.5) * 0.18], i * 3); life[i] = Math.random(); speed[i] = 0.18 + Math.random() * 0.22;
+  };
+  for (let i = 0; i < N; i++) spawn(i);
+  const tickSmoke = (dt: number, strength: number) => {
+    for (let i = 0; i < N; i++) {
+      life[i] += dt * speed[i] * 0.9;
+      if (life[i] > 1) { spawn(i); life[i] = 0; }
+      pos[i * 3 + 1] += dt * speed[i] * 0.55; pos[i * 3] += Math.sin(life[i] * 6 + i) * dt * 0.04;
+    }
+    geo.attributes.position.needsUpdate = true;
+    (smoke.material as THREE.PointsMaterial).opacity = 0.16 * strength * (0.6 + 0.4 * Math.sin(performance.now() / 700));
+  };
+  return { group: g, setArm, setName, tickSmoke, rim };
 }
 
 /** A steel-tip dart pointing along -z, tip at the origin. */
@@ -255,6 +308,7 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
   resize();
   const ro = new ResizeObserver(resize); ro.observe(el);
 
+  let lastT = now();
   const ease = (t: number) => (t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t));
   function frame() {
     const t = now();
@@ -271,7 +325,9 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
       f.group.position.y = Math.abs(Math.sin(w * Math.PI * 3)) * 0.02 * (w < 1 ? 1 : 0);
       // idle sway
       f.group.rotation.z = Math.sin(t / 900 + i) * 0.01;
-      f.glow.opacity = i === active ? 0.42 + Math.sin(t / 260) * 0.05 : 0.18; });
+      f.rim.value = i === active ? 1 + Math.sin(t / 380) * 0.08 : 0.45;
+      f.tickSmoke(Math.min(0.05, (t - lastT) / 1000), i === active ? 1 : 0.35); });
+    lastT = t;
     // throwing arm: cocked by the eye, snaps forward on release, recovers
     // Throw: from the set position (elbow cocked, dart by the eye) the forearm snaps forward to
     // release, the arm follows through towards the board, then comes back up for the next dart.
@@ -313,6 +369,8 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
 
   let cancelled = false;
   return {
+    /** The names on the backs of the shirts. */
+    setNames(names: [string, string]) { figures.forEach((f, i) => f.setName(names[i])); },
     setShot(next: OcheShot) { if (next !== shot) { shot = next; shotStart = now(); } },
     /** Put a player on the oche (the other steps back). */
     stepUp(player: 0 | 1, instant = false) {
