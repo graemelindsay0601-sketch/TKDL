@@ -8,6 +8,7 @@ import { Rehearsal } from "@/components/shadow/Rehearsal";
 import { ShadowBounty } from "@/components/shadow/ShadowBounty";
 import { ShadowReport } from "@/components/shadow/ShadowReport";
 import { ShadowDoubles } from "@/components/shadow/ShadowDoubles";
+import { ShadowPredictions } from "@/components/shadow/ShadowPredictions";
 import { Lock, CircuitBoard, Trophy, Star, Ghost, Shield, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 type BotLeaderboardRow = {
@@ -155,6 +156,9 @@ export default function ShadowBot() {
 
       {/* ══ SHADOW DOUBLES (behind its switch) ══ */}
       <ShadowDoubles />
+
+      {/* ══ SHADOW PREDICTIONS (behind its switch) ══ */}
+      <ShadowPredictions />
 
       {/* ══ HAUNT + LADDER ══ */}
       <HauntAFriend />

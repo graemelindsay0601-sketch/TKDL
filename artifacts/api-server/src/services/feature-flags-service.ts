@@ -19,6 +19,7 @@ export const FEATURES = {
   SHADOW_BOUNTY: "shadow_bounty",
   SHADOW_MONTHLY_REPORT: "shadow_monthly_report",
   SHADOW_DOUBLES: "shadow_doubles",
+  SHADOW_PREDICTIONS: "shadow_predictions",
 } as const;
 
 /**
@@ -73,6 +74,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Shadow Doubles - you and a teammate's Shadow against a pair of Shadows (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_PREDICTIONS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Shadow Predictions - the Shadows forecast this week's regular pairings, scored against real results (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,
