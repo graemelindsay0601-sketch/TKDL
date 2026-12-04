@@ -3,7 +3,7 @@
 // in an arc and land in their recorded bed (see landing.ts). Camera cuts like TV: a wide shot from
 // behind the thrower, and a board close-up for the big moments. Everything is built in code.
 import * as THREE from "three";
-import { BOARD, SEGMENTS, dartSeed, landing, type ReplayDart } from "./landing";
+import { BOARD, SEGMENTS, dartSeed, landing, segmentAngle, type ReplayDart } from "./landing";
 
 export type OcheShot = "wide" | "board";
 export type OcheVisit = { player: 0 | 1; darts: ReplayDart[]; matchId: number; leg: number; visit: number; big: boolean };
@@ -68,32 +68,70 @@ function wallTexture() {
   });
 }
 
-/** A "shadow" player: a dark figure with a glowing rim, built from simple shapes. */
+/**
+ * A "shadow" player: a properly proportioned person (about 1.78m) in a dark, softly lit material with
+ * a glow in the player's colour. Stands side-on like a right-handed thrower: right foot forward,
+ * right shoulder towards the board. The throwing arm has a shoulder and an elbow joint; setArm()
+ * poses it (fold 0 = arm straight at the board, ~2.3 = elbow cocked with the dart by the eye).
+ */
 function makeFigure(colour: number) {
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: 0x07070a, roughness: 0.6, metalness: 0.1, emissive: colour, emissiveIntensity: 0.05 });
-  const glow = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.32, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
-  const part = (geo: THREE.BufferGeometry, x: number, y: number, z: number, parent: THREE.Object3D = g) => {
-    const m = new THREE.Mesh(geo, body); m.position.set(x, y, z); parent.add(m);
-    const o = new THREE.Mesh(geo, glow); o.scale.setScalar(1.09); m.add(o);
+  const body = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.55, metalness: 0.15, emissive: colour, emissiveIntensity: 0.04 });
+  const glow = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.3, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const add = (geo: THREE.BufferGeometry, parent: THREE.Object3D, at: [number, number, number] = [0, 0, 0], shell = 1.07) => {
+    const m = new THREE.Mesh(geo, body); m.position.set(...at); parent.add(m);
+    const o = new THREE.Mesh(geo, glow); o.scale.setScalar(shell); m.add(o);
     return m;
   };
-  part(new THREE.CapsuleGeometry(0.075, 0.72, 4, 10), -0.1, 0.46, 0);  // legs
-  part(new THREE.CapsuleGeometry(0.075, 0.72, 4, 10), 0.1, 0.46, 0);
-  part(new THREE.CapsuleGeometry(0.16, 0.44, 6, 14), 0, 1.2, 0);       // torso
-  const shoulders = part(new THREE.CapsuleGeometry(0.075, 0.36, 4, 10), 0, 1.43, 0); shoulders.rotation.z = Math.PI / 2;
-  part(new THREE.CylinderGeometry(0.05, 0.06, 0.1, 10), 0, 1.54, 0);   // neck
-  part(new THREE.SphereGeometry(0.105, 18, 14), 0, 1.67, -0.02);        // head
-  part(new THREE.CapsuleGeometry(0.05, 0.5, 4, 8), -0.26, 1.16, 0.02);  // resting arm
-  // throwing arm: pivots at the shoulder; upper arm forward, forearm up, hand by the eye
-  const shoulder = new THREE.Group(); shoulder.position.set(0.25, 1.42, 0); g.add(shoulder);
-  const upper = part(new THREE.CapsuleGeometry(0.048, 0.26, 4, 8), 0, 0, -0.16, shoulder); upper.rotation.x = Math.PI / 2;
-  const elbow = new THREE.Group(); elbow.position.set(0, 0, -0.3); shoulder.add(elbow);
-  const fore = part(new THREE.CapsuleGeometry(0.042, 0.24, 4, 8), 0, 0.14, 0, elbow); void fore;
-  // contact shadow on the floor
-  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.42, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false }));
-  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.002; g.add(blob);
-  return { group: g, shoulder, elbow, glow };
+  const joint = (r: number, parent: THREE.Object3D, at: [number, number, number]) => add(new THREE.SphereGeometry(r, 16, 12), parent, at);
+  /** A tapered limb hanging down (-y) from its parent's origin. */
+  const down = (r0: number, r1: number, len: number) => new THREE.CylinderGeometry(r0, r1, len, 16).translate(0, -len / 2, 0);
+  /** A tapered limb reaching forward (-z) from its parent's origin. */
+  const fwd = (r0: number, r1: number, len: number) => new THREE.CylinderGeometry(r1, r0, len, 16).rotateX(-Math.PI / 2).translate(0, 0, -len / 2);
+
+  const turn = 0.55; // side-on: right shoulder towards the board
+  const torso = new THREE.Group(); torso.position.y = 0.98; torso.rotation.y = turn; g.add(torso);
+  const lean = new THREE.Group(); lean.rotation.x = -0.1; torso.add(lean);
+  // pelvis + torso (a lathe profile: hips, waist, chest, shoulders), flattened front to back
+  add(new THREE.SphereGeometry(0.15, 20, 14).scale(1, 0.7, 0.68), lean, [0, 0.02, 0]);
+  const profile = [[0.13, 0], [0.125, 0.1], [0.135, 0.2], [0.16, 0.32], [0.175, 0.42], [0.17, 0.48], [0.12, 0.535], [0.05, 0.56]]
+    .map(([r, y]) => new THREE.Vector2(r, y));
+  add(new THREE.LatheGeometry(profile, 28).scale(1, 1, 0.62), lean, [0, 0.02, 0]);
+  add(new THREE.CylinderGeometry(0.045, 0.055, 0.1, 14), lean, [0, 0.6, 0]);              // neck
+  add(new THREE.SphereGeometry(0.1, 22, 16).scale(0.86, 1.08, 0.98), lean, [0, 0.74, -0.01]); // head
+  // legs (hip -> knee -> ankle) and feet; right foot forward at the oche
+  const leg = (x: number, forward: number) => {
+    const hip = new THREE.Group(); hip.position.set(x, 0, 0); hip.rotation.x = forward; torso.add(hip);
+    add(down(0.075, 0.058, 0.46), hip); joint(0.056, hip, [0, -0.46, 0]);
+    const knee = new THREE.Group(); knee.position.y = -0.46; knee.rotation.x = -forward * 0.4; hip.add(knee);
+    add(down(0.055, 0.04, 0.45), knee);
+    add(new THREE.CapsuleGeometry(0.04, 0.16, 4, 10).rotateX(Math.PI / 2), knee, [0, -0.47, -0.06]);
+  };
+  leg(0.095, 0.12); leg(-0.095, -0.16);
+  // resting (left) arm, hanging
+  const lShoulder = new THREE.Group(); lShoulder.position.set(-0.19, 0.47, 0); lShoulder.rotation.z = -0.12; lean.add(lShoulder);
+  joint(0.055, lShoulder, [0, 0, 0]); add(down(0.05, 0.04, 0.29), lShoulder); joint(0.04, lShoulder, [0, -0.29, 0]);
+  add(down(0.04, 0.032, 0.26), lShoulder, [0, -0.29, 0]); joint(0.036, lShoulder, [0, -0.56, 0]);
+  // throwing (right) arm: the shoulder group faces the board whatever the stance
+  const shoulder = new THREE.Group(); shoulder.position.set(0.19, 0.47, 0); shoulder.rotation.y = -turn; lean.add(shoulder);
+  const aim = new THREE.Group(); shoulder.add(aim);
+  joint(0.056, aim, [0, 0, 0]); add(fwd(0.05, 0.042, 0.29), aim);
+  const elbow = new THREE.Group(); elbow.position.z = -0.29; aim.add(elbow);
+  joint(0.042, elbow, [0, 0, 0]); add(fwd(0.04, 0.032, 0.26), elbow);
+  const hand = new THREE.Group(); hand.position.z = -0.27; elbow.add(hand);
+  add(new THREE.SphereGeometry(0.038, 14, 10).scale(0.9, 1.1, 1.2), hand);
+  const held = makeDart(colour); held.scale.setScalar(1.1); held.position.set(0, 0.02, -0.02); hand.add(held);
+  // soft contact shadow
+  const blob = new THREE.Mesh(new THREE.CircleGeometry(0.45, 28), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false }));
+  blob.rotation.x = -Math.PI / 2; blob.position.y = 0.003; g.add(blob);
+
+  /** lift: upper arm angle above level (radians); fold: elbow bend; holding: dart in hand. */
+  const setArm = (lift: number, fold: number, holding: boolean) => {
+    aim.rotation.x = lift; elbow.rotation.x = fold;
+    held.visible = holding; held.rotation.x = -(lift + fold); // the dart keeps pointing at the board
+  };
+  setArm(-1.4, 0.2, false);
+  return { group: g, setArm, glow };
 }
 
 /** A steel-tip dart pointing along -z, tip at the origin. */
@@ -109,8 +147,10 @@ function makeDart(colour: number) {
   along(new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0028, 0.038, 10), shaftM), 0.101);
   const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(0.017, 0.012); shape.lineTo(0.017, 0.036); shape.lineTo(0, 0.036);
   for (let i = 0; i < 4; i++) {
+    // Each flight is a fin standing out from the shaft: stand the shape up along the dart's axis
+    // (shape y -> +z), then turn it round the axis. Order ZXY applies X first, then Z.
     const f = new THREE.Mesh(new THREE.ShapeGeometry(shape), flightM);
-    f.rotation.set(Math.PI / 2, 0, (i * Math.PI) / 2); f.position.z = 0.108; g.add(f);
+    f.rotation.order = "ZXY"; f.rotation.set(Math.PI / 2, 0, (i * Math.PI) / 2); f.position.z = 0.108; g.add(f);
   }
   return g;
 }
@@ -154,6 +194,21 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
   const ocheTarget = new THREE.Object3D(); ocheTarget.position.set(0, 0, OCHE_Z + 0.2); scene.add(ocheTarget); ocheLight.target = ocheTarget; scene.add(ocheLight);
   const rim = [0, 1].map(p => { const l = new THREE.PointLight(PLAYER_COLORS[p], 0, 3.5, 1.6); scene.add(l); return l; });
 
+  // stage dressing: LED strips each side of the board, a lit sign above it, light beams from the rig
+  const ledMat = new THREE.MeshBasicMaterial({ color: 0x8b5cf6 });
+  for (const x of [-0.75, -0.62, 0.62, 0.75]) { const strip = new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.2, 0.02), ledMat); strip.position.set(x, 1.75, 0.0); scene.add(strip); }
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.28), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTex(512, (g2, n) => {
+    g2.clearRect(0, 0, n, n); g2.fillStyle = "#f4f1ea"; g2.textAlign = "center"; g2.textBaseline = "middle";
+    g2.font = `700 ${n * 0.26}px "Oswald", "Arial Narrow", sans-serif`; g2.shadowColor = "#a78bfa"; g2.shadowBlur = n * 0.05;
+    g2.fillText("TKDL", n / 2, n / 2); }) }));
+  sign.scale.set(1, 4, 1); sign.geometry = new THREE.PlaneGeometry(0.9, 0.9 / 4 * 1); sign.position.set(0, BOARD_Y + 0.55, 0.01); scene.add(sign);
+  const beamTex = canvasTex(256, (g2, n) => { const gr = g2.createLinearGradient(0, 0, 0, n); gr.addColorStop(0, "rgba(255,255,255,0.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g2.fillStyle = gr; g2.fillRect(0, 0, n, n); });
+  for (const [x, z, c] of [[-1.6, 1.2, 0x7c5cff], [1.6, 1.2, 0x7c5cff], [-0.9, 3.2, 0x38e1ff], [0.9, 3.2, 0xff4fa3]] as const) {
+    const beamGeo = new THREE.ConeGeometry(0.55, 4, 24, 1, true).translate(0, -2, 0);
+    const beamM = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: c, map: beamTex, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+    beamM.position.set(x, 4.2, z); beamM.rotation.z = x > 0 ? 0.12 : -0.12; scene.add(beamM);
+  }
+
   // players
   const figures = [makeFigure(PLAYER_COLORS[0]), makeFigure(PLAYER_COLORS[1])];
   figures.forEach(f => scene.add(f.group));
@@ -163,17 +218,35 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
   const figFrom = figPos.map(p => p.clone()), figTo = figPos.map(p => p.clone());
   let walkStart = -1e9; const WALK_MS = 520;
 
+  // The bed each dart hit glows in the thrower's colour, so the board always matches the score.
+  const bedGlow = (d: ReplayDart, r: number, colour: number) => {
+    if (d.val === 0 || d.seg === 0) return null;
+    let geo: THREE.BufferGeometry;
+    if (d.seg === 25) geo = d.mult === 2 ? new THREE.CircleGeometry(BOARD.bull, 32) : new THREE.RingGeometry(BOARD.bull, BOARD.outerBull, 32);
+    else {
+      const [r0, r1] = d.mult === 3 ? [BOARD.trebleIn, BOARD.trebleOut] : d.mult === 2 ? [BOARD.doubleIn, BOARD.doubleOut]
+        : r < BOARD.trebleIn ? [BOARD.outerBull, BOARD.trebleIn] : [BOARD.trebleOut, BOARD.doubleIn];
+      const wedge = Math.PI / 10, centre = Math.PI / 2 - segmentAngle(d.seg); // three.js angles: from +x, anticlockwise
+      geo = new THREE.RingGeometry(r0, r1, 12, 1, centre - wedge / 2, wedge);
+    }
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0, depthWrite: false }));
+    m.position.set(0, BOARD_Y, 0.021); scene.add(m);
+    return m;
+  };
+  let glows: { m: THREE.Mesh; at: number }[] = [];
+
   // darts currently in the board
   type Flying = { obj: THREE.Group; from: THREE.Vector3; to: THREE.Vector3; start: number; dur: number; tilt: THREE.Euler; done: boolean };
   let darts: Flying[] = [];
   let armThrowAt = -1e9;
+  let throwing = false; // still has darts to throw this visit
 
   // cameras
   const camera = new THREE.PerspectiveCamera(42, 1, 0.01, 40);
   let shot: OcheShot = "wide"; let shotStart = now();
   const SHOTS: Record<OcheShot, { pos: THREE.Vector3; look: THREE.Vector3; fov: number; drift: THREE.Vector3 }> = {
-    wide: { pos: new THREE.Vector3(0.95, 2.0, OCHE_Z + 3.7), look: new THREE.Vector3(-0.16, 1.4, 1.2), fov: 34, drift: new THREE.Vector3(-0.12, 0, -0.35) },
-    board: { pos: new THREE.Vector3(0.16, BOARD_Y + 0.05, 0.78), look: new THREE.Vector3(0, BOARD_Y, 0), fov: 34, drift: new THREE.Vector3(-0.05, 0, -0.08) },
+    wide: { pos: new THREE.Vector3(1.05, 2.05, OCHE_Z + 4.3), look: new THREE.Vector3(-0.32, 1.35, 1.3), fov: 34, drift: new THREE.Vector3(-0.12, 0, -0.35) },
+    board: { pos: new THREE.Vector3(0.035, BOARD_Y + 0.07, 0.8), look: new THREE.Vector3(0, BOARD_Y, 0), fov: 34, drift: new THREE.Vector3(-0.02, 0, -0.06) },
   };
 
   const resize = () => { const w = el.clientWidth || 1, h = el.clientHeight || 1; renderer.setSize(w, h); camera.aspect = w / h;
@@ -200,10 +273,15 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
       f.group.rotation.z = Math.sin(t / 900 + i) * 0.01;
       f.glow.opacity = i === active ? 0.42 + Math.sin(t / 260) * 0.05 : 0.18; });
     // throwing arm: cocked by the eye, snaps forward on release, recovers
-    const a = (t - armThrowAt) / 340, act = figures[active];
-    const swing = a < 0 || a > 1 ? 0 : Math.sin(a * Math.PI);
-    act.shoulder.rotation.x = 0.15 - swing * 0.35; act.elbow.rotation.x = -1.25 + swing * 1.15;
-    figures[1 - active].shoulder.rotation.x = 0.9; figures[1 - active].elbow.rotation.x = -0.3;
+    // Throw: from the set position (elbow cocked, dart by the eye) the forearm snaps forward to
+    // release, the arm follows through towards the board, then comes back up for the next dart.
+    const act = figures[active], a = (t - armThrowAt) / 1000;
+    if (a < 0 || a > 0.7) act.setArm(0.12, 2.25, throwing);
+    else if (a < 0.12) act.setArm(0.12, 2.25 + ease(a / 0.12) * 0.25, true);            // draw back
+    else if (a < 0.24) act.setArm(0.12 - ease((a - 0.12) / 0.12) * 0.2, 2.5 * (1 - ease((a - 0.12) / 0.12)), a < 0.2); // release
+    else if (a < 0.45) act.setArm(-0.08 - ease((a - 0.24) / 0.21) * 0.12, 0, false);   // follow-through
+    else act.setArm(-0.2 + ease((a - 0.45) / 0.25) * 0.32, ease((a - 0.45) / 0.25) * 2.25, throwing); // back to set
+    figures[1 - active].setArm(-1.4, 0.2, false);
     rim.forEach((l, i) => { l.intensity = i === active ? 3 : 0; l.position.set(figPos[i].x, 1.6, figPos[i].z + 0.6); });
     // darts in flight
     for (const d of darts) {
@@ -218,13 +296,16 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
         d.done = true; d.obj.position.copy(d.to); d.obj.rotation.copy(d.tilt);
       }
     }
+    // bed glows: flash as the dart lands, then settle to a soft fill while the darts stay in
+    for (const g of glows) { const e = (t - g.at) / 1000; (g.m.material as THREE.MeshBasicMaterial).opacity = e < 0 ? 0 : e < 0.15 ? 0.8 : Math.max(0.5, 0.8 - (e - 0.15) * 0.8); }
     renderer.render(scene, camera);
   }
   let raf = 0;
   const loop = () => { frame(); raf = requestAnimationFrame(loop); };
   if (!opts.manualClock) raf = requestAnimationFrame(loop);
 
-  const clearDarts = () => { for (const d of darts) scene.remove(d.obj); darts = []; };
+  const clearDarts = () => { for (const d of darts) scene.remove(d.obj); darts = [];
+    for (const g of glows) { scene.remove(g.m); g.m.geometry.dispose(); (g.m.material as THREE.Material).dispose(); } glows = []; };
   const wait = (ms: number) => new Promise<void>(res => {
     if (!opts.manualClock) { setTimeout(res, ms); return; }
     const until = virtualNow + ms; const check = () => (virtualNow >= until ? res() : setTimeout(check, 0)); check();
@@ -240,22 +321,26 @@ export function buildOche(el: HTMLElement, opts: { manualClock?: boolean } = {})
     },
     /** Throw one visit: three darts land in their recorded beds. Resolves when the last dart lands. */
     async throwVisit(v: OcheVisit, speed = 1, onDart?: (i: number) => void) {
-      clearDarts();
-      const hand = new THREE.Vector3(SPOT_THROW.x + 0.24, 1.7, SPOT_THROW.z - 0.32);
+      clearDarts(); throwing = true;
+      // where the dart leaves the hand: the thrower's right hand at eye level, just in front of them
+      const hand = new THREE.Vector3(SPOT_THROW.x + 0.2, 1.62, SPOT_THROW.z - 0.55);
       for (let i = 0; i < v.darts.length; i++) {
         if (cancelled) return;
         const land = landing(v.darts[i], dartSeed(v.matchId, v.leg, v.visit, i));
-        const obj = makeDart(PLAYER_COLORS[v.player]); obj.scale.setScalar(1.35); obj.visible = false; scene.add(obj);
+        const obj = makeDart(PLAYER_COLORS[v.player]); obj.scale.setScalar(1.2); obj.visible = false; scene.add(obj);
         const to = new THREE.Vector3(land.x, BOARD_Y + land.y, 0.02 + 0.002);
         const r = (dartSeed(v.matchId, v.leg, v.visit, i + 7) % 1000) / 1000;
         // darts sit angled slightly upwards and a little to the side
         const tilt = new THREE.Euler(-0.1 - r * 0.12, (r - 0.5) * 0.16, r * 6);
         armThrowAt = now();
-        darts.push({ obj, from: hand.clone(), to, start: now() + 150 / speed, dur: 330 / speed, tilt, done: false });
+        darts.push({ obj, from: hand.clone(), to, start: now() + 200 / speed, dur: 300 / speed, tilt, done: false });
+        const glow = bedGlow(v.darts[i], land.r, PLAYER_COLORS[v.player]);
+        if (glow) glows.push({ m: glow, at: now() + 480 / speed });
         await wait(480 / speed);
         onDart?.(i);
         await wait(260 / speed);
       }
+      throwing = false;
     },
     clearDarts,
     /** Recording only: advance the virtual clock and draw one frame. */
