@@ -1,0 +1,26 @@
+/* Rehearsal: a warm-up leg against an opponent's Shadow. Shares Ghost Run's card and race; the accent is gold. */
+.rh-card{background:radial-gradient(120% 90% at 100% 0%,rgba(255,210,74,.12),transparent 55%),linear-gradient(180deg,rgba(167,139,250,.10),rgba(18,15,28,.96) 40%)}
+.rh-card .gr-tag{color:#ffd88a}
+.rh-picks{display:flex;gap:6px;margin-top:12px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.rh-picks::-webkit-scrollbar{display:none}
+.rh-pick{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.3);color:#d9d2fb;font:600 13px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.rh-pick.on{border-color:#ffd24a;background:rgba(255,210,74,.14);color:#ffe7a3;box-shadow:0 0 16px rgba(255,210,74,.2)}
+.rh-card .gr-go{background:linear-gradient(135deg,#ffd24a,#a78bfa);box-shadow:0 8px 24px rgba(255,210,74,.2)}
+.rh-card .gr-go:disabled{opacity:.5}
+.rh-err{margin:8px 0 0;color:#ffb36b;font-size:12.5px;text-align:center}
+.rh-empty{margin-top:10px}
+.rh-history{display:flex;flex-direction:column;gap:7px;margin-top:14px}
+.rh-head{color:#8f8aa3;font:600 9px Oswald,sans-serif;letter-spacing:.14em}
+.rh-item{padding:10px 11px;border-radius:12px;background:rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.07)}
+.rh-item.called{border-color:rgba(255,210,74,.4)}
+.rh-item.missed{border-color:rgba(56,225,255,.3)}
+.rh-row{display:flex;align-items:center;gap:8px}
+.rh-row b{color:#fff;font:700 14px Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.rh-day{color:#8f8aa3;font-size:11.5px}
+.rh-res{margin-left:auto;font:700 12px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.rh-res.won{color:#ffe08a}.rh-res.lost{color:#9eeeff}.rh-res.level{color:#c9c2db}
+.rh-real{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.07)}
+.rh-real strong{flex:1;color:#f3efff;font:600 13.5px/1.3 Inter,sans-serif}
+.rh-item.called .rh-real strong{color:#ffe7a3}
+.rh-real p{margin:4px 0 0;color:#bdb7d0;font-size:12.5px;line-height:1.4}
+.rh-wait{margin:5px 0 0;color:#8f8aa3;font-size:12px}

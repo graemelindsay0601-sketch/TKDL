@@ -5,6 +5,9 @@ import { shadowSlayers } from "../lib/shadow-duels";
 import { ladderTable, ladderMatch } from "../lib/shadow-ladder-db";
 import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
 import { ghostRecord, recordGhostRun, todaysGhost } from "../lib/shadow-ghost-run-db";
+import { unlockDarts } from "../lib/shadow-profile-db";
+import { UNLOCK_DARTS } from "../lib/shadow-profile";
+import { recordRehearsal, rehearsalHistory, rehearsalOpponents, rehearsalShadow } from "../lib/shadow-rehearsal-db";
 import { createHaunt, hauntsFor, hauntRecord, legendsList, currentPossession, exorcise } from "../lib/shadow-extras-db";
 
 const router = Router();
@@ -87,6 +90,41 @@ router.post("/shadow-possession/exorcise", authedWriteRateLimit, async (req, res
   const r = await exorcise(id, String(req.body?.week ?? ""), String(req.body?.boss ?? "a boss"));
   if ("error" in r) { res.status(400).json(r); return; }
   res.json(r);
+});
+
+// ── Rehearsal: a warm-up leg against your next opponent's Shadow (behind its feature switch) ──
+const rehearsalOn = (req: any) => isFeatureAvailable(FEATURES.SHADOW_REHEARSAL, (req.session as any)?.isAdmin === true);
+router.get("/shadow-rehearsal", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await rehearsalOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const mine = await unlockDarts(id);
+    if (mine.total < UNLOCK_DARTS) { res.json({ locked: true, darts: mine.total, needed: UNLOCK_DARTS }); return; }
+    const [opponents, history] = await Promise.all([rehearsalOpponents(id), rehearsalHistory(id)]);
+    res.json({ locked: false, opponents, history });
+  } catch (err) { req.log.error({ err }, "Rehearsal read failed"); res.status(503).json({ error: "Could not load rehearsals" }); }
+});
+router.get("/shadow-rehearsal/:opponentId", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  if (!(await rehearsalOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  try {
+    const t = await rehearsalShadow(id, Number(req.params.opponentId));
+    if ("error" in t) { res.status(t.status).json({ error: t.error }); return; }
+    res.json(t);
+  } catch (err) { req.log.error({ err }, "Rehearsal shadow failed"); res.status(503).json({ error: "Could not load their Shadow" }); }
+});
+router.post("/shadow-rehearsal/:opponentId/result", authedWriteRateLimit, async (req, res): Promise<void> => {
+  if (!(await rehearsalOn(req))) { res.status(404).json({ error: "Not available" }); return; }
+  const id = me(req); if (!id) { res.status(401).json({ error: "Login required" }); return; }
+  const { visits, lastDarts } = (req.body ?? {}) as { visits?: unknown; lastDarts?: unknown };
+  if (!Array.isArray(visits) || typeof lastDarts !== "number") { res.status(400).json({ error: "visits and lastDarts required" }); return; }
+  try {
+    const r = await recordRehearsal(id, Number(req.params.opponentId), visits as number[], lastDarts);
+    if ("error" in r) { res.status(r.status).json({ error: r.error }); return; }
+    res.json(r);
+  } catch (err) { req.log.error({ err }, "Rehearsal save failed"); res.status(503).json({ error: "Could not save your rehearsal" }); }
 });
 
 export default router;
