@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "wouter";
-import { ArrowDown, ArrowUp, ChevronRight, Crosshair, Pencil, Pin, Sparkles, Target, Trophy, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, Crosshair, Crown, Pencil, Pin, Sparkles, Target, Trophy, X } from "lucide-react";
 import { CARD_GAME_NAME, type CardGame } from "@/lib/darts-rules";
 import "./profile-extras.css";
 
-export type PB = { key: string; label: string; value: number; display: string; at: string | null; opponent: string | null; matchId: number | null; source: "league" | "practice" | "career" };
+export type PB = { key: string; label: string; value: number; display: string; at: string | null; opponent: string | null; matchId: number | null; source: "league" | "practice" | "career"; leagueRecord?: boolean };
 type Latest = { matchId: number; at: string | null; won: boolean; opponent: string; opponentId: number; gameType: string; elo: number; points: number;
   posNow: number | null; posBefore: number | null; card: { game: CardGame; now: number; before: number | null } | null; darts: number | null; t180: number; upset: boolean };
 type Signature = { finishes: number; favouriteDouble: { label: string; count: number; share: number } | null; otherDoubles: { label: string; count: number }[];
@@ -177,11 +177,12 @@ export function PersonalBests({ bests }: { bests: PB[] }) {
           <>
             <small><Icon size={11} />{b.label}</small>
             <b>{b.display}</b>
+            {b.leagueRecord && <i className="px-pb-record"><Crown size={9} /> League record</i>}
             <em>{b.source === "career" ? "Career best" : `${b.opponent ? `vs ${b.opponent}` : b.source === "practice" ? "Practice" : ""}${b.at ? ` · ${shortDate(b.at)}` : ""}`}</em>
           </>
         );
         return b.matchId
-          ? <Link key={b.key} href={`/match-centre/league-${b.matchId}`} className="px-pb">{body}<ChevronRight className="go" size={13} /></Link>
+          ? <Link key={b.key} href={`/match-centre/league-${b.matchId}`} className={`px-pb${b.leagueRecord ? " is-record" : ""}`}>{body}<ChevronRight className="go" size={13} /></Link>
           : <div key={b.key} className="px-pb">{body}</div>;
       })}
     </div>

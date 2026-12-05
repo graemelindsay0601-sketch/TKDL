@@ -3,6 +3,8 @@
 // for the finishing habits, practice sessions scored per dart.
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { loadLegFacts, type NamedLegFact } from "./leg-records-db";
+import { fastest, biggestCheckout } from "./leg-records";
 import { ensureMatchDartLogs } from "../routes/match-darts";
 import { ensureMatchGameStats } from "../routes/match-game-stats";
 import { CARD_GAMES, cardGameOf, gameCard, type CardGame, type CardMatch } from "../shared/darts-rules/player-ratings";
@@ -10,7 +12,7 @@ import { CARD_GAMES, cardGameOf, gameCard, type CardGame, type CardMatch } from 
 async function rows(q: ReturnType<typeof sql>): Promise<any[]> { return (await db.execute(q)).rows as any[]; }
 const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);
 
-export type PB = { key: string; label: string; value: number; display: string; at: string | null; opponent: string | null; matchId: number | null; source: "league" | "practice" | "career" };
+export type PB = { key: string; label: string; value: number; display: string; at: string | null; opponent: string | null; matchId: number | null; source: "league" | "practice" | "career"; leagueRecord?: boolean };
 
 /** A player's personal bests, each with when and against whom (league unless marked). */
 export async function personalBests(pid: number): Promise<PB[]> {
@@ -22,21 +24,22 @@ export async function personalBests(pid: number): Promise<PB[]> {
     const r = (await rows(q))[0];
     if (r && r.v != null && Number(r.v) > 0) out.push({ key, label, value: Number(r.v), display: display(Number(r.v)), at: iso(r.at), opponent: r.opp ?? null, matchId: r.id == null ? null : Number(r.id), source });
   };
-  const fewest = (pattern: string) => sql`SELECT m.id, m.winner_darts v, m.played_at at, m.loser_name opp FROM matches m
-    WHERE m.winner_id = ${pid} AND m.game_type ~* ${pattern} AND m.game_type !~* 'team_|handicap' AND m.winner_darts > 0 ORDER BY m.winner_darts ASC, m.played_at ASC LIMIT 1`;
-  await one("fewest501", "Fewest darts · 501", fewest("^501($|_)"), v => `${v} darts`);
-  await one("fewest301", "Fewest darts · 301", fewest("^301($|_)"), v => `${v} darts`);
+  // Darts and checkouts are per leg, from the recorded legs: a 3-leg match is never "67 darts".
+  const [legs, allLegs] = await Promise.all([loadLegFacts({ playerId: pid }).catch(() => []), loadLegFacts().catch(() => [])]);
+  const fromLeg = (key: string, label: string, f: NamedLegFact | null, value: number | null | undefined, display: (v: number) => string, leagueBest: number | null | undefined) => {
+    if (f && value != null) out.push({ key, label, value, display: display(value), at: f.at, opponent: f.opponent, matchId: f.matchId, source: "league", leagueRecord: leagueBest === value });
+  };
+  for (const start of [501, 301] as const) {
+    const f = fastest(legs, start);
+    fromLeg(`fewest${start}`, `Fastest leg · ${start}`, f, f?.darts, v => `${v} darts`, fastest(allLegs, start)?.darts);
+  }
   await one("most180", "Most 180s in a match", sql`SELECT m.id, ${side("winner_180s", "loser_180s")} v, m.played_at at, ${opp} opp FROM matches m
     WHERE (m.winner_id = ${pid} OR m.loser_id = ${pid}) ORDER BY v DESC NULLS LAST, m.played_at ASC LIMIT 1`, v => `${v} × 180`);
   await one("mostTons", "Most 100+ visits in a match", sql`SELECT m.id, COALESCE(${side("winner_100s", "loser_100s")}, 0) + COALESCE(${side("winner_140s", "loser_140s")}, 0)
     + COALESCE(${side("winner_170s", "loser_170s")}, 0) + COALESCE(${side("winner_180s", "loser_180s")}, 0) v, m.played_at at, ${opp} opp FROM matches m
     WHERE (m.winner_id = ${pid} OR m.loser_id = ${pid}) ORDER BY v DESC NULLS LAST, m.played_at ASC LIMIT 1`, v => `${v} visits`);
-  // Highest league checkout: the winner's last visit in a match scored per dart.
-  await one("checkout", "Highest checkout", sql`SELECT m.id, m.played_at at, m.loser_name opp, (
-      SELECT SUM((d->>'val')::int) FROM (SELECT d, ord FROM jsonb_array_elements(l.winner_darts) WITH ORDINALITY t(d, ord)) z
-      WHERE z.ord > jsonb_array_length(l.winner_darts) - ((jsonb_array_length(l.winner_darts) - 1) % 3 + 1)) v
-    FROM match_dart_logs l JOIN matches m ON m.id = l.match_id WHERE m.winner_id = ${pid} AND m.game_type ~* '^(501|301)' AND jsonb_array_length(l.winner_darts) > 0
-    ORDER BY v DESC NULLS LAST LIMIT 1`, v => String(v));
+  // Highest checkout: the visit that won any leg (including legs won in a match lost).
+  { const f = biggestCheckout(legs); fromLeg("checkout", "Highest checkout", f, f?.checkout, v => String(v), biggestCheckout(allLegs)?.checkout); }
   if (!out.some(p => p.key === "checkout")) {
     await one("checkout", "Highest checkout", sql`WITH s AS (SELECT ps.id, ps.created_at, ps.session_data->'dartLog' log FROM practice_sessions ps
         WHERE ps.player1_id = ${pid} AND ps.session_data ? 'dartLog' AND ps.p1_checkout_hits > 0 AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01'))
