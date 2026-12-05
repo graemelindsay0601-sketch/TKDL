@@ -58,7 +58,10 @@ export function MatchStatsCard({
   stats,
   winnerIdx,
   accentColor = "#ff005c",
+  title = "Match Stats",
 }: {
+  /** Heading; The Gauntlet uses "501 game stats" since only its 501 game has these numbers. */
+  title?: string;
   p1Name: string;
   p2Name: string;
   stats: PracticeStats;
@@ -91,7 +94,7 @@ export function MatchStatsCard({
     <div className="pdc-card p-4" style={{ borderColor: `${accentColor}22` }}>
       <div className="text-xs uppercase tracking-widest font-bold mb-3 text-center"
         style={{ color: "rgba(255,255,255,0.2)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.15em" }}>
-        Match Stats
+        {title}
       </div>
 
       {/* Player name headers */}

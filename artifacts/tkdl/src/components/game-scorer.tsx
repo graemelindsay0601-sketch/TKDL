@@ -30,12 +30,15 @@ import { PartyClassicContext, PartyRulesContext } from "@/lib/modern-party";
 import { RulesModal } from "@/components/rules-modal";
 import { ArrowRight, Check, Crosshair, Radio, RotateCcw } from "lucide-react";
 import "./bull-up.css";
+import { GauntletScorer } from "./gauntlet/GauntletScorer";
 export type { PracticeStats };
 
 export type GameTypeOption = {
   id: number; key: string; name: string; engine: string;
   category: string; description: string; config: string | null;
   enabled?: boolean; rulesText?: string | null;
+  /** How often it's been played (league and practice), for the condensed game list. */
+  plays?: number;
 };
 
 export type GameResult = {
@@ -257,8 +260,10 @@ export function GameScorer({
   // X01 and Cricket take the starter directly (bot stays player 2); other engines
   // still swap names, which is only correct between two humans, so with a bot
   // they skip the bull-up rather than hand the bot's start to the human.
-  const swapless = gameType.engine === "X01" || gameType.engine === "Cricket";
-  const isBullUpApplicable = !!bullUp && !soloMode && firstThrower === undefined && (swapless || !botConfig);
+  // The Gauntlet handles its own throw order per game, and always starts with a bull-up (its first pick depends on it).
+  const gauntlet = gameType.engine === "Gauntlet";
+  const swapless = gameType.engine === "X01" || gameType.engine === "Cricket" || gauntlet;
+  const isBullUpApplicable = (!!bullUp || gauntlet) && !soloMode && firstThrower === undefined && (swapless || !botConfig);
   const [starterIdx, setStarterIdx] = useSnapState<0 | 1 | null>("GameScorer.starterIdx", () => initialRecovery?.starterIdx ?? firstThrower ?? (isBullUpApplicable ? null : 0));
   // Admin-preview-only redesign of the 8 party game scoring screens — see
   // useNewScoringUI() and /admin's Feature Flags panel ("New Scoring UI").
@@ -349,6 +354,10 @@ export function GameScorer({
 
   // ── Standard 1v1 engines ─────────────────────────────────────────────────────
   switch (gameType.engine) {
+    case "Gauntlet":
+      return <GauntletScorer p1Name={p1Name} p2Name={p2Name} starterIdx={starterIdx} onWin={(w, detail) => win(w, detail)} onAbandon={onAbandon}
+        onPracticeStats={onPracticeStats} onLiveState={live} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor} />;
+
     case "X01":
       return <X01Scorer p1Name={ep1} p2Name={ep2} config={cfg as any} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
         initialRecovery={initialRecovery?.engine === "X01" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportX01Recovery : undefined}

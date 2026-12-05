@@ -620,7 +620,7 @@ router.post("/matches", matchSubmitRateLimit, async (req, res): Promise<void> =>
       void sendMatchResultBroadcast(
         [winnerId, loserId],
         "🎯 Match Result",
-        `${winner.name} beat ${loser.name} • ${gameType === "Cricket" ? "Cricket" : `${gameType} Singles`}`,
+        `${winner.name} beat ${loser.name} • ${gameType === "Cricket" ? "Cricket" : gameType === "gauntlet" ? "The Gauntlet" : `${gameType} Singles`}`,
         { winnerId, loserId, gameType },
         resultSourceKey,
       );

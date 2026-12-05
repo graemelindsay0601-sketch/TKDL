@@ -382,3 +382,7 @@
   .ms-live-section-title { flex-wrap: wrap; }
   .ms-live-game-toggle { margin-left: 38px; }
 }
+
+/* Condensed game list: "New" badge and the show-all button. */
+.ms-live-new-badge{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:999px;vertical-align:2px;font:700 .5rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800)}
+.ms-live-more-games{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:11px;border-radius:12px;cursor:pointer;font:700 .66rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ffd24a;border:1px dashed rgba(255,210,74,.35);background:rgba(255,210,74,.05)}

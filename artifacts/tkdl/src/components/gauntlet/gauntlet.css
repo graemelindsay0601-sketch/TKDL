@@ -1,0 +1,28 @@
+.gx-screen{position:relative;height:100dvh;overflow-y:auto;color:#fff;background:radial-gradient(90% 60% at 50% 0%,rgba(255,210,74,.16),transparent 60%),radial-gradient(80% 60% at 0% 100%,rgba(255,0,92,.14),transparent 60%),radial-gradient(80% 60% at 100% 100%,rgba(0,102,255,.14),transparent 60%),#07050f}
+.gx-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:max(14px,env(safe-area-inset-top)) 16px 12px;background:linear-gradient(180deg,rgba(7,5,15,.96),rgba(7,5,15,.7));border-bottom:1px solid rgba(255,210,74,.18)}
+.gx-brand{display:inline-flex;align-items:center;gap:6px;font:700 .64rem Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#ffd24a}
+.gx-score{display:flex;align-items:center;gap:8px;min-width:0;font:700 .8rem Oswald,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.gx-score b{max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-score b:first-child{color:#ff7aa6}.gx-score b:last-child{color:#9cc6ff}
+.gx-score i{font-style:normal;padding:2px 8px;border-radius:8px;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800)}
+.gx-body{max-width:520px;margin:0 auto;padding:26px 18px calc(30px + env(safe-area-inset-bottom))}
+.gx-kicker{margin:0;font:700 .62rem Oswald,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.gx-title{margin:6px 0 0;font:700 clamp(1.9rem,8.5vw,2.6rem)/1.02 Oswald,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.gx-sub{margin:10px 0 0;font:500 .86rem/1.45 Inter,system-ui,sans-serif;color:rgba(255,255,255,.62)}
+.gx-picks{display:grid;gap:10px;margin-top:20px}
+.gx-pick{display:flex;align-items:center;gap:12px;width:100%;padding:16px 14px;border-radius:18px;text-align:left;color:#fff;cursor:pointer;border:1px solid rgba(255,210,74,.28);background:linear-gradient(135deg,rgba(255,210,74,.1),rgba(255,255,255,.03));transition:transform .12s,border-color .12s}
+.gx-pick:active{transform:scale(.985)}
+.gx-pick:hover{border-color:rgba(255,210,74,.6)}
+.gx-pick-ic{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 0 18px rgba(255,210,74,.25)}
+.gx-pick-copy{flex:1;min-width:0}
+.gx-pick-copy b{display:block;font:700 1.15rem Oswald,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.gx-pick-copy small{display:block;margin-top:2px;font:500 .74rem/1.35 Inter,system-ui,sans-serif;color:rgba(255,255,255,.55)}
+.gx-board{display:grid;gap:8px;margin-top:20px}
+.gx-result{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);font:600 .86rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.7)}
+.gx-result svg{color:#ffd24a}
+.gx-result span{flex:1}
+.gx-result b{font:700 .95rem Oswald,sans-serif;text-transform:uppercase;color:#fff}
+.gx-champ{display:flex;align-items:center;gap:8px;margin-top:18px;padding:14px;border-radius:16px;font:700 1.05rem Oswald,sans-serif;text-transform:uppercase;color:#ffe9a8;border:1px solid rgba(255,210,74,.5);background:rgba(255,210,74,.1);box-shadow:0 0 24px rgba(255,210,74,.15)}
+.gx-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:20px;padding:16px;border:0;border-radius:16px;cursor:pointer;font:700 .95rem Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 10px 28px rgba(224,168,0,.25)}
+.gx-quit{display:block;margin:18px auto 0;border:0;background:none;cursor:pointer;font:600 .72rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.38);text-decoration:underline}
+.gx-banner{display:flex;align-items:center;justify-content:center;gap:5px;padding:5px 10px;font:700 .56rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ffd24a;background:rgba(255,210,74,.08);border-bottom:1px solid rgba(255,210,74,.18);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
