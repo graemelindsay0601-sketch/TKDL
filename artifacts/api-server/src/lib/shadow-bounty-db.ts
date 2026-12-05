@@ -1,5 +1,6 @@
 // Shadow Bounty storage: this week's target (fixed once picked), hunts, the claim, past winners.
 // Rules live in shadow-bounty.ts.
+import { shadowForPlay } from "../shadow/live-switch-db";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { buildProfile, UNLOCK_DARTS } from "./shadow-profile";
@@ -67,7 +68,7 @@ async function huntLeg(b: Bounty, hunterId: number, now: Date): Promise<GhostLeg
     const prof = buildProfile(await loggedDarts(b.targetId), "current");
     const thin = prof.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
     const avg = thin ? (counts.practiceAvg ?? prof.computedAvg) : prof.computedAvg;
-    leg = simulateBountyLeg({ ...prof, computedAvg: avg, thin }, key);
+    leg = simulateBountyLeg(await shadowForPlay(b.targetId, { ...prof, computedAvg: avg, thin }), key);
     if (cache.size > 500) cache.clear();
     cache.set(key, leg);
   }

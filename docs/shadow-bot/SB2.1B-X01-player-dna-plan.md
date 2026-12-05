@@ -222,3 +222,16 @@ A per-player report in the admin Testing Grounds ("Promotion readiness", `shadow
 - **Ready for review:** shown only when every automatic gate passes.
 
 **Finding for stage 3:** the experimental Shadow's scoring is measured, but its finishing borrows the opponent's skill level, because there's no measured finishing evidence yet. In the corpus it therefore finishes like an amateur against amateurs and like a pro against pros. On local test evidence it won 0% against every level while today's Shadow won 84% against amateurs. A finishing policy for experimental Shadows needs deciding before anyone is switched on. One option is the player's own league finishing rate from today's profile.
+
+## Path to live, stage 3: the live switch (2026-12-05)
+
+- **Gateway:** every live Shadow (Practice, Shadow Cup and everything built on it: Predictions, Mirror Season and Bounty targets, plus Ghost Run, Rehearsal, Bounty hunts and Haunts) goes through `shadowForPlay` (`shadow/live-switch-db.ts`). Past eras, Legends and month views are untouched.
+- **Two switches:** a player gets the experimental Shadow only when the master switch (feature flag `shadow_x01_live`, off by default, never in admin preview) is on **and** they've been switched on in Testing Grounds.
+- **Switching on:** the promotion readiness report is re-run at that moment and must pass. The report is stored with the approval.
+- **Switching off:** instant, per player or everyone at once, and always allowed.
+- **Log:** on, off, all-off, refusals and fallbacks are all logged.
+- **Fallback:** if anything fails, or the evidence stops being replay-ready, the player gets their existing Shadow.
+- **What plays:** scoring comes from the measured experimental darts. Finishing and the shown average stay the player's own, from their existing Shadow (`shadow/live-switch.ts`). This was decided 2026-12-05 (option 1: own finishing).
+- **Simulations:** the Shadow under test now uses the skill level for its **own** average when it has no measured doubles, as live games do. Only the opponent uses the chosen tier. Before this, both Shadows borrowed the opponent's level, so the comparison didn't match real play.
+
+**Finding (local test evidence):** the experimental Shadow scores higher than today's but wins fewer corpus matches against club bots (20% against 52%). The likely cause is its route to a finish (setup darts and doubles at a fallback rate) compared with today's bot-based finishing for players without dart-level data. Review this before switching anyone on.

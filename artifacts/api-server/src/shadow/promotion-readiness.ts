@@ -11,6 +11,7 @@
  *   - disputed/excluded/paused Practice sessions never appear in the evidence;
  *   - every coach finding carries its denominator and confidence, and everything else is withheld with a reason;
  *   - the fixed, documented corpus (PROMOTION_CORPUS) replays identically and is compared with today's Shadow.
+ *     It plays the Shadow exactly as it would go live (live-switch.ts): measured scoring, the player's own finishing.
  * CI and Graeme's approval can't be checked per player: they're listed as MANUAL. Nothing here writes anything.
  */
 import { isDeepStrictEqual } from "node:util";
@@ -20,6 +21,7 @@ import { buildCoachReport } from "./x01-coach-insights.ts";
 import { runX01TestingComparison, X01_TESTING_TIERS, type X01TestingTier } from "./x01-testing-simulation.ts";
 import type { ActivitySnapshot, Provenance } from "./observation-types.ts";
 import type { ShadowDarts } from "../shared/darts-rules/shadow.ts";
+import { liveProfile } from "./live-switch.ts";
 
 /** The fixed test corpus. Changing it is a new version, so reports stay comparable. */
 export const PROMOTION_CORPUS_VERSION = "v1";
@@ -135,7 +137,8 @@ export function readinessReport(input: {
   if (adapted.status === "READY") {
     let repeatable = true;
     for (const c of PROMOTION_CORPUS) {
-      const run = () => runX01TestingComparison({ baselineProfile: input.baselineProfile, experimentalProfile: adapted.profile, skill: X01_TESTING_TIERS[c.tier], seed: c.seed, matches: c.matches });
+      const asLive = liveProfile(input.baselineProfile, adapted.profile);
+      const run = () => runX01TestingComparison({ baselineProfile: input.baselineProfile, experimentalProfile: asLive, skill: X01_TESTING_TIERS[c.tier], seed: c.seed, matches: c.matches });
       const first = run(), second = run();
       if (!isDeepStrictEqual(first, second)) repeatable = false;
       const pick = (r: typeof first.baseline) => ({ winRate: r.winRate, threeDartAverage: r.threeDartAverage, dartsPerLeg: r.dartsPerLeg });

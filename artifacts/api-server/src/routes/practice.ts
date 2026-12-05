@@ -1036,11 +1036,15 @@ router.get("/players/:id/shadow-profile", async (req, res): Promise<void> => {
     }
     const all = await loggedDarts(playerId);
     const era = (["all", "current", "peak"].includes(eraParam) || /^month:\d{4}-\d{2}$/.test(eraParam) ? eraParam : "all") as any;
-    const p = buildProfile(all, era);
+    const built = buildProfile(all, era);
     // Unlocked mostly on typed totals (no dart-by-dart data yet): the shadow plays at your
     // average instead of replaying darts, and says so.
-    const thin = p.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
-    if (thin && counts.practiceAvg) p.computedAvg = counts.practiceAvg;
+    let thin = built.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
+    if (thin && counts.practiceAvg) built.computedAvg = counts.practiceAvg;
+    // Today's Shadow (all-time or current) goes through the live switch; past eras stay as they were.
+    const { shadowForPlay } = await import("../shadow/live-switch-db");
+    const p = era === "all" || era === "current" ? await shadowForPlay(playerId, { ...built, thin }) : built;
+    if ("liveModel" in p) thin = false;
     res.json({
       locked: false,
       totalDarts: counts.total,

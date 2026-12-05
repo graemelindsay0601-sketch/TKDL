@@ -16,6 +16,19 @@ export const X01_TESTING_TIERS: Record<X01TestingTier, BotSkill> = {
 type Model = "BASELINE" | "EXPERIMENTAL";
 type LegResult = { winner: 0 | 1 | null; darts: [number, number]; scored: [number, number] };
 
+/** The skill ladder for a measured average: the same thresholds the live scorer uses (botLevelForAverage). */
+export function testingTierForAverage(avg: number): X01TestingTier {
+  if (avg >= 108) return "elite";
+  if (avg >= 95) return "pro";
+  if (avg >= 80) return "county";
+  if (avg >= 62) return "club";
+  if (avg >= 45) return "amateur";
+  return "beginner";
+}
+// A Shadow falls back on its own level when it has no measured finishing, as it does in live games;
+// only the opponent plays at the chosen tier.
+const ownSkill = (p: ShadowDarts) => X01_TESTING_TIERS[testingTierForAverage(Number(p.computedAvg) || 0)];
+
 function simulateLeg(
   model: Model,
   baselineProfile: ShadowDarts,
@@ -39,8 +52,8 @@ function simulateLeg(
     const planned = player === 1
       ? planBotX01Visit(remaining[player], skill, { doubleOut: true, rng: random[player] })
       : model === "EXPERIMENTAL"
-        ? planShadowX01Visit(remaining[player], experimentalProfile, { doubleOut: true, skill, rng: random[player] })
-        : planShadowX01Visit(remaining[player], baselineProfile, { doubleOut: true, skill, rng: random[player] });
+        ? planShadowX01Visit(remaining[player], experimentalProfile, { doubleOut: true, skill: ownSkill(experimentalProfile), rng: random[player] })
+        : planShadowX01Visit(remaining[player], baselineProfile, { doubleOut: true, skill: ownSkill(baselineProfile), rng: random[player] });
 
     let bust = false;
     for (const dart of planned) {
@@ -136,6 +149,6 @@ export function runX01TestingComparison(input: {
     opponentTier: input.skill,
     baseline: run("BASELINE"),
     experimental: run("EXPERIMENTAL"),
-    note: "Experimental scoring uses eligible measured replay darts; checkout behaviour uses the selected skill-tier fallback until measured checkout evidence is available.",
+    note: "Experimental scoring uses eligible measured replay darts; finishing is the player's own (their existing Shadow's measured doubles, or their own level where there are none), as it would be in live games. The chosen tier is the opponent.",
   };
 }

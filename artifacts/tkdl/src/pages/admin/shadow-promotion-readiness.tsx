@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, CircleDashed, ClipboardCheck, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LiveSwitch, SwitchOnButton } from "./shadow-live-switch";
 
 type Gate = { key: string; label: string; status: "PASS" | "FAIL" | "NOT_RUN" | "MANUAL"; detail: string };
 type Row = { tier: string; matches: number; baseline: { winRate: number; threeDartAverage: number; dartsPerLeg: number }; experimental: { winRate: number; threeDartAverage: number; dartsPerLeg: number } };
@@ -21,6 +22,7 @@ export function PromotionReadiness({ playerId }: { playerId: string }) {
   const [data, setData] = useState<Readiness | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [refresh, setRefresh] = useState(0);
   const run = async () => {
     if (!playerId) return;
     setBusy(true); setError(null);
@@ -56,6 +58,7 @@ export function PromotionReadiness({ playerId }: { playerId: string }) {
             <span className="text-sm font-bold" style={{ color: ready ? TONE.PASS : TONE.FAIL }}>{ready ? "Ready for your review" : "Not ready"}</span>
             <span className="text-[11px] text-white/45">{data.profile.dartCount.toLocaleString()} eligible darts · {data.profile.activityCount} games · corpus {data.corpusVersion}</span>
           </div>
+          {ready && <SwitchOnButton playerId={playerId} evidence={data.evidence} onDone={() => setRefresh(n => n + 1)} />}
           <div className="space-y-1.5">
             {data.gates.map(g => (
               <div key={g.key} className="flex gap-2 rounded-lg p-2" style={{ background: "rgba(0,0,0,0.18)" }}>
@@ -78,11 +81,12 @@ export function PromotionReadiness({ playerId }: { playerId: string }) {
                   </div>
                 </div>
               ))}
-              <p className="text-[10px] text-white/40">Seeded simulations against bot opponents, not observed results. The experimental Shadow's scoring is measured, but its finishing still borrows the opponent's skill level (there's no measured finishing evidence yet), so it finishes like an amateur against amateurs. Read the wins with that in mind.</p>
+              <p className="text-[10px] text-white/40">Seeded simulations against bot opponents, not observed results. "Experimental" is the Shadow exactly as it would go live: scoring from the measured darts above, finishing from the player's own existing Shadow.</p>
             </div>
           )}
         </>
       )}
+      <LiveSwitch refreshKey={refresh} />
     </div>
   );
 }

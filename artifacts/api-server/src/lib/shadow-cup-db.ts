@@ -1,4 +1,5 @@
 // Database side of the weekly Shadow Cup (rules and simulation in shadow-cup.ts).
+import { shadowForPlay } from "../shadow/live-switch-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -40,7 +41,7 @@ export async function entrants(): Promise<CupEntrant[]> {
     const prof = buildProfile(await loggedDarts(Number(p.id)), "current");
     const thin = prof.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
     const avg = thin ? (counts.practiceAvg ?? prof.computedAvg) : prof.computedAvg;
-    out.push({ playerId: Number(p.id), name: String(p.name), avg, profile: { ...prof, computedAvg: avg, thin } });
+    out.push({ playerId: Number(p.id), name: String(p.name), avg, profile: await shadowForPlay(Number(p.id), { ...prof, computedAvg: avg, thin }) });
   }
   return out;
 }

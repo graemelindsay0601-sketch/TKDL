@@ -1,4 +1,5 @@
 // Database side of Haunt a friend, Legend shadows and Possession (pure rules in shadow-extras.ts).
+import { shadowForPlay } from "../shadow/live-switch-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -45,7 +46,8 @@ async function playableProfile(playerId: number, darts?: Awaited<ReturnType<type
   const prof = buildProfile(darts ?? await loggedDarts(playerId), darts ? "all" : "current");
   const thin = prof.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
   if (thin && counts.practiceAvg) prof.computedAvg = counts.practiceAvg;
-  return { ...prof, thin };
+  // Today's Shadow goes through the live switch; a replayed set of darts (e.g. a Legend) doesn't.
+  return darts ? { ...prof, thin } : shadowForPlay(playerId, { ...prof, thin });
 }
 
 // ── Haunt a friend ───────────────────────────────────────────────────────────

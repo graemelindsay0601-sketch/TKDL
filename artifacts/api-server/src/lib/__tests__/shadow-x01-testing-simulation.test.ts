@@ -44,7 +44,7 @@ test("Testing Grounds compares baseline and experimental models without persiste
   assert.ok(result.experimental.winRate >= 0 && result.experimental.winRate <= 100);
   assert.ok(result.baseline.threeDartAverage >= 0);
   assert.ok(result.experimental.threeDartAverage >= 0);
-  assert.match(result.note, /checkout behaviour uses the selected skill-tier fallback/i);
+  assert.match(result.note, /finishing is the player.s own/i);
 });
 
 test("Testing Grounds rejects invalid match counts and seeds", () => {
@@ -60,4 +60,11 @@ test("all six skill tiers are defined for controlled comparison", () => {
   assert.deepEqual(Object.keys(X01_TESTING_TIERS), [
     "beginner", "amateur", "club", "county", "pro", "elite",
   ]);
+});
+
+test("the Shadow under test finishes at its own level, not the opponent's", async () => {
+  const { testingTierForAverage } = await import("../../shadow/x01-testing-simulation.ts");
+  assert.equal(testingTierForAverage(44.9), "beginner");
+  assert.equal(testingTierForAverage(65), "club");
+  assert.equal(testingTierForAverage(95), "pro");
 });

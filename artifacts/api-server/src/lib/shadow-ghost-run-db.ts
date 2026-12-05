@@ -1,4 +1,5 @@
 // Ghost Run storage: today's ghost leg for a player, and their results. Rules live in shadow-ghost-run.ts.
+import { shadowForPlay } from "../shadow/live-switch-db";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { buildProfile, UNLOCK_DARTS } from "./shadow-profile";
@@ -34,7 +35,7 @@ export async function todaysGhost(playerId: number, now = new Date()): Promise<{
     const prof = buildProfile(await loggedDarts(playerId), "current");
     const thin = prof.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
     const avg = thin ? (counts.practiceAvg ?? prof.computedAvg) : prof.computedAvg;
-    ghost = simulateGhostLeg({ ...prof, computedAvg: avg, thin }, key);
+    ghost = simulateGhostLeg(await shadowForPlay(playerId, { ...prof, computedAvg: avg, thin }), key);
     if (cache.size > 500) cache.clear();
     cache.set(key, ghost);
   }

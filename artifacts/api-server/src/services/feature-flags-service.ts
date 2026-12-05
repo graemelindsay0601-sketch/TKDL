@@ -21,6 +21,7 @@ export const FEATURES = {
   SHADOW_DOUBLES: "shadow_doubles",
   SHADOW_PREDICTIONS: "shadow_predictions",
   SHADOW_MIRROR_SEASON: "shadow_mirror_season",
+  SHADOW_X01_LIVE: "shadow_x01_live",
 } as const;
 
 /**
@@ -87,6 +88,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Mirror Season - every Shadow plays the month's round robin; step in and play your own Shadow's matches (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_X01_LIVE,
+        enabled: false,
+        adminTestMode: false,
+        description: "Shadow path to live - master switch: players switched on in Testing Grounds get experimental X01 scoring. Off means every Shadow uses its existing profile",
       },
       {
         featureName: FEATURES.TOUR_CAREER_2,

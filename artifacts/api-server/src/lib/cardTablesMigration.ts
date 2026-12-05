@@ -466,6 +466,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Shadow path to live: master switch, off. Players are switched on one by one in Testing Grounds.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SHADOW_X01_LIVE}, false, false, ${"Shadow path to live - master switch: players switched on in Testing Grounds get experimental X01 scoring. Off means every Shadow uses its existing profile"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // League Target: runs silently in the background; admins can preview, unlocks only once live for everyone.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

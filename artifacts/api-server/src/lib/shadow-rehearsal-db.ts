@@ -1,5 +1,6 @@
 // Rehearsal storage: who you can rehearse against, today's Shadow leg for an opponent, your takes, and
 // the look back once the real match is played. Rules live in shadow-rehearsal.ts.
+import { shadowForPlay } from "../shadow/live-switch-db";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { buildProfile, UNLOCK_DARTS } from "./shadow-profile";
@@ -61,7 +62,7 @@ export async function rehearsalShadow(playerId: number, opponentId: number, now 
     const prof = buildProfile(await loggedDarts(opponentId), "current");
     const thin = prof.scoringDist.reduce((n, x) => n + x.n, 0) < 60;
     const avg = thin ? (counts.practiceAvg ?? prof.computedAvg) : prof.computedAvg;
-    shadow = simulateRehearsalLeg({ ...prof, computedAvg: avg, thin }, key);
+    shadow = simulateRehearsalLeg(await shadowForPlay(opponentId, { ...prof, computedAvg: avg, thin }), key);
     if (cache.size > 500) cache.clear();
     cache.set(key, shadow);
   }
