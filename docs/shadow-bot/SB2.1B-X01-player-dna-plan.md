@@ -234,4 +234,14 @@ A per-player report in the admin Testing Grounds ("Promotion readiness", `shadow
 - **What plays:** scoring comes from the measured experimental darts. Finishing and the shown average stay the player's own, from their existing Shadow (`shadow/live-switch.ts`). This was decided 2026-12-05 (option 1: own finishing).
 - **Simulations:** the Shadow under test now uses the skill level for its **own** average when it has no measured doubles, as live games do. Only the opponent uses the chosen tier. Before this, both Shadows borrowed the opponent's level, so the comparison didn't match real play.
 
-**Finding (local test evidence):** the experimental Shadow scores higher than today's but wins fewer corpus matches against club bots (20% against 52%). The likely cause is its route to a finish (setup darts and doubles at a fallback rate) compared with today's bot-based finishing for players without dart-level data. Review this before switching anyone on.
+**Finding (local test evidence), explained 2026-12-05:** the experimental Shadow scored higher than today's but won fewer corpus matches against club bots (20% against 52%). The experimental Shadow isn't the weak side. Today's Shadow, for a player without dart-level data ("thin"), uses the generic bot (`planBotX01Visit`). On 170 or less, that bot finishes in one visit with its full checkout chance **whatever the score**. Measured over 20,000 visits each at club level:
+
+| Remaining | Generic bot (today's thin Shadow) | Experimental (dart by dart) |
+|---|---|---|
+| 32 / 40 | 33% | 34% |
+| 61 / 81 / 100 | 34–35% | 11% |
+| 121 / 141 / 170 | 35% | about 1% |
+
+The experimental Shadow's finishing is the realistic one. Today's thin Shadows, and generic CPU bots, take out big finishes far too often.
+
+Changing `planBotX01Visit` would change every CPU bot and thin Shadow's difficulty. It would also change the replay of existing seeded sessions, because the function keeps its exact random-number order for that reason. So it needs a decision of its own before anything changes.
