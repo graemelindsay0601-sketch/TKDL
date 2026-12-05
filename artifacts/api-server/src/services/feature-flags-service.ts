@@ -22,6 +22,7 @@ export const FEATURES = {
   SHADOW_PREDICTIONS: "shadow_predictions",
   SHADOW_MIRROR_SEASON: "shadow_mirror_season",
   SHADOW_X01_LIVE: "shadow_x01_live",
+  MATCH_OF_THE_WEEK: "match_of_the_week",
 } as const;
 
 /**
@@ -82,6 +83,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Shadow Predictions - the Shadows forecast this week's regular pairings, scored against real results (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.MATCH_OF_THE_WEEK,
+        enabled: false,
+        adminTestMode: true,
+        description: "Match of the week - last week's most dramatic singles match on the Hub (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_MIRROR_SEASON,

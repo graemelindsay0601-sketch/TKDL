@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { format } from "date-fns";
 import { MatchSpotlight } from "@/components/MatchSpotlight";
+import { MatchOfTheWeek } from "@/components/MatchOfTheWeek";
 import { HubShadowCalls } from "@/components/shadow/ShadowPredictions";
 import { SeasonBadge } from "@/components/SeasonalTheme";
 import { DailyDrill } from "@/components/DailyDrill";
@@ -784,6 +785,8 @@ export default function Dashboard() {
       <QuickActions liveScorerEnabled={appSettings?.live_scorer_enabled ?? false} />
 
       <MatchSpotlight />
+
+      <MatchOfTheWeek />
 
       <HubShadowCalls />
 
