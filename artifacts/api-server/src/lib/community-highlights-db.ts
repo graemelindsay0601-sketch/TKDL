@@ -56,6 +56,12 @@ export async function postMatchHighlights(r: {
 }, broken: Broken[]): Promise<void> {
   const [wr, lr] = r.wasUpset ? await ranksBefore([r.winnerId, r.loserId], [r.winnerPointsBefore, r.loserPointsBefore]) : [null, null];
   for (const h of singlesHighlights({ ...r, winnerRankBefore: wr, loserRankBefore: lr })) await postHighlight(h);
+  await postRecordHighlights(r.matchId, broken);
+}
+
+/** "New league record" moments (also used once a match's legs are saved, for leg records). */
+export async function postRecordHighlights(matchId: number, broken: Broken[]): Promise<void> {
+  const r = { matchId };
   for (const b of broken) {
     const label = RECORD_LABELS[b.key as RecordKey];
     await postHighlight({

@@ -1,7 +1,9 @@
 /** Spots league records broken by a newly saved singles result and keeps a log of them (Hub banner, TKDL LIVE). */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { RECORD_LABELS, beats, dartsRecordKey, winRuns, type RecordKey } from "./league-records";
+import { RECORD_LABELS, beats, winRuns, type RecordKey } from "./league-records";
+import { loadLegFacts } from "./leg-records-db";
+import { fastest, biggestCheckout } from "./leg-records";
 
 let ready: Promise<unknown> | null = null;
 export const ensureRecordLog = () => (ready ??= db.execute(sql`CREATE TABLE IF NOT EXISTS league_records_broken (
@@ -19,13 +21,7 @@ export async function detectRecords(matchId: number): Promise<Broken[]> {
   const out: Broken[] = [];
   const earlier = sql`(played_at < ${m.played_at} OR (played_at = ${m.played_at} AND id < ${m.id})) AND ${SINGLES}`;
 
-  const dk = dartsRecordKey(String(m.game_type));
-  if (dk && m.winner_darts != null) {
-    const re = dk === "fewest_darts_501" ? "^501(_double_out)?$" : "^301(_double_out)?$";
-    const prev: any = (await db.execute(sql`SELECT winner_darts v, winner_name who FROM matches WHERE ${earlier} AND game_type ~* ${re} AND winner_darts > 0 ORDER BY winner_darts, played_at LIMIT 1`)).rows[0];
-    if (prev && beats(dk, Number(m.winner_darts), Number(prev.v))) out.push({ key: dk, playerId: m.winner_id, playerName: m.winner_name, value: Number(m.winner_darts), previous: Number(prev.v), previousHolder: prev.who });
-  }
-
+  // Darts and checkouts are per leg now: detectLegRecords runs once the match's legs are saved.
   const w180 = Number(m.winner_180s ?? 0), l180 = Number(m.loser_180s ?? 0);
   if (w180 || l180) {
     const prev: any = (await db.execute(sql`SELECT GREATEST(COALESCE(winner_180s,0), COALESCE(loser_180s,0)) v,
@@ -68,4 +64,27 @@ export async function recordMatchIds(ids: number[]): Promise<Set<number>> {
   await ensureRecordLog();
   const rows = (await db.execute(sql`SELECT DISTINCT match_id FROM league_records_broken WHERE match_id IN (${sql.join(ids.map(i => sql`${i}`), sql`, `)})`)).rows as any[];
   return new Set(rows.map(r => Number(r.match_id)));
+}
+
+/** Leg records a new match's recorded legs broke: fewest darts in a leg (501/301) and highest checkout. */
+export async function detectLegRecords(matchId: number): Promise<Broken[]> {
+  const m: any = (await db.execute(sql`SELECT id, played_at FROM matches WHERE id = ${matchId} AND ${SINGLES}`)).rows[0];
+  if (!m) return [];
+  const at = new Date(m.played_at).toISOString();
+  const mine = (await loadLegFacts()).filter(f => f.matchId === matchId);
+  if (!mine.length) return [];
+  const earlier = await loadLegFacts({ before: { at, id: matchId } });
+  const out: Broken[] = [];
+  for (const start of [501, 301] as const) {
+    const now = fastest(mine, start), prev = fastest(earlier, start), key = `fewest_leg_${start}` as RecordKey;
+    if (now && prev && beats(key, now.darts, prev.darts)) out.push({ key, playerId: now.playerId, playerName: now.name, value: now.darts, previous: prev.darts, previousHolder: prev.name === now.name ? null : prev.name });
+  }
+  const co = biggestCheckout(mine), prevCo = biggestCheckout(earlier);
+  if (co && prevCo && beats("highest_checkout", co.checkout, prevCo.checkout)) out.push({ key: "highest_checkout", playerId: co.playerId, playerName: co.name, value: co.checkout!, previous: prevCo.checkout!, previousHolder: prevCo.name === co.name ? null : prevCo.name });
+  if (out.length) {
+    await ensureRecordLog();
+    for (const b of out) await db.execute(sql`INSERT INTO league_records_broken (record_key, match_id, player_id, player_name, value, previous_value, previous_holder)
+      VALUES (${b.key}, ${matchId}, ${b.playerId}, ${b.playerName}, ${b.value}, ${b.previous}, ${b.previousHolder}) ON CONFLICT DO NOTHING`);
+  }
+  return out;
 }

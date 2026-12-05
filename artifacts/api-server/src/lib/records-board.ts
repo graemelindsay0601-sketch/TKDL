@@ -4,6 +4,8 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { loadLegFacts, type NamedLegFact } from "./leg-records-db";
+import { fairLeg } from "./leg-records";
 import { winRuns } from "./league-records";
 import { recentRecords } from "./league-records-db";
 import { CRICKET_KEYS, ATW_KEYS } from "./match-game-stats";
@@ -38,10 +40,12 @@ export async function buildRecordsBoard() {
   const add = (r: Omit<BoardRecord, "entries">, entries: Entry[]) => { if (entries.length) records.push({ ...r, entries }); };
 
   // ── On the oche (scorer data) ──
-  for (const [key, start] of [["fewest_darts_501", "501"], ["fewest_darts_301", "301"]] as const) {
-    const rows = await q(sql`SELECT m.id match_id, m.winner_id player_id, m.winner_name name, m.winner_darts value, m.played_at date, m.loser_name opp FROM matches m
-      WHERE ${SINGLES} AND m.game_type ~* ${`^${start}(_double_out)?$`} AND m.winner_darts >= 9`);
-    add({ key, group: "oche", label: `Fewest darts to win a ${start}`, unit: "darts", better: "low", scorer: true },
+  // Per leg, from the recorded legs: a record is one leg, never a whole match.
+  const legs: NamedLegFact[] = await loadLegFacts().catch(() => []);
+  const legRow = (f: NamedLegFact, value: number) => ({ match_id: f.matchId, player_id: f.playerId, name: f.name, value, date: f.at, opp: f.opponent });
+  for (const start of [501, 301] as const) {
+    const rows = legs.filter(f => f.start === start && fairLeg(f)).map(f => legRow(f, f.darts));
+    add({ key: `fewest_leg_${start}`, group: "oche", label: `Fewest darts in a leg of ${start}`, unit: "darts", better: "low", scorer: true },
       top3(rows, "low").map(r => entry(r, `v ${r.opp}`)));
   }
   {
@@ -58,19 +62,8 @@ export async function buildRecordsBoard() {
     add({ key: "most_180s_season", group: "oche", label: "Most 180s in a season", unit: "180s", better: "high", scorer: true },
       top3(rows, "high").map(r => entry({ ...r, match_id: null }, r.season ?? null)));
   }
-  {
-    // The winning visit of a match played on the scorer: the last 1-3 darts of the winner's log.
-    const rows = await q(sql`SELECT m.id match_id, m.winner_id player_id, m.winner_name name, m.played_at date, m.loser_name opp, l.winner_darts log
-      FROM match_dart_logs l JOIN matches m ON m.id = l.match_id WHERE ${SINGLES} AND jsonb_array_length(l.winner_darts) > 0`);
-    const outs = rows.flatMap(r => {
-      const log = (r.log as { val: number }[]) ?? [];
-      const last = log.slice(-(((log.length - 1) % 3) + 1));
-      const value = last.reduce((n, d) => n + Number(d.val || 0), 0);
-      return value >= 2 && value <= 170 ? [{ ...r, value }] : [];
-    });
-    add({ key: "highest_checkout", group: "oche", label: "Highest match-winning checkout", unit: "", better: "high", scorer: true },
-      top3(outs, "high").map(r => entry(r, `v ${r.opp}`)));
-  }
+  add({ key: "highest_checkout", group: "oche", label: "Highest checkout", unit: "", better: "high", scorer: true, note: "The visit that won any leg, from the recorded legs." },
+    top3(legs.filter(f => f.checkout != null).map(f => legRow(f, f.checkout!)), "high").map(r => entry(r, `v ${r.opp}`)));
   {
     const rows = await q(sql`SELECT x.player_id, MAX(x.name) name, x.mon, SUM(x.h)::int hits, SUM(x.a)::int att, MAX(x.date) date FROM (
         SELECT m.winner_id player_id, m.winner_name name, to_char(m.played_at AT TIME ZONE 'Europe/London', 'YYYY-MM') mon, COALESCE(m.winner_checkout_hits,0) h, COALESCE(m.winner_checkout_attempts,0) a, m.played_at date FROM matches m WHERE ${SINGLES}
