@@ -50,7 +50,9 @@ test("a scorer log that doesn't add up, or doesn't fit the format, isn't stored"
   assert.equal(fromScorerLog(broken, g.w as 0 | 1, { unit: "legs", bestOf: 5 }, 501), null);
   assert.equal(fromScorerLog(g.legLog, g.w as 0 | 1, { unit: "legs", bestOf: 7 }, 501), null); // best of 7 needs 4 legs
   assert.equal(fromScorerLog(g.legLog, (1 - g.w) as 0 | 1, null, 501), null);                    // wrong winner
-  assert.equal(fromScorerLog(g.legLog.slice(1), g.w as 0 | 1, { unit: "legs", bestOf: 5 }, 501) === null || g.legLog.length === 3, true); // a leg missing
+  // A leg the winner won is missing: they no longer have the legs to have won the match.
+  const wonIdx = g.legLog.findIndex(l => l.winner === g.w);
+  assert.equal(fromScorerLog(g.legLog.filter((_, i) => i !== wonIdx), g.w as 0 | 1, { unit: "legs", bestOf: 5 }, 501), null);
   assert.equal(fromScorerLog([], 0, null, 501), null);
 });
 
