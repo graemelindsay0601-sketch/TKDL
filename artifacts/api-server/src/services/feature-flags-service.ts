@@ -22,6 +22,7 @@ export const FEATURES = {
   SHADOW_PREDICTIONS: "shadow_predictions",
   SHADOW_MIRROR_SEASON: "shadow_mirror_season",
   SHADOW_X01_LIVE: "shadow_x01_live",
+  H2H_DEPTH: "h2h_depth",
 } as const;
 
 /**
@@ -82,6 +83,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Shadow Predictions - the Shadows forecast this week's regular pairings, scored against real results (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.H2H_DEPTH,
+        enabled: false,
+        adminTestMode: true,
+        description: "Head-to-head in depth - averages, throw, deciders and best legs from two players' scored meetings (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_MIRROR_SEASON,

@@ -6,6 +6,8 @@ import { calcTier } from "../lib/elo";
 import { computeIdentity } from "../lib/identity";
 import { buildNarrativeCards } from "../lib/narrative";
 import { getPositionChanges } from "../lib/leaderboardRank";
+import { loadH2HDepth } from "../lib/h2h-depth-db";
+import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
 
 const router = Router();
 
@@ -527,6 +529,15 @@ router.get("/stats/checkout-records", async (req, res): Promise<void> => {
     req.log.error({ err }, "Failed to get checkout records");
     res.status(500).json({ error: "Failed" });
   }
+});
+
+/** What the recorded legs say about two players' meetings (behind the h2h_depth switch). */
+router.get("/stats/h2h/depth", async (req, res): Promise<void> => {
+  const p1 = parseInt(req.query.p1 as string, 10), p2 = parseInt(req.query.p2 as string, 10);
+  if (isNaN(p1) || isNaN(p2) || p1 === p2) { res.status(400).json({ error: "Invalid player IDs" }); return; }
+  if (!(await isFeatureAvailable(FEATURES.H2H_DEPTH, (req.session as any)?.isAdmin === true))) { res.status(404).json({ error: "Not available" }); return; }
+  try { res.json(await loadH2HDepth(p1, p2)); }
+  catch (err) { req.log.error({ err }, "H2H depth failed"); res.status(500).json({ error: "Failed" }); }
 });
 
 router.get("/stats/h2h", async (req, res): Promise<void> => {
