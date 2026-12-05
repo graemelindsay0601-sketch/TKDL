@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { useFetch } from "@/hooks/use-fetch";
 import { RivalryStory } from "@/components/rivalries/RivalryStory";
 import "./head-to-head.css";
+import { RivalryDepth } from "@/components/h2h/RivalryDepth";
 
 type Player = { id: number; name: string; elo: number; tier: string; wins: number; currentStreak: number; total180s: number; avgDartsToWin: number | null };
 type H2HMatch = {
@@ -378,6 +379,8 @@ export default function HeadToHead() {
               })}
             </div>
           </PmCard>
+
+          <RivalryDepth p1={h2h.player1.id} p2={h2h.player2.id} p1Name={h2h.player1.name} p2Name={h2h.player2.name} />
 
           {/* Rivalry timeline — every stored meeting in chronological order,
               with milestones derived only from that match sequence. */}
