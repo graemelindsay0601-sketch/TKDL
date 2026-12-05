@@ -1,0 +1,17 @@
+.motw{position:relative;padding:14px;border-radius:20px;border:1px solid rgba(255,210,74,.32);background:radial-gradient(120% 90% at 100% 0%,rgba(255,210,74,.14),transparent 55%),linear-gradient(160deg,rgba(255,0,92,.08),rgba(10,6,20,.92) 60%)}
+.motw-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.motw-tag{display:inline-flex;align-items:center;gap:5px;font:700 .6rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffd24a}
+.motw-dim{font:500 .66rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.45)}
+.motw-main{display:block;margin-top:10px;text-decoration:none;color:#fff}
+.motw-names{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;font:700 clamp(1.3rem,6vw,1.8rem)/1.1 Oswald,sans-serif;text-transform:uppercase}
+.motw-names b{font-weight:700}
+.motw-names .motw-loser{color:rgba(255,255,255,.62)}
+.motw-score{padding:1px 8px;border-radius:8px;font-size:.8em;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800)}
+.motw-avg{margin:6px 0 0;font:500 .72rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.5)}
+.motw-reasons{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.motw-reasons span{padding:4px 9px;border-radius:999px;font:600 .68rem Inter,system-ui,sans-serif;color:#ffe9a8;border:1px solid rgba(255,210,74,.3);background:rgba(255,210,74,.08)}
+.motw-go{display:inline-flex;align-items:center;gap:3px;margin-top:11px;font:700 .62rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#ffd24a}
+.motw-also{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.motw-also small{display:block;font:700 .56rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.42);margin-bottom:4px}
+.motw-row{display:flex;justify-content:space-between;gap:10px;padding:6px 0;text-decoration:none;color:#fff;font:600 .76rem Inter,system-ui,sans-serif}
+.motw-row em{font-style:normal;font-weight:500;color:rgba(255,255,255,.45);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:55%}

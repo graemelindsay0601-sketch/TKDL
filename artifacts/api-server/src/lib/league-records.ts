@@ -3,10 +3,15 @@
  * league-records-db.ts. A record only counts as "broken" when there was a previous holder and the new value
  * is strictly better, so a first-ever value or a tie never fires.
  */
-export type RecordKey = "fewest_darts_501" | "fewest_darts_301" | "most_180s" | "win_streak";
+export type RecordKey = "fewest_darts_501" | "fewest_darts_301" | "fewest_leg_501" | "fewest_leg_301" | "highest_checkout" | "most_180s" | "win_streak";
 export const RECORD_LABELS: Record<RecordKey, { title: string; unit: string; better: "low" | "high"; min?: number }> = {
+  // Old whole-match records: kept so past entries in the log still read; no longer detected.
   fewest_darts_501: { title: "Fewest darts to win a 501", unit: "darts", better: "low" },
   fewest_darts_301: { title: "Fewest darts to win a 301", unit: "darts", better: "low" },
+  // Per leg, from the recorded legs.
+  fewest_leg_501: { title: "Fewest darts in a leg of 501", unit: "darts", better: "low" },
+  fewest_leg_301: { title: "Fewest darts in a leg of 301", unit: "darts", better: "low" },
+  highest_checkout: { title: "Highest checkout", unit: "", better: "high", min: 100 },
   most_180s: { title: "Most 180s in a match", unit: "180s", better: "high", min: 2 },
   win_streak: { title: "Longest winning run", unit: "wins in a row", better: "high", min: 5 },
 };

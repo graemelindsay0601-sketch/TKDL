@@ -45,7 +45,15 @@ router.post("/matches/:id/darts", async (req, res): Promise<void> => {
     const start = x01Start(String(m.game_type)) ?? 501;
     const winnerIdx = req.body?.winnerIdx === 1 ? 1 : 0;
     const log = fromScorerLog(req.body?.legLog, winnerIdx, req.body?.format, start);
-    void (log ? saveMatchLog(id, log) : rebuildMatchLegs(id)).catch(e => logger.warn({ err: e, matchId: id }, "Saving match legs failed"));
+    // Then any leg records this match broke (fewest darts in a leg, highest checkout). New matches only: the
+    // backfill of old matches never runs this, so it can't fire a burst of old "records".
+    void (log ? saveMatchLog(id, log) : rebuildMatchLegs(id))
+      .then(async () => {
+        const { detectLegRecords } = await import("../lib/league-records-db");
+        const broken = await detectLegRecords(id);
+        if (broken.length) await (await import("../lib/community-highlights-db")).postRecordHighlights(id, broken);
+      })
+      .catch(e => logger.warn({ err: e, matchId: id }, "Saving match legs failed"));
   }
   // A ton-plus winning finish is an Off the Oche "league moment" (once per match).
   if (saved.rows.length) void import("../lib/community-highlights-db").then(m => m.postFinishHighlight(id, w.filter(d => !d.typed))).catch(() => {});

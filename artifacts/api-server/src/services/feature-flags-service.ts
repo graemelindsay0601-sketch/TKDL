@@ -23,6 +23,7 @@ export const FEATURES = {
   SHADOW_MIRROR_SEASON: "shadow_mirror_season",
   SHADOW_X01_LIVE: "shadow_x01_live",
   H2H_DEPTH: "h2h_depth",
+  MATCH_OF_THE_WEEK: "match_of_the_week",
 } as const;
 
 /**
@@ -89,6 +90,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Head-to-head in depth - averages, throw, deciders and best legs from two players' scored meetings (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.MATCH_OF_THE_WEEK,
+        enabled: false,
+        adminTestMode: true,
+        description: "Match of the week - last week's most dramatic singles match on the Hub (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_MIRROR_SEASON,
