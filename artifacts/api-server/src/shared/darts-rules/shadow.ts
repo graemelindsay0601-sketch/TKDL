@@ -97,7 +97,7 @@ function finishVisit(darts: Dart[]): [Dart, Dart, Dart] {
 
 export function planShadowX01Visit(remaining: number, p: ShadowDarts, options: { doubleOut: boolean; pressure?: boolean; rng?: Random; skill?: BotSkill }): [Dart, Dart, Dart] {
   const rng = options.rng ?? Math.random;
-  if (p.thin) return planBotX01Visit(remaining, { ...(options.skill ?? { avg: 50, sd: 15, checkoutPct: 0.3, hitAcc: 0.45 }), avg: p.computedAvg || 50 }, { doubleOut: options.doubleOut, rng });
+  if (p.thin) return planBotX01Visit(remaining, { ...(options.skill ?? { avg: 50, sd: 15, checkoutPct: 0.3, hitAcc: 0.45 }), avg: p.computedAvg || 50 }, { doubleOut: options.doubleOut, rng, gradedFinish: true });
 
   let rem = remaining;
   const darts: Dart[] = [];

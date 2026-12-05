@@ -547,9 +547,10 @@ export function botX01Visit(
   options: { opened?: boolean; rng?: () => number; pressure?: boolean } = {},
 ): [Dart, Dart, Dart] {
   // A shadow without enough dart-by-dart data plays at the player's average with the standard planner.
-  if (cfg.shadowProfile?.thin) return planBotX01Visit(remaining, { ...cfg, avg: cfg.shadowProfile.computedAvg || cfg.avg }, { doubleOut, opened: options.opened, rng: options.rng }) as [Dart, Dart, Dart];
+  // Practice bots and Shadows grade their finishing (a 121 is harder than a 40); Career bots don't use this path.
+  if (cfg.shadowProfile?.thin) return planBotX01Visit(remaining, { ...cfg, avg: cfg.shadowProfile.computedAvg || cfg.avg }, { doubleOut, opened: options.opened, rng: options.rng, gradedFinish: true }) as [Dart, Dart, Dart];
   if (cfg.shadowProfile && options.opened !== false) return planShadowX01Visit(remaining, cfg.shadowProfile, { doubleOut, pressure: !!options.pressure, rng: options.rng, skill: cfg }) as [Dart, Dart, Dart];
-  return planBotX01Visit(remaining, cfg, { doubleOut, opened: options.opened, rng: options.rng }) as [Dart, Dart, Dart];
+  return planBotX01Visit(remaining, cfg, { doubleOut, opened: options.opened, rng: options.rng, gradedFinish: true }) as [Dart, Dart, Dart];
 }
 
 // ── Cricket visit ─────────────────────────────────────────────────────────────

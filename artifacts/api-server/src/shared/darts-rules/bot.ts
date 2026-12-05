@@ -97,7 +97,22 @@ function checkoutDarts(remaining: number): [Dart, Dart, Dart] | null {
 /** Per-dart probability of hitting an aimed double, derived from the bot's per-visit checkout rate. */
 export const perDartDoubleRate = (cfg: BotSkill) => 1 - Math.pow(1 - Math.max(0, Math.min(0.99, cfg.checkoutPct)), 1 / 3);
 
-export type BotVisitOptions = { doubleOut: boolean; opened?: boolean; rng?: Random; masterOut?: boolean; fatBull?: boolean };
+export type BotVisitOptions = { doubleOut: boolean; opened?: boolean; rng?: Random; masterOut?: boolean; fatBull?: boolean;
+  /** Finishing gets harder the more darts it needs (Practice bots and Shadows). Off by default: Career bots and
+   *  their seeded replays keep the original flat checkout chance. */
+  gradedFinish?: boolean };
+
+/**
+ * The chance a bot takes out `remaining` this visit when finishing is graded: its checkout chance for a one-dart
+ * finish, times its accuracy for every extra dart the finish needs (a 2-dart finish needs one more hit, a
+ * 3-dart finish two). 0 when there's no finish.
+ */
+export function gradedCheckoutChance(remaining: number, cfg: BotSkill, options: Pick<BotVisitOptions, "masterOut" | "fatBull"> = {}): number {
+  const plan = options.masterOut ? masterCheckoutDarts(remaining, !!options.fatBull) : checkoutDarts(remaining);
+  if (!plan) return 0;
+  const needed = plan.filter(d => d.value > 0).length;
+  return Math.max(0, Math.min(1, cfg.checkoutPct * Math.pow(Math.max(0, Math.min(1, cfg.hitAcc)), needed - 1)));
+}
 
 /** Master-out finishing darts (double, treble, or the bull — with a fat bull any bull is the 50). */
 const MASTER_FINISHERS: Dart[] = [makeDart(25, 2), ...Array.from({ length: 20 }, (_, i) => makeDart(20 - i, 3)), ...Array.from({ length: 20 }, (_, i) => makeDart(20 - i, 2))];
@@ -128,7 +143,8 @@ export function planBotX01Visit(remaining: number, cfg: BotSkill, options: BotVi
   const opened = options.opened ?? true;
   if (!opened) return planDoubleInVisit(remaining, cfg, options.doubleOut, rng);
   // Steel-tip keeps its exact rng call order (<= 170), so existing seeded sessions replay identically.
-  if (remaining <= (options.masterOut ? 180 : 170) && rng() < cfg.checkoutPct) {
+  // Graded finishing only changes the threshold: the same single rng() call keeps every seeded order intact.
+  if (remaining <= (options.masterOut ? 180 : 170) && rng() < (options.gradedFinish ? gradedCheckoutChance(remaining, cfg, options) : cfg.checkoutPct)) {
     const co = options.masterOut ? masterCheckoutDarts(remaining, !!options.fatBull) : checkoutDarts(remaining);
     if (co) return co;
   }

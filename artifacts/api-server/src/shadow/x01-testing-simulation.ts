@@ -50,7 +50,7 @@ function simulateLeg(
     const player = (firstThrower + visit) % 2 as 0 | 1;
     const visitStart = remaining[player];
     const planned = player === 1
-      ? planBotX01Visit(remaining[player], skill, { doubleOut: true, rng: random[player] })
+      ? planBotX01Visit(remaining[player], skill, { doubleOut: true, rng: random[player], gradedFinish: true })
       : model === "EXPERIMENTAL"
         ? planShadowX01Visit(remaining[player], experimentalProfile, { doubleOut: true, skill: ownSkill(experimentalProfile), rng: random[player] })
         : planShadowX01Visit(remaining[player], baselineProfile, { doubleOut: true, skill: ownSkill(baselineProfile), rng: random[player] });
