@@ -242,9 +242,11 @@ router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, as
       thin: legacyThin,
     };
 
+    // The experimental Shadow exactly as it would go live: measured scoring, the player's own finishing.
+    const { liveProfile } = await import("../shadow/live-switch");
     const comparison = runX01TestingComparison({
       baselineProfile,
-      experimentalProfile: adapted.profile,
+      experimentalProfile: liveProfile(baselineProfile, adapted.profile),
       skill: X01_TESTING_TIERS[tier],
       seed,
       matches,
@@ -263,6 +265,37 @@ router.post("/admin/shadow-testing-grounds/simulate", shadowTestingRateLimit, as
     logger.error({ err: error }, "Shadow X01 Testing Grounds simulation failed");
     res.status(500).json({ error: "Could not run the experimental X01 comparison" });
   }
+});
+
+// Path to live, stage 3: the per-player live switch. Switching on re-runs the readiness report and is
+// refused unless it passes; switching off is instant and always allowed (even with the preview off).
+router.get("/admin/shadow-live", async (_req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  try { const { liveSwitchView } = await import("../shadow/live-switch-db"); res.json(await liveSwitchView()); }
+  catch (error) { logger.error({ err: error }, "Shadow live switch read failed"); res.status(503).json({ error: "Could not load the live switch" }); }
+});
+router.post("/admin/shadow-live/:playerId/on", shadowTestingRateLimit, async (req, res): Promise<void> => {
+  if (!(await quarantineOn())) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
+  const playerId = Number(req.params.playerId);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { res.status(400).json({ error: "Invalid player ID" }); return; }
+  const evidence = req.body?.evidence === "live" ? "live" : "combined";
+  try {
+    const { switchOn } = await import("../shadow/live-switch-db");
+    const r = await switchOn(playerId, evidence);
+    if ("error" in r) { res.status(409).json(r); return; }
+    logger.info({ playerId, evidence }, "Shadow live switch: player switched on");
+    res.json(r);
+  } catch (error) { logger.error({ err: error, playerId }, "Shadow live switch on failed"); res.status(503).json({ error: "Could not switch on" }); }
+});
+router.post("/admin/shadow-live/:playerId/off", async (req, res): Promise<void> => {
+  const playerId = Number(req.params.playerId);
+  if (!Number.isSafeInteger(playerId) || playerId <= 0) { res.status(400).json({ error: "Invalid player ID" }); return; }
+  try { const { switchOff } = await import("../shadow/live-switch-db"); await switchOff(playerId); logger.info({ playerId }, "Shadow live switch: player switched off"); res.json({ ok: true }); }
+  catch (error) { logger.error({ err: error, playerId }, "Shadow live switch off failed"); res.status(503).json({ error: "Could not switch off" }); }
+});
+router.post("/admin/shadow-live/all-off", async (_req, res): Promise<void> => {
+  try { const { switchAllOff } = await import("../shadow/live-switch-db"); const n = await switchAllOff(); logger.info({ n }, "Shadow live switch: everyone switched off"); res.json({ ok: true, switchedOff: n }); }
+  catch (error) { logger.error({ err: error }, "Shadow live switch all-off failed"); res.status(503).json({ error: "Could not switch everyone off" }); }
 });
 
 // Path to live, stage 2: every validation gate for one player, checked automatically. Read-only.
