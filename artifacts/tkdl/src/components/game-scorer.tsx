@@ -214,7 +214,10 @@ export function GameScorer({
   legs, setsToWin, legsToWinSet,
   teamNames, playerNames, soloMode, bullUp, scorerThemeColor, teamTurnOrder,
   onLiveState, initialRecovery, onRecoveryState, firstThrower, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, topBanner,
+  aimRecording,
 }: {
+  /** Practice: record what each per-dart X01 dart was aimed at (see lib/aim.ts). */
+  aimRecording?: boolean;
   p1Name: string; p2Name: string;
   gameType: GameTypeOption;
   botConfig?: BotConfig;
@@ -361,7 +364,7 @@ export function GameScorer({
     case "X01":
       return <X01Scorer p1Name={ep1} p2Name={ep2} config={cfg as any} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
         initialRecovery={initialRecovery?.engine === "X01" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportX01Recovery : undefined}
-        firstThrower={starterIdx} botVisitPlanner={botVisitPlanner} botCorkPlanner={botCorkPlanner} onDartLog={onDartLog} partnerVisitPlanner={partnerVisitPlanner} topBanner={topBanner} />;
+        firstThrower={starterIdx} botVisitPlanner={botVisitPlanner} botCorkPlanner={botCorkPlanner} onDartLog={onDartLog} partnerVisitPlanner={partnerVisitPlanner} topBanner={topBanner} aimRecording={aimRecording} />;
 
     case "Cricket":
       return <CricketScorer p1Name={ep1} p2Name={ep2} cutThroat={!!cfg.cutThroat} includesBull={cfg.includesBull !== false} nums={gameType.key === "tactics" ? [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25] : undefined} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}

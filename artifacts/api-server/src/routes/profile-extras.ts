@@ -6,6 +6,8 @@ import { Router } from "express";
 import { ensureMatchDartLogs } from "./match-darts";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { aimSummary, type AimedDart } from "../lib/aim-stats";
+import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
 
 const router = Router();
 const rows = async <T = Record<string, unknown>>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
@@ -40,6 +42,18 @@ router.get("/players/:id/honours", async (req, res): Promise<void> => {
 });
 
 /** Where a player's practice darts land: counts per segment and ring (1–20 single/double/treble, bull 25/50). */
+/** Aim recording: how this player's Practice darts land against what they aimed at (behind aim_recording). */
+router.get("/players/:id/aim", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
+  if (!(await isFeatureAvailable(FEATURES.AIM_RECORDING, (req.session as any)?.isAdmin === true))) { res.status(404).json({ error: "Not available" }); return; }
+  const darts = (await db.execute(sql`SELECT d->>'aim' aim, COALESCE((d->>'seg')::int, 0) seg, COALESCE((d->>'mult')::int, 1) mult
+    FROM (SELECT jsonb_array_elements(session_data->'dartLog') d FROM practice_sessions WHERE player1_id = ${id} AND session_data ? 'dartLog'
+      UNION ALL SELECT jsonb_array_elements(session_data->'p2DartLog') d FROM practice_sessions WHERE player2_id = ${id} AND session_data ? 'p2DartLog') t
+    WHERE d ? 'aim' AND NOT (d ? 'typed')`).catch(() => ({ rows: [] }))).rows as any[];
+  res.json(aimSummary(darts.map(r => ({ aim: String(r.aim), seg: Number(r.seg), mult: Number(r.mult) }) as AimedDart)));
+});
+
 router.get("/players/:id/dart-map", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid id" }); return; }

@@ -5,6 +5,7 @@ import { WantedChip } from "@/components/community/WantedChip";
 import { HonoursCabinet } from "@/components/profile/HonoursCabinet";
 import { ClubhouseDoor } from "@/components/clubhouse/ClubhouseDoor";
 import { DartMap } from "@/components/profile/DartMap";
+import { AimCard } from "@/components/profile/AimCard";
 import { PlayerCard } from "@/components/profile/PlayerCard";
 import { ProfileLevel, LevelChip, useLevel } from "@/components/profile/ProfileLevel";
 import { SeasonAwardsShelf } from "@/components/profile/SeasonAwardsShelf";
@@ -952,6 +953,7 @@ export default function PlayerDetail() {
       )}
 
       <DartMap playerId={playerId} own={isOwnProfile} />
+      <AimCard playerId={playerId} own={isOwnProfile} />
 
       {/* ══ HIGH CHECKOUTS ══ */}
       {((practiceAgg as any)?.highest_checkout > 0) && (
