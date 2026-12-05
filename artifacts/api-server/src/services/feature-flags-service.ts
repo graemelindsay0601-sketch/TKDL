@@ -24,6 +24,7 @@ export const FEATURES = {
   SHADOW_X01_LIVE: "shadow_x01_live",
   H2H_DEPTH: "h2h_depth",
   MATCH_OF_THE_WEEK: "match_of_the_week",
+  GAUNTLET: "gauntlet",
 } as const;
 
 /**
@@ -96,6 +97,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Match of the week - last week's most dramatic singles match on the Hub (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.GAUNTLET,
+        enabled: false,
+        adminTestMode: true,
+        description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_MIRROR_SEASON,

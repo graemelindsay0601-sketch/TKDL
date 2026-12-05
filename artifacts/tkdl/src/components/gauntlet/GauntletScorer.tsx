@@ -1,0 +1,133 @@
+// The Gauntlet: best of 3 games (501, Around the World, Cricket), one leg each, played on the real
+// scorers. Rules are in lib/gauntlet.ts. Everything here is kept in snap state, so an interrupted
+// match comes back on the same game (501 and Cricket also come back mid-leg, like a normal match).
+import { useEffect } from "react";
+import { ArrowRight, Crosshair, Flag, Globe2, Grid3x3, Trophy } from "lucide-react";
+import { useSnapState } from "@/lib/snap-state";
+import { X01Scorer, CricketScorer, SequenceScorer, type LiveScoreState } from "@/lib/scorers";
+import type { X01RecoveryState, CricketRecoveryState } from "@/lib/scorer-recovery";
+import type { PracticeStats } from "@/lib/stats-types";
+import {
+  newGauntlet, nextStep, pickGame, finishGame, gamesWon, gauntletDetail,
+  GAUNTLET_LABEL, GAUNTLET_BLURB, type GauntletGame, type GauntletState,
+} from "@/lib/gauntlet";
+import "./gauntlet.css";
+
+const ICON: Record<GauntletGame, typeof Crosshair> = { "501": Crosshair, atw: Globe2, cricket: Grid3x3 };
+const ATW_CONFIG = { type: "sequential", maxNumber: 20, includeBull: true };
+
+export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, onPracticeStats, onLiveState, newScoringUI, scorerThemeColor }: {
+  p1Name: string; p2Name: string; starterIdx: 0 | 1;
+  onWin: (winnerIdx: 0 | 1, detail: string) => void; onAbandon: () => void;
+  onPracticeStats?: (s: PracticeStats) => void; onLiveState?: (s: LiveScoreState) => void;
+  newScoringUI?: boolean; scorerThemeColor?: string | null;
+}) {
+  const names: [string, string] = [p1Name, p2Name];
+  const [state, setState] = useSnapState<GauntletState>("Gauntlet.state", () => newGauntlet(starterIdx));
+  // A game just ended: show the score before moving on (and before handing back the result).
+  const [interlude, setInterlude] = useSnapState<boolean>("Gauntlet.interlude", false);
+  const [x01Rec, setX01Rec] = useSnapState<X01RecoveryState | null>("Gauntlet.x01", null);
+  const [cricketRec, setCricketRec] = useSnapState<CricketRecoveryState | null>("Gauntlet.cricket", null);
+  // The 501 game's numbers (180s, checkouts, every dart): the only part of the match saved as X01 stats.
+  const [x01Stats, setX01Stats] = useSnapState<PracticeStats | null>("Gauntlet.x01Stats", null);
+  useEffect(() => { if (x01Stats) onPracticeStats?.(x01Stats); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const step = nextStep(state);
+  const [a, b] = gamesWon(state);
+
+  const header = (
+    <div className="gx-head">
+      <span className="gx-brand"><Flag size={12} /> The Gauntlet</span>
+      <span className="gx-score"><b>{p1Name}</b><i>{a}–{b}</i><b>{p2Name}</b></span>
+    </div>
+  );
+
+  const gameDone = (winner: 0 | 1) => {
+    setState(s => finishGame(s, winner));
+    setX01Rec(null); setCricketRec(null);
+    setInterlude(true);
+  };
+
+  if (interlude || step.kind === "over") {
+    const last = state.played[state.played.length - 1];
+    const over = step.kind === "over";
+    const next = over ? null : step;
+    return (
+      <div className="gx-screen">
+        {header}
+        <div className="gx-body">
+          {last && <p className="gx-kicker">Game {state.played.length} · {GAUNTLET_LABEL[last.game]}</p>}
+          {last && <h1 className="gx-title">{names[last.winner]} takes it</h1>}
+          <div className="gx-board">
+            {state.played.map((p, i) => {
+              const Icon = ICON[p.game];
+              return <div key={i} className="gx-result"><Icon size={14} /><span>{GAUNTLET_LABEL[p.game]}</span><b>{names[p.winner]}</b></div>;
+            })}
+          </div>
+          {over ? (
+            <>
+              <div className="gx-champ"><Trophy size={18} /> {names[step.winner]} wins The Gauntlet {Math.max(a, b)}–{Math.min(a, b)}</div>
+              <button className="gx-go" onClick={() => { if (x01Stats) onPracticeStats?.(x01Stats); onWin(step.winner, gauntletDetail(state, names)); }}>
+                Finish match <ArrowRight size={16} />
+              </button>
+            </>
+          ) : next?.kind === "pick" ? (
+            <button className="gx-go" onClick={() => setInterlude(false)}>{names[next.picker]} picks game {next.gameNo + 1} <ArrowRight size={16} /></button>
+          ) : next?.kind === "play" ? (
+            <button className="gx-go" onClick={() => setInterlude(false)}>
+              Game {next.gameNo + 1}: {GAUNTLET_LABEL[next.game]} · {names[next.thrower]} throws first <ArrowRight size={16} />
+            </button>
+          ) : null}
+          <button className="gx-quit" onClick={onAbandon}>Abandon match</button>
+        </div>
+      </div>
+    );
+  }
+
+  if (step.kind === "pick") {
+    const first = step.gameNo === 0;
+    return (
+      <div className="gx-screen">
+        {header}
+        <div className="gx-body">
+          <p className="gx-kicker">Game {step.gameNo + 1} of 3</p>
+          <h1 className="gx-title">{names[step.picker]}, pick the {first ? "first" : "next"} game</h1>
+          <p className="gx-sub">{first ? `${names[step.picker]} won the bull-up, so picks the first game and throws first in it.` : `The pick passes across. ${names[step.picker]} throws first in this game.`}</p>
+          <div className="gx-picks">
+            {step.options.map(g => {
+              const Icon = ICON[g];
+              return (
+                <button key={g} className="gx-pick" onClick={() => setState(s => pickGame(s, g))}>
+                  <span className="gx-pick-ic"><Icon size={20} /></span>
+                  <span className="gx-pick-copy"><b>{GAUNTLET_LABEL[g]}</b><small>{GAUNTLET_BLURB[g]}</small></span>
+                  <ArrowRight size={16} />
+                </button>
+              );
+            })}
+          </div>
+          {step.options.length === 2 && <p className="gx-sub">The game not picked is played third if it's 1–1.</p>}
+          <button className="gx-quit" onClick={onAbandon}>Abandon match</button>
+        </div>
+      </div>
+    );
+  }
+
+  // A game is on.
+  const { game, gameNo, thrower } = step;
+  const banner = <div className="gx-banner"><Flag size={11} /> The Gauntlet · Game {gameNo + 1} of 3 · {GAUNTLET_LABEL[game]} · {p1Name} {a}–{b} {p2Name}</div>;
+  if (game === "501") {
+    return <X01Scorer key={`g${gameNo}`} p1Name={p1Name} p2Name={p2Name} config={{ startingScore: 501, doubleIn: false, doubleOut: true }} legs={1}
+      firstThrower={thrower} onWin={w => gameDone(w)} onAbandon={onAbandon} onPracticeStats={s => setX01Stats(s)} onLiveState={onLiveState}
+      newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor} initialRecovery={x01Rec ?? undefined} onRecoveryState={setX01Rec} topBanner={banner} />;
+  }
+  if (game === "cricket") {
+    return <CricketScorer key={`g${gameNo}`} p1Name={p1Name} p2Name={p2Name} cutThroat={false} includesBull firstThrower={thrower}
+      onWin={w => gameDone(w)} onAbandon={onAbandon} onLiveState={onLiveState} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
+      initialRecovery={cricketRec ?? undefined} onRecoveryState={setCricketRec} topBanner={banner} />;
+  }
+  // Around the World always throws its first name first, so swap the names when player 2 starts.
+  const swap = thrower === 1;
+  return <SequenceScorer key={`g${gameNo}`} p1Name={swap ? p2Name : p1Name} p2Name={swap ? p1Name : p2Name} config={ATW_CONFIG}
+    gameKey="around_the_world" title="Around the World" rules={GAUNTLET_BLURB.atw}
+    onWin={w => gameDone((swap ? (w === 0 ? 1 : 0) : w) as 0 | 1)} onAbandon={onAbandon} newScoringUI={newScoringUI} topBanner={banner} />;
+}

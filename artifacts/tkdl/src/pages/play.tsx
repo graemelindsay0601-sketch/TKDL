@@ -8,6 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings } from "@/hooks/use-settings";
 import { Swords, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, AlertCircle, User, Building2, Radio } from "lucide-react";
+import { FEATURED_GAMES, condenseGames } from "@/lib/game-list";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { UnevenX01Card, UnevenCricketCard, UNEVEN_X01_KEY, UNEVEN_CRICKET_KEY, buildUnevenX01GameType } from "@/components/uneven-teams-picker";
@@ -382,14 +383,14 @@ function ShiftWarsTeamSlot({ label, color, value, onChange, exclude, teams }: {
 }
 
 // ── Game type card ─────────────────────────────────────────────────────────────
-function GameCard({ gt, selected, onSelect, onRules }: { gt: GameTypeOption; selected: boolean; onSelect: () => void; onRules: () => void }) {
+function GameCard({ gt, selected, onSelect, onRules, isNew }: { gt: GameTypeOption; selected: boolean; onSelect: () => void; onRules: () => void; isNew?: boolean }) {
   return (
     <div onClick={onSelect} className="pdc-card p-3 cursor-pointer transition-all relative overflow-hidden"
       style={{ borderColor: selected ? "#ff005c" : "rgba(255,255,255,0.07)", background: selected ? "rgba(255,0,92,0.06)" : "rgba(255,255,255,0.02)", boxShadow: selected ? "0 0 18px rgba(255,0,92,0.15)" : undefined }}>
       {selected && <div className="absolute top-0 left-0 right-0 h-0.5" style={{ background: "#ff005c" }} />}
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <div className="font-bold text-sm truncate" style={{ fontFamily: "Oswald, sans-serif", color: selected ? "#fff" : "rgba(255,255,255,0.75)", letterSpacing: "0.05em" }}>{gt.name}</div>
+          <div className="font-bold text-sm truncate" style={{ fontFamily: "Oswald, sans-serif", color: selected ? "#fff" : "rgba(255,255,255,0.75)", letterSpacing: "0.05em" }}>{gt.name}{isNew && <span className="ms-live-new-badge">New</span>}</div>
           <div className="text-xs mt-0.5 leading-tight line-clamp-2" style={{ color: "rgba(255,255,255,0.3)" }}>{gt.description}</div>
         </div>
         <button onClick={e => { e.stopPropagation(); onRules(); }} className="shrink-0 p-1 rounded" style={{ color: "rgba(255,255,255,0.25)" }} title="View rules">
@@ -475,6 +476,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const [selectedSets, setSelectedSets] = useState({ sets: 3, legsPerSet: 3 });
   const [stake, setStake]         = useState("5");
   const [tab, setTab]             = useState("competitive");
+  const [showAllGames, setShowAllGames] = useState(false);
   const [rulesGame, setRulesGame] = useState<GameTypeOption | null>(null);
   const [bullUp, setBullUp]       = useState(false);
   const [doublesTeam1Id, setDoublesTeam1Id] = useState(matchdayDraft?.competition === "doubles" ? String(matchdayDraft.sideAId) : "");
@@ -529,6 +531,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     setSelectedSets({ sets: 3, legsPerSet: 3 });
     const tabs = TABS_BY_FORMAT[format];
     setTab(tabs[0]?.key ?? "competitive");
+    setShowAllGames(false);
     setUnevenToggle(false);
     setCombinedMode(false);
     setExtraTeamIds([]);
@@ -830,6 +833,9 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     return allowedCats.includes(g.category) && g.category === tab;
   });
 
+  // Most-played games first; the rest behind "Show all" (head-to-head tabs only: team and Killer lists are short).
+  const condensed = format === "1v1" ? condenseGames(tabGames, { expanded: showAllGames, selectedKey: selectedGame?.key }) : { shown: tabGames, hidden: 0 };
+
   const updateFfaId = (idx: number, val: string) => {
     setFfaIds(prev => { const n = [...prev]; n[idx] = val; return n; });
   };
@@ -988,7 +994,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     } else if (format === "1v1") {
       const p1 = players.find(p => String(p.id) === team1Ids[0])!;
       const p2 = players.find(p => String(p.id) === team2Ids[0])!;
-      onStart({ format, team1: [p1], team2: [p2], gameType: selectedGame, stake: stakeN, bullUp });
+      onStart({ format, team1: [p1], team2: [p2], gameType: selectedGame, stake: stakeN, bullUp: bullUp || selectedGame.engine === "Gauntlet" });
     } else {
       onStart({
         format,
@@ -1581,7 +1587,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
         {gameListOpen && !unevenActive && tabs.length > 1 && (
           <div className="flex gap-1 mb-3 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
             {tabs.map(t => (
-              <button key={t.key} onClick={() => setTab(t.key)}
+              <button key={t.key} onClick={() => { setTab(t.key); setShowAllGames(false); }}
                 className="flex-1 py-2 px-1 text-[0.68rem] sm:text-xs uppercase rounded-full whitespace-nowrap transition-all"
                 style={{
                   fontFamily: "Oswald, sans-serif", letterSpacing: "0.05em",
@@ -1596,7 +1602,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             ))}
           </div>
         )}
-        {gameListOpen && <div id="ms-live-game-options" className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+        {gameListOpen && <div id="ms-live-game-options" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {/* Custom / Handicap — head-to-head only; lets Player 1 and Player 2
              start on independently typed scores (e.g. 501 v 301). */}
           {format === "1v1" && !unevenActive && (
@@ -1631,10 +1637,15 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               <div className="col-span-2 text-center py-8 text-sm" style={{ color: "rgba(255,255,255,0.2)", fontFamily: "Oswald, sans-serif" }}>
                 {format === "killer-ffa" ? `No Killer game found for ${ffaCount} players` : multiActive ? `No Killer game found for ${multiParticipants.length} teams` : "No games in this category"}
               </div>)
-            : tabGames.map(gt => (
-                <GameCard key={gt.key} gt={gt} selected={selectedGame?.key === gt.key}
+            : condensed.shown.map(gt => (
+                <GameCard key={gt.key} gt={gt} selected={selectedGame?.key === gt.key} isNew={FEATURED_GAMES.has(gt.key)}
                   onSelect={() => { setGame(gt); setGameListOpen(false); }} onRules={() => setRulesGame(gt)} />
               ))
+          )}
+          {!unevenActive && (condensed.hidden > 0 || showAllGames) && format === "1v1" && tabGames.length > 8 && (
+            <button type="button" className="ms-live-more-games col-span-full" onClick={() => setShowAllGames(v => !v)}>
+              {showAllGames ? "Show most played only" : `Show all ${tabGames.length} games`} <ChevronRight size={13} style={{ transform: showAllGames ? "rotate(-90deg)" : "rotate(90deg)" }} />
+            </button>
           )}
         </div>}
         {selectedGame && (
@@ -1668,30 +1679,30 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
       </section>
 
       {/* Bull Up toggle (all non-FFA formats; multi-team matches are FFA too) */}
-      {format !== "killer-ffa" && !multiActive && (
-        <button onClick={() => setBullUp(v => !v)}
+      {format !== "killer-ffa" && !multiActive && (() => { const gauntletPicked = selectedGame?.engine === "Gauntlet"; const bullOn = bullUp || gauntletPicked; return (
+        <button onClick={() => { if (!gauntletPicked) setBullUp(v => !v); }} disabled={gauntletPicked} aria-pressed={bullOn}
           className="ms-live-panel ms-live-bull-toggle w-full px-4 py-3 rounded-xl flex items-center gap-3 transition-all"
           style={{
-            background: bullUp ? "rgba(255,0,92,0.08)" : "rgba(255,255,255,0.03)",
-            border: `1px solid ${bullUp ? "rgba(255,0,92,0.35)" : "rgba(255,255,255,0.07)"}`,
-            cursor: "pointer",
+            background: bullOn ? "rgba(255,0,92,0.08)" : "rgba(255,255,255,0.03)",
+            border: `1px solid ${bullOn ? "rgba(255,0,92,0.35)" : "rgba(255,255,255,0.07)"}`,
+            cursor: gauntletPicked ? "default" : "pointer",
           }}>
           <span style={{ fontSize: 18 }}>🎯</span>
           <div className="flex-1 text-left">
-            <div className="text-xs font-black uppercase tracking-widest" style={{ fontFamily: "Oswald, sans-serif", color: bullUp ? "#ff005c" : "rgba(255,255,255,0.45)" }}>
+            <div className="text-xs font-black uppercase tracking-widest" style={{ fontFamily: "Oswald, sans-serif", color: bullOn ? "#ff005c" : "rgba(255,255,255,0.45)" }}>
               Bull Up
             </div>
             <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif", fontSize: "0.65rem" }}>
-              Closest to bull decides who throws first
+              {gauntletPicked ? "Always on in The Gauntlet: the winner picks the first game and throws first" : "Closest to bull decides who throws first"}
             </div>
           </div>
           <div className="w-10 h-5 rounded-full relative transition-all flex-shrink-0"
-            style={{ background: bullUp ? "rgba(255,0,92,0.5)" : "rgba(255,255,255,0.1)" }}>
+            style={{ background: bullOn ? "rgba(255,0,92,0.5)" : "rgba(255,255,255,0.1)" }}>
             <div className="absolute top-0.5 w-4 h-4 rounded-full transition-all"
-              style={{ background: bullUp ? "#ff005c" : "rgba(255,255,255,0.3)", left: bullUp ? "calc(100% - 18px)" : "2px" }} />
+              style={{ background: bullOn ? "#ff005c" : "rgba(255,255,255,0.3)", left: bullOn ? "calc(100% - 18px)" : "2px" }} />
           </div>
         </button>
-      )}
+      ); })()}
 
       {/* Start button */}
       {unevenActive && startIssues.length > 0 && (
@@ -1834,12 +1845,16 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
         const winner = winnerTeam[0];
         const loser  = loserTeam[0];
         const wIdx = result.winnerIdx;
+        // The Gauntlet: its stats are from the 501 game alone, which the match winner may have lost, so
+        // no "darts to win" (other pages read that as darts used to win a 501) and no leg story.
+        const gauntlet = data.gameType.engine === "Gauntlet";
         const wStats = wIdx === 0
           ? { darts: stats?.p1Darts, s100s: stats?.p1_100s, s140s: stats?.p1_140s, s170s: stats?.p1_170s, s180s: stats?.p1_180s, ca: stats?.p1CheckoutAttempts, ch: stats?.p1CheckoutHits }
           : { darts: stats?.p2Darts, s100s: stats?.p2_100s, s140s: stats?.p2_140s, s170s: stats?.p2_170s, s180s: stats?.p2_180s, ca: stats?.p2CheckoutAttempts, ch: stats?.p2CheckoutHits };
         const lStats = wIdx === 0
           ? { darts: stats?.p2Darts, s100s: stats?.p2_100s, s140s: stats?.p2_140s, s170s: stats?.p2_170s, s180s: stats?.p2_180s, ca: stats?.p2CheckoutAttempts, ch: stats?.p2CheckoutHits }
           : { darts: stats?.p1Darts, s100s: stats?.p1_100s, s140s: stats?.p1_140s, s170s: stats?.p1_170s, s180s: stats?.p1_180s, ca: stats?.p1CheckoutAttempts, ch: stats?.p1CheckoutHits };
+        if (gauntlet) { wStats.darts = undefined; lStats.darts = undefined; }
         const createdMatch = await submitMatch({ data: {
           winnerId:               winner.id,
           loserId:                loser.id,
@@ -1879,7 +1894,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
             body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log,
               // The full match: every leg (with its set, who threw first, visits and finish) and the
               // length chosen before the match, so the match page, report and player card are exact.
-              legLog: stats?.legLog ?? [], winnerIdx: wIdx,
+              legLog: gauntlet ? [] : stats?.legLog ?? [], winnerIdx: wIdx,
               format: data.setsToWin ? { unit: "sets", bestOfSets: data.setsToWin, bestOfLegsPerSet: data.legsToWinSet ?? 3 } : { unit: "legs", bestOf: data.legs ?? 1 } }) }).catch(() => {});
         }
         // Cricket / Around the World: per-player game stats for League Records. Best effort too.
@@ -2109,6 +2124,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
           stats={stats}
           winnerIdx={result.winnerIdx as 0|1}
           accentColor={textGlowColor}
+          title={data.gameType.engine === "Gauntlet" ? "501 game stats" : undefined}
         />
       )}
 

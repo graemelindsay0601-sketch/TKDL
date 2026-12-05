@@ -350,7 +350,8 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   };
   // Solo Training only lists games whose scorer can actually be played alone; the rest
   // would hand turns to a "CPU" player 2 with no CPU behind it.
-  const enabledGames = gameTypes.filter(g => g.enabled !== false && (mode !== "solo" || SOLO_ENGINES.has(g.engine)) && (mode !== "group" || groupCapable(g)));
+  // The Gauntlet is a head-to-head match format for the live scorer (no bot or solo version), so not in Practice.
+  const enabledGames = gameTypes.filter(g => g.enabled !== false && g.engine !== "Gauntlet" && (mode !== "solo" || SOLO_ENGINES.has(g.engine)) && (mode !== "group" || groupCapable(g)));
   const totalGames = enabledGames.length;
   const catCounts: Record<string, number> = {};
   for (const t of TABS) catCounts[t.key] = enabledGames.filter(g => g.category === t.key).length;

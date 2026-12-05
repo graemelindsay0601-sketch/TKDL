@@ -3,18 +3,36 @@ import { eq, asc, sql } from "drizzle-orm";
 import { db, gameTypesTable } from "@workspace/db";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
+import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
+import { gamePopularity } from "../lib/game-popularity";
 
 const router = Router();
-const VALID_ENGINES=new Set(["X01","Cricket","Sequence","HalveIt","CountUp","Killer","Gotcha","NearestBull","Baseball","HighScore","NoBlack","HighLow","Custom"]);
+const VALID_ENGINES=new Set(["X01","Cricket","Sequence","HalveIt","CountUp","Killer","Gotcha","NearestBull","Baseball","HighScore","NoBlack","HighLow","Custom","Gauntlet"]);
 const VALID_CATEGORIES=new Set(["competitive","practice","party"]);
 const validConfig=(value:unknown)=>{if(typeof value!=="string")return false;try{const parsed=JSON.parse(value);return parsed!==null&&typeof parsed==="object"&&!Array.isArray(parsed);}catch{return false;}};
 
-router.get("/game-types", async (_req, res): Promise<void> => {
-  const rows = await db.select().from(gameTypesTable)
+let playsCache: { at: number; counts: { raw: string; n: number }[] } | null = null;
+/** How often each game has been played (league matches and practice), for the condensed game list. */
+async function playCounts(): Promise<{ raw: string; n: number }[]> {
+  if (playsCache && Date.now() - playsCache.at < 10 * 60_000) return playsCache.counts;
+  const r = await db.execute(sql`SELECT raw, SUM(n)::int n FROM (
+      SELECT game_type raw, COUNT(*) n FROM matches GROUP BY 1
+      UNION ALL SELECT game_type_key raw, COUNT(*) n FROM practice_sessions WHERE game_type_key IS NOT NULL GROUP BY 1) t GROUP BY 1`).catch(() => ({ rows: [] }));
+  const counts = (r.rows as any[]).map(x => ({ raw: String(x.raw), n: Number(x.n) }));
+  playsCache = { at: Date.now(), counts };
+  return counts;
+}
+
+router.get("/game-types", async (req, res): Promise<void> => {
+  const all = await db.select().from(gameTypesTable)
     .where(eq(gameTypesTable.enabled, true))
     .orderBy(asc(gameTypesTable.sortOrder));
-  res.set("Cache-Control", "public, max-age=300");
-  res.json(rows);
+  // The Gauntlet stays hidden until its switch is on (admins see it first).
+  const gauntletOn = await isFeatureAvailable(FEATURES.GAUNTLET, (req.session as any)?.isAdmin === true).catch(() => false);
+  const rows = all.filter(g => g.key !== "gauntlet" || gauntletOn);
+  const plays = gamePopularity(await playCounts(), rows);
+  res.set("Cache-Control", "private, max-age=300");
+  res.json(rows.map(g => ({ ...g, plays: plays[g.key] ?? 0 })));
 });
 
 // Everything below manages game types for the whole app — admin only.
