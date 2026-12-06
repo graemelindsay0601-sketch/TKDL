@@ -62,7 +62,7 @@ function writeCachedSettings(settings: AppSettings): void {
 }
 
 async function fetchSettings(): Promise<AppSettings> {
-  const res = await fetch("/api/settings", { cache: "no-store" });
+  const res = await fetch("/api/settings", { cache: "no-cache" }); // re-checked each time; unchanged = 304
   if (!res.ok) return {
     live_scorer_enabled: false,
     community_enabled: false,

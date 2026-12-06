@@ -17,6 +17,7 @@ import { format } from "date-fns";
 
 import { ADMIN_PIN_KEY, PinScreen } from "./pin-screen";
 import { CollapsibleAdminSection } from "./collapsible-section";
+import { BandwidthPanel } from "./bandwidth";
 import { SeasonTablesCheck } from "./season-tables-check";
 import { PageHero } from "@/components/premium/Premium";
 import "./admin-premium.css";
@@ -352,6 +353,10 @@ function AdminContent({ onLock }: { onLock: () => void }) {
 
       <CollapsibleAdminSection sectionId="league-challenges" title="League Target & The Gaffer" icon={Crown} accent="#ffd24a" borderColor="rgba(255,210,74,0.2)" background="rgba(255,210,74,0.025)">
         <LeagueChallenges players={players as { id: number; name: string }[] | undefined} />
+      </CollapsibleAdminSection>
+
+      <CollapsibleAdminSection sectionId="bandwidth" title="Bandwidth" icon={Activity} accent="#ffd24a" borderColor="rgba(255,210,74,0.2)" background="rgba(255,210,74,0.025)">
+        <BandwidthPanel />
       </CollapsibleAdminSection>
 
       <CollapsibleAdminSection sectionId="integrity-health" title="Integrity & Health" icon={Activity} accent="#a855f7" borderColor="rgba(168,85,247,0.2)" background="rgba(168,85,247,0.025)">

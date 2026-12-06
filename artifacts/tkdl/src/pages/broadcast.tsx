@@ -107,7 +107,7 @@ export default function Broadcast() {
     let disposed = false, busy = false;
     const controller = new AbortController();
     async function get(url: string) {
-      const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+      const response = await fetch(url, { cache: "no-cache", signal: controller.signal });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       return response.json();
     }
@@ -175,9 +175,11 @@ export default function Broadcast() {
       if (disposed || busy) return;
       if (document.visibilityState !== "visible") return;
       busy = true;
-      let nextDelay = 4_000;
+      // No match on: check every 30 s. Pre-match: 4 s. Live: 1.5 s. "no-cache" re-checks with the
+      // server each time but an unchanged state comes back as an empty 304 (bandwidth).
+      let nextDelay = 30_000;
       try {
-        const response = await fetch("/api/live-match", { cache: "no-store" });
+        const response = await fetch("/api/live-match", { cache: "no-cache" });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = await response.json();
         const next = data.active ?? null;
@@ -185,6 +187,7 @@ export default function Broadcast() {
         // Idle screens can check less often. Once a match appears, retain the
         // original 1.5 second cadence for fluent live score updates.
         if (next?.status === "live") nextDelay = 1_500;
+        else if (next) nextDelay = 4_000;
       } catch { /* keep the last successful display */ }
       finally { busy = false; schedule(nextDelay); }
     };

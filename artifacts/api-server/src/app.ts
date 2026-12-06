@@ -3,6 +3,7 @@ import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
+import { bandwidthMeter } from "./lib/bandwidth-meter";
 import rateLimit from "express-rate-limit";
 import path from "path";
 import pinoHttp from "pino-http";
@@ -208,6 +209,8 @@ const app: Express = express();
 // Bandwidth: compress every compressible response here (JSON, HTML, JS, CSS) instead of relying on the platform's
 // proxy. A Career calendar season is ~12 MB of JSON raw and ~0.6 MB gzipped. Images are already compressed and skipped.
 // If the proxy compresses too it sees Content-Encoding and leaves the body alone.
+// Bandwidth meter first, so it counts the compressed bytes that actually go out (admin: /api/admin/bandwidth).
+app.use(bandwidthMeter);
 app.use(compression({ threshold: 1024 }));
 const frontendDist = process.env.FRONTEND_DIST
   ?? path.resolve(process.cwd(), "artifacts/tkdl/dist/public");
@@ -311,7 +314,22 @@ app.use((req, res, next) => {
   else if (req.url.match(/^\/api\/(standings|leaderboard)/)) {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   }
-  // Don't cache dynamic content
+  // Dynamic content. GETs are "private, no-cache": the browser must re-check with the server
+  // every time (never stale), but sends the ETag it holds, so an unchanged reply is a
+  // near-empty 304 instead of the whole body again. Polled endpoints (settings, live feed,
+  // live match) were re-sending identical JSON every few seconds, all billed as Render
+  // outbound bandwidth. Everything else stays no-store.
+  else if (req.method === 'GET' && req.url.startsWith('/api/')) {
+    res.set('Cache-Control', 'private, no-cache');
+    // Career routes set "no-store" in ~30 places, which stops the browser keeping a copy to check
+    // against, so a 650 KB calendar or 530 KB world map was re-sent in full even when unchanged.
+    // For Career GETs, turn that into "private, no-cache": still re-checked every time, never stale.
+    if (req.url.startsWith('/api/career/')) {
+      const setHeader = res.setHeader.bind(res);
+      res.setHeader = ((name: string, value: unknown) =>
+        setHeader(name, name.toLowerCase() === 'cache-control' && String(value).trim() === 'no-store' ? 'private, no-cache' : value as never)) as typeof res.setHeader;
+    }
+  }
   else {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   }

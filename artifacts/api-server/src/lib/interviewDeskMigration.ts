@@ -26,6 +26,7 @@
  * feeds into — so a request that sits unanswered past its window closes
  * itself out rather than staying answerable indefinitely.
  */
+import { seedIfChanged } from "./seed-gate";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { logger } from "./logger";
@@ -278,6 +279,12 @@ const QUESTION_BANK: Array<{
 ];
 
 export async function seedInterviewQuestionBank() {
+  // Skipped when the bank hasn't changed since the last start (see seed-gate.ts).
+  const ran = await seedIfChanged("interview_questions", QUESTION_BANK, seedInterviewQuestionBankNow);
+  if (ran === "skipped") logger.info({ count: QUESTION_BANK.length }, "Interview Desk question bank unchanged");
+}
+
+async function seedInterviewQuestionBankNow() {
   for (const q of QUESTION_BANK) {
     await db.execute(sql`
       INSERT INTO interview_questions (trigger_type, audience, kind, presenter, prompt_text)
