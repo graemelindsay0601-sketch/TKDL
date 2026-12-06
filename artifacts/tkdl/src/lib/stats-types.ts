@@ -7,6 +7,10 @@ export type DartThrow = {
   phase: "scoring" | "checkout";  // scoring=score>170, checkout=score≤170
   /** Made up from a typed visit total (Visit total scorer): counts for visit stats, not per-segment stats. */
   typed?: true;
+  /** Aim recording: what this dart was thrown at ("T20", "D16", "S5", "25", "DB"); see lib/aim.ts. */
+  aim?: string;
+  /** The player picked the aim (rather than taking the automatic one). */
+  aimSet?: true;
 };
 
 export type PracticeStats = {

@@ -7,6 +7,8 @@ import { type GameDart, cricketGameStats, atwGameStats } from "@/lib/game-stats"
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { DartInputBoard, VisitDarts, CHECKOUTS, type Dart } from "./dartboard";
+import { autoAim } from "./aim";
+import { AimBar } from "@/components/aim/AimBar";
 import { AlertTriangle, Trophy, Zap, RotateCcw, Target, Crosshair, Maximize, Minimize, Shuffle, Grid3X3, Dices, Rabbit, Lock, Swords, Ship, EyeOff, Footprints, Award, PawPrint, ArrowDownToLine, LayoutGrid, Flame, Sun, Moon } from "lucide-react";
 import { type BotConfig, botX01Visit, botCricketVisit, botSequenceVisit, botHareHoundsVisit, botHalveItVisit, botCountUpVisit, botFootballVisit, botGolfVisit, botKillerVisit, botGotchaVisit, botBaseballVisit, botScramVisit, botJDCVisit, botExponentialVisit, botShootingGalleryDart, botHighLowVisit, getOppositeSeg, botPickADoubleVisit, botNoughtsCrossesDart, botOcheRouletteVisit, botOneEightyVisit, botFivesVisit, botTennisVisit, botBattleshipShot, botBlindKillerVisit, botDonkeyDerbyVisit, botLimboVisit, botSnakesLaddersDart, botQuackshotVisit, botFightGameVisit, BOARD_ORDER } from "./bot-engine";
 import { type PracticeStats, type DartThrow, type LegLog } from "./stats-types";
@@ -699,7 +701,7 @@ function deadKeysFor(effects: CCEffect[], player: number): number[] {
   return [...out];
 }
 
-export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, cardEffects = [], onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner }: {
+export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, cardEffects = [], onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, aimRecording = false }: {
   p1Name: string; p2Name: string;
   config: {
     startingScore: number;
@@ -761,8 +763,13 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
    * While set, undo stays inside your own current visit (visits alternate between four throwers).
    */
   partnerVisitPlanner?: (ctx: { remaining: number; opened: boolean }) => Dart[] | null;
+  /** Aim recording (Practice, per-dart entry): each dart's log entry gets what it was thrown at. See lib/aim.ts. */
+  aimRecording?: boolean;
 }) {
   const safeTimeout = useSafeTimeout();
+  // Aim recording: the aim for the next dart, kept in a ref so handleDart reads this render's value.
+  // `aimPick` is the player's own choice for this visit (cleared when the visit ends).
+  const aimNowRef = useRef<{ aim: string; set: boolean } | null>(null);
   const { startingScore = 501, p1StartingScore, p2StartingScore, doubleIn = false, doubleOut = true, trebleOut = false, masterOut = false, bullFinish = false, noTrebles = false, legs: configLegs, bustResetTo, fatBull = false, roundLimit } = config;
   const legs = legsProp ?? configLegs;
   const setsNeeded  = setsToWin > 0 ? Math.ceil(setsToWin / 2) : 0;
@@ -1298,11 +1305,11 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     // Record every dart for player profile building
     if (turn === 0) {
       const phase: "scoring" | "checkout" = scores[0] > 170 ? "scoring" : "checkout";
-      p1StatsRef.current.dartLog.push({ seg: dart.segment, mult: dart.multiplier, val: dart.value, phase, ...(typedDart ? { typed: true } : {}) });
+      p1StatsRef.current.dartLog.push({ seg: dart.segment, mult: dart.multiplier, val: dart.value, phase, ...(typedDart ? { typed: true } : aimNowRef.current ? { aim: aimNowRef.current.aim, ...(aimNowRef.current.set ? { aimSet: true as const } : {}) } : {}) });
     }
     if (turn === 1 && isHumanVsHuman) {
       const phase: "scoring" | "checkout" = scores[1] > 170 ? "scoring" : "checkout";
-      p2StatsRef.current.dartLog.push({ seg: dart.segment, mult: dart.multiplier, val: dart.value, phase, ...(typedDart ? { typed: true } : {}) });
+      p2StatsRef.current.dartLog.push({ seg: dart.segment, mult: dart.multiplier, val: dart.value, phase, ...(typedDart ? { typed: true } : aimNowRef.current ? { aim: aimNowRef.current.aim, ...(aimNowRef.current.set ? { aimSet: true as const } : {}) } : {}) });
     }
 
     // Card Clash: preprocess dart (segment redirects, multiplier changes, value floors/caps)
@@ -2064,6 +2071,9 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   // rules, because it turns a typed score into darts.
   const [preferredStyle] = useScorerStyle();
   const [matchStyle, setMatchStyle] = useSnapState<ModernMode | "classic" | null>("X01Scorer.matchStyle", null);
+  const [aimPick, setAimPick] = useState<string | null>(null);
+  // A new visit (turn passes or a leg starts) goes back to the automatic aim.
+  useEffect(() => { if (visitDarts.length === 0) setAimPick(null); }, [turn, legNo, visitDarts.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps
   // Boss Battle and Board Curse run the effects engine with no cards in hand:
   // those get the new layout too (per dart only, so every dart meets the
   // effects), with the effects HUD in the banner. Real Card Clash / Chaos keep
@@ -2087,6 +2097,13 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     synthQueueRef.current = ds.map(d => ({ ...d, typed: true }) as Dart);
     setSynthTick(t => t + 1);
   };
+
+  // Aim recording: per-dart entry only (a typed visit total has no darts to aim), human throws only.
+  const aimActive = aimRecording && modernMode === "perdart" && !isBotTurnX01 && !partnerTurn && !bust && (turn === 0 || isHumanVsHuman);
+  const aimRemaining = scores[turn] - visitDarts.reduce((n, d) => n + d.value, 0);
+  const aimAuto = autoAim(aimRemaining, !!doubleOut && (!doubleIn || started[turn]), CHECKOUTS);
+  aimNowRef.current = aimActive ? { aim: aimPick ?? aimAuto, set: aimPick !== null && aimPick !== aimAuto } : null;
+  const aimBar = aimActive ? <AimBar auto={aimAuto} pick={aimPick} onPick={setAimPick} /> : undefined;
 
   if (modernMode) {
     const playerStats = ([0, 1] as const).map(i => {
@@ -2143,6 +2160,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
         deadKeys={isCardClash ? deadKeysFor(activeEffects, turn) : undefined}
         menu={menu}
         lastVisit={lastVisit}
+        aimBar={aimBar}
       />
     );
   }

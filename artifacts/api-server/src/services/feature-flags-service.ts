@@ -25,6 +25,7 @@ export const FEATURES = {
   H2H_DEPTH: "h2h_depth",
   MATCH_OF_THE_WEEK: "match_of_the_week",
   GAUNTLET: "gauntlet",
+  AIM_RECORDING: "aim_recording",
 } as const;
 
 /**
@@ -103,6 +104,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.AIM_RECORDING,
+        enabled: false,
+        adminTestMode: true,
+        description: "Aim recording - Practice per-dart entry records what each dart was aimed at, with a 'Your aim' card on the player page (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_MIRROR_SEASON,

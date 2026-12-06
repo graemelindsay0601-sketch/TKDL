@@ -49,6 +49,8 @@ export type ModernX01Props = {
   menu: { label: string; onClick: () => void; danger?: boolean }[];
   /** Last visit score per player, for the card. */
   lastVisit: [number | null, number | null];
+  /** Per dart only: the aim bar (aim recording), shown under the dart slots. */
+  aimBar?: ReactNode;
 };
 
 const QUICK = [26, 41, 45, 60, 81, 85, 100, 140, 180];
@@ -207,6 +209,7 @@ export function ModernX01(p: ModernX01Props) {
               })}
               <div className={`mx-slot visit${p.bust ? " bust" : ""}`}><small>{p.bust ? "Bust" : "Visit"}</small><b>{p.bust ? "0" : visitSum}</b></div>
             </div>
+            {p.aimBar}
             {(p.waitingMsg || p.bust) && <div className={`mx-note${p.bust ? " bust" : ""}`}>{p.bust ? (p.bustMsg || "Bust") : p.waitingMsg}</div>}
             <div className="mx-mult" role="group" aria-label="Ring">
               {([1, 2, 3] as const).map(m => (

@@ -31,6 +31,7 @@ import { useWakeLock, useZoomLock, useExitGuard, readMatchSnapshot, writeMatchSn
 import { SnapStateProvider, type SnapValues } from "@/lib/snap-state";
 import { ResumeMatchCard } from "@/components/ResumeMatchCard";
 import "@/styles/practice-refresh.css";
+import { useFeature } from "@/lib/useFeature";
 
 type Player = { id: number; name: string; points: number; elo: number; status: string; isActive: boolean };
 
@@ -1273,6 +1274,7 @@ const PRACTICE_RESUME_KEY = "tkdl_practice_resume";
 type PracticeResume = { setupData: SetupData; scorer: SnapValues };
 
 export default function Practice() {
+  const aimRecording = useFeature("aim_recording");
   const [phase, setPhase]             = useState<"setup" | "playing" | "done">("setup");
   const [setupData, setSetupData]     = useState<SetupData | null>(null);
   // Match resume: the running game is saved to the phone as it's played, so
@@ -1375,6 +1377,7 @@ export default function Practice() {
         <SnapStateProvider key={runId} initial={snapInitial}
           onChange={values => { if (liveRef.current) writeMatchSnapshot(PRACTICE_RESUME_KEY, { setupData, scorer: values } satisfies PracticeResume); }}>
         <GameScorer
+          aimRecording={aimRecording}
           p1Name={setupData.p1.name}
           p2Name={p2Name}
           playerNames={setupData.group?.map(g => g.name)}
