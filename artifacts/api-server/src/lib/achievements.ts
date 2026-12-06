@@ -1,3 +1,4 @@
+import { seedIfChanged } from "./seed-gate";
 import { db } from "@workspace/db";
 import { achievementsTable, playerAchievementsTable, playersTable, matchesTable, seasonStandingsTable, seasonsTable } from "@workspace/db";
 import { eq, and, count, sql, or, inArray } from "drizzle-orm";
@@ -563,6 +564,11 @@ export async function retroactiveSweep(): Promise<{ granted: number; playersChec
 }
 
 export async function seedAchievements(): Promise<void> {
+  // Skipped when ACHIEVEMENT_DEFINITIONS hasn't changed since the last start (see seed-gate.ts).
+  await seedIfChanged("achievements", ACHIEVEMENT_DEFINITIONS, seedAchievementsNow);
+}
+
+async function seedAchievementsNow(): Promise<void> {
   for (const def of ACHIEVEMENT_DEFINITIONS) {
     const [existing] = await db.select({ id: achievementsTable.id })
       .from(achievementsTable)

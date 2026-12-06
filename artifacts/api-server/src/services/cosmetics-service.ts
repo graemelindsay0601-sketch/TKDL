@@ -1,3 +1,4 @@
+import { seedIfChanged } from "../lib/seed-gate";
 import { db } from "@workspace/db";
 import { cosmeticDefinitionsTable, type CosmeticCategory } from "@workspace/db";
 import { logger } from "../lib/logger";
@@ -375,8 +376,16 @@ const CHAMPION_EXCLUSIVES: SeedCosmetic[] = [
 // silently taking back something someone actually bought. This only ever
 // adds or updates rows, on every boot, so tweaking a price/colour just
 // means editing the arrays above and redeploying.
+const ALL_COSMETIC_DEFINITIONS = [...NAME_STYLES, ...PROFILE_ICONS, ...BANNERS, ...FRAMES, ...GLOWS, ...RESULT_THEMES, ...BUBBLE_COLORS, ...AVATAR_BADGES, ...LEADERBOARD_TAGS, ...TAGLINE_STYLES, ...POST_ACCENTS, ...STICKERS, ...CHECKOUT_EFFECTS, ...SCORER_THEMES, ...PLAYER_CARD_FINISHES, ...TROPHY_CASE_STYLES, ...RECAP_STYLES, ...RANK_UP_EFFECTS, ...ACCOUNT_ACCENTS, ...CLUBHOUSE_ROOMS, ...CHAMPION_EXCLUSIVES];
+
 export async function seedCosmeticDefinitions(): Promise<void> {
-  for (const c of [...NAME_STYLES, ...PROFILE_ICONS, ...BANNERS, ...FRAMES, ...GLOWS, ...RESULT_THEMES, ...BUBBLE_COLORS, ...AVATAR_BADGES, ...LEADERBOARD_TAGS, ...TAGLINE_STYLES, ...POST_ACCENTS, ...STICKERS, ...CHECKOUT_EFFECTS, ...SCORER_THEMES, ...PLAYER_CARD_FINISHES, ...TROPHY_CASE_STYLES, ...RECAP_STYLES, ...RANK_UP_EFFECTS, ...ACCOUNT_ACCENTS, ...CLUBHOUSE_ROOMS, ...CHAMPION_EXCLUSIVES]) {
+  // Skipped when the definitions haven't changed since the last start (see seed-gate.ts).
+  await seedIfChanged("cosmetic_definitions", ALL_COSMETIC_DEFINITIONS, seedCosmeticDefinitionsNow);
+}
+
+async function seedCosmeticDefinitionsNow(): Promise<boolean> {
+  let failed = 0;
+  for (const c of ALL_COSMETIC_DEFINITIONS) {
     try {
       await db
         .insert(cosmeticDefinitionsTable)
@@ -410,7 +419,10 @@ export async function seedCosmeticDefinitions(): Promise<void> {
           },
         });
     } catch (err) {
+      failed++;
       logger.error({ err, cosmeticId: c.id }, "Failed to seed cosmetic definition");
     }
   }
+  // false: not recorded as seeded, so the next start tries again.
+  return failed === 0;
 }

@@ -410,8 +410,13 @@ export async function ensureEventPairs(tx: CareerExecutor): Promise<void> {
  */
 export async function insertMissingEventDefinitions(tx: CareerExecutor): Promise<void> {
   for (const version of SUPPORTED_EVENT_DATABASE_VERSIONS) {
-    const definitions = catalogueFor(version).map(definition => ({ definition_key: definition.key, definition_hash: definitionHash(definition),
-      circuit: definition.circuit, classification: definition.classification, definition }));
+    // Ask which keys are stored first and send only the missing definitions: the full catalogue is
+    // ~27 MB and used to go to the database on every start (Render bills that as outbound bandwidth).
+    const stored = new Set((await tx.execute(sql`SELECT definition_key FROM career_event_definitions WHERE event_database_version = ${version}`)).rows
+      .map(row => String(row.definition_key)));
+    const definitions = catalogueFor(version).filter(definition => !stored.has(definition.key)).map(definition => ({ definition_key: definition.key,
+      definition_hash: definitionHash(definition), circuit: definition.circuit, classification: definition.classification, definition }));
+    if (!definitions.length) continue;
     await tx.execute(sql`
       INSERT INTO career_event_definitions (event_database_version, definition_key, definition_hash, circuit, classification, definition)
       SELECT ${version}, d.definition_key, d.definition_hash, d.circuit, d.classification, d.definition
@@ -433,10 +438,13 @@ export async function syncEventDefinitions(tx: CareerExecutor): Promise<void> {
       if (hash && hash !== row.definition_hash && version === CURRENT_EVENT_DATABASE_VERSION)
         throw new Error(`Career event definition ${row.definition_key} changed inside current shipped database version ${version}; publish a new version`);
     }
+    // Only send what isn't stored yet (see insertMissingEventDefinitions).
+    const missing = definitions.filter(row => !existing.has(row.definition_key));
+    if (!missing.length) continue;
     await tx.execute(sql`
       INSERT INTO career_event_definitions (event_database_version, definition_key, definition_hash, circuit, classification, definition)
       SELECT ${version}, d.definition_key, d.definition_hash, d.circuit, d.classification, d.definition
-      FROM jsonb_to_recordset(${JSON.stringify(definitions)}::jsonb) AS d(definition_key text, definition_hash text, circuit text, classification text, definition jsonb)
+      FROM jsonb_to_recordset(${JSON.stringify(missing)}::jsonb) AS d(definition_key text, definition_hash text, circuit text, classification text, definition jsonb)
       ON CONFLICT (event_database_version, definition_key) DO NOTHING
     `);
   }

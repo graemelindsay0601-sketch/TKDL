@@ -7,6 +7,7 @@ import crypto from "crypto";
 import { checkStatAchievements, checkMatchAchievements, retroactiveSweep } from "../lib/achievements";
 import { applyEloChange, calcTier } from "../lib/elo";
 import { requireAdminSession, adminPathGate } from "../middleware/requireAdminSession";
+import { bandwidthReport } from "../lib/bandwidth-meter";
 import { createAnnouncement, getNotificationAnalytics, sendTestNotification } from "../services/notificationService";
 import { createNotification as createCommunityNotification } from "../lib/communityNotify";
 import { drawDoublesTeams } from "../lib/doublesDraw";
@@ -783,6 +784,12 @@ router.post("/admin/announcements", requireAdminSession, async (req, res): Promi
 });
 
 // ── Notification analytics — open/click rates over the last 30 days ─────────
+/** What used outbound bandwidth, per route, over the last `days` days (default 7). */
+router.get("/admin/bandwidth", requireAdminSession, async (req, res): Promise<void> => {
+  const days = Math.min(60, Math.max(1, Number(req.query.days) || 7));
+  res.json(await bandwidthReport(days));
+});
+
 router.get("/admin/notifications/analytics", requireAdminSession, async (req, res): Promise<void> => {
   try {
     const stats = await getNotificationAnalytics();

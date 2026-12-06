@@ -1,3 +1,4 @@
+import { seedIfChanged } from "./seed-gate";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 import { logger } from "./logger";
@@ -412,6 +413,9 @@ export async function seedTourSystem() {
     CREATE INDEX IF NOT EXISTS idx_pta_player_id ON player_tour_achievements(player_id)
   `);
 
+  // Definitions: skipped when unchanged since the last start (see seed-gate.ts).
+  const allAchievements = [...TOUR_ACHIEVEMENT_DEFS, ...generateTrophyAchievements()];
+  await seedIfChanged("tour_definitions", { tours: TOUR_DEFINITIONS, achievements: allAchievements }, async () => {
   // Seed tour definitions (idempotent)
   for (const t of TOUR_DEFINITIONS) {
     await db.execute(sql`
@@ -435,7 +439,6 @@ export async function seedTourSystem() {
   }
 
   // Seed achievement definitions (idempotent)
-  const allAchievements = [...TOUR_ACHIEVEMENT_DEFS, ...generateTrophyAchievements()];
   for (const a of allAchievements) {
     await db.execute(sql`
       INSERT INTO tour_achievement_definitions (key, name, description, gamerscore, category, icon)
@@ -448,6 +451,8 @@ export async function seedTourSystem() {
         icon        = EXCLUDED.icon
     `);
   }
+
+  });
 
   logger.info("Tour system tables and seed data ready");
 }

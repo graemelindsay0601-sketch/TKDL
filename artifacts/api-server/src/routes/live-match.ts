@@ -54,7 +54,8 @@ async function readOverride(): Promise<{ action:"PIN"|"DISMISS"; payload:any; ex
 
 router.get("/live-match", (_req, res) => {
   expireActive();
-  res.set("Cache-Control", "no-store");
+  // Re-checked every time, but an unchanged state comes back as a 304 (see app.ts).
+  res.set("Cache-Control", "private, no-cache");
   res.json({ active: active ? publicMatch(active) : null });
 });
 

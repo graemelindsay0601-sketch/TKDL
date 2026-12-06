@@ -1,3 +1,4 @@
+import { startBandwidthFlush } from "./lib/bandwidth-meter";
 import app, { initApp, initRuntimeApp } from "./app";
 import { logger } from "./lib/logger";
 import { ensureCurrentBroadcastEdition } from "./broadcast/edition-engine";
@@ -107,6 +108,7 @@ const server = app.listen(port, () => {
   logger.info({ port }, "Server listening; phased initialization starting");
   void initializeApplication();
   startKeepAwake(message => logger.info(message));
+  startBandwidthFlush();
 });
 server.on("error", err => {
   logger.error({ err }, "Error listening on port");
