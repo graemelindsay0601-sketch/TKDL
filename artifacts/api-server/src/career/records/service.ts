@@ -3,6 +3,7 @@ import type { CareerDatabase, CareerExecutor } from "../database.ts";
 import { lockRoot, type CareerActor } from "../world/service.ts";
 import { post } from "../finance/ledger.ts";
 import { candidatesFrom, mergeRecords, RECORDS, RECORD_KEYS, type RecordEntry, type RecordKey, type RecordMatch, type RecordSource } from "./model.ts";
+import { packedRows } from "../packed-rows.ts";
 
 type Row = Record<string, unknown>;
 const matchFrom = (r: Row): RecordMatch => ({
@@ -27,8 +28,8 @@ async function replaceRecords(tx: CareerExecutor, saveId: string, candidates: Re
   await tx.execute(sql`DELETE FROM career_world_records WHERE career_save_id=${saveId}`);
   await tx.execute(sql`INSERT INTO career_world_records (career_save_id,record_key,participant_key,match_id,event_id,value,season,day,source)
     SELECT ${saveId}::uuid,r.record_key,r.participant_key,r.match_id,r.event_id,r.value,r.season,r.day,r.source
-    FROM jsonb_to_recordset(${JSON.stringify(kept.map(e => ({ record_key: e.key, participant_key: e.participantKey, match_id: e.matchId, event_id: e.eventId,
-      value: e.value, season: e.season, day: e.day, source: e.source })))}::jsonb)
+    FROM jsonb_to_recordset(${packedRows(kept.map(e => ({ record_key: e.key, participant_key: e.participantKey, match_id: e.matchId, event_id: e.eventId,
+      value: e.value, season: e.season, day: e.day, source: e.source })))})
     AS r(record_key text,participant_key text,match_id uuid,event_id uuid,value numeric,season integer,day integer,source text)`);
 }
 

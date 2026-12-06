@@ -9,6 +9,7 @@ import { CLUB, NATION_NAMES, clubName, countyTeam, interCounty, leagueSeason, me
 import { countyCupFixtures, countyFixtures, countySelectionRanking, countyTables, selectCountySquads, type CountyMatchResult } from "./county-squads.ts";
 import { countyWeeksFor } from "./county-team-service.ts";
 import { ensureCountyTrialInvitation, countyTrialQualifiedCategory } from "./county-trials.ts";
+import { packedRows } from "../packed-rows.ts";
 
 type Row = Record<string, unknown>;
 const seasonFrom = (r: Row): ClubSeason => ({ season: Number(r.season), country: String(r.country), localityKey: String(r.locality_key), division: Number(r.division),
@@ -92,8 +93,8 @@ export function createCareerClubService(database: CareerDatabase) {
           bySeason.set(s, table);
           await tx.execute(sql`INSERT INTO career_club_seasons (career_save_id,season,country,locality_key,division,points,position,captain_key)
             SELECT ${saveId}::uuid,t.season,t.country,t.locality_key,t.division,t.points,t.position,t.captain_key
-            FROM jsonb_to_recordset(${JSON.stringify(table.map(t => ({ season: t.season, country: t.country, locality_key: t.localityKey, division: t.division,
-              points: t.points, position: t.position, captain_key: t.captainKey })))}::jsonb)
+            FROM jsonb_to_recordset(${packedRows(table.map(t => ({ season: t.season, country: t.country, locality_key: t.localityKey, division: t.division,
+              points: t.points, position: t.position, captain_key: t.captainKey })))})
               AS t(season integer,country text,locality_key text,division integer,points integer,position integer,captain_key text)
             ON CONFLICT DO NOTHING`);
         }
