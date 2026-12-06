@@ -24,6 +24,7 @@ import { conflicts, portfolioLimit, relationship } from "./portfolio.ts";
 import { appendSponsorJourneyEvent, createSponsorInterest, createSponsorJourney, syncExpiredSponsorJourneys, type SponsorApproachSource } from "./sponsor-journey.ts";
 import { guaranteeScheduleIssue, scheduleContractGuarantees } from "./sponsor-guarantees.ts";
 import { cancelInactiveSponsorActivities, materializeSponsorActivities, sponsorActivityScheduleIssue } from "./sponsor-activities.ts";
+import { packedRows } from "../packed-rows.ts";
 
 const HUMAN = "HUMAN";
 export const timeIndex = (season: number, week: number) => (season - 1) * WEEKS + week;
@@ -822,7 +823,7 @@ export function createFinanceHooks(calendarProviders: () => CalendarProviders, f
         finance_version: eventVersions.get(event.id) ?? FINANCE_VERSION }; });
     await tx.execute(sql`INSERT INTO career_event_prize_tables (career_save_id, event_id, season, finance_version, prize_profile_key, classification, ranking_eligible, bands)
       SELECT ${root.id}::uuid, t.event_id, t.season, t.finance_version, t.prize_profile_key, t.classification, t.ranking_eligible, t.bands
-      FROM jsonb_to_recordset(${JSON.stringify(tables)}::jsonb) AS t(event_id uuid, season integer, prize_profile_key text, classification text, ranking_eligible boolean, bands jsonb, finance_version integer)
+      FROM jsonb_to_recordset(${packedRows(tables)}) AS t(event_id uuid, season integer, prize_profile_key text, classification text, ranking_eligible boolean, bands jsonb, finance_version integer)
       ON CONFLICT DO NOTHING`);
     for (const { event, results } of batch) {
       await humanEventMoney(tx, root, event, results);

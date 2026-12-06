@@ -5,6 +5,7 @@ import { ageOn, careerWeekDate } from "../identity/age.ts";
 import { stableUuid } from "../world/random.ts";
 import { CareerError } from "../service.ts";
 import { RANKING_RULES_VERSION, TOUR_CARD_RULES_VERSION, Q_SCHOOL_RULES_VERSION, SUPPORTED_SPORTING_VERSIONS, rankingRulesVersionFor } from "./config.ts";
+import { packedRows } from "../packed-rows.ts";
 
 export type SportingState = { ranking_rules_version: number; tour_card_rules_version: number; q_school_rules_version: number; force_publish: boolean; reviewed_season: number };
 
@@ -47,7 +48,7 @@ export async function recordMilestones(tx: CareerExecutor, root: RootRow, milest
   for (let i = 0; i < rows.length; i += 400) {
     await tx.execute(sql`INSERT INTO career_sporting_milestones (career_save_id, id, operation_key, participant_key, participant_kind, npc_id, kind, list_key, season, week, detail)
       SELECT ${root.id}::uuid, m.id, m.operation_key, m.participant_key, m.participant_kind, m.npc_id, m.kind, m.list_key, m.season, m.week, m.detail
-      FROM jsonb_to_recordset(${JSON.stringify(rows.slice(i, i + 400))}::jsonb) AS m(id uuid, operation_key text, participant_key text, participant_kind text, npc_id uuid,
+      FROM jsonb_to_recordset(${packedRows(rows.slice(i, i + 400))}) AS m(id uuid, operation_key text, participant_key text, participant_kind text, npc_id uuid,
         kind text, list_key text, season integer, week integer, detail jsonb)
       ON CONFLICT (career_save_id, operation_key) DO NOTHING`);
   }

@@ -9,7 +9,7 @@ import { assertGenerationVersion, generateInitialWorld, generateJuniorCohort, ge
 import { geographicalIdentities, geographicalIdentitiesV3 } from "./geographical-identities.ts";
 import { worldExpansion } from "./expansion.ts";
 import { teamComposite } from "./team.ts";
-import { loadNpcs, persistNpcs, presentNpc } from "./repository.ts";
+import { loadNpcs, persistNpcs, persistNpcForm, presentNpc } from "./repository.ts";
 import { matchContextSchema, matchFormatSchema, type Npc, type SimulatedMatch } from "./types.ts";
 import { simulateNpcMatch } from "./simulation.ts";
 import { stableUuid } from "./random.ts";
@@ -18,6 +18,7 @@ import { breakthroughs, developNpc, evolveOffSeason, isBasePopulation, steadyInt
 import {persistInitialNpcSponsorRelationships} from "../sponsorship/npc-foundation.ts";
 import { isCareerRead } from "../request-scope.ts";
 import { bumpSaveVersion } from "../save-version.ts";
+import { packedRows } from "../packed-rows.ts";
 
 export type CareerActor = { playerId: number; isAdmin?: boolean };
 export type Root = { id: string; world_seed: string; world_generation_version: number; difficulty: CareerDifficulty; current_season: number };
@@ -122,9 +123,9 @@ export async function simulateMatchesInTransaction(tx: CareerExecutor, root: Roo
   if (inserts.length) {
     if (record) await tx.execute(sql`INSERT INTO career_simulated_matches (career_save_id, id, match_key, season, period, simulation_version, player_a_id, player_b_id, winner_id, request, input_snapshot, result)
       SELECT ${saveId}::uuid, m.id, m.match_key, m.season, m.period, m.simulation_version, m.player_a_id, m.player_b_id, m.winner_id, m.request, m.input_snapshot, m.result
-      FROM jsonb_to_recordset(${JSON.stringify(inserts)}::jsonb) AS m(id uuid, match_key text, season integer, period integer, simulation_version integer,
+      FROM jsonb_to_recordset(${packedRows(inserts)}) AS m(id uuid, match_key text, season integer, period integer, simulation_version integer,
         player_a_id uuid, player_b_id uuid, winner_id uuid, request jsonb, input_snapshot jsonb, result jsonb)`);
-    if (!options.touched) await persistNpcs(tx, saveId, [...touched].map(id => players.get(id)!));
+    if (!options.touched) await persistNpcForm(tx, saveId, [...touched].map(id => players.get(id)!));
     await tx.execute(sql`UPDATE career_saves SET updated_at = NOW() WHERE id = ${saveId}`);
   }
   return results;

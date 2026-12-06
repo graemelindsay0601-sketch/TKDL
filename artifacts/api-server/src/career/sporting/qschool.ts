@@ -8,6 +8,7 @@ import { Q_SCHOOL_RULES_V1, TOUR_CARD_RULES_V1, qSchoolPoints } from "./config.t
 import { awardCard, OFFER_RESERVE } from "./cards.ts";
 import { insertEntitlements } from "../calendar/engine.ts";
 import { CALENDAR_GENERATION_VERSION } from "../calendar/config.ts";
+import { packedRows } from "../packed-rows.ts";
 
 /** Pro Circuit associate places per pathway: the next best on the Q-School Order of Merit without a card. */
 export const PRO_CIRCUIT_ASSOCIATES: Record<QSchoolPathway, number> = { UK_IRELAND: 16, EUROPE: 8 };
@@ -25,7 +26,7 @@ export async function recordQSchoolResults(tx: CareerExecutor, root: RootRow, ru
       finishing_position, points, legs_for, legs_against, q_school_rules_version)
     SELECT ${root.id}::uuid, ${event.id}::uuid, r.participant_key, r.participant_kind, r.npc_id, ${event.season}, ${q.pathway}, ${q.stage}, ${q.day},
       r.finishing_position, r.points, r.legs_for, r.legs_against, ${rulesVersion}
-    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(participant_key text, participant_kind text, npc_id uuid, finishing_position integer, points integer,
+    FROM jsonb_to_recordset(${packedRows(rows)}) AS r(participant_key text, participant_kind text, npc_id uuid, finishing_position integer, points integer,
       legs_for integer, legs_against integer)
     ON CONFLICT (career_save_id, event_id, participant_key) DO NOTHING`);
   return rows.length;

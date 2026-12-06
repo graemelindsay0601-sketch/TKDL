@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { CareerExecutor } from "../database.ts";
 import { npcSchema, type Npc } from "./types.ts";
 import { CAREER_DEVELOPMENT_CONFIG as D } from "./config.ts";
+import { packedRows } from "../packed-rows.ts";
 
 // Trusted column/type map only: never interpolate client-provided identifiers.
 const columns = {
@@ -42,11 +43,24 @@ export async function persistNpcs(tx: CareerExecutor, saveId: string, players: r
   await tx.execute(sql`
     INSERT INTO career_world_players (career_save_id, ${sql.raw(keys.join(", "))})
     SELECT ${saveId}::uuid, ${sql.raw(keys.map(key => `p.${key}`).join(", "))}
-    FROM jsonb_to_recordset(${JSON.stringify(players.map(toRow))}::jsonb)
+    FROM jsonb_to_recordset(${packedRows(players.map(toRow))})
       AS p(${sql.raw(Object.entries(columns).map(([key, type]) => `${key} ${type}`).join(", "))})
     ON CONFLICT (career_save_id, id) DO UPDATE SET
       ${sql.raw(keys.filter(key => key !== "id").map(key => `${key} = EXCLUDED.${key}`).join(", "))}
   `);
+}
+/**
+ * Form only: after simulated matches nothing else about an NPC changes, so send just id + form
+ * (two arrays) instead of every column of every player who played. That full rewrite was ~3 MB a
+ * week of a Career save sent to the database (billed by Render as outbound bandwidth).
+ */
+export async function persistNpcForm(tx: CareerExecutor, saveId: string, players: readonly Npc[]): Promise<void> {
+  if (!players.length) return;
+  for (const p of players) if (!Number.isFinite(p.form) || Math.abs(p.form) > D.formLimit) throw new Error(`NPC ${p.id} has an invalid form value`);
+  const ids = `{${players.map(p => p.id).join(",")}}`, forms = `{${players.map(p => String(p.form)).join(",")}}`;
+  await tx.execute(sql`UPDATE career_world_players w SET form = f.form
+    FROM unnest(${ids}::uuid[], ${forms}::double precision[]) AS f(id, form)
+    WHERE w.career_save_id = ${saveId}::uuid AND w.id = f.id`);
 }
 export async function loadNpcs(tx: CareerExecutor, saveId: string, options: { ids?: readonly string[]; activeOnly?: boolean; nationality?: string } = {}): Promise<Npc[]> {
   if (options.ids?.length === 0) return [];

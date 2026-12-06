@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { sql } from "drizzle-orm";
 import type { CareerExecutor } from "../database.ts";
 import { CareerError } from "../service.ts";
-import { loadNpcs, persistNpcs } from "../world/repository.ts";
+import { loadNpcs, persistNpcs, persistNpcForm } from "../world/repository.ts";
 import { teamNightCommitments } from "../club/team-service.ts";
 import { scopedRandom, stableUuid, normal } from "../world/random.ts";
 import { simulateMatchesInTransaction, type Root, type World } from "../world/service.ts";
@@ -44,6 +44,7 @@ import { V38_ADDED_EVENT_KEYS } from "../content/season-v38.ts";
 import { V39_ADDED_EVENT_KEYS } from "../content/season-v39.ts";
 import { updateWorldRecords } from "../records/service.ts";
 import { nationTeams, localTeams, insertPairs, loadPairs, dartsNation, selectionRank, nationalFallbackRank, type PairRow, type PairCandidate } from "./pairs.ts";
+import { packedRows } from "../packed-rows.ts";
 
 export const HUMAN = "HUMAN";
 /** A6.5: identity columns joined onto the locked root by lockRoot (null when the save has no profile row). */
@@ -82,7 +83,7 @@ export async function refreshCapabilities(tx: CareerExecutor, saveId: string) {
   const flips = rows.map(r => ({ id: r.id, capability: assessCapability(r.snapshot.format, r.event_database_version >= 4) })).filter(r => r.capability.executable);
   if (flips.length) await tx.execute(sql`UPDATE career_event_instances i SET executable = TRUE,
       snapshot = i.snapshot || jsonb_build_object('capability', f.capability, 'capabilityEngineVersion', ${CAPABILITY_ENGINE_VERSION}::int)
-    FROM jsonb_to_recordset(${JSON.stringify(flips)}::jsonb) AS f(id uuid, capability jsonb)
+    FROM jsonb_to_recordset(${packedRows(flips)}) AS f(id uuid, capability jsonb)
     WHERE i.career_save_id = ${saveId} AND i.id = f.id AND NOT i.executable`);
   // Unplayed unsupported content is informational from now, not a surprise
   // cancellation at its start date. Completed/cancelled historical rows stay put.
@@ -278,7 +279,7 @@ async function ensureDraftDefinitions(tx: CareerExecutor, drafts: readonly Event
   if (!missing.length) return;
   await tx.execute(sql`INSERT INTO career_event_definitions (event_database_version, definition_key, definition_hash, circuit, classification, definition)
     SELECT d.version, d.definition_key, d.definition_hash, d.circuit, d.classification, d.definition
-    FROM jsonb_to_recordset(${JSON.stringify(missing)}::jsonb) AS d(version integer, definition_key text, definition_hash text, circuit text, classification text, definition jsonb)
+    FROM jsonb_to_recordset(${packedRows(missing)}) AS d(version integer, definition_key text, definition_hash text, circuit text, classification text, definition jsonb)
     ON CONFLICT (event_database_version, definition_key) DO NOTHING`);
 }
 
@@ -300,7 +301,7 @@ export async function insertDrafts(tx: CareerExecutor, root: RootRow, season: nu
         r.start_week, r.end_week, r.start_day, r.end_day, r.registration_opens_week, r.registration_closes_week, r.field_size, r.minimum_entrants, r.executable,
         r.series_key, r.series_day, CASE WHEN r.executable THEN 'SCHEDULED' ELSE 'CANCELLED' END,
         CASE WHEN r.executable THEN NULL ELSE 'INTENTIONALLY_BENCHED' END, r.snapshot
-      FROM jsonb_to_recordset(${JSON.stringify(rows.slice(i, i + 150))}::jsonb) AS r(id uuid, season integer, instance_key text, ordinal integer,
+      FROM jsonb_to_recordset(${packedRows(rows.slice(i, i + 150))}) AS r(id uuid, season integer, instance_key text, ordinal integer,
         event_database_version integer, definition_key text, name text, family text, circuit text, classification text, ranking_category text,
         presentation_tier text, featured boolean, calendar_priority integer, venue_key text, city text, country text, region text, zone text, locality_key text,
         start_week integer, end_week integer, start_day integer, end_day integer, registration_opens_week integer, registration_closes_week integer,
@@ -467,7 +468,7 @@ function bookingsInsert(saveId: string, season: number, event: InstanceRow, part
   const rows = participants.flatMap(key => playingDays(event).map(day => ({ participant_key: key, day })));
   // Primary key (save, season, participant, day) makes a double booking impossible even if code regresses.
   return sql`INSERT INTO career_participant_bookings (career_save_id, season, participant_key, day, event_id)
-    SELECT ${saveId}::uuid, ${season}, b.participant_key, b.day, ${event.id}::uuid FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS b(participant_key text, day integer)`;
+    SELECT ${saveId}::uuid, ${season}, b.participant_key, b.day, ${event.id}::uuid FROM jsonb_to_recordset(${packedRows(rows)}) AS b(participant_key text, day integer)`;
 }
 // Per transaction and season: which events sit in an exclusive group (snapshots never change), so each lock reads
 // entries by id instead of scanning every event's snapshot JSON.
@@ -797,7 +798,7 @@ async function lockFieldOnce(tx: CareerExecutor, root: RootRow, event: InstanceR
     // Entries and their bookings in one statement (independent rows; both inserts always run).
     await tx.execute(sql`WITH entries AS (INSERT INTO career_event_entries (career_save_id, event_id, participant_key, participant_kind, npc_id, source, entitlement_id, status, entered_season, entered_week, entered_tier)
       SELECT ${saveId}::uuid, ${event.id}::uuid, a.participant_key, a.participant_kind, a.npc_id, a.source, a.entitlement_id, 'CONFIRMED', ${event.season}, ${week}, a.tier
-      FROM jsonb_to_recordset(${JSON.stringify(additions)}::jsonb) AS a(participant_key text, participant_kind text, npc_id uuid, source text, entitlement_id uuid, tier text) RETURNING 1)
+      FROM jsonb_to_recordset(${packedRows(additions)}) AS a(participant_key text, participant_kind text, npc_id uuid, source text, entitlement_id uuid, tier text) RETURNING 1)
       ${bookingsInsert(saveId, event.season, event, additions.map(a => a.participant_key))}`);
     if (pre) rememberBookings(pre, event, additions.map(a => a.participant_key));
   }
@@ -962,16 +963,16 @@ export async function makeDraws(tx: CareerExecutor, root: RootRow, events: reado
       status, winner_key, result_source, first_throw_method, completed_at)
     SELECT ${root.id}::uuid, m.id, m.event_id, m.stage_key, m.round, m.slot, m.best_of, m.scheduled_day, m.a_key, m.b_key, m.a_npc_id, m.b_npc_id,
       m.status, m.winner_key, m.result_source, m.first_throw_method, CASE WHEN m.status = 'BYE' THEN NOW() END
-    FROM jsonb_to_recordset(${JSON.stringify(matchRows)}::jsonb) AS m(id uuid, event_id uuid, stage_key text, round integer, slot integer, best_of integer, scheduled_day integer,
+    FROM jsonb_to_recordset(${packedRows(matchRows)}) AS m(id uuid, event_id uuid, stage_key text, round integer, slot integer, best_of integer, scheduled_day integer,
       a_key text, b_key text, a_npc_id uuid, b_npc_id uuid, status text, winner_key text, result_source text, first_throw_method text)`);
   if (seedRows.length) {
-    await tx.execute(sql`UPDATE career_event_entries e SET draw_seed = s.seed FROM jsonb_to_recordset(${JSON.stringify(seedRows)}::jsonb) AS s(event_id uuid, participant_key text, seed integer)
+    await tx.execute(sql`UPDATE career_event_entries e SET draw_seed = s.seed FROM jsonb_to_recordset(${packedRows(seedRows)}) AS s(event_id uuid, participant_key text, seed integer)
       WHERE e.career_save_id = ${root.id} AND e.event_id = s.event_id AND e.participant_key = s.participant_key`);
   }
   // DRAW_PENDING -> DRAWN -> IN_PROGRESS for every event: two writes, each row checked by the history trigger.
   assertTransition("DRAW_PENDING", "DRAWN"); assertTransition("DRAWN", "IN_PROGRESS");
   const toDrawn = await tx.execute(sql`UPDATE career_event_instances i SET status = 'DRAWN', status_reason = NULL, drawn_at = NOW(), snapshot = i.snapshot || d.draw
-    FROM jsonb_to_recordset(${JSON.stringify(drawn)}::jsonb) AS d(id uuid, draw jsonb)
+    FROM jsonb_to_recordset(${packedRows(drawn)}) AS d(id uuid, draw jsonb)
     WHERE i.career_save_id = ${root.id} AND i.id = d.id AND i.status = 'DRAW_PENDING' RETURNING i.id`);
   if (toDrawn.rows.length !== events.length) throw new CareerError(409, "Career event changed concurrently");
   const toLive = await tx.execute(sql`UPDATE career_event_instances SET status = 'IN_PROGRESS', status_reason = NULL
@@ -1041,7 +1042,7 @@ async function resolveEmptyPaths(tx: CareerExecutor, saveId: string, matches: Ma
 async function saveSlotUpdates(tx: CareerExecutor, saveId: string, rows: MatchRow[]) {
   if (!rows.length) return;
   await tx.execute(sql`UPDATE career_tournament_matches t SET a_key = u.a_key, b_key = u.b_key, a_npc_id = u.a_npc_id, b_npc_id = u.b_npc_id, status = u.status
-    FROM jsonb_to_recordset(${JSON.stringify(rows.map(r => ({ id: r.id, a_key: r.a_key, b_key: r.b_key, a_npc_id: r.a_npc_id, b_npc_id: r.b_npc_id, status: r.status })))}::jsonb)
+    FROM jsonb_to_recordset(${packedRows(rows.map(r => ({ id: r.id, a_key: r.a_key, b_key: r.b_key, a_npc_id: r.a_npc_id, b_npc_id: r.b_npc_id, status: r.status })))})
       AS u(id uuid, a_key text, b_key text, a_npc_id uuid, b_npc_id uuid, status text)
     WHERE t.career_save_id = ${saveId} AND t.id = u.id`);
 }
@@ -1126,7 +1127,7 @@ export async function progressEvents(tx: CareerExecutor, root: RootRow, world: W
     if (walkovers.length) {
       await tx.execute(sql`UPDATE career_tournament_matches t SET status = CASE WHEN w.winner_key IS NULL THEN 'VOID' ELSE 'WALKOVER' END, winner_key = w.winner_key, result_source = 'WALKOVER', completed_at = NOW(),
           a_key = w.a_key, b_key = w.b_key, a_npc_id = w.a_npc_id, b_npc_id = w.b_npc_id
-        FROM jsonb_to_recordset(${JSON.stringify(walkovers)}::jsonb) AS w(id uuid, winner_key text, a_key text, b_key text, a_npc_id uuid, b_npc_id uuid)
+        FROM jsonb_to_recordset(${packedRows(walkovers)}) AS w(id uuid, winner_key text, a_key text, b_key text, a_npc_id uuid, b_npc_id uuid)
         WHERE t.career_save_id = ${root.id} AND t.id = w.id AND t.status IN ('PENDING','AWAITING_HUMAN')`);
     }
     const doneIds = new Set(finishedEvents.map(f => f.event.id));
@@ -1173,12 +1174,12 @@ export async function progressEvents(tx: CareerExecutor, root: RootRow, world: W
     await tx.execute(sql`UPDATE career_tournament_matches t SET status = 'COMPLETED', winner_key = d.winner_key, legs_a = d.legs_a, legs_b = d.legs_b,
         first_throw = d.first_throw, first_throw_detail = d.first_throw_detail, result_source = 'A2_SIMULATION', simulated_match_key = d.simulated_match_key,
         summary = d.summary, completed_at = NOW()
-      FROM jsonb_to_recordset(${JSON.stringify(done)}::jsonb) AS d(id uuid, winner_key text, legs_a integer, legs_b integer, first_throw integer,
+      FROM jsonb_to_recordset(${packedRows(done)}) AS d(id uuid, winner_key text, legs_a integer, legs_b integer, first_throw integer,
         first_throw_detail jsonb, simulated_match_key text, summary jsonb)
       WHERE t.career_save_id = ${root.id} AND t.id = d.id AND t.status = 'PENDING'`);
   }
   // Every NPC that played this call has its form written once (an error rolls the whole transaction back).
-  if (touched.size) await persistNpcs(tx, root.id, [...touched].map(id => npcCache.get(id)!));
+  if (touched.size) await persistNpcForm(tx, root.id, [...touched].map(id => npcCache.get(id)!));
   return { completed, awaitingHuman: awaiting, simulated };
 }
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -1227,7 +1228,7 @@ async function completeEvents(tx: CareerExecutor, root: RootRow, finished: reado
       stage_reached, is_champion, matches_played, wins, losses, legs_for, legs_against, metadata)
     SELECT ${root.id}::uuid, r.event_id, r.participant_key, r.participant_kind, r.npc_id, r.season, r.definition_key, r.finishing_position,
       r.stage_reached, r.is_champion, r.matches_played, r.wins, r.losses, r.legs_for, r.legs_against, r.metadata
-    FROM jsonb_to_recordset(${JSON.stringify(fresh.flatMap(d => d.results.map(r => ({ ...r, event_id: d.event.id, season: d.event.season, definition_key: d.event.definition_key }))))}::jsonb)
+    FROM jsonb_to_recordset(${packedRows(fresh.flatMap(d => d.results.map(r => ({ ...r, event_id: d.event.id, season: d.event.season, definition_key: d.event.definition_key }))))})
       AS r(event_id uuid, season integer, definition_key text, participant_key text, participant_kind text, npc_id uuid, finishing_position integer, stage_reached text,
       is_champion boolean, matches_played integer, wins integer, losses integer, legs_for integer, legs_against integer, metadata jsonb)
     ON CONFLICT (career_save_id, event_id, participant_key) DO NOTHING`);
@@ -1241,7 +1242,7 @@ async function completeEvents(tx: CareerExecutor, root: RootRow, finished: reado
   const champions = done.map(d => ({ id: d.event.id, from: d.event.status, champion: d.champion, npc: d.champion === HUMAN ? null : d.champion }));
   const moved = await tx.execute(sql`UPDATE career_event_instances e SET status = 'COMPLETED', status_reason = NULL, champion_participant_key = c.champion,
       champion_npc_id = c.npc, completed_at = NOW()
-    FROM jsonb_to_recordset(${JSON.stringify(champions)}::jsonb) AS c(id uuid, "from" text, champion text, npc uuid)
+    FROM jsonb_to_recordset(${packedRows(champions)}) AS c(id uuid, "from" text, champion text, npc uuid)
     WHERE e.career_save_id = ${root.id} AND e.id = c.id AND e.status = c."from" RETURNING e.id`);
   if (moved.rows.length !== done.length) throw new CareerError(409, "Career event changed concurrently");
   for (const d of done) { d.event.status = "COMPLETED"; d.event.status_reason = null; }
@@ -1397,7 +1398,7 @@ export async function insertEntitlements(tx: CareerExecutor, saveId: string, awa
       source_event_id, source_position, source_detail, awarded_season, target_key, target_season, consumption, status)
     SELECT ${saveId}::uuid, g.id, g.idempotency_key, g.recipient_key, g.recipient_kind, g.npc_id, g.entitlement_type, ${sourceKind}, g.source_event_id, g.source_position,
       g.source_detail, ${awardedSeason}, g.target_key, g.target_season, g.consumption, 'ACTIVE'
-    FROM jsonb_to_recordset(${JSON.stringify(grants)}::jsonb) AS g(id uuid, idempotency_key text, recipient_key text, recipient_kind text, npc_id uuid, entitlement_type text,
+    FROM jsonb_to_recordset(${packedRows(grants)}) AS g(id uuid, idempotency_key text, recipient_key text, recipient_kind text, npc_id uuid, entitlement_type text,
       source_event_id uuid, source_position integer, source_detail jsonb, target_key text, target_season integer, consumption text)
     ON CONFLICT (career_save_id, idempotency_key) DO NOTHING`);
 }

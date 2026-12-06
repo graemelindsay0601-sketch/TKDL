@@ -4,6 +4,7 @@ import type {CareerExecutor} from "../database.ts";
 import {BRANDS,SPONSOR_CATEGORIES} from "../content/brands.ts";
 import {representativeById} from "../content/sponsor-representatives.ts";
 import {stableUuid} from "../world/random.ts";
+import { packedRows } from "../packed-rows.ts";
 
 export const NPC_SPONSOR_CONTENT_VERSION=1;
 
@@ -85,7 +86,7 @@ export async function persistInitialNpcSponsorRelationships(
       (career_save_id,id,npc_id,sponsor_key,category,representative_id,status,start_season,start_week,end_season,end_week,sponsor_snapshot)
       SELECT ${input.saveId}::uuid,r.id::uuid,r.npc_id::uuid,r.sponsor_key,r.category,r.representative_id,r.status,
         r.start_season,r.start_week,r.end_season,r.end_week,r.sponsor_snapshot
-      FROM jsonb_to_recordset(${JSON.stringify(insertRows)}::jsonb) AS r(
+      FROM jsonb_to_recordset(${packedRows(insertRows)}) AS r(
         id text,npc_id text,sponsor_key text,category text,representative_id text,status text,start_season integer,start_week integer,
         end_season integer,end_week integer,sponsor_snapshot jsonb
       ) ON CONFLICT(career_save_id,id) DO NOTHING`);
@@ -101,7 +102,7 @@ export async function persistInitialNpcSponsorRelationships(
           'sponsorName',r.sponsor_name,
           'title',concat_ws(' ',r.sponsor_name,'enters the tour market'),
           'summary','A seeded NPC sponsorship relationship was recorded when this Career world was created.')
-      FROM jsonb_to_recordset(${JSON.stringify(eventRows)}::jsonb) AS r(
+      FROM jsonb_to_recordset(${packedRows(eventRows)}) AS r(
         id text,relationship_id text,npc_id text,sponsor_key text,sponsor_name text,operation_key text
       )
       JOIN career_world_players p ON p.career_save_id=${input.saveId} AND p.id=r.npc_id::uuid

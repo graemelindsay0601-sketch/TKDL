@@ -9,6 +9,7 @@ import { rankingListsFor, expiresIndex, timeIndex, type RankingListDefinition } 
 import { recordMilestones, type Milestone } from "./state.ts";
 import { WDF_MAJOR_EVENT_KEYS, hasCompleteWdfRound, wdfGradeForEvent, wdfPointsForFinish } from "./wdf-ranking.ts";
 import { LOCALITIES } from "../calendar/geography.ts";
+import { packedRows } from "../packed-rows.ts";
 
 /**
  * Ranking contributions: one immutable row per (list, event, participant) for
@@ -107,7 +108,7 @@ export async function recordRankingContributionsBatch(tx: CareerExecutor, root: 
       expires_index, finishing_position, amount_pence, unit, source, ranking_category, ranking_rules_version)
     SELECT ${root.id}::uuid, c.id, c.list_key, c.participant_key, c.participant_kind, c.npc_id, c.event_id, c.season, ${Number(root.current_week)}, ${completion},
       c.expires_index, c.finishing_position, c.amount_pence, c.unit, c.source, c.ranking_category, ${rulesVersion}
-    FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS c(id uuid, list_key text, participant_key text, participant_kind text, npc_id uuid, finishing_position integer,
+    FROM jsonb_to_recordset(${packedRows(rows)}) AS c(id uuid, list_key text, participant_key text, participant_kind text, npc_id uuid, finishing_position integer,
       amount_pence bigint, unit text, source text, expires_index integer, event_id uuid, season integer, ranking_category text)
     ON CONFLICT (career_save_id, list_key, event_id, participant_key) DO NOTHING`);
   return rows.length;
@@ -205,19 +206,21 @@ async function publishList(tx: CareerExecutor, root: RootRow, rulesVersion: numb
         position, value_pence, previous_position, movement, is_new, gap_above_pence, gap_below_pence, career_high_position, counted_contributions)
       SELECT ${root.id}::uuid, ${snapshotId}::uuid, ${list.key}, ${P}, ${season}, r.participant_key, r.participant_kind, r.npc_id, r.position, r.value_pence, r.previous_position,
         r.movement, r.is_new, r.gap_above_pence, r.gap_below_pence, r.career_high_position, r.counted_contributions
-      FROM jsonb_to_recordset(${JSON.stringify(rows.slice(i, i + 500))}::jsonb) AS r(participant_key text, participant_kind text, npc_id uuid, position integer, value_pence bigint,
+      FROM jsonb_to_recordset(${packedRows(rows.slice(i, i + 500))}) AS r(participant_key text, participant_kind text, npc_id uuid, position integer, value_pence bigint,
         previous_position integer, movement integer, is_new boolean, gap_above_pence bigint, gap_below_pence bigint, career_high_position integer, counted_contributions integer)`);
   }
   // Derivable cache = this snapshot. Dropped participants keep their history (career high, first ranked).
   await tx.execute(sql`UPDATE career_ranking_participants SET previous_position = current_position, current_position = NULL, current_value_pence = 0, updated_index = ${P}
     WHERE career_save_id = ${root.id} AND list_key = ${list.key} AND current_position IS NOT NULL`);
   if (rows.length) {
+    // Read back from the snapshot rows just written rather than sending the same rows to the database
+    // again (~1.4 MB a week of bandwidth). first_ranked_index only applies to new participants (the
+    // conflict update below never touches it), and for them it is this publication: ${P}.
     await tx.execute(sql`INSERT INTO career_ranking_participants (career_save_id, list_key, participant_key, participant_kind, npc_id, current_position, current_value_pence,
         previous_position, career_high_position, career_high_index, first_ranked_index, updated_index)
       SELECT ${root.id}::uuid, ${list.key}, r.participant_key, r.participant_kind, r.npc_id, r.position, r.value_pence, r.previous_position, r.career_high_position,
-        ${P}, r.first_ranked_index, ${P}
-      FROM jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) AS r(participant_key text, participant_kind text, npc_id uuid, position integer, value_pence bigint, previous_position integer,
-        career_high_position integer, first_ranked_index integer)
+        ${P}, ${P}, ${P}
+      FROM career_ranking_snapshot_rows r WHERE r.career_save_id = ${root.id}::uuid AND r.snapshot_id = ${snapshotId}::uuid
       ON CONFLICT (career_save_id, list_key, participant_key) DO UPDATE SET current_position = EXCLUDED.current_position, current_value_pence = EXCLUDED.current_value_pence,
         previous_position = EXCLUDED.previous_position,
         career_high_index = CASE WHEN EXCLUDED.career_high_position < career_ranking_participants.career_high_position THEN ${P} ELSE career_ranking_participants.career_high_index END,

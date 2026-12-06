@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { CareerExecutor } from "../database.ts";
 import type { Npc } from "../world/types.ts";
 import { npcFacts } from "./providers.ts";
+import { packedRows } from "../packed-rows.ts";
 
 /**
  * Event database v13 pairs. Teams form when the field locks and never change. The bracket, matches and
@@ -101,5 +102,5 @@ export async function insertPairs(tx: CareerExecutor, saveId: string, eventId: s
   if (!teams.length) return;
   await tx.execute(sql`INSERT INTO career_event_pairs (career_save_id, event_id, captain_key, captain_npc_id, partner_key, partner_npc_id, nation)
     SELECT ${saveId}::uuid, ${eventId}::uuid, t.captain_key, t.captain_npc_id, t.partner_key, t.partner_npc_id, t.nation
-    FROM jsonb_to_recordset(${JSON.stringify(teams)}::jsonb) AS t(captain_key text, captain_npc_id uuid, partner_key text, partner_npc_id uuid, nation text)`);
+    FROM jsonb_to_recordset(${packedRows(teams)}) AS t(captain_key text, captain_npc_id uuid, partner_key text, partner_npc_id uuid, nation text)`);
 }
