@@ -43,6 +43,15 @@ export default defineConfig({
     reportCompressedSize: false,
     rollupOptions: {
       external: [],
+      output: {
+        // Bandwidth: the core libraries get their own file. Its name (content hash) stays the same
+        // across our deploys, so phones keep it cached instead of re-downloading it after every
+        // deploy. Only libraries every page needs: big lazily loaded ones (three.js etc.) stay lazy.
+        manualChunks(id) {
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler|wouter|@tanstack[\\/]react-query|@tanstack[\\/]query-core|regexparam|use-sync-external-store)[\\/]/.test(id)) return "vendor-core";
+          return undefined;
+        },
+      },
     },
   },
   server: {

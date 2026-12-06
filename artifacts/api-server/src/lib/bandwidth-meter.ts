@@ -9,6 +9,23 @@ import { routeBucket } from "./bandwidth-buckets";
 type Tally = { bytes: number; n: number; notModified: number };
 let pending = new Map<string, Tally>();
 
+// Database: Neon is outside Render, so every byte the server sends to it is billed too. Each pool
+// connection's socket counts what it has written; the growth since the last look is added here.
+const DB_KEY = "[database] sent to Neon";
+type Sock = { bytesWritten: number; once(ev: "close", fn: () => void): unknown };
+const sockets = new Map<Sock, number>();
+const addDb = (bytes: number) => { if (bytes <= 0) return; const t = pending.get(DB_KEY) ?? { bytes: 0, n: 0, notModified: 0 }; t.bytes += bytes; pending.set(DB_KEY, t); };
+function collectDb() { for (const [s, seen] of sockets) { const now = s.bytesWritten; addDb(now - seen); sockets.set(s, now); } }
+/** Call once with the pg Pool, before it opens connections. */
+export function meterDatabase(pool: { on(ev: "connect", fn: (client: unknown) => void): unknown }) {
+  pool.on("connect", client => {
+    const s = (client as { connection?: { stream?: Sock } }).connection?.stream;
+    if (!s || typeof s.bytesWritten !== "number" || sockets.has(s)) return;
+    sockets.set(s, 0);
+    s.once("close", () => { const seen = sockets.get(s); if (seen !== undefined) { addDb(s.bytesWritten - seen); sockets.delete(s); } });
+  });
+}
+
 /** Register before compression(), so it sees the compressed bytes that actually leave the server. */
 export function bandwidthMeter(req: Request, res: Response, next: NextFunction) {
   let bytes = 0;
@@ -29,6 +46,7 @@ export function bandwidthMeter(req: Request, res: Response, next: NextFunction) 
 }
 
 export async function flushBandwidth(): Promise<void> {
+  collectDb();
   if (!pending.size) return;
   const batch = pending; pending = new Map();
   const rows = [...batch].map(([route, t]) => ({ route, bytes: t.bytes, n: t.n, nm: t.notModified }));
@@ -58,7 +76,18 @@ export async function bandwidthReport(days: number) {
     FROM bandwidth_daily WHERE day > (NOW() AT TIME ZONE 'Europe/London')::date - ${days}::int GROUP BY route ORDER BY 2 DESC`).catch(() => ({ rows: [] }));
   const byDay = await db.execute(sql`SELECT day::text day, SUM(bytes)::bigint bytes, SUM(requests)::int requests FROM bandwidth_daily
     WHERE day > (NOW() AT TIME ZONE 'Europe/London')::date - ${days}::int GROUP BY day ORDER BY day`).catch(() => ({ rows: [] }));
+  const month = await db.execute(sql`SELECT COALESCE(SUM(bytes), 0)::bigint bytes, MIN(day)::text first_day,
+      (NOW() AT TIME ZONE 'Europe/London')::date - GREATEST(MIN(day), date_trunc('month', NOW() AT TIME ZONE 'Europe/London')::date) + 1 AS days_counted,
+      EXTRACT(DAY FROM (date_trunc('month', NOW() AT TIME ZONE 'Europe/London') + interval '1 month - 1 day'))::int AS days_in_month,
+      EXTRACT(DAY FROM (NOW() AT TIME ZONE 'Europe/London'))::int AS today
+    FROM bandwidth_daily WHERE day >= date_trunc('month', NOW() AT TIME ZONE 'Europe/London')::date`).catch(() => ({ rows: [] }));
+  const m = (month.rows[0] ?? {}) as any;
+  const counted = Math.max(1, Number(m.days_counted) || 1), daysInMonth = Number(m.days_in_month) || 30, today = Number(m.today) || 1;
+  const monthBytes = Number(m.bytes) || 0;
   return {
+    month: { bytes: monthBytes, firstDay: m.first_day ?? null, daysCounted: counted,
+      // Average per counted day, times the days left, plus what's been counted.
+      projectedBytes: Math.round(monthBytes + (monthBytes / counted) * Math.max(0, daysInMonth - today)), allowanceBytes: 5 * 1024 ** 3 },
     routes: (r.rows as any[]).map(x => ({ route: x.route, bytes: Number(x.bytes), requests: Number(x.requests), notModified: Number(x.not_modified) })),
     days: (byDay.rows as any[]).map(x => ({ day: x.day, bytes: Number(x.bytes), requests: Number(x.requests) })),
   };

@@ -3,7 +3,7 @@ import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
-import { bandwidthMeter } from "./lib/bandwidth-meter";
+import { bandwidthMeter, meterDatabase } from "./lib/bandwidth-meter";
 import rateLimit from "express-rate-limit";
 import path from "path";
 import pinoHttp from "pino-http";
@@ -355,7 +355,23 @@ if (!process.env.SESSION_SECRET) {
   process.exit(1);
 }
 
-const PgSession = connectPg(session);
+meterDatabase(pool);
+const PgSessionBase = connectPg(session);
+// express-session "touches" the session row on every request to push its expiry out (30 days,
+// rolling). With polling that was an UPDATE to the database every few seconds per open tab, all
+// billed as outbound bandwidth to Neon. Touching once an hour per session keeps the same rolling
+// 30-day login (it can only lag by an hour) for a fraction of the writes.
+const TOUCH_EVERY_MS = 60 * 60_000;
+const lastTouch = new Map<string, number>();
+class PgSession extends PgSessionBase {
+  touch(sid: string, sess: session.SessionData, cb?: (err?: unknown) => void) {
+    const now = Date.now(), last = lastTouch.get(sid);
+    if (last !== undefined && now - last < TOUCH_EVERY_MS) { cb?.(); return; }
+    lastTouch.set(sid, now);
+    if (lastTouch.size > 5000) for (const [k, t] of lastTouch) if (now - t >= TOUCH_EVERY_MS) lastTouch.delete(k);
+    (PgSessionBase.prototype as any).touch.call(this, sid, sess, cb);
+  }
+}
 app.use(session({
   store: new PgSession({
     // Reuse the application's min:0 pool rather than creating a second

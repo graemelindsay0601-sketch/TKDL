@@ -1,7 +1,8 @@
 // Admin: what used outbound bandwidth (what Render bills), per day and per route, from the server's meter.
 import { useEffect, useState } from "react";
 
-type Report = { routes: { route: string; bytes: number; requests: number; notModified: number }[]; days: { day: string; bytes: number; requests: number }[] };
+type Month = { bytes: number; firstDay: string | null; daysCounted: number; projectedBytes: number; allowanceBytes: number };
+type Report = { month?: Month; routes: { route: string; bytes: number; requests: number; notModified: number }[]; days: { day: string; bytes: number; requests: number }[] };
 const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : b >= 1024 ** 2 ? `${(b / 1024 ** 2).toFixed(1)} MB` : `${(b / 1024).toFixed(0)} KB`);
 const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
@@ -14,9 +15,25 @@ export function BandwidthPanel() {
   const max = Math.max(1, ...data.days.map(d => d.bytes));
   return (
     <div className="space-y-4 text-sm">
+      {data.month && (() => {
+        const m = data.month, pct = Math.min(100, (m.projectedBytes / m.allowanceBytes) * 100), over = m.projectedBytes > m.allowanceBytes;
+        return (
+          <div className="rounded-xl border border-white/10 p-3 space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-xs text-white/60">This month so far</span>
+              <b className="text-white">{mb(m.bytes)}</b>
+            </div>
+            <div className="h-2 rounded-full bg-white/5 overflow-hidden"><span className={`block h-full ${over ? "bg-red-500" : "bg-emerald-400"}`} style={{ width: `${pct}%` }} /></div>
+            <p className="text-xs text-white/60">
+              On track for <b className={over ? "text-red-400" : "text-emerald-300"}>{mb(m.projectedBytes)}</b> of the free {mb(m.allowanceBytes)} this month
+              {m.firstDay && m.daysCounted < 7 ? ` (only ${m.daysCounted} day${m.daysCounted === 1 ? "" : "s"} counted so far, so a rough guess)` : ""}.
+            </p>
+          </div>
+        );
+      })()}
       <p className="text-xs text-white/50 leading-relaxed">
-        What the server sent to browsers (compressed), counted from this update on. It doesn't include traffic to the
-        database or the start-up seeding, which Render also counts. The free plan includes 5 GB a month.
+        What the server sent out (compressed): replies to browsers, plus "[database]" for what it sent to Neon, which
+        Render also bills. Counted from the update that added this, so earlier days in the month aren't included.
       </p>
       <div className="flex gap-2">
         {[1, 7, 30].map(n => (
@@ -42,7 +59,7 @@ export function BandwidthPanel() {
         {data.routes.slice(0, 25).map(r => (
           <div key={r.route} className="flex items-center gap-2 px-3 py-2 text-xs border-b border-white/5 last:border-0">
             <span className="flex-1 truncate font-mono text-white/80" title={r.route}>{r.route}</span>
-            <span className="text-white/40 whitespace-nowrap">{r.requests.toLocaleString("en-GB")} req{r.notModified ? ` · ${Math.round((r.notModified / r.requests) * 100)}% unchanged` : ""}</span>
+            {r.requests > 0 && <span className="text-white/40 whitespace-nowrap">{r.requests.toLocaleString("en-GB")} req{r.notModified ? ` · ${Math.round((r.notModified / r.requests) * 100)}% unchanged` : ""}</span>}
             <span className="w-16 text-right font-bold text-white">{mb(r.bytes)}</span>
           </div>
         ))}
