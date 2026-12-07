@@ -2,9 +2,12 @@ import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
 
 export class LiveMatchVersionConflict extends Error {
-  constructor(readonly currentVersion: number) {
+  readonly currentVersion: number;
+
+  constructor(currentVersion: number) {
     super("Live match state changed; reload the latest snapshot before retrying");
     this.name = "LiveMatchVersionConflict";
+    this.currentVersion = currentVersion;
   }
 }
 
