@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LiveMatchVersionConflict } from "../live-match-event-store.ts";
+import { LiveMatchVersionConflict } from "../../services/live-match-event-store.ts";
 
 test("live event version conflict exposes the current snapshot version", () => {
   const error = new LiveMatchVersionConflict(7);
