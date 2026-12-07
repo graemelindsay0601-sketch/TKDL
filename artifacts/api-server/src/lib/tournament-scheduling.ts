@@ -66,7 +66,7 @@ export function buildSingleEliminationOpeningRound(entries: readonly TournamentS
     const nextSize = positions.length * 2 + 1;
     positions = positions.flatMap(seed => [seed, nextSize - seed]);
   }
-  const bySeed = new Map(seeded.map((entry, index) => [index + 1, entry.id]));
+  const bySeed = new Map(seeded.map((entry, index) => [index + 1, entry.id] as const));
   const slots = positions.map(seed => bySeed.get(seed) ?? null);
 
   const fixtures: OpeningFixture[] = [];
