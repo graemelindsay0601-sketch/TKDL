@@ -26,6 +26,7 @@ export const FEATURES = {
   MATCH_OF_THE_WEEK: "match_of_the_week",
   GAUNTLET: "gauntlet",
   AIM_RECORDING: "aim_recording",
+  TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
 /**
@@ -45,6 +46,12 @@ export const FEATURES = {
 export async function initializeFeatureFlags() {
   try {
     await db.insert(featureFlagsTable).values([
+      {
+        featureName: FEATURES.TOURNAMENT_CREATOR,
+        enabled: false,
+        adminTestMode: true,
+        description: "Tournament Creator and Spectator Mode — isolated admin-only preview until explicitly released",
+      },
       {
         featureName: FEATURES.SHADOW_X01_TESTING_GROUNDS,
         enabled: false,
