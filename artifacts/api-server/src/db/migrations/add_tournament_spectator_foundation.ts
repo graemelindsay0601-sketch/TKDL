@@ -115,11 +115,13 @@ export async function addTournamentSpectatorFoundation(): Promise<void> {
       id BIGSERIAL PRIMARY KEY,
       fixture_id UUID NOT NULL REFERENCES tournament_fixtures(id) ON DELETE CASCADE,
       version BIGINT NOT NULL CHECK (version > 0),
+      event_key TEXT NOT NULL,
       event_type TEXT NOT NULL,
       payload JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (fixture_id, version)
     )
   `);
+  await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS live_match_events_event_key_idx ON live_match_events(fixture_id, event_key)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS live_match_events_fixture_idx ON live_match_events(fixture_id, version)`);
 }
