@@ -31,10 +31,14 @@ export async function appendLiveMatchEvent(input: AppendLiveMatchEventInput): Pr
     const fixtureResult = await tx.execute(sql`SELECT id, status FROM tournament_fixtures WHERE id=${input.fixtureId} FOR UPDATE`);
     const fixture = fixtureResult.rows[0] as { id: string; status: string } | undefined;
     if (!fixture) throw new Error("Tournament fixture not found");
-    if (fixture.status !== "in_progress") throw new Error("Live events can only be appended to an in-progress fixture");
 
+    // Check the idempotency key before lifecycle validation. A client may
+    // retry after the original request committed and the fixture subsequently
+    // finished; that retry must return the original version without writing.
     const replay = await tx.execute(sql`SELECT version FROM live_match_events WHERE fixture_id=${input.fixtureId} AND event_key=${input.eventKey} LIMIT 1`);
     if (replay.rows[0]) return { version: Number((replay.rows[0] as { version: number }).version), replayed: true };
+
+    if (fixture.status !== "in_progress") throw new Error("Live events can only be appended to an in-progress fixture");
 
     const currentResult = await tx.execute(sql`SELECT version FROM live_match_snapshots WHERE fixture_id=${input.fixtureId} FOR UPDATE`);
     const currentVersion = currentResult.rows[0] ? Number((currentResult.rows[0] as { version: number }).version) : 0;
