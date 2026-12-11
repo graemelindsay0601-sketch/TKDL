@@ -156,7 +156,7 @@ export function evaluateMaster501(runs: M501Run[]): AreaFacts {
     if (r.result === "win" && losses >= 3) earn("neverSayDie", at);
     losses = r.result === "win" ? 0 : losses + 1;
     if (r.result === "win") {
-      ladder = Math.max(ladder, (r.tier - 1) * 3 + r.round);
+      if (r.round <= 3) ladder = Math.max(ladder, (r.tier - 1) * 3 + r.round); // tier bosses (round 4) aren't ladder rounds
       if (r.legsLost === 0 && r.legsFormat === 5) earn("flawless", at);
       if (r.legsWon + r.legsLost === r.legsFormat && r.legsLost > 0) earn("lastGasp", at);
       if (r.tier === 5 && r.round === 3) earn("worldChampion", at);
@@ -168,7 +168,7 @@ export function evaluateMaster501(runs: M501Run[]): AreaFacts {
     const k = londonParts(r.completedAt).day; winsByDay.set(k, (winsByDay.get(k) ?? 0) + 1); if ((winsByDay.get(k) ?? 0) >= 3) earn("speedRun", r.completedAt);
     if (r.round === 3) { cleared.push(r.completedAt); if (cleared.length >= 2 && r.completedAt.getTime() - cleared[cleared.length - 2].getTime() <= 7 * 86400000) earn("tierJumper", r.completedAt); } }
   for (let tier = 1; tier <= 5; tier++) {
-    const inTier = done.filter(r => r.tier === tier);
+    const inTier = done.filter(r => r.tier === tier && r.round <= 3);
     if ([1, 2, 3].every(round => inTier.some(r => r.round === round && r.result === "win")) && inTier.every(r => r.result === "win")) earn("cleanTier", inTier.at(-1)?.completedAt ?? new Date());
   }
   const tiers = new Set(done.filter(r => r.result === "win" && r.round === 3).map(r => r.tier));

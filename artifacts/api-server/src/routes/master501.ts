@@ -6,39 +6,18 @@ import { logger } from "../lib/logger";
 import { checkM501Achievements } from "../lib/master501-achievements";
 import { checkAndGrantTitles } from "../lib/titles";
 import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
+import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
 
 const router = Router();
 
-export const M501_TIERS = [
-  { tier: 1, name: "Challenger",         color: "#94a3b8", dartLimits: [60, 55, 50] },
-  { tier: 2, name: "Pro Circuit",        color: "#4ade80", dartLimits: [48, 45, 42] },
-  { tier: 3, name: "Premier",            color: "#38bdf8", dartLimits: [39, 36, 33] },
-  { tier: 4, name: "Grand Prix",         color: "#ffd24a", dartLimits: [30, 27, 24] },
-  { tier: 5, name: "World Championship", color: "#ff005c", dartLimits: [21, 18, 15] },
-] as const;
+import { M501_TIERS, M501_ROUNDS, M501_BOSSES, getM501Config, m501Pos, nextTierRound } from "../lib/m501-ladder";
+export { M501_TIERS, M501_ROUNDS, M501_BOSSES, getM501Config };
 
-export const M501_ROUNDS = [
-  { round: 1, legs: 5,  legsNeeded: 3, label: "Best of 5"  },
-  { round: 2, legs: 9,  legsNeeded: 5, label: "Best of 9"  },
-  { round: 3, legs: 11, legsNeeded: 6, label: "Best of 11" },
-] as const;
-
-export function getM501Config(tier: number, round: number) {
-  const t = M501_TIERS[tier - 1 as 0|1|2|3|4];
-  const r = M501_ROUNDS[round - 1 as 0|1|2];
-  if (!t || !r) return null;
-  return { ...t, ...r, dartLimit: t.dartLimits[round - 1 as 0|1|2] };
-}
-
-function nextTierRound(tier: number, round: number): { tier: number; round: number } {
-  if (round < 3) return { tier, round: round + 1 };
-  if (tier < 5)  return { tier: tier + 1, round: 1 };
-  return { tier: 5, round: 3 };
-}
+const bossesOn = (req: any) => isFeatureAvailable(FEATURES.M501_BOSSES, (req.session as any)?.isAdmin === true).catch(() => false);
 
 // GET /api/master501/config
-router.get("/master501/config", (_req, res) => {
-  res.json({ tiers: M501_TIERS, rounds: M501_ROUNDS });
+router.get("/master501/config", async (req, res) => {
+  res.json({ tiers: M501_TIERS, rounds: M501_ROUNDS, ...((await bossesOn(req)) ? { bosses: M501_BOSSES } : {}) });
 });
 
 // GET /api/master501/progress/:playerId
@@ -60,11 +39,15 @@ router.get("/master501/progress/:playerId", async (req, res): Promise<void> => {
       ORDER BY completed_at DESC LIMIT 20
     `);
 
+    const bosses = await bossesOn(req);
+    // Switched off with someone waiting at a boss: they carry on as if it weren't there.
+    const shown = !bosses && round === 4 ? nextTierRound(tier, 4) : { tier, round };
     res.json({
-      currentTier:  tier,
-      currentRound: round,
-      config:       getM501Config(tier, round),
+      currentTier:  shown.tier,
+      currentRound: shown.round,
+      config:       getM501Config(shown.tier, shown.round),
       history:      runsResult.rows as any[],
+      ...(bosses ? { bosses: M501_BOSSES } : {}),
     });
   } catch (err) {
     req.log.error({ err });
@@ -163,8 +146,10 @@ router.post("/master501/runs", matchSubmitRateLimit, async (req, res): Promise<v
     const { playerId, tier: reqTier, round: reqRound } = z.object({
       playerId: z.number().int().positive(),
       tier:     z.number().int().min(1).max(5).optional(),
-      round:    z.number().int().min(1).max(3).optional(),
+      round:    z.number().int().min(1).max(4).optional(),
     }).parse(req.body);
+    const bosses = await bossesOn(req);
+    if (reqRound === 4 && !bosses) { res.status(400).json({ error: "Tier bosses aren't switched on" }); return; }
 
     await db.execute(sql`
       INSERT INTO master501_progress (player_id, current_tier, current_round)
@@ -182,11 +167,12 @@ router.post("/master501/runs", matchSubmitRateLimit, async (req, res): Promise<v
     // Resolve the tier/round to actually play
     let tier  = curTier;
     let round = curRound;
+    if (round === 4 && !bosses) ({ tier, round } = nextTierRound(tier, 4));
 
     if (reqTier && reqRound) {
       // Allow replay only if the requested position is at or behind current progress
-      const curPos = (curTier  - 1) * 3 + curRound;
-      const reqPos = (reqTier  - 1) * 3 + reqRound;
+      const curPos = m501Pos(tier, round);
+      const reqPos = m501Pos(reqTier, reqRound);
       if (reqPos <= curPos) {
         tier  = reqTier;
         round = reqRound;
@@ -276,7 +262,7 @@ router.patch("/master501/runs/:runId", matchSubmitRateLimit, async (req, res): P
     let nextRound = run.round as number;
 
     if (result === "win") {
-      const n = nextTierRound(run.tier, run.round);
+      const n = nextTierRound(run.tier, run.round, await bossesOn(req));
       nextTier  = n.tier;
       nextRound = n.round;
 
@@ -289,8 +275,8 @@ router.patch("/master501/runs/:runId", matchSubmitRateLimit, async (req, res): P
       const curProg  = (curProgResult.rows as any[])[0] as any;
       const curTier  = curProg?.current_tier  ?? 1;
       const curRound = curProg?.current_round ?? 1;
-      const curPos   = (curTier  - 1) * 3 + curRound;
-      const nextPos  = (nextTier - 1) * 3 + nextRound;
+      const curPos   = m501Pos(curTier, curRound);
+      const nextPos  = m501Pos(nextTier, nextRound);
 
       if (nextPos > curPos) {
         await db.execute(sql`
@@ -352,7 +338,7 @@ router.patch("/master501/runs/:runId", matchSubmitRateLimit, async (req, res): P
       nextTier,
       nextRound,
       nextConfig: getM501Config(nextTier, nextRound),
-      maxed: nextTier === 5 && nextRound === 3 && result === "win",
+      maxed: result === "win" && Number(run.tier) === 5 && (Number(run.round) === 4 || (Number(run.round) === 3 && !(await bossesOn(req)))),
     });
   } catch (err) {
     req.log.error({ err });

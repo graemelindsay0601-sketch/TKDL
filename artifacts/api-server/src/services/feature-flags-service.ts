@@ -27,6 +27,7 @@ export const FEATURES = {
   GAUNTLET: "gauntlet",
   AIM_RECORDING: "aim_recording",
   SHADOW_CRICKET: "shadow_cricket",
+  M501_BOSSES: "m501_bosses",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -112,6 +113,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.M501_BOSSES,
+        enabled: false,
+        adminTestMode: true,
+        description: "Master 501 tier bosses - after round 3 of each tier, a match against the tier's Master (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_CRICKET,

@@ -10,6 +10,9 @@ import { useCurrentPlayer } from "@/context/auth";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { useWakeLock, useZoomLock, useExitGuard, useMatchSnapshot, readMatchSnapshot, clearMatchSnapshot } from "@/lib/nativeParity";
 import { useToast } from "@/hooks/use-toast";
+import { GameScorer, type GameTypeOption, type GameResult } from "@/components/game-scorer";
+import { getBotConfig, BOT_LEVELS, type BotLevel } from "@/lib/bot-engine";
+import { Crown } from "lucide-react";
 
 const M501_SNAPSHOT_KEY = "tkdl_master501_snapshot";
 type M501Snapshot = { tier: number; round: number; tierName: string };
@@ -31,6 +34,9 @@ const M501_ROUNDS = [
 type TierIdx  = 0 | 1 | 2 | 3 | 4;
 type RoundIdx = 0 | 1 | 2;
 
+/** Tier bosses (behind m501_bosses on the server): round 4 of each tier. */
+type Boss = { tier: number; name: string; level: BotLevel; legs: number; blurb: string };
+
 function getConfig(tier: number, round: number) {
   const t = M501_TIERS[(tier - 1) as TierIdx];
   const r = M501_ROUNDS[(round - 1) as RoundIdx];
@@ -39,8 +45,8 @@ function getConfig(tier: number, round: number) {
 }
 
 type Player  = { id: number; name: string; status: string; isActive: boolean };
-type Progress = { currentTier: number; currentRound: number; config: ReturnType<typeof getConfig> };
-type StartCfg = NonNullable<ReturnType<typeof getConfig>>;
+type Progress = { currentTier: number; currentRound: number; config: ReturnType<typeof getConfig>; bosses?: Boss[] };
+type StartCfg = NonNullable<ReturnType<typeof getConfig>> & { boss?: { name: string; level: BotLevel; blurb: string } };
 type Phase   = "lobby" | "bullup" | "playing" | "result";
 type BullResult = { playerScore: number; botScore: number; playerFirst: boolean } | null;
 
@@ -82,6 +88,10 @@ export default function Master501() {
   const matchStartRef   = useRef<number>(Date.now());
 
   const currentPlayer = useCurrentPlayer();
+  // A boss match is a normal 501 match on the shared scorer, so it needs the 501 game type.
+  const [gameTypes, setGameTypes] = useState<GameTypeOption[]>([]);
+  const [bossFirst, setBossFirst] = useState<0 | 1>(0);
+  useEffect(() => { fetch("/api/game-types").then(r => r.json()).then(d => setGameTypes(Array.isArray(d) ? d : [])).catch(() => {}); }, []);
 
   useEffect(() => {
     fetch("/api/players")
@@ -145,6 +155,7 @@ export default function Master501() {
     const BOT_POOL = [50, 50, 25, 25, 25, 20, 18, 16, 14, 11, 9, 7, 5, 3, 1, 0];
     const botScore = BOT_POOL[Math.floor(Math.random() * BOT_POOL.length)];
     const playerFirst = playerScore >= botScore;
+    setBossFirst(playerFirst ? 0 : 1);
     setBullResult({ playerScore, botScore, playerFirst });
     setTimeout(() => { setBullResult(null); setPhase("playing"); }, 3000);
   };
@@ -269,7 +280,7 @@ export default function Master501() {
           <div style={{ fontSize: "4rem" }}>{won ? "🏆" : "💀"}</div>
           <div className="text-center">
             <div className="font-black uppercase text-4xl mb-1" style={{ fontFamily: "Oswald,sans-serif", color: acc }}>
-              {won ? "LEVEL CLEARED" : "CHALLENGE FAILED"}
+              {startCfg?.boss ? (won ? "MASTER BEATEN" : `${startCfg.boss.name} wins`) : won ? "LEVEL CLEARED" : "CHALLENGE FAILED"}
             </div>
             <div className="text-xl font-black" style={{ fontFamily: "Oswald,sans-serif", color: "rgba(255,255,255,0.5)" }}>
               {matchResult.legsWon} – {matchResult.legsLost}
@@ -404,7 +415,7 @@ export default function Master501() {
               <div className="flex items-center justify-between px-5 py-4" style={{ background: !bullResult.playerFirst ? "rgba(255,0,92,0.08)" : "rgba(255,255,255,0.03)" }}>
                 <div>
                   <div className="font-black uppercase text-sm" style={{ fontFamily: "Oswald,sans-serif", color: !bullResult.playerFirst ? "#ff005c" : "rgba(255,255,255,0.4)" }}>
-                    THE MACHINE
+                    {startCfg.boss ? startCfg.boss.name.toUpperCase() : "THE MACHINE"}
                   </div>
                   {!bullResult.playerFirst && (
                     <div className="text-xs font-black uppercase" style={{ color: "#ff005c", fontFamily: "Oswald,sans-serif", fontSize: "0.55rem", letterSpacing: "0.12em" }}>
@@ -471,6 +482,29 @@ export default function Master501() {
   }
 
   // ── PLAYING ────────────────────────────────────────────────────────────────
+  if (phase === "playing" && startCfg?.boss) {
+    const playerName = players.find(p => p.id === playerId)?.name ?? "Player";
+    const g = gameTypes.find(x => x.key === "501_double_out") ?? gameTypes.find(x => x.engine === "X01");
+    if (!g) return <div className="min-h-screen grid place-items-center" style={SITE_BG}><p style={{ color: "#a9a4bd" }}>Loading the match…</p></div>;
+    const boss = startCfg.boss;
+    const legsOf = (r: GameResult) => { const m = r.detail ? /^(\d+)\s*[–-]\s*(\d+)/.exec(r.detail) : null; const w = m ? Number(m[1]) : startCfg.legsNeeded, l = m ? Number(m[2]) : 0;
+      return r.winnerIdx === 0 ? { won: w, lost: l } : { won: l, lost: w }; };
+    return createPortal(
+      <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#06040e" }}>
+        <GameScorer
+          p1Name={playerName} p2Name={boss.name} gameType={g} legs={startCfg.legs} firstThrower={bossFirst}
+          botConfig={getBotConfig(boss.level)}
+          topBanner={<div className="text-center py-1" style={{ fontFamily: "Oswald,sans-serif", fontSize: 10, letterSpacing: ".18em", textTransform: "uppercase", color: startCfg.color, background: `${startCfg.color}14`, borderBottom: `1px solid ${startCfg.color}33` }}>
+            <Crown size={10} style={{ display: "inline", verticalAlign: -1 }} /> {startCfg.name} boss · {boss.name}</div>}
+          onPracticeStats={s => { pendingStatsRef.current = s; }}
+          onWin={(r: GameResult) => { const l = legsOf(r); void handleMatchResult(r.winnerIdx === 0 ? "win" : "loss", l.won, l.lost); }}
+          onAbandon={() => setPhase("lobby")}
+        />
+      </div>,
+      document.body
+    );
+  }
+
   if (phase === "playing" && startCfg) {
     const playerName = players.find(p => p.id === playerId)?.name ?? "Player";
     // Same fixed full-viewport portal used by practice.tsx/play.tsx — see the
@@ -651,6 +685,36 @@ export default function Master501() {
                   );
                 })}
               </div>
+              {(() => {
+                const boss = progress?.bosses?.find(b => b.tier === tier.tier);
+                if (!boss) return null;
+                const beaten = playerId ? tier.tier < currentTier : false;
+                const isCurrent = playerId ? tier.tier === currentTier && currentRound === 4 : false;
+                const cellKey = `${tier.tier}-4`, isStarting = startingCell === cellKey;
+                return (
+                  <div className="relative mx-3 mb-3 rounded-xl px-3 py-2.5 flex items-center gap-3"
+                    style={{ background: isCurrent ? `linear-gradient(90deg, ${tier.color}30, rgba(255,255,255,.02))` : "rgba(255,255,255,.03)", border: `1px solid ${isCurrent ? tier.color + "aa" : beaten ? "rgba(34,197,94,.35)" : "rgba(255,255,255,.08)"}`, boxShadow: isCurrent ? `0 0 14px ${tier.color}44` : undefined }}>
+                    <span className="w-9 h-9 rounded-full grid place-items-center shrink-0" style={{ background: beaten ? "rgba(34,197,94,.15)" : `radial-gradient(circle at 35% 30%, ${tier.color}55, #0d0b14 75%)`, border: `1px solid ${beaten ? "rgba(34,197,94,.5)" : tier.color + "88"}` }}>
+                      <Crown size={16} style={{ color: beaten ? "#4ade80" : isCurrent || beaten ? "#fff" : "#6b6680" }} />
+                    </span>
+                    <span className="flex-1 min-w-0">
+                      <span className="block uppercase truncate" style={{ fontFamily: "Oswald,sans-serif", fontSize: 14, letterSpacing: ".05em", color: isCurrent || beaten ? "#fff" : "#6b6680" }}>Boss · {boss.name}</span>
+                      <span className="block truncate" style={{ fontFamily: "Oswald,sans-serif", fontSize: 10, letterSpacing: ".05em", color: "#a9a4bd" }}>Best of {boss.legs} · {BOT_LEVELS[boss.level]?.label ?? boss.level} level</span>
+                    </span>
+                    {isCurrent ? (
+                      <button onClick={() => handleStartAt(tier.tier, 4)} disabled={isStarting} className="shrink-0 px-3 py-1.5 rounded-full uppercase"
+                        style={{ fontFamily: "Oswald,sans-serif", fontSize: "0.65rem", letterSpacing: "0.1em", cursor: "pointer", background: "linear-gradient(180deg, #ffe58a, #e0a800)", color: "#1a1200", border: "1px solid #ffd24a", boxShadow: "0 0 12px rgba(255,210,74,.45)", opacity: isStarting ? 0.6 : 1 }}>
+                        {isStarting ? "…" : "▶ Face him"}
+                      </button>
+                    ) : beaten ? (
+                      <button onClick={() => handleStartAt(tier.tier, 4)} disabled={isStarting} className="shrink-0 px-3 py-1.5 rounded-full uppercase"
+                        style={{ fontFamily: "Oswald,sans-serif", fontSize: "0.6rem", letterSpacing: "0.08em", cursor: "pointer", background: "rgba(34,197,94,0.14)", color: "#4ade80", border: "1px solid rgba(34,197,94,0.45)", opacity: isStarting ? 0.6 : 1 }}>
+                        {isStarting ? "…" : "↺ Play"}
+                      </button>
+                    ) : <Lock size={12} style={{ color: "#4d4860" }} />}
+                  </div>
+                );
+              })()}
             </div>
           );
         })}
