@@ -5,6 +5,7 @@ import { Switch } from "@/components/ui/switch";
 import { PracticeEvidenceComparison } from "./shadow-practice-evidence";
 import { EvidenceReview } from "./shadow-evidence-review";
 import { PromotionReadiness } from "./shadow-promotion-readiness";
+import { CricketShadowCheck } from "./shadow-cricket-check";
 
 type PlayerOption = { id: number; name: string };
 type SimulationResult = {
@@ -275,6 +276,8 @@ export function ShadowTestingGrounds() {
           <PracticeEvidenceComparison playerId={playerId} />
 
           <PromotionReadiness playerId={playerId} />
+
+          <CricketShadowCheck playerId={playerId} />
 
           <EvidenceReview />
 
