@@ -165,7 +165,7 @@ import { initializeGrudgeScheduler } from "./lib/grudge-db";
 import { initializeRivalryMomentsScheduler } from "./lib/rivalry-moments-db";
 import { initializeCardMasteryScheduler } from "./lib/card-mastery-db";
 import { initializeProfileLevelScheduler } from "./lib/profile-level-db";
-import { initializeSeasonAwardsScheduler } from "./lib/season-awards-db";
+import { initializeSeasonAwardsScheduler, refreshSeasonAwardWording } from "./lib/season-awards-db";
 import { initializeBossEventsScheduler } from "./lib/boss-events-db";
 import webpush from "web-push";
 import { seedTitles, sweepAllPlayerTitles } from "./lib/titles";
@@ -1876,6 +1876,7 @@ async function initSchemaAndData(): Promise<boolean> {
   await runMigrationStep("switchOnAimRecording", switchOnAimRecording);
   await runMigrationStep("switchOnShadowFeatures", switchOnShadowFeatures);
   await runMigrationStep("addM501Cup", addM501Cup);
+  await runMigrationStep("seasonAwardsWording", refreshSeasonAwardWording);
   await runInitStep("syncPlayerNamesOnce", syncPlayerNamesOnce);
   await runInitStep("fixGameDescriptionsOnce", fixGameDescriptionsOnce);
   await runInitStep("fixTacticsDescriptionOnce", fixTacticsDescriptionOnce);

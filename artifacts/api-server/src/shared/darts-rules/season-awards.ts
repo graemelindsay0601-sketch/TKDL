@@ -76,7 +76,7 @@ export function seasonAwards(input: AwardInput): Award[] {
   const rate = new Map<number, number>();
   for (const [id, n] of played) if (n >= need) rate.set(id, (wins.get(id) ?? 0) / n);
   out.push(make("player", rank(rate, names, (v, id) => `${pct(v)} · ${wins.get(id) ?? 0}W from ${played.get(id)}`, 0.0001)));
-  out.push(make("wins", rank(wins, names, v => `${v} wins`)));
+  out.push(make("wins", rank(wins, names, v => `${v} win${v === 1 ? "" : "s"}`)));
   // Longest win streak, in date order.
   const streak = new Map<number, number>(), cur = new Map<number, number>();
   for (const m of [...matches].sort((a, b) => a.playedAt.localeCompare(b.playedAt))) {
@@ -103,7 +103,10 @@ export function seasonAwards(input: AwardInput): Award[] {
   }
   const best = [...pairs.values()].filter(p => p.n >= 3).sort((x, y) => y.n - x.n || Math.abs(2 * x.aw - x.n) - Math.abs(2 * y.aw - y.n) || x.a - y.a)[0];
   if (best) {
-    const stat = `${best.n} meetings · ${best.aw}–${best.n - best.aw}`;
+    // Name who leads, so the line reads the same on both players' cards.
+    const lead = best.aw === best.n - best.aw ? "level" : `${names[best.aw > best.n - best.aw ? best.a : best.b] ?? "Player"} leads`;
+    const hi = Math.max(best.aw, best.n - best.aw), lo = Math.min(best.aw, best.n - best.aw);
+    const stat = `${best.n} meetings · ${lead === "level" ? `level ${hi}–${lo}` : `${lead} ${hi}–${lo}`}`;
     const both = [best.a, best.b].map(id => ({ playerId: id, name: names[id] ?? `Player ${id}`, value: best.n, stat }));
     out.push({ key: "rivalry", title: DEF.rivalry.title, blurb: DEF.rivalry.blurb, icon: "swords", winners: both, nominees: both });
   }
