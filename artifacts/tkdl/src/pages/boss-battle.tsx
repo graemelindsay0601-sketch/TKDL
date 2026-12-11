@@ -21,7 +21,7 @@ type Screen =
   | { kind: "ladder" }
   | { kind: "entrance"; boss: Boss; ascension?: number }
   | { kind: "fight"; boss: Boss; rush?: boolean; ascension?: number; possessed?: boolean; perk?: PerkId | null; event?: EventFight; throwsLike?: ShadowProfile }
-  | { kind: "result"; boss: Boss; won: boolean; elapsedSeconds?: number; cleanSweep: boolean; ascension?: number; exorcised?: boolean | null; loot?: { name: string; category: string }; revenge?: { coins: number }; event?: EventFight; eventRank?: number | null }
+  | { kind: "result"; boss: Boss; won: boolean; elapsedSeconds?: number; cleanSweep: boolean; ascension?: number; exorcised?: boolean | null; loot?: { name: string; category: string }; revenge?: { coins: number }; event?: EventFight; eventRank?: number | null; eventUnlocked?: string[] }
   | { kind: "rush-break"; boss: Boss; nextBoss: Boss; lives: number; wins: number }
   | { kind: "rush-result"; cleared: boolean; wins: number; elapsedSeconds: number; lives: number };
 
@@ -203,6 +203,7 @@ export default function BossBattlePage() {
     const elapsedSeconds = fightStartedAt ? Math.round((Date.now() - fightStartedAt) / 1000) : undefined;
     setFightStartedAt(null);
     let eventRank: number | null = null;
+    let eventUnlocked: string[] = [];
     setSaveState("saving");
     try {
       const r = event.kind === "custom"
@@ -210,11 +211,12 @@ export default function BossBattlePage() {
         : await fetch("/api/boss-battles/events/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: event.kind, playerId, won, elapsedSeconds }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error);
+      if (Array.isArray(j.unlocked)) eventUnlocked = j.unlocked;
       if (Array.isArray(j.board)) { const i = j.board.findIndex((b: { playerId: number }) => b.playerId === playerId); eventRank = i >= 0 ? i + 1 : null; }
       setSaveState("saved");
     } catch { setSaveState("error"); }
     setEventsKey(k => k + 1);
-    setScreen({ kind: "result", boss, won, elapsedSeconds, cleanSweep: false, event, eventRank });
+    setScreen({ kind: "result", boss, won, elapsedSeconds, cleanSweep: false, event, eventRank, eventUnlocked });
   };
 
   const handleMatchComplete = async (boss: Boss, result: BossFightResult, ascension = 0, possessed = false) => {
@@ -298,9 +300,9 @@ export default function BossBattlePage() {
         possessedBy={screen.possessed && !screen.rush && screen.boss.id === possessedId ? possessedProfile() : undefined}
         mirrorOf={mirror}
         perk={screen.perk ?? null}
-        twist={screen.event && screen.event.kind !== "custom" ? screen.event.twist : null}
+        twist={screen.event && (screen.event.kind === "daily" || screen.event.kind === "weekly") ? screen.event.twist : null}
         throwsLike={screen.throwsLike}
-        eventLabel={!screen.event ? undefined : screen.event.kind === "custom" ? "Be the Boss" : `${screen.event.kind === "daily" ? "Daily" : "Weekly"} Boss · ${TWISTS.find(t => screen.event!.kind !== "custom" && t.id === screen.event!.twist)?.name ?? ""}`}
+        eventLabel={!screen.event ? undefined : screen.event.kind === "custom" ? "Be the Boss" : screen.event.kind === "seasonal" ? "Seasonal Boss" : `${screen.event.kind === "daily" ? "Daily" : "Weekly"} Boss · ${TWISTS.find(t => (screen.event!.kind === "daily" || screen.event!.kind === "weekly") && t.id === screen.event!.twist)?.name ?? ""}`}
         onMatchComplete={(r) => screen.event ? void handleEventComplete(screen.boss, r, screen.event) : handleMatchComplete(screen.boss, r, screen.ascension ?? 0, !!screen.possessed)}
         onAbandon={() => {
           if (rush) void saveRush(false, rush.wins, Math.max(1, Math.round((Date.now() - rush.startedAt) / 1000)));
@@ -427,7 +429,7 @@ export default function BossBattlePage() {
   }
 
   if (screen.kind === "result" && screen.event) {
-    const { boss, won, elapsedSeconds, event, eventRank } = screen;
+    const { boss, won, elapsedSeconds, event, eventRank, eventUnlocked } = screen;
     return (
       <div className="bb-shell">
         <div className="bb-result" style={{ "--glow": won ? "#ffd24a" : "#ff6b6b" } as React.CSSProperties}>
@@ -436,8 +438,9 @@ export default function BossBattlePage() {
           <div className="bb-result-line">"{won ? boss.lines.defeated : boss.lines.victory}"</div>
           <h1>{won ? `${boss.name} down!` : `${boss.name} won this one.`}</h1>
           <p>{event.kind === "custom" ? "They'll get a notification with the result."
-            : won ? (eventRank ? `You're #${eventRank} fastest ${event.kind === "daily" ? "today" : "this week"}${elapsedSeconds ? ` (${formatSeconds(elapsedSeconds)})` : ""}.` : "Kill recorded.")
+            : won ? (eventRank ? `You're #${eventRank} fastest ${event.kind === "daily" ? "today" : event.kind === "seasonal" ? "this season" : "this week"}${elapsedSeconds ? ` (${formatSeconds(elapsedSeconds)})` : ""}.` : "Kill recorded.")
             : "Have another go. Every fight still hits the League Raid."}</p>
+          {eventUnlocked && eventUnlocked.length > 0 && <div className="bb-loot-card"><Gift /> <div><small>Seasonal loot · exclusive</small><strong>{eventUnlocked.join(" · ")}</strong><span>Earned only, never in the Store · equip it in your Locker</span></div></div>}
           <div className={`bb-save-state ${saveState}`}>{saveState === "saving" ? "Saving…" : saveState === "saved" ? "Result saved" : saveState === "error" ? "Result shown, but it could not be saved" : ""}</div>
           <div className="bb-vs-actions">
             <button className="bb-btn-ghost" onClick={() => setScreen({ kind: "ladder" })}>Back</button>

@@ -1,20 +1,22 @@
 import { Router } from "express";
 import { authedWriteRateLimit, bossBattleRateLimit } from "../middleware/writeRateLimit";
+import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
 import { eventsFor, recordEventRun, raidState, createCustom, customFor, getCustom, finishCustom } from "../lib/boss-events-db";
 
 const router = Router();
 const me = (req: any): number | null => (req.session as any)?.playerId ?? null;
+const extrasOn = (req: any) => isFeatureAvailable(FEATURES.BOSS_EXTRAS, (req.session as any)?.isAdmin === true).catch(() => false);
 const secs = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 && n <= 3600 ? Math.round(n) : null; };
 
 // Daily / Weekly Boss and the raid, for the Boss Battle page (playerId: whose "mine" to show).
 router.get("/boss-battles/events", async (req, res): Promise<void> => {
   const pid = Number(req.query.playerId) || me(req);
-  res.json(await eventsFor(pid || null));
+  res.json(await eventsFor(pid || null, new Date(), { seasonal: await extrasOn(req) }));
 });
 router.post("/boss-battles/events/run", bossBattleRateLimit, async (req, res): Promise<void> => {
   const pid = Number(req.body?.playerId);
   if (!Number.isInteger(pid) || pid <= 0) { res.status(400).json({ error: "A player is required" }); return; }
-  const r = await recordEventRun(String(req.body?.kind), pid, req.body?.won === true, secs(req.body?.elapsedSeconds));
+  const r = await recordEventRun(String(req.body?.kind), pid, req.body?.won === true, secs(req.body?.elapsedSeconds), new Date(), { seasonal: await extrasOn(req) });
   if ("error" in r) { res.status(400).json(r); return; }
   res.json(r);
 });

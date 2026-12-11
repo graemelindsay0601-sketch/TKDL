@@ -12,6 +12,7 @@ export * from "./drills.ts";
 export * from "./shadow.ts";
 export * from "./boss-roster.ts";
 export * from "./boss-events.ts";
+export * from "./boss-seasonal.ts";
 export * from "./board-curse-codex.ts";
 export * from "./player-ratings.ts";
 export * from "./profile-themes.ts";
