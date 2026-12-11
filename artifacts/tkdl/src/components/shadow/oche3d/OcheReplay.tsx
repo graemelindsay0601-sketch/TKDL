@@ -1,6 +1,7 @@
-// The 3D Shadow replay: the match plays out at a real oche. Each visit the thrower steps up, throws
-// three darts into their recorded beds, and the camera cuts to the board to show them. The score
-// bar, commentary and controls are HTML on top. Opened from Replay (ShadowCup.tsx), loaded lazily
+// The 3D Shadow replay: the match plays out on a match-night stage. Each visit the thrower steps
+// up, throws three darts into their recorded beds, and the camera cuts to the board to show them;
+// 180s and checkouts get a gold shower, and the winner gets a close-up at the end. The score bar,
+// commentary and controls are HTML on top, in the app's gold match-night style. Opened from Replay (ShadowCup.tsx), loaded lazily
 // so three.js only downloads when someone watches a replay.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -64,7 +65,13 @@ export default function OcheReplay(props: { data: OcheMatch; tag: string; onClos
   }, [steps]);
 
   // At the end the winner takes the oche.
-  useEffect(() => { if (done) { oche.current?.setShot("wide"); oche.current?.stepUp(data.result.winner); } }, [done, data.result.winner]);
+  useEffect(() => {
+    if (!done) return;
+    const o = oche.current; if (!o) return;
+    o.setShot("wide"); o.stepUp(data.result.winner);
+    const t = setTimeout(() => { o.setShot("hero"); o.celebrate("win", data.result.winner); }, 700);
+    return () => clearTimeout(t);
+  }, [done, data.result.winner]);
 
   // The director: one visit at a time.
   useEffect(() => {
@@ -82,6 +89,8 @@ export default function OcheReplay(props: { data: OcheMatch; tag: string; onClos
       await o.throwVisit({ player: s.v.p, darts: s.v.darts, matchId: data.id, leg: s.leg, visit: s.index, big }, speed.current, n => live && setLanded(n + 1));
       if (!live) return;
       o.setShot("board"); setScored(true);
+      if (s.v.score === 180) o.celebrate("180", s.v.p);
+      else if (s.v.checkout) o.celebrate("checkout", s.v.p);
       await pause(big ? 1900 : 1050);
       if (!live) return;
       if (i >= steps.length - 1) { setDone(true); return; }
@@ -95,7 +104,7 @@ export default function OcheReplay(props: { data: OcheMatch; tag: string; onClos
   const left: [number, number] = [501, 501];
   for (const st of steps.slice(0, i + (scored || done ? 1 : 0))) if (st.leg === s.leg) left[st.v.p] = st.v.left;
   const legs = done ? data.result.score : scored ? s.legsAfter : s.legsBefore;
-  const line = done ? `${names[data.result.winner]} wins ${Math.max(...data.result.score)}-${Math.min(...data.result.score)}` : scored ? callFor(names[s.v.p], s.v) : null;
+  const line = done ? names[data.result.winner] : scored ? callFor(names[s.v.p], s.v) : null;
   const skipLeg = () => { const next = steps.findIndex(x => x.leg > s.leg); if (next < 0) { setI(steps.length - 1); setDone(true); } else setI(next); };
 
   // Portal to <body> so nothing in the app shell (header, nav, seasonal effects) sits on top of the oche.
@@ -104,11 +113,14 @@ export default function OcheReplay(props: { data: OcheMatch; tag: string; onClos
       <div className="oc-stage">
         <div ref={host} className="oc-canvas" aria-hidden="true" />
         <div className="oc-top">
-          <span className="oc-tag"><Ghost size={12} /> {tag} · replay · Leg {s.leg + 1}</span>
+          <span className="oc-tag"><Ghost size={12} /> {tag}<em>Leg {s.leg + 1}</em></span>
           <button className="oc-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
-        {line && <p key={`${i}-${done}`} className={`oc-call${s.v.score === 180 || s.v.checkout || done ? " gold" : ""}`}>{line}</p>}
+        {scored && !done && s.v.score === 180 ? (
+          <div key={`s${i}`} className="oc-stamp" aria-label="One hundred and eighty"><b>180</b><small>One hundred and eighty</small></div>
+        ) : line && <p key={`${i}-${done}`} className={`oc-call${s.v.checkout || done ? " gold" : ""}${done ? " done" : ""}`}>{done && <small>Winner</small>}{line}{done && <span className="oc-call-sub">wins {Math.max(...data.result.score)}–{Math.min(...data.result.score)}</span>}</p>}
         <div className="oc-bug">
+          <div className="oc-bug-head"><span>TKDL</span><em>Shadow replay</em><span className="oc-bug-legs">Legs</span></div>
           {[0, 1].map(p => <div key={p} className={`oc-row p${p}${!done && s.v.p === p ? " on" : ""}${done && data.result.winner === p ? " won" : ""}`}>
             <i aria-hidden />
             <span className="oc-name">{names[p]}</span>
