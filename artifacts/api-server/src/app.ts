@@ -135,7 +135,7 @@ import { addShiftWarsMatchSeason } from "./db/migrations/add_shift_wars_match_se
 import { addIntegrityReviewAcknowledgements } from "./db/migrations/add_integrity_review_acknowledgements";
 import { addPostMatchIdempotency } from "./db/migrations/add_post_match_idempotency";
 import { addMatchResultIdempotencyKeys } from "./db/migrations/add_match_result_idempotency";
-import { addTournamentSpectatorFoundation } from "./db/migrations/add_tournament_spectator_foundation";
+import { addTournamentSpectatorFoundation, addTournamentNights } from "./db/migrations/add_tournament_spectator_foundation";
 import { seedBroadcastSettings } from "./broadcast/config";
 import { seedCardDefinitions } from "./services/card-definitions-service";
 import { challengeService } from "./services/challenge-service";
@@ -1854,6 +1854,7 @@ async function initSchemaAndData(): Promise<boolean> {
   // see add_match_result_idempotency.ts for why.
   await runMigrationStep("addMatchResultIdempotencyKeys", addMatchResultIdempotencyKeys);
   await runMigrationStep("addTournamentSpectatorFoundation", addTournamentSpectatorFoundation);
+  await runMigrationStep("addTournamentNights", addTournamentNights);
   await runInitStep("seedPlayoffMatches", seedPlayoffMatches);
   await runInitStep("seedSessions", seedSessions);
   await runInitStep("seedUsers", seedUsers);

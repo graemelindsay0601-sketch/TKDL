@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
-import { api, formatLabel, newKey, roundName, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
+import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
 import "./tournaments.css";
 
 export default function TournamentPage() {
@@ -41,8 +41,10 @@ export default function TournamentPage() {
       <PageHero kicker={t.lifecycle === "in_progress" ? "Live tournament" : t.lifecycle === "completed" ? "Finished" : "Draft"}
         icon={<Swords className="w-3.5 h-3.5" />} title={t.name} gold>
         <div className="tn-meta">
-          <span>{t.gameName}{t.settings.legs ? ` · ${t.settings.legs === 1 ? "1 leg" : `best of ${t.settings.legs}`}` : ""}</span>
+          <span>{t.gameName}{t.settings.legs ? ` · usually ${lengthLabel(t.settings.legs)}` : ""}</span>
           <span>{formatLabel(t)}</span>
+          {(t.settings.nightsPerTie ?? 1) > 1 && <span>Ties over {t.settings.nightsPerTie} nights</span>}
+          {(t.settings.finalNights ?? 1) > 1 && <span>Final over {t.settings.finalNights} nights</span>}
           <span>{d.entries.length} players</span>
         </div>
         {admin && t.lifecycle === "draft" && (
@@ -116,6 +118,7 @@ export default function TournamentPage() {
       )}
       {entering && <EnterResult d={d} f={entering} onClose={() => setEntering(null)}
         onSave={(winner, legsA, legsB) => act(async () => { await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey() }); setEntering(null); })} />}
+      {t.settings.trophyName && t.lifecycle !== "draft" && <p className="tn-note" style={{ textAlign: "center" }}>The winner takes the <b style={{ color: "#ffd24a" }}>{t.settings.trophyName}</b>, shown on their profile.</p>}
     </div>
   );
 }
@@ -136,18 +139,46 @@ function FixtureRow({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: To
   );
 }
 
+/** Where a tie over several nights stands, in words. */
+function tieStatus(f: Fixture, d: TournamentDetail): string {
+  const a = f.legsA ?? 0, b = f.legsB ?? 0;
+  if (f.status === "completed") return f.detail ?? "Decided";
+  if (!f.tie?.played.length) return `Over ${f.nights} nights`;
+  if (f.tie.next === "decider") return `Level ${a}–${b} on nights`;
+  if (a === b) return `Level ${a}–${b} after ${a + b} night${a + b === 1 ? "" : "s"}`;
+  return `${nameOf(d, a > b ? f.sideA : f.sideB)} leads ${Math.max(a, b)}–${Math.min(a, b)} on nights`;
+}
+
 function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: TournamentDetail; admin: boolean; busy: boolean; onEnter: () => void; onReset: () => void }) {
   const ready = f.status === "ready" && d.tournament.lifecycle === "in_progress";
   const done = f.status === "completed";
-  if (!ready && !(admin && done)) return null;
+  const multi = f.nights > 1;
+  const canClear = admin && (done || (multi && !!f.tie?.played.length));
+  if (!ready && !canClear) return null;
+  const next = nightLabel(f);
   return (
     <div className="tn-fx-foot">
-      <small>{done ? (f.source === "admin" ? "Entered by admin" : "Played on the scorer") : "Ready to play"}</small>
-      <span style={{ display: "flex", gap: 6 }}>
-        {ready && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}`} className="tn-btn small"><Play size={12} /> Play</Link>}
+      <small>{multi ? tieStatus(f, d) : done ? (f.source === "admin" ? "Entered by admin" : "Played on the scorer") : "Ready to play"}</small>
+      <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
+        {ready && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}`} className="tn-btn small"><Play size={12} /> {next ? `Play ${next.replace(/^Night/, "night").replace(/^Deciding/, "the deciding")}` : "Play"}</Link>}
         {ready && admin && <button className="tn-btn ghost small" disabled={busy} onClick={onEnter}>Enter result</button>}
-        {done && admin && <button className="tn-btn ghost small" disabled={busy} onClick={() => { if (confirm("Clear this result so it can be played again?")) onReset(); }}>Clear result</button>}
+        {canClear && <button className="tn-btn ghost small" disabled={busy} onClick={() => { if (confirm(multi ? "Clear the last night played?" : "Clear this result so it can be played again?")) onReset(); }}>{multi ? "Clear last night" : "Clear result"}</button>}
       </span>
+    </div>
+  );
+}
+
+function NightList({ f, d }: { f: Fixture; d: TournamentDetail }) {
+  if (!f.tie?.played.length) return null;
+  return (
+    <div className="tn-nights">
+      {f.tie.played.map(n => (
+        <div key={`${n.kind}${n.number}`} className={n.winner === f.sideA ? "a" : "b"}>
+          <small>{n.kind === "decider" ? "Decider" : `Night ${n.number}`}</small>
+          <b>{nameOf(d, n.winner)}</b>
+          <span>{n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : "won"}{n.bestOf && n.kind !== "decider" ? ` · ${lengthLabel(n.bestOf)}` : ""}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -155,7 +186,8 @@ function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: 
 function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentDetail; admin: boolean; busy: boolean; onEnter: (f: Fixture) => void; onReset: (f: Fixture) => void; waiting: boolean }) {
   const ko = d.fixtures.filter(f => f.stage === "knockout");
   const rounds = Math.max(0, ...ko.map(f => f.round ?? 0));
-  const seed = (id: string | null) => (id && d.tournament.format === "single_elimination" ? d.entries.find(e => e.id === id)?.seed : null);
+  // Seeds mean something only in a seeded draw (not your own pairings, and not after groups).
+  const seed = (id: string | null) => (id && d.tournament.format === "single_elimination" && d.tournament.settings.pairing !== "own" ? d.entries.find(e => e.id === id)?.seed : null);
   return (
     <section>
       <Chapter title="Knockout" accent="#ffd24a" aside={waiting ? <span className="tn-note">Fills in when the groups finish</span> : undefined} />
@@ -171,7 +203,7 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
                   return (
                     <div className={`tn-side${f.winner && f.winner === entry ? " w" : ""}${!name ? " tbd" : ""}`}>
                       <span>{seed(entry) ? <span className="seed">{seed(entry)}</span> : null}{name ?? (bye ? "Bye" : "TBC")}</span>
-                      {f.status === "completed" && <em>{legs ?? ""}</em>}
+                      {(f.status === "completed" || (f.nights > 1 && legs != null)) && <em>{legs ?? ""}</em>}
                     </div>
                   );
                 };
@@ -179,9 +211,11 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
                   <div key={f.id} className={`tn-tie${f.status === "ready" ? " ready" : ""}${r === rounds ? " final" : ""}`}>
                     {side(f.sideA, f.legsA)}
                     {side(f.sideB, f.legsB)}
+                    <NightList f={f} d={d} />
                     {(f.status === "ready" || (admin && f.status === "completed")) && d.tournament.lifecycle !== "draft" && (
                       <div className="tn-tie-foot"><MatchActions f={f} d={d} admin={admin} busy={busy} onEnter={() => onEnter(f)} onReset={() => onReset(f)} /></div>
                     )}
+                    {f.nights > 1 && f.status === "completed" && !admin && <div className="tn-tie-foot"><small className="tn-note">{f.detail}</small></div>}
                   </div>
                 );
               })}
@@ -200,8 +234,8 @@ function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixtur
   return (
     <div className="tn-modal" onClick={onClose}>
       <div className="tn-sheet" onClick={e => e.stopPropagation()}>
-        <h3>Enter result</h3>
-        <p className="tn-note">For a match played without the scorer. Leg scores are optional but help the group tables.</p>
+        <h3>Enter result{nightLabel(f) ? ` · ${nightLabel(f)}` : ""}</h3>
+        <p className="tn-note">For a {f.nights > 1 ? "night" : "match"} played without the scorer. Leg scores are optional{f.stage === "group" ? " but help the group tables" : ""}.</p>
         <div className="tn-seg">
           <button type="button" className={winner === "a" ? "on" : ""} onClick={() => setWinner("a")}>{nameOf(d, f.sideA)} won</button>
           <button type="button" className={winner === "b" ? "on" : ""} onClick={() => setWinner("b")}>{nameOf(d, f.sideB)} won</button>

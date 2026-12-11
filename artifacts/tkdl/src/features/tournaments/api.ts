@@ -2,7 +2,11 @@
 // knockout; results kept in the tournament only. Behind the tournament_creator switch.
 
 export type Format = "single_elimination" | "groups_then_knockout";
-export type Settings = { groups?: number; qualifiersPerGroup?: number; legs?: number; bullUp?: boolean; seeding?: "elo" | "random" | "manual" };
+export type Settings = {
+  groups?: number; qualifiersPerGroup?: number; legs?: number; bullUp?: boolean; seeding?: "elo" | "random" | "manual";
+  nightsPerTie?: number; finalNights?: number; pairing?: "seeded" | "own"; trophyName?: string;
+};
+export type Night = { kind: "night" | "decider"; number: number; winner: string; legsA: number | null; legsB: number | null; bestOf: number | null; source: string; playedAt: string };
 export type Tournament = {
   id: string; name: string; description: string; format: Format; lifecycle: "draft" | "in_progress" | "completed" | "cancelled";
   gameTypeKey: string; gameName: string; engine: string | null; settings: Settings; championEntryId: string | null;
@@ -14,7 +18,12 @@ export type Fixture = {
   sideA: string | null; sideB: string | null; winner: string | null; status: "pending" | "ready" | "completed" | "bye" | "in_progress" | "cancelled";
   legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | null; playedAt: string | null;
   next: { number: number; slot: "a" | "b" } | null;
+  /** Nights in this tie (1 = a single match). */
+  nights: number;
+  /** Ties over several nights: what's next and the nights played so far. legsA/legsB then count nights won. */
+  tie?: { next: "night" | "decider" | null; nextNight: number; played: Night[] };
 };
+export type Trophy = { tournamentId: string; tournament: string; trophy: string; wonAt: string | null; runnerUp: string | null };
 export type Standing = { entryId: string; played: number; won: number; lost: number; legsFor: number; legsAgainst: number; points: number };
 export type TournamentDetail = { tournament: Tournament; entries: Entry[]; fixtures: Fixture[]; groups: { key: string; standings: Standing[] }[]; canManage?: boolean };
 export type FormatOption = { key: string; name: string; engine: string; category: string; eligible: boolean; reasons: string[] };
@@ -36,12 +45,20 @@ export const api = {
   setEntries: (id: string, playerIds: number[], seedOrder?: number[]) => req("PUT", `/api/admin/tournaments/${id}/entries`, { playerIds, seedOrder }),
   start: (id: string) => req("POST", `/api/admin/tournaments/${id}/start`),
   remove: (id: string) => req("DELETE", `/api/admin/tournaments/${id}`),
-  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; key: string }) =>
+  trophies: (playerId: number) => req<{ trophies: Trophy[] }>("GET", `/api/players/${playerId}/tournament-trophies`),
+  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string }) =>
     req("POST", `/api/tournaments/${id}/fixtures/${fixtureId}/result`, body),
-  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; key: string }) =>
+  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string }) =>
     req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/result`, body),
   reset: (id: string, fixtureId: string) => req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/reset`),
 };
+
+/** "Night 2 of 4", "Deciding leg", or nothing for a single-night match. */
+export function nightLabel(f: Pick<Fixture, "nights" | "tie">): string | null {
+  if (f.nights <= 1 || !f.tie?.next) return null;
+  return f.tie.next === "decider" ? "Deciding leg" : `Night ${f.tie.nextNight} of ${f.nights}`;
+}
+export const lengthLabel = (bestOf: number | null | undefined) => (!bestOf ? "" : bestOf === 1 ? "1 leg" : `first to ${(bestOf + 1) / 2}`);
 
 export const newKey = () => `t-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 

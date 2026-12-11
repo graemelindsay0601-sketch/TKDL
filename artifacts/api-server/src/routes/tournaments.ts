@@ -7,7 +7,7 @@ import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service"
 import { assessTournamentFormat, tournamentEvidenceFor } from "../lib/tournament-format-registry";
 import {
   TournamentError, createTournament, setEntries, startTournament, recordResult, resetResult, deleteTournament,
-  listTournaments, getTournament,
+  listTournaments, getTournament, trophiesFor,
 } from "../lib/tournament-service";
 
 // Tournaments, first release: admin-created, singles, knockout or groups then knockout. Results
@@ -50,8 +50,21 @@ router.get("/tournaments/:id", handle(async req => ({ ...(await getTournament(St
 router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit, handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail, stats: b.stats, key: b.key, source: "scorer" });
+    detail: b.detail, stats: b.stats, bestOf: b.bestOf, key: b.key, source: "scorer" });
 }));
+
+/** Tournament trophies for a profile. Empty (not an error) while tournaments are switched off for this viewer. */
+router.get("/players/:id/tournament-trophies", async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || !(await enabled(req))) { res.json({ trophies: [] }); return; }
+    res.set("Cache-Control", "no-cache");
+    res.json({ trophies: await trophiesFor(id) });
+  } catch (err) {
+    req.log?.error({ err }, "Tournament trophies failed");
+    res.status(500).json({ error: "Something went wrong" });
+  }
+});
 
 router.post("/admin/tournaments", handle(async req => {
   const b = req.body ?? {};
@@ -66,7 +79,7 @@ router.post("/admin/tournaments/:id/start", handle(async req => { await startTou
 router.post("/admin/tournaments/:id/fixtures/:fixtureId/result", handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail ?? "Entered by admin", stats: null, key: b.key, source: "admin" });
+    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin" });
 }));
 router.post("/admin/tournaments/:id/fixtures/:fixtureId/reset", handle(async req => { await resetResult(String(req.params.id), String(req.params.fixtureId)); }));
 router.delete("/admin/tournaments/:id", handle(async req => { await deleteTournament(String(req.params.id)); }));

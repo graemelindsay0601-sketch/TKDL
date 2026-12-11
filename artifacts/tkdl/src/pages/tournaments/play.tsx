@@ -1,6 +1,7 @@
 // Play a tournament match on the normal scorer. The result goes to the tournament only (not league
 // matches, Elo or stats). The match is kept on this device while it's played, so a reload or a
-// dropped signal carries on where it was.
+// dropped signal carries on where it was. Ties over several nights are played one night at a time;
+// in a knockout, the length of each night is chosen when it starts (the deciding leg is one leg).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -8,10 +9,15 @@ import { Swords } from "lucide-react";
 import { GameScorer, type GameResult, type GameTypeOption } from "@/components/game-scorer";
 import { SnapStateProvider } from "@/lib/snap-state";
 import type { ScorerRecoveryState } from "@/lib/scorer-recovery";
-import { api, legsFromDetail, newKey, roundName } from "@/features/tournaments/api";
+import { api, legsFromDetail, lengthLabel, newKey, nightLabel, roundName } from "@/features/tournaments/api";
 import "./tournaments.css";
 
-type Saved = { key: string; snap: Record<string, unknown> | null; recovery: ScorerRecoveryState | null; result?: { winnerIdx: 0 | 1; detail?: string } };
+type Saved = {
+  key: string; snap: Record<string, unknown> | null; recovery: ScorerRecoveryState | null; result?: { winnerIdx: 0 | 1; detail?: string };
+  /** Which night this is for ("night-2", "decider-1"), and its length (best of). */
+  stage?: string; bestOf?: number;
+};
+const FIRST_TO = [1, 2, 3, 4, 5, 6, 7];
 const store = (fixtureId: string) => `tkdl.tournament.match.${fixtureId}`;
 const load = (fixtureId: string): Saved | null => { try { return JSON.parse(localStorage.getItem(store(fixtureId)) ?? "null"); } catch { return null; } };
 const save = (fixtureId: string, s: Saved) => { try { localStorage.setItem(store(fixtureId), JSON.stringify(s)); } catch { /* storage full or blocked */ } };
@@ -34,13 +40,19 @@ export default function TournamentMatch() {
   const nameB = f && d?.entries.find(e => e.id === f.sideB)?.name;
   const rounds = useMemo(() => Math.max(0, ...(d?.fixtures ?? []).filter(x => x.stage === "knockout").map(x => x.round ?? 0)), [d]);
   const label = f ? (f.stage === "group" ? `Group ${f.groupKey}` : roundName(f.round ?? 1, rounds)) : "";
+  const night = f ? nightLabel(f) : null;
+  const stage = f?.tie?.next ? `${f.tie.next}-${f.tie.next === "decider" ? 1 : f.tie.nextNight}` : "match";
+  const isDecider = f?.tie?.next === "decider";
+  const [picking, setPicking] = useState<number | null>(null);
+  const savedLabel = useRef<string | null>(null);
 
   const submit = async (r: { winnerIdx: 0 | 1; detail?: string }) => {
     setState("saving"); setErr(null);
+    if (savedLabel.current == null) savedLabel.current = night ? (night.startsWith("Deciding") ? "Deciding leg saved" : `${night.replace(/ of \d+$/, "")} saved`) : "Result saved";
     saved.current = { ...saved.current, result: r }; save(fixtureId, saved.current);
     try {
       const legs = legsFromDetail(r.detail, r.winnerIdx);
-      await api.result(id, fixtureId, { winner: r.winnerIdx === 0 ? "a" : "b", ...legs, detail: r.detail, key: saved.current.key });
+      await api.result(id, fixtureId, { winner: r.winnerIdx === 0 ? "a" : "b", ...legs, detail: r.detail, bestOf: saved.current.bestOf, key: saved.current.key });
       clear(fixtureId); setState("saved");
       void qc.invalidateQueries({ queryKey: ["tournament", id] }); void qc.invalidateQueries({ queryKey: ["tournaments"] });
       setTimeout(() => go(`/tournaments/${id}`), 1400);
@@ -53,6 +65,10 @@ export default function TournamentMatch() {
   if (t.isError) return <div className="tn-saving"><div><p className="tn-err">{(t.error as Error).message}</p></div></div>;
   if (!d || !games.data) return <div className="tn-saving"><div>Loading…</div></div>;
   if (!f || !gameType || !nameA || !nameB) return <div className="tn-saving"><div><p className="tn-err">This match can't be played.</p><button className="tn-btn ghost" onClick={() => go(`/tournaments/${id}`)}>Back</button></div></div>;
+  // Kept from a night that has since been recorded elsewhere (and nothing waiting to send): start afresh.
+  if (state === "playing" && !saved.current.result && saved.current.stage && saved.current.stage !== stage) {
+    clear(fixtureId); saved.current = { key: newKey(), snap: null, recovery: null };
+  }
   if (f.status !== "ready" && state === "playing") {
     clear(fixtureId);
     return <div className="tn-saving"><div><h2>{f.status === "completed" ? "Already played" : "Not ready yet"}</h2><p className="tn-note">{f.status === "completed" ? "This match already has a result." : "Both players aren't known yet."}</p>
@@ -61,7 +77,7 @@ export default function TournamentMatch() {
   if (state !== "playing") return (
     <div className="tn-saving"><div>
       <Swords size={28} color="#ffd24a" />
-      <h2>{state === "saved" ? "Result saved" : state === "error" ? "Couldn't save" : "Saving…"}</h2>
+      <h2>{state === "saved" ? savedLabel.current ?? "Result saved" : state === "error" ? "Couldn't save" : "Saving…"}</h2>
       {err && <p className="tn-err" style={{ marginTop: 10 }}>{err}</p>}
       {state === "error" && <div className="tn-actions" style={{ justifyContent: "center" }}>
         <button className="tn-btn" onClick={() => saved.current.result && void submit(saved.current.result)}>Try again</button>
@@ -69,12 +85,37 @@ export default function TournamentMatch() {
     </div></div>
   );
 
-  const banner = <div className="tn-match-banner"><Swords size={11} /> {d.tournament.name} · {label}</div>;
+  const x01 = gameType.engine === "X01";
+  const chooseLength = x01 && f.stage === "knockout" && !isDecider;
+  if (state === "playing" && saved.current.stage !== stage) {
+    if (chooseLength && picking == null && !saved.current.bestOf) {
+      const usual = d.tournament.settings.legs ?? 1;
+      return (
+        <div className="tn-saving"><div style={{ width: "min(420px, 100%)" }}>
+          <div className="tn-match-banner" style={{ marginBottom: 14 }}><Swords size={11} /> {d.tournament.name} · {label}</div>
+          <h2>{nameA} v {nameB}</h2>
+          <p className="tn-note" style={{ margin: "6px 0 14px" }}>{night ? `${night}. ` : ""}How long tonight?</p>
+          <div className="tn-length">
+            {FIRST_TO.map(n => (
+              <button key={n} type="button" className={`tn-btn${n * 2 - 1 === usual ? "" : " ghost"}`} onClick={() => setPicking(n * 2 - 1)}>
+                {n === 1 ? "1 leg" : `First to ${n}`}
+              </button>
+            ))}
+          </div>
+          <button className="tn-btn ghost small" style={{ marginTop: 14 }} onClick={() => go(`/tournaments/${id}`)}>Back</button>
+        </div></div>
+      );
+    }
+    saved.current = { ...saved.current, stage, bestOf: !x01 ? undefined : isDecider ? 1 : chooseLength ? picking ?? saved.current.bestOf : d.tournament.settings.legs ?? 1 };
+    save(fixtureId, saved.current);
+  }
+  const bestOf = saved.current.bestOf;
+  const banner = <div className="tn-match-banner"><Swords size={11} /> {d.tournament.name} · {label}{night ? ` · ${night}` : ""}{x01 && bestOf ? ` · ${lengthLabel(bestOf)}` : ""}</div>;
   return (
     <SnapStateProvider initial={saved.current.snap as never} onChange={(v: unknown) => { saved.current = { ...saved.current, snap: v as Record<string, unknown> }; save(fixtureId, saved.current); }}>
       <GameScorer
         p1Name={nameA} p2Name={nameB} gameType={gameType}
-        legs={gameType.engine === "X01" ? d.tournament.settings.legs ?? 1 : undefined}
+        legs={x01 ? bestOf ?? 1 : undefined}
         bullUp={d.tournament.settings.bullUp !== false}
         topBanner={banner}
         initialRecovery={saved.current.recovery}

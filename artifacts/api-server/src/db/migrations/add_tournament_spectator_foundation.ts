@@ -140,4 +140,30 @@ export async function addTournamentSpectatorFoundation(): Promise<void> {
     ADD COLUMN IF NOT EXISTS result_stats JSONB,
     ADD COLUMN IF NOT EXISTS result_source TEXT,
     ADD COLUMN IF NOT EXISTS played_at TIMESTAMPTZ`);
+
+}
+
+/** Ties played over several nights (most nights won; a deciding leg if level). Its own step: the migration ledger runs each step once. */
+export async function addTournamentNights() {
+  await db.execute(sql`ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS nights INTEGER NOT NULL DEFAULT 1`);
+  await db.execute(sql`
+    CREATE TABLE IF NOT EXISTS tournament_nights (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tournament_id UUID NOT NULL REFERENCES tournaments(id) ON DELETE CASCADE,
+      fixture_id UUID NOT NULL REFERENCES tournament_fixtures(id) ON DELETE CASCADE,
+      night_number INTEGER NOT NULL,
+      kind TEXT NOT NULL DEFAULT 'night',
+      winner_entry_id UUID NOT NULL REFERENCES tournament_entries(id) ON DELETE CASCADE,
+      legs_a INTEGER,
+      legs_b INTEGER,
+      best_of INTEGER,
+      detail TEXT,
+      stats JSONB,
+      source TEXT NOT NULL,
+      idem_key TEXT NOT NULL,
+      played_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (fixture_id, idem_key),
+      UNIQUE (fixture_id, kind, night_number)
+    )
+  `);
 }

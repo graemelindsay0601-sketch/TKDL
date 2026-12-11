@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { planDraw, snakeGroups, groupStandings, knockoutQualifiers, knockoutRoundName, validateDrawSettings } from "../tournament-draw.ts";
+import { pairedOpeningRound, tieState } from "../tournament-draw.ts";
 
 const players = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i + 1}`, seed: i + 1 }));
 
@@ -59,4 +60,27 @@ test("knockout from groups: winners first, then runners-up, so A1 meets B2", () 
 
 test("round names", () => {
   assert.deepEqual([1, 2, 3, 4].map(r => knockoutRoundName(r, 4)), ["Last 16", "Quarter-finals", "Semi-finals", "Final"]);
+});
+
+test("own pairings: 1st v 2nd, 3rd v 4th, and the final joins the two winners", () => {
+  const e = ["graeme", "ryan", "sean", "richard"].map(id => ({ id, seed: null }));
+  const plan = planDraw(e, { format: "single_elimination", pairInOrder: true });
+  const r1 = plan.fixtures.filter(f => f.round === 1);
+  assert.deepEqual(r1.map(f => [f.sideA, f.sideB]), [["graeme", "ryan"], ["sean", "richard"]]);
+  assert.deepEqual(r1.map(f => f.next), [{ number: 3, slot: "a" }, { number: 3, slot: "b" }]);
+  assert.equal(plan.fixtures.length, 3);
+  const odd = pairedOpeningRound(["a", "b", "c"].map(id => ({ id, seed: null })));
+  assert.deepEqual(odd, [{ sideA: "a", sideB: null, byeWinner: "a" }, { sideA: "b", sideB: "c", byeWinner: null }]);
+  assert.match(validateDrawSettings(4, { format: "groups_then_knockout", groups: 1, qualifiersPerGroup: 2, pairInOrder: true }) ?? "", /straight knockout/);
+});
+
+test("ties over nights: most nights wins, all nights are played, level needs a deciding leg", () => {
+  const n = (w: "a" | "b") => ({ kind: "night" as const, winner: w });
+  assert.deepEqual(tieState(4, []), { nightsA: 0, nightsB: 0, played: 0, winner: null, next: "night", nextNight: 1 });
+  assert.equal(tieState(4, [n("a"), n("a"), n("a")]).winner, null, "3-0 still plays the 4th night");
+  assert.equal(tieState(4, [n("a"), n("b"), n("a"), n("a")]).winner, "a");
+  const level = tieState(4, [n("a"), n("b"), n("b"), n("a")]);
+  assert.equal(level.winner, null); assert.equal(level.next, "decider");
+  assert.equal(tieState(4, [n("a"), n("b"), n("b"), n("a"), { kind: "decider", winner: "b" }]).winner, "b");
+  assert.equal(tieState(1, [n("b")]).winner, "b");
 });

@@ -92,3 +92,20 @@
 .tn-saving{position:fixed;inset:0;z-index:90;display:grid;place-items:center;background:rgba(7,5,15,.92);color:#fff;text-align:center;padding:24px}
 .tn-saving svg{display:block;margin:0 auto}
 .tn-saving h2{margin:10px 0 0;font:700 1.6rem Oswald,sans-serif;text-transform:uppercase}
+/* Own pairings (create) */
+.tn-order{display:grid;gap:6px}
+.tn-order-row{display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center;padding:6px 6px 6px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);font-weight:700}
+.tn-order-row button{width:36px;height:34px;display:grid;place-items:center;border-radius:10px;border:1px solid rgba(255,210,74,.3);background:rgba(255,210,74,.06);color:#ffd24a;cursor:pointer}
+.tn-order-row button:disabled{opacity:.25;cursor:default}
+.tn-pairs{display:grid;gap:6px;margin-top:4px}
+.tn-pairs>div{padding:10px 12px;border-radius:12px;border:1px dashed rgba(255,210,74,.35);color:rgba(255,255,255,.75);font-size:.9rem}
+.tn-pairs b{color:#fff}
+.tn-pairs em{color:rgba(255,255,255,.5);font-style:normal}
+/* Nights in a tie (detail) */
+.tn-nights{display:grid;gap:4px;padding:8px 12px;border-top:1px solid rgba(255,255,255,.06)}
+.tn-nights>div{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:8px;align-items:baseline;font-size:.82rem}
+.tn-nights small{font:700 .62rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.45)}
+.tn-nights b{color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-nights span{color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums;white-space:nowrap}
+.tn-length{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tn-length .tn-btn{justify-content:center}

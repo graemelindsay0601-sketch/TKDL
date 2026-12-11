@@ -4,7 +4,11 @@
 import { buildRoundRobinSchedule, buildSingleEliminationOpeningRound, type TournamentSeed } from "./tournament-scheduling.ts";
 
 export type CompetitionFormat = "single_elimination" | "groups_then_knockout";
-export type DrawSettings = { format: CompetitionFormat; groups?: number; qualifiersPerGroup?: number };
+export type DrawSettings = {
+  format: CompetitionFormat; groups?: number; qualifiersPerGroup?: number;
+  /** Knockout only: pair players in the order given (1st v 2nd, 3rd v 4th…) instead of by seed. Byes go to the first players. */
+  pairInOrder?: boolean;
+};
 
 /** A fixture in the plan. Knockout fixtures point at the fixture (and side) their winner goes to. */
 export type PlannedFixture = {
@@ -30,6 +34,7 @@ export const GROUP_KEYS = "ABCDEFGHIJKLMNOP".split("");
 export function validateDrawSettings(entryCount: number, s: DrawSettings): string | null {
   if (entryCount < 2) return "A tournament needs at least two players";
   if (s.format === "single_elimination") return null;
+  if (s.pairInOrder) return "Your own pairings work for a straight knockout only";
   const g = s.groups ?? 0, q = s.qualifiersPerGroup ?? 0;
   if (!Number.isInteger(g) || g < 1 || g > GROUP_KEYS.length) return "Choose between 1 and 16 groups";
   if (!Number.isInteger(q) || q < 1) return "At least one player must go through from each group";
@@ -85,7 +90,7 @@ export function planDraw(entries: readonly TournamentSeed[], s: DrawSettings): D
   const problem = validateDrawSettings(entries.length, s);
   if (problem) throw new Error(problem);
   if (s.format === "single_elimination") {
-    const opening = buildSingleEliminationOpeningRound(entries);
+    const opening = s.pairInOrder ? pairedOpeningRound(entries) : buildSingleEliminationOpeningRound(entries);
     const size = nextPow2(entries.length);
     const fixtures = knockoutSkeleton(size, 1);
     opening.forEach((o, i) => { Object.assign(fixtures[i], { sideA: o.sideA, sideB: o.sideB, byeWinner: o.byeWinner }); });
@@ -104,6 +109,33 @@ export function planDraw(entries: readonly TournamentSeed[], s: DrawSettings): D
   const size = nextPow2(qualifiers);
   fixtures.push(...knockoutSkeleton(size, number));
   return { groups, fixtures, knockoutSize: size };
+}
+
+/**
+ * The admin's own pairings: players in the order given, 1st v 2nd, 3rd v 4th and so on. When the
+ * numbers don't fill the bracket, the first players listed get the byes.
+ */
+export function pairedOpeningRound(entries: readonly TournamentSeed[]): { sideA: string | null; sideB: string | null; byeWinner: string | null }[] {
+  const size = nextPow2(entries.length), byes = size - entries.length;
+  const out: { sideA: string | null; sideB: string | null; byeWinner: string | null }[] = [];
+  let k = 0;
+  for (let i = 0; i < size / 2; i++) {
+    if (i < byes) { const a = entries[k++].id; out.push({ sideA: a, sideB: null, byeWinner: a }); }
+    else { out.push({ sideA: entries[k++].id, sideB: entries[k++].id, byeWinner: null }); }
+  }
+  return out;
+}
+
+/** Most nights won; level after every night is played means a deciding leg. */
+export type NightResult = { kind: "night" | "decider"; winner: "a" | "b" };
+export function tieState(nights: number, played: readonly NightResult[]) {
+  const n = played.filter(p => p.kind === "night");
+  const a = n.filter(p => p.winner === "a").length, b = n.length - a;
+  const decider = played.find(p => p.kind === "decider") ?? null;
+  const allPlayed = n.length >= nights;
+  const winner: "a" | "b" | null = !allPlayed ? null : a !== b ? (a > b ? "a" : "b") : decider ? decider.winner : null;
+  const next: "night" | "decider" | null = winner ? null : allPlayed ? "decider" : "night";
+  return { nightsA: a, nightsB: b, played: n.length, winner, next, nextNight: n.length + 1 };
 }
 
 export type GroupResult = { sideA: string; sideB: string; winner: string | null; legsA: number | null; legsB: number | null };

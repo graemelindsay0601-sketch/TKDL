@@ -1,16 +1,19 @@
-// Admin: create a tournament (name, game, format, groups, legs, seeding, players), optionally
-// making the draw straight away.
+// Admin: create a tournament (name, game, format, groups, length, nights per tie, draw, players,
+// trophy), optionally making the draw straight away.
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Swords } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Swords } from "lucide-react";
 import { PageHero, PmCard } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
 import { api, type Format } from "@/features/tournaments/api";
 import "./tournaments.css";
 
 type Player = { id: number; name: string; elo: number; status?: string; isActive?: boolean };
-const LEGS = [1, 3, 5, 7];
+/** First to N legs (best of 2N-1). */
+const FIRST_TO = [1, 2, 3, 4, 5, 6, 7];
+const NIGHTS = [1, 2, 3, 4, 5, 6, 7];
+const nightsText = (n: number) => (n === 1 ? "one night" : `${n} nights`);
 
 /** Same rules as the server's validateDrawSettings, so problems show before saving. */
 function problem(n: number, format: Format, groups: number, q: number): string | null {
@@ -33,9 +36,14 @@ export default function CreateTournament() {
   const [format, setFormat] = useState<Format>("single_elimination");
   const [groups, setGroups] = useState(2);
   const [qualifiers, setQualifiers] = useState(2);
-  const [legs, setLegs] = useState(3);
-  const [seeding, setSeeding] = useState<"elo" | "random">("elo");
-  const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [legs, setLegs] = useState(9);
+  const [draw, setDraw] = useState<"elo" | "random" | "own">("elo");
+  const [nightsPerTie, setNightsPerTie] = useState(1);
+  const [finalNights, setFinalNights] = useState(1);
+  const [trophy, setTrophy] = useState("");
+  /** Picked players in the order they were picked (the pairing order for "your own pairings"). */
+  const [order, setOrder] = useState<number[]>([]);
+  const picked = useMemo(() => new Set(order), [order]);
   const [showInactive, setShowInactive] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -45,7 +53,18 @@ export default function CreateTournament() {
   const list = useMemo(() => (players.data ?? []).filter(p => showInactive || p.status === "ACTIVE" || p.isActive || picked.has(p.id))
     .sort((a, b) => (b.elo ?? 0) - (a.elo ?? 0)), [players.data, showInactive, picked]);
   const n = picked.size;
+  const own = draw === "own" && format === "single_elimination";
   const issue = problem(n, format, groups, qualifiers);
+  const byName = new Map((players.data ?? []).map(p => [p.id, p.name]));
+  const move = (i: number, by: number) => setOrder(o => { const x = [...o]; const j = i + by; if (j < 0 || j >= x.length) return o; [x[i], x[j]] = [x[j], x[i]]; return x; });
+  /** Same as the server's own-pairings draw: 1st v 2nd, 3rd v 4th; the first players listed get any byes. */
+  const pairings = useMemo(() => {
+    if (!own || order.length < 2) return [];
+    const size = 2 ** Math.ceil(Math.log2(order.length)), byeCount = size - order.length;
+    const out: { a: string; b: string | null }[] = []; let k = 0;
+    for (let i = 0; i < size / 2; i++) out.push(i < byeCount ? { a: byName.get(order[k++]) ?? "?", b: null } : { a: byName.get(order[k++]) ?? "?", b: byName.get(order[k++]) ?? "?" });
+    return out;
+  }, [own, order, byName]);
   const groupSizes = format === "groups_then_knockout" && n >= groups ? `${Math.floor(n / groups)}${n % groups ? `–${Math.ceil(n / groups)}` : ""} players each` : "";
   const koSize = format === "single_elimination" ? n : groups * qualifiers;
   const byes = koSize >= 2 ? 2 ** Math.ceil(Math.log2(koSize)) - koSize : 0;
@@ -59,7 +78,9 @@ export default function CreateTournament() {
     setBusy(true);
     try {
       const { id } = await api.create({ name: name.trim(), gameTypeKey: gameKey, format,
-        settings: { groups, qualifiersPerGroup: qualifiers, legs, seeding }, playerIds: [...picked] });
+        settings: { groups, qualifiersPerGroup: qualifiers, legs, seeding: own ? "manual" : draw === "own" ? "elo" : draw, pairing: own ? "own" : "seeded",
+          nightsPerTie, finalNights, trophyName: trophy.trim() || undefined },
+        playerIds: order, seedOrder: own ? order : undefined });
       if (start) await api.start(id);
       go(`/tournaments/${id}`);
     } catch (e) { setErr((e as Error).message); setBusy(false); }
@@ -100,18 +121,31 @@ export default function CreateTournament() {
             </div>
           )}
           <div className="tn-row">
-            {game?.engine === "X01" && (
-              <label className="tn-field"><span>Match length</span>
-                <select className="tn-select" value={legs} onChange={e => setLegs(Number(e.target.value))}>
-                  {LEGS.map(l => <option key={l} value={l}>{l === 1 ? "1 leg" : `Best of ${l} legs`}</option>)}
-                </select>
-              </label>
-            )}
-            <div className="tn-field"><span>Seeding</span>
-              <div className="tn-seg">
-                <button type="button" className={seeding === "elo" ? "on" : ""} onClick={() => setSeeding("elo")}>By Elo</button>
-                <button type="button" className={seeding === "random" ? "on" : ""} onClick={() => setSeeding("random")}>Random</button>
-              </div>
+            <label className="tn-field"><span>{format === "single_elimination" ? "Nights per tie" : "Nights per knockout tie"}</span>
+              <select className="tn-select" value={nightsPerTie} onChange={e => setNightsPerTie(Number(e.target.value))}>
+                {NIGHTS.map(x => <option key={x} value={x}>{x === 1 ? "1 night" : `${x} nights`}</option>)}
+              </select>
+            </label>
+            <label className="tn-field"><span>Final</span>
+              <select className="tn-select" value={finalNights} onChange={e => setFinalNights(Number(e.target.value))}>
+                {NIGHTS.map(x => <option key={x} value={x}>{x === 1 ? "1 night" : `${x} nights`}</option>)}
+              </select>
+            </label>
+          </div>
+          {(nightsPerTie > 1 || finalNights > 1) && <p className="tn-note" style={{ marginTop: -6 }}>Whoever wins more nights goes through. If it's level after the last night, one deciding leg settles it.</p>}
+          {game?.engine === "X01" && (
+            <label className="tn-field"><span>Usual length of a night</span>
+              <select className="tn-select" value={legs} onChange={e => setLegs(Number(e.target.value))}>
+                {FIRST_TO.map(f => <option key={f} value={f * 2 - 1}>{f === 1 ? "1 leg" : `First to ${f} legs`}</option>)}
+              </select>
+              <small className="tn-note">You can change it when each night starts.</small>
+            </label>
+          )}
+          <div className="tn-field"><span>Draw</span>
+            <div className="tn-seg">
+              <button type="button" className={draw === "elo" ? "on" : ""} onClick={() => setDraw("elo")}>Seed by Elo</button>
+              <button type="button" className={draw === "random" ? "on" : ""} onClick={() => setDraw("random")}>Random</button>
+              {format === "single_elimination" && <button type="button" className={draw === "own" ? "on" : ""} onClick={() => setDraw("own")}>Pick pairings</button>}
             </div>
           </div>
           <div className="tn-field">
@@ -119,7 +153,7 @@ export default function CreateTournament() {
             <div className="tn-players">
               {list.map(p => (
                 <button key={p.id} type="button" className={`tn-player${picked.has(p.id) ? " on" : ""}`} aria-pressed={picked.has(p.id)}
-                  onClick={() => setPicked(s => { const x = new Set(s); x.has(p.id) ? x.delete(p.id) : x.add(p.id); return x; })}>
+                  onClick={() => setOrder(o => (o.includes(p.id) ? o.filter(x => x !== p.id) : [...o, p.id]))}>
                   {p.name}<small>{p.elo}</small>
                 </button>
               ))}
@@ -127,11 +161,32 @@ export default function CreateTournament() {
             <button type="button" className="tn-note" style={{ background: "none", border: 0, textAlign: "left", cursor: "pointer", textDecoration: "underline" }}
               onClick={() => setShowInactive(v => !v)}>{showInactive ? "Hide inactive players" : "Show inactive players too"}</button>
           </div>
+          {own && n >= 2 && (
+            <div className="tn-field"><span>Pairings · in the order you picked, move players to change them</span>
+              <div className="tn-order">
+                {order.map((pid, i) => (
+                  <div key={pid} className="tn-order-row">
+                    <span className="n">{byName.get(pid)}</span>
+                    <button type="button" aria-label={`Move ${byName.get(pid)} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={14} /></button>
+                    <button type="button" aria-label={`Move ${byName.get(pid)} down`} disabled={i === order.length - 1} onClick={() => move(i, 1)}><ArrowDown size={14} /></button>
+                  </div>
+                ))}
+              </div>
+              <div className="tn-pairs">
+                {pairings.map((p, i) => <div key={i}><b>{p.a}</b> {p.b ? <>v <b>{p.b}</b></> : <em>bye</em>}</div>)}
+              </div>
+            </div>
+          )}
+          <label className="tn-field"><span>Trophy (on the winner's profile)</span>
+            <input className="tn-input" value={trophy} maxLength={80} placeholder={name.trim() || "e.g. Christmas Trophy 2026"} onChange={e => setTrophy(e.target.value)} />
+          </label>
           {n >= 2 && (
             <div className="tn-summary">
               {format === "single_elimination"
-                ? <><b>{n} players</b> in a knockout{byes ? <>, with <b>{byes} bye{byes === 1 ? "" : "s"}</b> for the top seeds</> : ""}.</>
+                ? <><b>{n} players</b> in a knockout{byes ? <>, with <b>{byes} bye{byes === 1 ? "" : "s"}</b>{own ? "" : " for the top seeds"}</> : ""}.</>
                 : <><b>{groups} group{groups === 1 ? "" : "s"}</b> ({groupSizes}), everyone plays everyone in their group, then the <b>top {qualifiers}</b> from each go into a <b>{koSize}-player knockout</b>{byes ? ` (${byes} bye${byes === 1 ? "" : "s"})` : ""}.</>}
+              {koSize > 2 && <> Each knockout tie is over <b>{nightsText(nightsPerTie)}</b>; the final is over <b>{nightsText(finalNights)}</b>.</>}
+              {koSize === 2 && finalNights > 1 && <> The final is over <b>{nightsText(finalNights)}</b>.</>}
               {" "}Results stay in the tournament and don't change league stats or Elo.
             </div>
           )}
