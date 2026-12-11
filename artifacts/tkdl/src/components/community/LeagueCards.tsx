@@ -42,6 +42,7 @@ const KIND: Record<string, { icon: typeof Trophy; colour: string; tag: string }>
   bounty_on:      { icon: Crosshair,  colour: "#ff3b3b", tag: "Bounty" },
   bounty_claimed: { icon: Coins,      colour: "#ffd24a", tag: "Bounty" },
   shadow_cup:     { icon: Ghost,      colour: "#a78bfa", tag: "Shadow Cup" },
+  m501_cup:       { icon: Trophy,     colour: "#ffd24a", tag: "Master 501 Cup" },
   shadow_calls:   { icon: Ghost,      colour: "#a78bfa", tag: "Shadow Predictions" },
   legend_slain:   { icon: Crown,      colour: "#ffd24a", tag: "Legend slain" },
   boss_world:     { icon: Swords,     colour: "#ff7a45", tag: "Boss Battle" },

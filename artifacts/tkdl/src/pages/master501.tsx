@@ -95,6 +95,10 @@ export default function Master501() {
   const [bossFirst, setBossFirst] = useState<0 | 1>(0);
   const [twists, setTwists] = useState<string[]>([]);
   const [cupPoints, setCupPoints] = useState<number | null>(null);
+  // Weekly Master 501 Cup table: only shows when the server says the Cup is on (404 otherwise).
+  type CupTable = { week: string; endsAt: string; standings: { playerId: number; name: string; points: number; wins: number; pos: number }[]; lastWinner: { name: string; points: number } | null };
+  const [cup, setCup] = useState<CupTable | null>(null);
+  useEffect(() => { fetch("/api/master501/cup", { credentials: "include" }).then(r => r.ok ? r.json() : null).then(setCup).catch(() => {}); }, [phase]);
   useEffect(() => { fetch("/api/game-types").then(r => r.json()).then(d => setGameTypes(Array.isArray(d) ? d : [])).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -587,6 +591,27 @@ export default function Master501() {
           ))}
         </div>
       </PageHero>
+
+      {/* ── WEEKLY CUP ───────────────────────────────────────────────────────── */}
+      {cup && (<>
+        <Chapter title="Master 501 Cup" accent="#ffd24a" aside={<span className="pm-chip" style={{ color: "#ffd24a", borderColor: "rgba(255,210,74,.5)" }}>Ends {new Date(new Date(cup.endsAt).getTime() - 60000).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>} />
+        <PmCard accent="#ffd24a">
+          <div className="p-4 space-y-2">
+            <p className="text-xs" style={{ color: "#a9a4bd" }}>Win ladder rounds this week to score points. Twists score more. Top of the table on Sunday night wins the Cup and the Cup Winner tag.</p>
+            {cup.lastWinner && <div className="text-xs" style={{ color: "#ffd24a" }}>🏆 Last week: {cup.lastWinner.name} · {cup.lastWinner.points} pts</div>}
+            {cup.standings.length === 0 ? (
+              <div className="py-4 text-center text-sm" style={{ color: "#a9a4bd" }}>No points yet this week. Win a ladder round to get on the table.</div>
+            ) : cup.standings.slice(0, 8).map(r => (
+              <div key={r.playerId} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: r.pos === 1 ? "linear-gradient(90deg, rgba(255,210,74,.2), rgba(255,210,74,.03))" : "rgba(255,255,255,.035)", border: `1px solid ${r.pos === 1 ? "rgba(255,210,74,.55)" : "rgba(255,255,255,.08)"}` }}>
+                <span className="w-6 text-center" style={{ fontFamily: "Oswald,sans-serif", fontSize: 16, color: r.pos === 1 ? "#ffd24a" : "#8f8aa3" }}>{r.pos}</span>
+                <span className="flex-1 min-w-0 truncate uppercase" style={{ fontFamily: "Oswald,sans-serif", fontSize: 15, letterSpacing: ".04em", color: "#fff" }}>{r.name}</span>
+                <span className="text-xs" style={{ color: "#8f8aa3" }}>{r.wins} {r.wins === 1 ? "win" : "wins"}</span>
+                <span className="w-14 text-right" style={{ fontFamily: "Oswald,sans-serif", fontSize: 17, color: "#ffd24a" }}>{r.points}</span>
+              </div>
+            ))}
+          </div>
+        </PmCard>
+      </>)}
 
       {/* ── LADDER STANDINGS ─────────────────────────────────────────────────── */}
       <Chapter title="Ladder standings" accent="#00c8a0" aside={<span className="pm-chip">By tier · round</span>} />

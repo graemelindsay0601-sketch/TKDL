@@ -7,6 +7,7 @@ import { checkM501Achievements } from "../lib/master501-achievements";
 import { checkAndGrantTitles } from "../lib/titles";
 import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
 import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
+import { cupTable, m501Shelf } from "../lib/m501-cup-db";
 
 const router = Router();
 
@@ -22,6 +23,23 @@ router.get("/master501/config", async (req, res) => {
 });
 
 // GET /api/master501/progress/:playerId
+/** This week's Master 501 Cup table and last week's winner. 404 while the Cup is off for this viewer. */
+router.get("/master501/cup", async (req, res): Promise<void> => {
+  try {
+    if (!(await cupOn(req))) { res.status(404).json({ error: "Not found" }); return; }
+    res.json(await cupTable());
+  } catch (err) { logger.error({ err }, "Master 501 Cup table failed"); res.status(500).json({ error: "Could not load the Cup" }); }
+});
+
+/** Profile shelf. Empty (not an error) while the Cup is off for this viewer. */
+router.get("/players/:id/m501-shelf", async (req, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || !(await cupOn(req))) { res.json({ shelf: null }); return; }
+    res.json({ shelf: await m501Shelf(id) });
+  } catch (err) { logger.error({ err }, "Master 501 shelf failed"); res.status(500).json({ error: "Could not load" }); }
+});
+
 router.get("/master501/progress/:playerId", async (req, res): Promise<void> => {
   try {
     const playerId = Number(req.params.playerId);
