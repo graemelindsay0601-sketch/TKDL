@@ -440,6 +440,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         pressureDoubleHitPct: prof.pressureDoubleHitPct,
         thin: prof.thin,
         eraLabel: prof.eraLabel,
+        cricket: (prof as { cricket?: ShadowProfile["cricket"] }).cricket,
       };
       return {
         p1: p1!, p2: null, gameType: selectedGame!, solo: true, bullUp,
