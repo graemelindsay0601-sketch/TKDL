@@ -487,6 +487,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Tournament Creator: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.TOURNAMENT_CREATOR}, false, true, ${"Tournament Creator and Spectator Mode — isolated admin-only preview until explicitly released"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Mirror Season: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

@@ -1,4 +1,5 @@
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
+import { useFeature } from "@/lib/useFeature";
 import { Link, useLocation } from "wouter";
 import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
@@ -273,6 +274,8 @@ export function Layout({ children }: { children: ReactNode }) {
     staleTime: 30_000,
   });
   const careerAvailable = !!authUser && careerStatus.data?.available === true;
+  // Tournaments (admin preview behind tournament_creator until switched on for everyone).
+  const tournamentsOn = useFeature("tournament_creator");
   // Inside a Career save, Career has its own bottom bar; the league ticker and app nav would pull you out of it.
   const inCareerSave = /^\/career\/[^/]+/.test(location);
   const matchInProgressRoute = /^\/(play|practice|master501|card-clash|boss-battle|board-curse)(\/|$)/.test(location) || /^\/tour\/[^/]+/.test(location);
@@ -376,7 +379,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const NAV_SECTIONS: Array<{ key: string; label: string; items: NavItem[]; color: string; show: boolean }> = [
     { key: "hub",          label: "Hub",          items: hubNav,               color: "#0066ff", show: true },
     { key: "play",         label: "Play",         items: dynamicPlayNav,       color: "#ff005c", show: dynamicPlayNav.length > 0 },
-    { key: "league",       label: "League",       items: leagueNav,            color: "#38bdf8", show: true },
+    { key: "league",       label: "League",       items: tournamentsOn ? [...leagueNav.slice(0, 3), { href: "/tournaments", label: "Tournaments", icon: Swords }, ...leagueNav.slice(3)] : leagueNav, color: "#38bdf8", show: true },
     { key: "practice",     label: "Practice",     items: practiceNav,          color: "#00e5a0", show: true },
     // Career (A6) is listed only when the tour_career_2 flag makes it available to this account.
     { key: "tour",         label: "Tour Mode",    items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career"), color: "#6366f1", show: true },
