@@ -136,6 +136,7 @@ import { addIntegrityReviewAcknowledgements } from "./db/migrations/add_integrit
 import { addPostMatchIdempotency } from "./db/migrations/add_post_match_idempotency";
 import { addMatchResultIdempotencyKeys } from "./db/migrations/add_match_result_idempotency";
 import { addTournamentSpectatorFoundation, addTournamentNights } from "./db/migrations/add_tournament_spectator_foundation";
+import { seedChristmasKnockout2026 } from "./db/migrations/seed_christmas_knockout_2026";
 import { seedBroadcastSettings } from "./broadcast/config";
 import { seedCardDefinitions } from "./services/card-definitions-service";
 import { challengeService } from "./services/challenge-service";
@@ -1866,6 +1867,8 @@ async function initSchemaAndData(): Promise<boolean> {
   await runMigrationStep("createTeamMatchPlayers", createTeamMatchPlayers);
   await runMigrationStep("addUsersScorerStyleBeforeReset", addUsersScorerStyle);
   await runMigrationStep("resetClassicScorerChoice", resetClassicScorerChoice);
+  // After every tournament step above.
+  await runMigrationStep("seedChristmasKnockout2026", seedChristmasKnockout2026);
   await runInitStep("syncPlayerNamesOnce", syncPlayerNamesOnce);
   await runInitStep("fixGameDescriptionsOnce", fixGameDescriptionsOnce);
   await runInitStep("fixTacticsDescriptionOnce", fixTacticsDescriptionOnce);
