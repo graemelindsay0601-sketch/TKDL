@@ -7,8 +7,9 @@ import { type GameDart, cricketGameStats, atwGameStats } from "@/lib/game-stats"
 import { TargetBoard } from "@/components/scoring/TargetBoard";
 import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { DartInputBoard, VisitDarts, CHECKOUTS, type Dart } from "./dartboard";
-import { autoAim } from "./aim";
+import { autoAim, cricketAutoAim, type CricketAimEntry } from "./aim";
 import { AimBar } from "@/components/aim/AimBar";
+import { CricketAimBar } from "@/components/aim/CricketAimBar";
 import { AlertTriangle, Trophy, Zap, RotateCcw, Target, Crosshair, Maximize, Minimize, Shuffle, Grid3X3, Dices, Rabbit, Lock, Swords, Ship, EyeOff, Footprints, Award, PawPrint, ArrowDownToLine, LayoutGrid, Flame, Sun, Moon } from "lucide-react";
 import { type BotConfig, botX01Visit, botCricketVisit, botSequenceVisit, botHareHoundsVisit, botHalveItVisit, botCountUpVisit, botFootballVisit, botGolfVisit, botKillerVisit, botGotchaVisit, botBaseballVisit, botScramVisit, botJDCVisit, botExponentialVisit, botShootingGalleryDart, botHighLowVisit, getOppositeSeg, botPickADoubleVisit, botNoughtsCrossesDart, botOcheRouletteVisit, botOneEightyVisit, botFivesVisit, botTennisVisit, botBattleshipShot, botBlindKillerVisit, botDonkeyDerbyVisit, botLimboVisit, botSnakesLaddersDart, botQuackshotVisit, botFightGameVisit, BOARD_ORDER } from "./bot-engine";
 import { type PracticeStats, type DartThrow, type LegLog } from "./stats-types";
@@ -2569,8 +2570,10 @@ const CRICKET_NUMS = [20, 19, 18, 17, 16, 15, 25];
 const CRICKET_LABELS = ["20", "19", "18", "17", "16", "15", "Bull"];
 const markSymbol = (m: number) => m === 0 ? "" : m === 1 ? "/" : m === 2 ? "✕" : "●";
 
-export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull = true, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, cardEffects = [], legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, nums: numsProp }: {
+export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull = true, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, cardEffects = [], legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, nums: numsProp, aimRecording = false }: {
   p1Name: string; p2Name: string; cutThroat?: boolean; includesBull?: boolean; botConfig?: BotConfig;
+  /** Practice: record which number each dart was aimed at (see lib/aim.ts cricketAutoAim), for the Cricket Shadow. */
+  aimRecording?: boolean;
   /** Numbers in play, bull last (Tactics uses 20 down to 10). Defaults to 20–15 and the bull. */
   nums?: number[];
   onWin: (w: 0|1, d?: string) => void; onAbandon: () => void;
@@ -2616,6 +2619,15 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
       !cutThroat && includesBull && !numsProp && setsToWin <= 0 && (!legsProp || legsProp <= 1) && cricketEvidenceLogRef.current.length > 0;
     return eligible ? { cricketEvidenceCandidate: { schemaVersion: 1 as const, capture: "ORDERED_SCORER_LOG" as const, verification: "UNVERIFIED" as const,
       game: "CRICKET" as const, variant: "STANDARD" as const, firstThrower, darts: cricketEvidenceLogRef.current.slice() } } : {};
+  };
+  // Aim recording: each human dart's [aimed number, segment, multiplier, picked]. A resumed game sends none.
+  const cricketAimLogRef = useRef<[CricketAimEntry[], CricketAimEntry[]]>([[], []]);
+  const cricketAimNowRef = useRef<{ aim: number; set: boolean } | null>(null);
+  const cricketAimPayload = () => {
+    if (!aimRecording || cricketResumedRef.current || isCardClash || isChaosMode || isChaosLabMode) return {};
+    const real = (log: CricketAimEntry[]) => log.filter(e => e[1] >= 0); // drop the bot's placeholders
+    const [a, b] = [real(cricketAimLogRef.current[0]), real(cricketAimLogRef.current[1])];
+    return { ...(a.length ? { cricketAims: a.slice() } : {}), ...(b.length ? { p2CricketAims: b.slice() } : {}) };
   };
   const cricketGameStatsPayload = () => {
     if (cricketResumedRef.current || isCardClash || isChaosMode || isChaosLabMode) return {};
@@ -3339,6 +3351,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
     }]);
     cricketGameLogRef.current[turn].push({ seg: dart.segment, mult: dart.multiplier, newVisit: visitDarts.length === 0 });
     cricketEvidenceLogRef.current.push({ segment: dart.segment, multiplier: dart.multiplier, value: dart.value });
+    { const a = cricketAimNowRef.current; if (a) cricketAimLogRef.current[turn].push([a.aim, dart.segment, dart.multiplier, a.set ? 1 : 0]); else cricketAimLogRef.current[turn].push([0, -1, 0, 0]); }
     
     // CARD CLASH: Preprocess dart for Mark Flood and Aim Shift effects
     const effectiveDart = isCardClash
@@ -3869,7 +3882,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
           if (w !== null && !legWinPendingRef.current) {
             legWinPendingRef.current = true;
             safeTimeout(() => {
-              onPracticeStats?.({ sessionData: { mode: "cricket", ...cricketGameStatsPayload() }, ...cricketEvidencePayload() });
+              onPracticeStats?.({ sessionData: { mode: "cricket", ...cricketGameStatsPayload(), ...cricketAimPayload() }, ...cricketEvidencePayload() });
               handleLegWin(w);
             }, 300);
           }
@@ -3886,6 +3899,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
     const snap = snapHistory[snapHistory.length - 1];
     cricketGameLogRef.current[snap.turn].pop();
     cricketEvidenceLogRef.current.pop();
+    cricketAimLogRef.current[snap.turn].pop();
     const prevTurn = turn;
     setMarks(snap.marks);
     setScores(snap.scores);
@@ -3905,6 +3919,16 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
   const handleDartRefCri = useRef(handleDart);
   useEffect(() => { handleDartRefCri.current = handleDart; });
   const isBotTurnCri = !!botConfig && turn === 1;
+  // Aim recording: the aim for the next human dart; a pick lasts for the visit.
+  const [cricketAimPick, setCricketAimPick] = useState<number | null>(null);
+  useEffect(() => { if (visitDarts.length === 0) setCricketAimPick(null); }, [turn, visitDarts.length === 0]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cricketNumsInPlay = NUMS.slice(0, numCount);
+  const cricketAimActive = aimRecording && !isBotTurnCri && !isCardClash && !isChaosMode && !isChaosLabMode && visitDarts.length < 3;
+  const cricketAimAuto = cricketAutoAim(marks[turn].slice(0, numCount), marks[turn === 0 ? 1 : 0].slice(0, numCount), cricketNumsInPlay, soloMode);
+  const cricketAimCurrent = cricketAimPick !== null && !(marks[turn][NUMS.indexOf(cricketAimPick)] >= 3 && (soloMode || marks[turn === 0 ? 1 : 0][NUMS.indexOf(cricketAimPick)] >= 3)) ? cricketAimPick : null;
+  cricketAimNowRef.current = cricketAimActive ? { aim: cricketAimCurrent ?? cricketAimAuto, set: cricketAimCurrent !== null && cricketAimCurrent !== cricketAimAuto } : null;
+  const cricketAimBar = cricketAimActive ? <CricketAimBar nums={cricketNumsInPlay} auto={cricketAimAuto} pick={cricketAimCurrent}
+    dead={n => { const k = NUMS.indexOf(n); return marks[turn][k] >= 3 && (soloMode || marks[turn === 0 ? 1 : 0][k] >= 3); }} onPick={setCricketAimPick} /> : undefined;
   useEffect(() => {
     if (!botConfig || turn !== 1) return;
     const [d1, d2, d3] = botCricketVisit([...marks[1]], botConfig, NUMS);
@@ -3986,6 +4010,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
         onUndo={handleUndo}
         onEndVisit={() => { if (!isBotTurnCri && missQueue === 0) setMissQueue(Math.max(1, 3 - visitDarts.length)); }}
         menu={menuCri}
+        aimBar={cricketAimBar}
         topBanner={isCardClash ? <>{topBanner}<CCEffectsHUD effects={activeEffects} names={[p1Name, p2Name]} lastActivation={lastActivation} /></> : topBanner}
       />
     );

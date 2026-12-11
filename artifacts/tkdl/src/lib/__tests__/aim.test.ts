@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseAim, aimLabel, autoAim } from "../aim.ts";
+import { cricketAutoAim } from "../aim.ts";
 
 test("targets parse and print the same way", () => {
   for (const t of ["T20", "D16", "S5", "25", "DB"]) assert.equal(aimLabel(parseAim(t)!), t);
@@ -17,4 +18,13 @@ test("auto aim: T20 when scoring, the route's next dart on a finish", () => {
   assert.equal(autoAim(50, true, R), "DB");
   assert.equal(autoAim(41, true, R), "S1");
   assert.equal(autoAim(40, false, R), "T20");
+});
+
+test("Cricket auto aim: first unclosed number, then a number to score on, then the bull", () => {
+  const nums = [20, 19, 18, 17, 16, 15, 25];
+  assert.equal(cricketAutoAim([0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], nums), 20);
+  assert.equal(cricketAutoAim([3, 3, 1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0], nums), 18);
+  assert.equal(cricketAutoAim([3, 3, 3, 3, 3, 3, 3], [3, 0, 3, 3, 3, 3, 3], nums), 19);
+  assert.equal(cricketAutoAim([3, 3, 3, 3, 3, 3, 3], [3, 3, 3, 3, 3, 3, 3], nums), 25);
+  assert.equal(cricketAutoAim([3, 3, 3, 3, 3, 3, 3], [0, 0, 0, 0, 0, 0, 0], nums, true), 25, "solo: nothing to score on");
 });

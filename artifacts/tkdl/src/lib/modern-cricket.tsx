@@ -34,6 +34,8 @@ export type ModernCricketProps = {
   onEndVisit: () => void;
   menu: { label: string; onClick: () => void; danger?: boolean }[];
   topBanner?: ReactNode;
+  /** Practice aim recording: which number the next dart is thrown at. */
+  aimBar?: ReactNode;
 };
 
 function Mark({ n }: { n: number }) {
@@ -146,6 +148,7 @@ export function ModernCricket(p: ModernCricketProps) {
         </div>
         {p.waitingMsg && <div className="mx-note">{p.waitingMsg}</div>}
 
+        {p.aimBar}
         <div className="mc-mult" role="group" aria-label="Multiplier">
           <button className={mult === 1 ? "on" : ""} aria-pressed={mult === 1} disabled={p.disabled} onClick={() => setMult(1)}>Single</button>
           <button className={`db${mult === 2 ? " on" : ""}`} aria-pressed={mult === 2} disabled={p.disabled} onClick={() => setMult(m => m === 2 ? 1 : 2)}>Double</button>
