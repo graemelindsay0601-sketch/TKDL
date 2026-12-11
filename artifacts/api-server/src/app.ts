@@ -138,6 +138,7 @@ import { addMatchResultIdempotencyKeys } from "./db/migrations/add_match_result_
 import { addTournamentSpectatorFoundation, addTournamentNights } from "./db/migrations/add_tournament_spectator_foundation";
 import { seedChristmasKnockout2026 } from "./db/migrations/seed_christmas_knockout_2026";
 import { switchOnAimRecording } from "./db/migrations/switch_on_aim_recording";
+import { switchOnShadowFeatures } from "./db/migrations/switch_on_shadow_features";
 import { seedBroadcastSettings } from "./broadcast/config";
 import { seedCardDefinitions } from "./services/card-definitions-service";
 import { challengeService } from "./services/challenge-service";
@@ -1871,6 +1872,7 @@ async function initSchemaAndData(): Promise<boolean> {
   // After every tournament step above.
   await runMigrationStep("seedChristmasKnockout2026", seedChristmasKnockout2026);
   await runMigrationStep("switchOnAimRecording", switchOnAimRecording);
+  await runMigrationStep("switchOnShadowFeatures", switchOnShadowFeatures);
   await runInitStep("syncPlayerNamesOnce", syncPlayerNamesOnce);
   await runInitStep("fixGameDescriptionsOnce", fixGameDescriptionsOnce);
   await runInitStep("fixTacticsDescriptionOnce", fixTacticsDescriptionOnce);
