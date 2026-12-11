@@ -40,6 +40,8 @@ import { StudioBackdrop, ShowTitleBar, ScreenPanel, PresenterOverlay, LowerThird
 import { Studio3D } from "./studio3d/Studio3D";
 import { LiveTicker } from "./LiveTicker";
 import { LiveInsertOverlay } from "./LiveInsertOverlay";
+import { TournamentLiveStrip, TournamentChampionTakeover } from "./TournamentLive";
+import type { LiveTournament } from "./types";
 import { LowerThird } from "./LowerThird";
 import { ProgrammeStrip } from "./ProgrammeStrip";
 import { LEAGUE_ACCENT, LEAGUE_LABEL, SCENE_LABEL } from "./theme";
@@ -128,6 +130,7 @@ export function BroadcastPlayer() {
       overlays={live.data?.overlays ?? []}
       tickerItems={live.data?.tickerItems ?? []}
       raid={live.data?.raid ?? null}
+      tournament={live.data?.tournament ?? null}
       invalidSegmentIds={invalidSegmentIds}
       namesByKey={namesByKey}
       seenIds={seenIds}
@@ -142,6 +145,7 @@ type PlayerRuntimeProps = {
   overlays: LiveOverlayItem[];
   tickerItems: LiveTickerItem[];
   raid?: LiveRaid | null;
+  tournament?: LiveTournament | null;
   invalidSegmentIds: ReadonlySet<string>;
   namesByKey: ReadonlyMap<string, string>;
   seenIds: ReadonlySet<number>;
@@ -182,7 +186,7 @@ export function BroadcastPlayerPreview({ edition, tickerItems = [], namesByKey =
   );
 }
 
-function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = null, invalidSegmentIds, namesByKey, seenIds, markSeen, previewActiveOverlay }: PlayerRuntimeProps) {
+function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = null, tournament = null, invalidSegmentIds, namesByKey, seenIds, markSeen, previewActiveOverlay }: PlayerRuntimeProps) {
   // buildPlaylist (scene-timing.ts) owns the actual running order — see its
   // own header for why opening/headlines/body get stitched in that specific
   // sequence and why it's a pure, separately-tested function rather than
@@ -356,6 +360,7 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
         />
       </div>
       {position && <ProgrammeStrip playlist={playlist} currentIndex={position.segmentIndex} invalidSegmentIds={invalidSegmentIds} />}
+      <TournamentLiveStrip data={tournament} />
 
       <ScreenPanel framed={segment ? segment.scene !== "breaking" && segment.scene !== "champion" : true}>
         {segment && SceneComponent ? (
@@ -388,6 +393,7 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
 
       {isTransition && <div className="lv-stinger" aria-hidden="true"><span className="lv-stinger__bar" /><span className="lv-stinger__mark"><span className="pm-chrome">TKDL</span><b>LIVE</b></span></div>}
 
+      <TournamentChampionTakeover data={tournament} />
       {activeOverlay && (
         <LiveInsertOverlay overlay={activeOverlay} namesBySubjectKey={namesBySubjectKey} onDismiss={dismissOverlay} />
       )}

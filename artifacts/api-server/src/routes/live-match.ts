@@ -38,6 +38,9 @@ function publicMatch(match: LiveMatch): Omit<LiveMatch, "ownerPlayerId"> {
   return safe;
 }
 
+/** The live match right now (owner left out), for TKDL LIVE's tournament bug. */
+export function currentLiveMatch(): Omit<LiveMatch, "ownerPlayerId"> | null { expireActive(); return active ? publicMatch(active) : null; }
+
 function expireActive(): void {
   if (!active) return;
   const maxAge = active.status === "finished" ? FINISHED_MAX_AGE_MS : active.status === "prematch" ? PREMATCH_MAX_AGE_MS : LIVE_MAX_AGE_MS;

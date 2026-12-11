@@ -4,6 +4,7 @@ import { db, gameTypesTable } from "@workspace/db";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
 import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
+import { tournamentLive } from "../lib/tournament-live";
 import { assessTournamentFormat, tournamentEvidenceFor } from "../lib/tournament-format-registry";
 import {
   TournamentError, createTournament, setEntries, startTournament, recordResult, resetResult, deleteTournament,
@@ -54,6 +55,16 @@ router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit,
 }));
 
 /** Tournament trophies for a profile. Empty (not an error) while tournaments are switched off for this viewer. */
+/** Spectator mode (behind tournament_live): this tournament's match on the oche right now, if any. Read-only. */
+router.get("/tournaments/:id/live", async (req, res) => {
+  try {
+    res.set("Cache-Control", "private, no-cache");
+    if (!(await isFeatureAvailable(FEATURES.TOURNAMENT_LIVE, isAdmin(req)).catch(() => false))) { res.json({ live: null }); return; }
+    const { live } = await tournamentLive();
+    res.json({ live: live && live.tournament.id === String(req.params.id) ? live : null });
+  } catch (err) { req.log?.error({ err }, "Tournament live failed"); res.json({ live: null }); }
+});
+
 router.get("/players/:id/tournament-trophies", async (req, res) => {
   try {
     const id = Number(req.params.id);
