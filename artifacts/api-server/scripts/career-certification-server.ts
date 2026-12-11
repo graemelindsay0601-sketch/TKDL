@@ -113,6 +113,7 @@ async function baseSchema() {
 // ---------------------------------------------------------------- production composition (routes/career.ts)
 const saves = createCareerService(db, { onRetired: captureRetirement });
 const sporting = createCareerSportingService(db);
+const legacyService = createCareerLegacyService(db);
 const live = createCareerLiveMatchService(db, sporting.calendar);
 /** The same A5 facts provider the finance service passes to acceptOffer (sporting/service.ts). */
 const sponsorFacts = createSportingFactsProvider(() => sporting.finance.calendar.providers);
@@ -150,6 +151,11 @@ async function playTo(id: string, season: number, week: number, policy: Policy, 
     const out = await sporting.calendar.advance(actor, id, { operationKey: `cert-advance-${op++}`, expectedSeason: r.currentSeason, expectedWeek: r.currentWeek,
       target: { kind: "WEEKS", weeks: 1 } }) as { stop: { reason: string } };
     if (out.stop.reason === "HUMAN_MATCH_PENDING") await decide(id, policy);
+    // A finished season now stops for its Season Review: read it and begin the new season, as a player does.
+    if (out.stop.reason === "SEASON_REVIEW") {
+      const pending = (await rows(sql`SELECT season FROM career_legacy_reviews WHERE career_save_id = ${id} AND acknowledged = false ORDER BY season LIMIT 1`))[0];
+      if (pending) await legacyService.begin(actor, id, Number(pending.season), { confirmation: "BEGIN SEASON" });
+    }
   }
 }
 async function enterIfOpen(id: string, defs: string[], withinWeeks = 2) {
@@ -210,18 +216,25 @@ if (reuse) {
       });
     }
     catch (e) { if (e !== PROBE) result = `refused: ${(e as Error).message}`; }
-    sponsorLog.push(`probe ${o.sponsorKey} listed=${listed} signing=${result}`);
+    sponsorLog.push(`probe ${o.sponsorKey} ${JSON.stringify((o.terms as any)?.duration ?? null)} listed=${listed} signing=${result}`);
   }
+  // Prefer a one-season deal (so it concludes during the run, for S9), then one with guaranteed payments (S8).
+  const seasonsOf = (o: ListedOffer) => Number((o.terms as any)?.duration?.kind === "SEASONS" ? (o.terms as any).duration.seasons : 99);
   const preferred = [...listedOffers].filter(o => o.acceptance?.signable)
-    .sort((a, b) => Number((b.terms.contractFoundation?.guaranteedPayments ?? []).length > 0) - Number((a.terms.contractFoundation?.guaranteedPayments ?? []).length > 0));
+    .sort((a, b) => (seasonsOf(a) === 1 ? 0 : 1) - (seasonsOf(b) === 1 ? 0 : 1)
+      || Number((b.terms.contractFoundation?.guaranteedPayments ?? []).length > 0) - Number((a.terms.contractFoundation?.guaranteedPayments ?? []).length > 0));
   for (const o of preferred) {
     try { await sporting.finance.acceptOffer(actor, season, { offerId: String(o.id) }); sponsorLog.push(`accepted ${o.sponsorKey} ${o.id}`); break; }
     catch (e) { sponsorLog.push(`refused ${o.sponsorKey} ${o.id}: ${(e as Error).message}`); }
   }
   log("Sponsor offers", sponsorLog);
   if (quick) await (minimal ? skipPlay : playTo)(season, 1, 20, seasonPolicy, enterSeason);
-  // Full run: past the season boundary and past week 8 of season 2, when a one-season agreement signed in week 9 concludes.
-  else await (minimal ? skipPlay : playTo)(season, 2, 10, seasonPolicy, enterSeason);
+  // Full run: past the season boundary, and on until the signed agreement has concluded (S9), whatever its length.
+  else {
+    const signed = (await rows(sql`SELECT terms FROM career_sponsor_contracts WHERE career_save_id = ${season} ORDER BY signed_at DESC LIMIT 1`))[0] as { terms?: any } | undefined;
+    const seasons = Number(signed?.terms?.duration?.kind === "SEASONS" ? signed.terms.duration.seasons : 1) || 1;
+    await (minimal ? skipPlay : playTo)(season, 1 + seasons, 10, seasonPolicy, enterSeason);
+  }
   log("New save");
   const fresh = await newSave(2, "New Career", "2001-08-09", "north-east");
   state = { season, fresh, legacy, retired, steps: STEPS.map(st => st.key), sponsorLog };
@@ -244,7 +257,7 @@ router.use(createCareerRelationshipsRouter(createCareerRelationshipsService(db))
 router.use(createCareerGoalsRouter(createCareerGoalsService(db)));
 router.use(createCareerRecognitionRouter(createCareerRecognitionService(db)));
 router.use(createCareerLifeRouter(createCareerLifeService(db)));
-router.use(createCareerLegacyRouter(createCareerLegacyService(db)));
+router.use(createCareerLegacyRouter(legacyService));
 router.use(createCareerRecordsRouter(createCareerRecordsService(db)));
 router.use(createCareerClubRouter(createCareerClubService(db), createCareerTeamNightsService(db), createCareerCountyLiveService(db)));
 router.use(createCareerMoneyRouter(createCareerMoneyService(db)));

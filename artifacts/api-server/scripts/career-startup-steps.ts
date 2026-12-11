@@ -16,7 +16,9 @@ export function careerStartupSteps(): CareerStartupStep[] {
     for (const n of m[1].split(",").map(s => s.trim()).filter(Boolean)) modules.set(n, m[2]);
   const body = app.slice(app.indexOf("async function initSchemaAndData"));
   const steps: CareerStartupStep[] = [];
-  for (const m of body.matchAll(/runMigrationStep\(\s*([A-Za-z0-9_"]+)\s*,\s*\(\)\s*=>\s*([A-Za-z0-9]+)\(db\)\s*\)/g)) {
+  // Ledgered migration steps and the always-run startup repairs (runInitStep, e.g. repairCareerSchema,
+  // which creates the newer Career tables such as club fixtures), in the order startup runs them.
+  for (const m of body.matchAll(/run(?:Migration|Init)Step\(\s*([A-Za-z0-9_:"-]+)\s*,\s*\(\)\s*=>\s*([A-Za-z0-9]+)\(db\)\s*\)/g)) {
     const mod = modules.get(m[2]);
     if (mod && /career|sponsor/i.test(mod)) steps.push({ key: m[1].replaceAll('"', ""), fn: m[2], module: mod });
   }

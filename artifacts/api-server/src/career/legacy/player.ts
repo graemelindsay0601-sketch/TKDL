@@ -9,7 +9,9 @@ import type { Card, Evidence, Result, SeasonReview } from "./types.ts";
 
 export type Rival = { id: string; name: string; meetings: number; humanWins: number; npcWins: number; labels: string[];
   firstSeason: number | null; lastSeason: number | null };
-export type Moment = { kind: string; label: string; detail: string; season: number | null; eventId?: string; tier?: string };
+export type Moment = { kind: string; label: string; detail: string; season: number | null; eventId?: string; tier?: string;
+  /** So the trophy system can resolve the award for a moment (audit P1-3 / Gap E2-1). */
+  definitionKey?: string; circuit?: string; classification?: string };
 export type Chapter = { key: "BEGINNING" | "BREAKTHROUGH" | "BIG_MOMENTS" | "RIVALS" | "COMMERCIAL" | "FINAL_RECORD";
   number: number; title: string; available: boolean; summary: string; moments: Moment[]; unavailableReason: string | null };
 export type SeasonRow = {
@@ -39,7 +41,8 @@ const chrono = (a: { season: number; day?: number }, b: { season: number; day?: 
 const ord = (n: number) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return `${n}${s[(v - 20) % 10] || s[v] || s[0]}`; };
 const finish = (r: Result) => r.champion ? "Champion" : r.final ? "Runner-up" : `Finished ${ord(r.position)}`;
 const moment = (kind: string, r: Result, label?: string): Moment =>
-  ({ kind, label: label ?? r.name, detail: `${finish(r)} · season ${r.season}`, season: r.season, eventId: eventId(r), tier: r.tier });
+  ({ kind, label: label ?? r.name, detail: `${finish(r)} · season ${r.season}`, season: r.season, eventId: eventId(r), tier: r.tier,
+    definitionKey: r.key, circuit: r.circuit, classification: r.classification });
 const pounds = (p: number) => `£${Math.round(p / 100).toLocaleString("en-GB")}`;
 
 export function playerLegacy(e: Evidence, reviews: SeasonReview[], rivalsIn: Rival[]): PlayerLegacy {

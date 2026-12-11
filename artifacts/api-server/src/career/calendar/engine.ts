@@ -519,6 +519,7 @@ async function exclusiveConflicts(tx: CareerExecutor, saveId: string, event: Ins
   }
   const others = grouped.filter(g => g.key === group.key && g.variant !== group.variant && g.variant !== "null").map(g => g.id);
   if (!others.length) return new Set();
+  await flushLocks(tx, activePreload.get(tx as object));
   return new Set((await tx.execute(sql`SELECT DISTINCT participant_key FROM career_event_entries
     WHERE career_save_id = ${saveId} AND status <> 'WITHDRAWN'
       AND event_id IN (${sql.join(others.map(id => sql`${id}::uuid`), sql`, `)})`)).rows.map(row => String(row.participant_key)));
@@ -558,7 +559,10 @@ async function seriesCommitments(tx: CareerExecutor, saveId: string, event: Inst
   return read;
 }
 const seriesFields = new WeakMap<object, Map<string, string[]>>();
+/** The preload whose field-lock writes are being held back in this transaction (see flushLocks). */
+const activePreload = new WeakMap<object, LockPreload>();
 async function readSeriesFields(tx: CareerExecutor, saveId: string, event: InstanceRow, series: string[]): Promise<string[]> {
+  await flushLocks(tx, activePreload.get(tx as object));
   return (await tx.execute(sql`SELECT DISTINCT e.participant_key FROM career_event_instances d1 JOIN career_event_entries e
       ON e.career_save_id = d1.career_save_id AND e.event_id = d1.id
     WHERE d1.career_save_id = ${saveId} AND d1.season = ${event.season} AND d1.series_day = 1
@@ -577,7 +581,33 @@ export type LockPreload = {
   entries: Map<string, Record<string, unknown>[]>;   // event -> non-withdrawn entries
   entitlements: { id: string; recipient_key: string; recipient_kind: string; target_key: string; consumption: string; active: boolean }[]; // ACTIVE at load, query order
   results: FactsContext["results"];
+  /** Field-lock writes held back and sent together (flushLocks): one round trip each instead of one per event. */
+  pending?: { entries: { event: InstanceRow; week: number; additions: NewEntry[] }[]; locked: { event: InstanceRow; entrants: number }[] };
 };
+
+/** Write the held-back entries, bookings and DRAW_PENDING moves in two statements. Safe to call any time; a no-op when empty. */
+export async function flushLocks(tx: CareerExecutor, pre: LockPreload | undefined) {
+  const p = pre?.pending;
+  if (!p || (!p.entries.length && !p.locked.length)) return;
+  const entries = p.entries.splice(0), locked = p.locked.splice(0);
+  if (entries.length) {
+    const saveId = entries[0].event.career_save_id;
+    const rows = entries.flatMap(x => x.additions.map(a => ({ ...a, event_id: x.event.id, season: x.event.season, week: x.week })));
+    const bookings = entries.flatMap(x => x.additions.flatMap(a => playingDays(x.event).map(day => ({ participant_key: a.participant_key, day, event_id: x.event.id, season: x.event.season }))));
+    await tx.execute(sql`WITH entries AS (INSERT INTO career_event_entries (career_save_id, event_id, participant_key, participant_kind, npc_id, source, entitlement_id, status, entered_season, entered_week, entered_tier)
+      SELECT ${saveId}::uuid, a.event_id, a.participant_key, a.participant_kind, a.npc_id, a.source, a.entitlement_id, 'CONFIRMED', a.season, a.week, a.tier
+      FROM jsonb_to_recordset(${packedRows(rows)}) AS a(event_id uuid, season integer, week integer, participant_key text, participant_kind text, npc_id uuid, source text, entitlement_id uuid, tier text) RETURNING 1)
+      INSERT INTO career_participant_bookings (career_save_id, season, participant_key, day, event_id)
+      SELECT ${saveId}::uuid, b.season, b.participant_key, b.day, b.event_id FROM jsonb_to_recordset(${packedRows(bookings)}) AS b(participant_key text, day integer, event_id uuid, season integer)`);
+  }
+  if (locked.length) {
+    const saveId = locked[0].event.career_save_id;
+    const moved = await tx.execute(sql`UPDATE career_event_instances i SET status = 'DRAW_PENDING', status_reason = NULL, entrant_count = v.entrants, field_locked_at = NOW()
+      FROM jsonb_to_recordset(${packedRows(locked.map(l => ({ id: l.event.id, entrants: l.entrants })))}) AS v(id uuid, entrants integer)
+      WHERE i.career_save_id = ${saveId} AND i.id = v.id AND i.status = 'REGISTRATION_CLOSED' RETURNING i.id`);
+    if (moved.rows.length !== locked.length) throw new CareerError(409, "Career event changed concurrently");
+  }
+}
 export async function preloadLocks(tx: CareerExecutor, saveId: string, season: number, events: readonly InstanceRow[]): Promise<LockPreload> {
   const days = new Set<number>();
   for (const e of events) {
@@ -677,6 +707,7 @@ async function lockFieldOnce(tx: CareerExecutor, root: RootRow, event: InstanceR
   const tierOf = (npc: Npc) => providers.sportingStatus.selectionTier?.(npc) ?? npc.tier;
 
   if (snapshot.fieldPolicy === "SERIES_FIRST_DAY" && event.series_key) {
+    await flushLocks(tx, pre);
     const first = (await tx.execute(sql`SELECT e.participant_key, e.participant_kind FROM career_event_entries e JOIN career_event_instances i
         ON i.career_save_id = e.career_save_id AND i.id = e.event_id
       WHERE e.career_save_id = ${saveId} AND i.season = ${event.season} AND i.series_key = ${event.series_key} AND i.series_day = 1 AND e.status = 'CONFIRMED'
@@ -826,7 +857,11 @@ async function lockFieldOnce(tx: CareerExecutor, root: RootRow, event: InstanceR
     await providers.finance?.onEventCancelled(tx, root, event, "INSUFFICIENT_ENTRANTS");
     return { locked: false, entrants };
   }
-  if (additions.length) {
+  if (additions.length && pre?.pending) {
+    // Held back and written with the rest of this week's locks (flushLocks); the preload already reflects them.
+    pre.pending.entries.push({ event, week, additions: [...additions] });
+    rememberBookings(pre, event, additions.map(a => a.participant_key));
+  } else if (additions.length) {
     // Entries and their bookings in one statement (independent rows; both inserts always run).
     await tx.execute(sql`WITH entries AS (INSERT INTO career_event_entries (career_save_id, event_id, participant_key, participant_kind, npc_id, source, entitlement_id, status, entered_season, entered_week, entered_tier)
       SELECT ${saveId}::uuid, ${event.id}::uuid, a.participant_key, a.participant_kind, a.npc_id, a.source, a.entitlement_id, 'CONFIRMED', ${event.season}, ${week}, a.tier
@@ -842,7 +877,11 @@ async function lockFieldOnce(tx: CareerExecutor, root: RootRow, event: InstanceR
     if (pre) for (const e of pre.entitlements) if (consumed.includes(e.id)) e.active = false;
   }
   await insertPairs(tx, saveId, event.id, teams);
-  await transition(tx, event, "DRAW_PENDING", { set: sql`entrant_count = ${entrants}, field_locked_at = NOW()` });
+  if (pre?.pending) {
+    assertTransition(event.status, "DRAW_PENDING");
+    pre.pending.locked.push({ event, entrants });
+    event.status = "DRAW_PENDING"; event.status_reason = null;
+  } else await transition(tx, event, "DRAW_PENDING", { set: sql`entrant_count = ${entrants}, field_locked_at = NOW()` });
   event.entrant_count = entrants;
   return { locked: true, entrants };
 }
@@ -1460,6 +1499,8 @@ export async function playWeek(tx: CareerExecutor, root: RootRow, world: World, 
   // Each lock pass starts from fresh reads (play and calendar upkeep between passes can change them).
   seriesFields.delete(tx as object); seriesLaterDays.delete(tx as object); exclusiveEvents.delete(tx as object);
   const pre = starting.some(e => e.status === "REGISTRATION_CLOSED" && e.executable) ? await preloadLocks(tx, root.id, season, starting) : undefined;
+  if (pre) { pre.pending = { entries: [], locked: [] }; activePreload.set(tx as object, pre); }
+  try {
   for (const event of starting) {
     if (event.status === "REGISTRATION_CLOSED") {
       if (!event.executable) {
@@ -1475,6 +1516,8 @@ export async function playWeek(tx: CareerExecutor, root: RootRow, world: World, 
       summary.locked++;
     }
   }
+  await flushLocks(tx, pre);
+  } finally { activePreload.delete(tx as object); }
   // Every locked field's draw, written together (draws read nothing the locks above change).
   const toDraw = starting.filter(e => e.status === "DRAW_PENDING");
   await makeDraws(tx, root, toDraw, providers);

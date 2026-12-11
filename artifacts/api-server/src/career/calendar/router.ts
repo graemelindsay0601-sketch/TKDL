@@ -3,6 +3,8 @@ import { ZodError } from "zod";
 import { CareerError } from "../service.ts";
 import { authedWriteRateLimit } from "../../middleware/writeRateLimit.ts";
 import { listEvent, type CareerCalendarService } from "./service.ts";
+import { packRows } from "../../shared/darts-rules/pack.ts";
+const CALENDAR_PACKED = ["venue", "content", "presentation", "registration", "opportunity", "format", "capability", "field", "viability", "seedingPolicy", "finance", "dates", "champion", "human"];
 
 type PlayerSession = { playerId?: number; isAdmin?: boolean };
 const num = (value: unknown) => typeof value === "string" && value.trim() !== "" ? Number(value) : undefined;
@@ -35,7 +37,10 @@ export function createCareerCalendarRouter(service: CareerCalendarService, isAva
       season: num(q.season), fromWeek: num(q.fromWeek), toWeek: num(q.toWeek), scope: str(q.scope), circuit: str(q.circuit), classification: str(q.classification), family: str(q.family), near: str(q.near),
     }).filter(([, v]) => v !== undefined)));
     // view=overview: just the season overview (the Career header on every page), without the week's event list.
-    res.json({ ...calendar, events: str(q.view) === "overview" ? [] : calendar.events.map(listEvent) });
+    const events = str(q.view) === "overview" ? [] : calendar.events.map(listEvent);
+    // ?pack=1: repeated blocks (venue, content, costs...) sent once; the app unpacks to the same rows.
+    if (str(q.pack) === "1") { const { events: _e, ...rest } = calendar; res.json({ ...rest, packed: packRows(events as unknown as Record<string, unknown>[], CALENDAR_PACKED) }); return; }
+    res.json({ ...calendar, events });
   });
   router.get("/saves/:id/calendar/season-plan", async (req, res) => {
     res.json(await service.seasonPlanSnapshot(res.locals.careerActor, id(req)));

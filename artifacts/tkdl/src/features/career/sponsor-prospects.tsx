@@ -1,6 +1,6 @@
 import { Link } from "wouter";
 import { CheckCircle2, Handshake, Lock } from "lucide-react";
-import { useSponsors } from "./api";
+import { useSponsors, useSponsorProspects } from "./api";
 import { formatPence } from "./model";
 import "./sponsor-prospects.css";
 
@@ -25,7 +25,7 @@ export function SponsorProspects({ saveId }: { saveId: string }) {
 
 /** Home: one line on your next sponsor and how close you are. */
 export function NextSponsorLine({ saveId }: { saveId: string }) {
-  const q = useSponsors(saveId), list = prospectsOf(q.data);
+  const q = useSponsorProspects(saveId), list = prospectsOf(q.data);
   const next = list.find(p => !p.signed && !p.met), ready = list.find(p => !p.signed && p.met);
   if (!list.length || (!next && !ready)) return null;
   return <Link href={`/career/${saveId}/sponsors`} className="money-match-line sponsor-line"><Handshake aria-hidden />
