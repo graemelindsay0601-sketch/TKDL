@@ -480,6 +480,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Tournament spectator mode: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.TOURNAMENT_LIVE}, false, true, ${"Tournament spectator mode - a live tournament match (round, night, tie score) on the tournament page and TKDL LIVE, and the champion moment (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Boss Battle part 4: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

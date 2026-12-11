@@ -109,3 +109,26 @@
 .tn-nights span{color:rgba(255,255,255,.55);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tn-length{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tn-length .tn-btn{justify-content:center}
+
+/* Spectator mode: the live tie */
+.tn-live{margin:12px 0;padding:14px;border-radius:18px;background:radial-gradient(120% 90% at 90% 0%,rgba(255,45,85,.22),transparent 60%),linear-gradient(165deg,rgba(255,255,255,.05),rgba(10,8,16,.95));border:1px solid rgba(255,45,85,.45);box-shadow:0 0 24px rgba(255,45,85,.18)}
+.tn-live.done{border-color:rgba(255,210,74,.5);box-shadow:0 0 24px rgba(255,210,74,.18);background:radial-gradient(120% 90% at 90% 0%,rgba(255,210,74,.2),transparent 60%),linear-gradient(165deg,rgba(255,255,255,.05),rgba(10,8,16,.95))}
+.tn-live-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.tn-live-dot{display:inline-flex;align-items:center;gap:6px;font:600 11px Oswald,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#ff5c7a}
+.tn-live:not(.done) .tn-live-dot svg{animation:tn-live-pulse 1.2s ease-in-out infinite}
+.tn-live.done .tn-live-dot{color:#ffd24a}
+.tn-live-head small{color:#a9a4bd;font-size:12px}
+.tn-live-board{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tn-live-side{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0}
+.tn-live-side.up{border-color:rgba(255,92,122,.7);background:rgba(255,45,85,.1)}
+.tn-live-side.won{border-color:rgba(255,210,74,.7);background:rgba(255,210,74,.1)}
+.tn-live-side b{display:block;font:600 14px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-live-side strong{display:block;font:700 40px/1.05 Oswald,sans-serif;color:#fff}
+.tn-live-side.won strong{color:#ffd24a;font-size:28px}
+.tn-live-side small{color:#a9a4bd;font-size:11px}
+.tn-live-last{margin:8px 0 0;color:#d8d3e6;font-size:12px}
+.tn-live-tie{display:flex;align-items:baseline;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
+.tn-live-tie span{font:600 10px Oswald,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#ffd24a}
+.tn-live-tie b{font:700 20px Oswald,sans-serif}
+.tn-live-tie small{color:#a9a4bd;font-size:11px}
+@keyframes tn-live-pulse{0%,100%{opacity:1}50%{opacity:.35}}

@@ -102,6 +102,17 @@ export type LivePayload = {
   invalidSegmentIds: string[];
   /** The month's League Raid (Boss Battle): its name and how much health is left. */
   raid?: LiveRaid | null;
+  tournament?: LiveTournament | null;
+};
+/** Tournament spectator mode (behind tournament_live): the live tie, and a recent champion. */
+export type LiveTournament = {
+  live: null | {
+    tournament: { id: string; name: string; round: string; night: string | null; tie: [number, number]; nights: number; final: boolean };
+    sides: [string[], string[]]; status: "prematch" | "live" | "finished";
+    score: null | { mode: "x01" | "cricket"; scores: [number, number]; turn: 0 | 1 };
+    winnerSide: 0 | 1 | null; updatedAt: string;
+  };
+  champion: null | { tournamentId: string; tournament: string; trophy: string; name: string; runnerUp: string | null; score: string | null; wonAt: string };
 };
 export type LiveRaid = { name: string; health: number; killed: boolean; contributors: number };
 

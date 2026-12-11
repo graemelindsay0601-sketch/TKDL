@@ -7,6 +7,8 @@ import { useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Swords } from "lucide-react";
 import { GameScorer, type GameResult, type GameTypeOption } from "@/components/game-scorer";
+import type { LiveScoreState } from "@/lib/scorers";
+import { useFeature } from "@/lib/useFeature";
 import { SnapStateProvider } from "@/lib/snap-state";
 import type { ScorerRecoveryState } from "@/lib/scorer-recovery";
 import { api, legsFromDetail, lengthLabel, newKey, nightLabel, roundName } from "@/features/tournaments/api";
@@ -46,7 +48,47 @@ export default function TournamentMatch() {
   const [picking, setPicking] = useState<number | null>(null);
   const savedLabel = useRef<string | null>(null);
 
+  // Spectator mode (behind tournament_live): while the scorer is up, send the normal live heartbeat
+  // (the same one league matches use) tagged with the tournament, round, night and tie score.
+  const liveOn = useFeature("tournament_live");
+  const liveScore = useRef<LiveScoreState | null>(null);
+  const liveSession = useRef<string | null>(null);
+  const liveDone = useRef(false);
+  const [scoring, setScoring] = useState(false);
+  const tie: [number, number] = f?.tie ? [f.tie.played.filter(n => n.winner === f.sideA).length, f.tie.played.filter(n => n.winner === f.sideB).length] : [0, 0];
+  const liveBody = (extra: Record<string, unknown>) => d && f && nameA && nameB ? JSON.stringify({
+    sessionId: liveSession.current, format: d.tournament.name.slice(0, 80), game: gameType?.name ?? d.tournament.gameName,
+    sides: [[nameA], [nameB]], score: liveScore.current,
+    presentation: { headline: d.tournament.name, spotlight: { level: "major", kicker: d.tournament.name.toUpperCase().slice(0, 40), reason: `${label}${night ? ` · ${night}` : ""}` },
+      tournament: { id, fixtureId, name: d.tournament.name, round: label, night, tie, nights: f.nights, final: f.stage === "knockout" && !f.next } },
+    ...extra,
+  }) : null;
+  const liveBodyRef = useRef(liveBody); liveBodyRef.current = liveBody;
+  useEffect(() => {
+    if (!liveOn || !scoring) return;
+    const sessionId = typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    liveSession.current = sessionId; liveDone.current = false;
+    let stopped = false;
+    const publish = () => {
+      const body = !stopped && liveBodyRef.current({ status: "live" });
+      if (body) void fetch("/api/live-match", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body }).catch(() => {});
+    };
+    publish();
+    const timer = window.setInterval(publish, 3_000);
+    return () => {
+      stopped = true; window.clearInterval(timer);
+      if (!liveDone.current) void fetch(`/api/live-match/${encodeURIComponent(sessionId)}`, { method: "DELETE", credentials: "include", keepalive: true }).catch(() => {});
+    };
+  }, [liveOn, scoring]);
+  const finishLive = (winnerIdx: 0 | 1) => {
+    if (!liveOn || !liveSession.current || liveDone.current) return;
+    liveDone.current = true;
+    const body = liveBodyRef.current({ status: "finished", winnerSide: winnerIdx, winnerName: winnerIdx === 0 ? nameA : nameB });
+    if (body) void fetch("/api/live-match", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body, keepalive: true }).catch(() => {});
+  };
+
   const submit = async (r: { winnerIdx: 0 | 1; detail?: string }) => {
+    finishLive(r.winnerIdx); setScoring(false);
     setState("saving"); setErr(null);
     if (savedLabel.current == null) savedLabel.current = night ? (night.startsWith("Deciding") ? "Deciding leg saved" : `${night.replace(/ of \d+$/, "")} saved`) : "Result saved";
     saved.current = { ...saved.current, result: r }; save(fixtureId, saved.current);
@@ -120,6 +162,7 @@ export default function TournamentMatch() {
         topBanner={banner}
         initialRecovery={saved.current.recovery}
         onRecoveryState={(r: ScorerRecoveryState) => { saved.current = { ...saved.current, recovery: r }; save(fixtureId, saved.current); }}
+        onLiveState={(s: LiveScoreState) => { liveScore.current = s; if (!scoring) setScoring(true); }}
         onWin={(r: GameResult) => void submit({ winnerIdx: (r.winnerIdx === 1 ? 1 : 0), detail: r.detail })}
         onAbandon={() => { if (confirm("Leave this match? Nothing is saved to the tournament.")) { clear(fixtureId); go(`/tournaments/${id}`); } }}
       />

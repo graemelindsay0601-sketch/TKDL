@@ -51,6 +51,7 @@ import { buildPowerRankings } from "../broadcast/power-rankings";
  * Card Clash's feature-status route now follows this same session pattern.
  */
 
+import { tournamentLive } from "../lib/tournament-live";
 const router = Router();
 
 function sessionIsAdmin(req: Request): boolean {
@@ -295,7 +296,10 @@ router.get("/broadcast/archive/:id", async (req, res): Promise<void> => {
 router.get("/broadcast/live", async (req, res): Promise<void> => {
   if (!(await requireBroadcastAvailable(req, res))) return;
   try {
-    res.json(await getLivePayload());
+    const payload = await getLivePayload();
+    // Tournament spectator mode rides on the same poll (no second loop), only while it's on for this viewer.
+    const tOn = await isFeatureAvailable(FEATURES.TOURNAMENT_LIVE, (req.session as any)?.isAdmin === true).catch(() => false);
+    res.json(tOn ? { ...payload, tournament: await tournamentLive().catch(() => null) } : payload);
   } catch (err) {
     res.status(500).json({ error: errorMessage(err) });
   }

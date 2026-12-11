@@ -7,6 +7,7 @@ import { ArrowLeft, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
 import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
+import { LiveTie } from "@/features/tournaments/LiveTie";
 import "./tournaments.css";
 
 export default function TournamentPage() {
@@ -61,6 +62,7 @@ export default function TournamentPage() {
       </PageHero>
       {!admin && user?.isAdmin && <p className="tn-note">To manage this tournament, unlock <Link href="/admin" style={{ color: "#ffd24a" }}>Admin</Link> with your PIN first.</p>}
       {err && <p className="tn-err">{err}</p>}
+      {t.lifecycle === "in_progress" && <LiveTie tournamentId={id} onFinished={refresh} />}
       {champion && (
         <div className="tn-champion"><small><Crown size={12} style={{ display: "inline", verticalAlign: -2 }} /> Champion</small><b>{champion.name}</b></div>
       )}

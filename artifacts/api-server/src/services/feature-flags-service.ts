@@ -30,6 +30,7 @@ export const FEATURES = {
   M501_BOSSES: "m501_bosses",
   M501_CUP: "m501_cup",
   BOSS_EXTRAS: "boss_extras",
+  TOURNAMENT_LIVE: "tournament_live",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -115,6 +116,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.TOURNAMENT_LIVE,
+        enabled: false,
+        adminTestMode: true,
+        description: "Tournament spectator mode - a live tournament match (round, night, tie score) on the tournament page and TKDL LIVE, and the champion moment (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.BOSS_EXTRAS,
