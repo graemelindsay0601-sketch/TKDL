@@ -47,6 +47,8 @@ interface BossBattleScorerProps {
   throwsLike?: ShadowProfile;
   /** Entrance label for event fights ("Daily Boss · Frenzy", "Be the Boss"). */
   eventLabel?: string;
+  /** The 3D arena entrance has just played (Boss Battle part 4), so skip the 2D one. */
+  skipEntrance?: boolean;
 }
 
 const LEVELS: BotLevel[] = ["beginner", "amateur", "club", "county", "pro", "elite"];
@@ -56,7 +58,7 @@ const SEQ_CONFIG: Record<string, object> = {
 };
 const KILLER_LIVES: Record<string, number> = { killer: 3, killer_1_life: 1 };
 
-export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon, ascension = 0, possessedBy, mirrorOf, perk = null, twist = null, throwsLike, eventLabel }: BossBattleScorerProps) {
+export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon, ascension = 0, possessedBy, mirrorOf, perk = null, twist = null, throwsLike, eventLabel, skipEntrance = false }: BossBattleScorerProps) {
   const cursed = boss.gameMode === "X01" || boss.gameMode === "CRICKET";
   // 501 / Cricket follow the New Scoring UI setting; the party-game bosses always use the new layout (the boss banner lives there).
   const newScoringUI = useNewScoringUI();
@@ -77,7 +79,7 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
   const coolHead = perk === "cool-head";
   const startPhase: 1 | 2 | 3 = twist === "born-angry" ? 3 : phaseFor(1, ascension, coolHead);
   const legsToWin = twist === "sudden-death" ? 1 : 2;
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(skipEntrance);
   // Rules card: shown once the entrance is done, and again from the Rules pill on the boss HUD.
   const [rulesOpen, setRulesOpen] = useState(true);
   const rulesSeen = useRef(false);

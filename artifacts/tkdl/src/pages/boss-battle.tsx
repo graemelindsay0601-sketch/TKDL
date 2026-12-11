@@ -1,5 +1,7 @@
 import { FullScreenGame } from "@/components/game-rules/FullScreenGame";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
+import { useFeature } from "@/lib/useFeature";
+import type { ArenaMode } from "@/components/boss/arena3d/arena-scene";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { Swords, Lock, Trophy, Skull, Clock, Users, Shield, Ghost, LockKeyhole, Zap, Sparkles, CheckCircle2, Heart, Gauge } from "lucide-react";
 import { useCurrentPlayer } from "@/context/auth";
@@ -53,7 +55,26 @@ function masteryCount(boss: Boss, defeated: Set<string>, stats?: BossStats): num
     + Number(stats?.bestSeconds !== null && stats?.bestSeconds !== undefined && stats.bestSeconds <= boss.masterySeconds);
 }
 
+// Boss Battle part 4 (behind boss_extras): the 3D arena entrance and finishing blow, loaded only when used.
+const BossArena = lazy(() => import("@/components/boss/arena3d/BossArena"));
+type ArenaReq = { boss: Boss; mode: ArenaMode; kicker: string; onDone?: () => void };
+const arenaColour = (b: Boss) => b.accent ?? worldOf(b.world).colour;
+
 export default function BossBattlePage() {
+  const arenaOn = useFeature("boss_extras");
+  const [arena, setArena] = useState<ArenaReq | null>(null);
+  return (
+    <>
+      <BossBattleMain playArena={arenaOn ? setArena : null} />
+      {arena && <Suspense fallback={null}>
+        <BossArena key={`${arena.boss.id}-${arena.mode}`} boss={arena.boss} mode={arena.mode} kicker={arena.kicker} colour={arenaColour(arena.boss)}
+          onDone={() => { const next = arena.onDone; setArena(null); next?.(); }} />
+      </Suspense>}
+    </>
+  );
+}
+
+function BossBattleMain({ playArena }: { playArena: ((r: ArenaReq) => void) | null }) {
   // Playing Boss Battle has never needed an account — pick your name from
   // the roster and go, same as Master-501/Practice/Tour. useCurrentPlayer()
   // is only consulted to default the picker to your own name when you
@@ -157,6 +178,10 @@ export default function BossBattlePage() {
 
 
   const startFight = (boss: Boss, ascension = 0, possessed = false) => {
+    if (playArena) { playArena({ boss, mode: "entrance", kicker: ascension ? `${worldOf(boss.world).name} · Ascension ${ascension}` : `${worldOf(boss.world).name} · Boss ${boss.order} of ${BOSSES.length}`, onDone: () => beginFight(boss, ascension, possessed) }); return; }
+    beginFight(boss, ascension, possessed);
+  };
+  const beginFight = (boss: Boss, ascension = 0, possessed = false) => {
     setSaveState("idle");
     setFightStartedAt(Date.now());
     const usable = perk && PERKS.find(x => x.id === perk)?.modes.includes(boss.gameMode) && unlockedPerks(defeated).some(x => x.id === perk) ? perk : null;
@@ -171,10 +196,14 @@ export default function BossBattlePage() {
       const d = await fetch(`/api/players/${event.fromId}/shadow-profile?era=current`).then(r => r.ok ? r.json() : null).catch(() => null);
       if (d && !d.locked && !d.thin) throwsLike = toShadow(event.fromId, d.playerName ?? "", d);
     }
+    const begin = () => {
     setSaveState("idle");
     setFightStartedAt(Date.now());
     const usable = perk && PERKS.find(x => x.id === perk)?.modes.includes(boss.gameMode) && unlockedPerks(defeated).some(x => x.id === perk) ? perk : null;
     setScreen({ kind: "fight", boss, event, throwsLike, perk: usable });
+    };
+    const kicker = event.kind === "seasonal" ? "Seasonal Boss" : event.kind === "custom" ? "Be the Boss" : event.kind === "daily" ? "Daily Boss" : "Weekly Boss";
+    if (playArena) playArena({ boss, mode: "entrance", kicker, onDone: begin }); else begin();
   };
 
   const startRush = () => {
@@ -200,6 +229,7 @@ export default function BossBattlePage() {
 
   const handleEventComplete = async (boss: Boss, result: BossFightResult, event: EventFight) => {
     const won = result.winnerIdx === 0;
+    playArena?.({ boss, mode: won ? "win" : "loss", kicker: "" });
     const elapsedSeconds = fightStartedAt ? Math.round((Date.now() - fightStartedAt) / 1000) : undefined;
     setFightStartedAt(null);
     let eventRank: number | null = null;
@@ -221,6 +251,7 @@ export default function BossBattlePage() {
 
   const handleMatchComplete = async (boss: Boss, result: BossFightResult, ascension = 0, possessed = false) => {
     const won = result.winnerIdx === 0;
+    if (!rush) playArena?.({ boss, mode: won ? "win" : "loss", kicker: "" });
     const elapsedSeconds = fightStartedAt ? Math.round((Date.now() - fightStartedAt) / 1000) : undefined;
     // Mastery medal 2: a 2-0 in 501 / Cricket, or a flawless win in the party-game fights.
     const cleanSweep = won && (/^2[–-]0 legs$/i.test(result.detail ?? "") || !!result.flawless);
@@ -302,6 +333,7 @@ export default function BossBattlePage() {
         perk={screen.perk ?? null}
         twist={screen.event && (screen.event.kind === "daily" || screen.event.kind === "weekly") ? screen.event.twist : null}
         throwsLike={screen.throwsLike}
+        skipEntrance={!!playArena && !screen.rush}
         eventLabel={!screen.event ? undefined : screen.event.kind === "custom" ? "Be the Boss" : screen.event.kind === "seasonal" ? "Seasonal Boss" : `${screen.event.kind === "daily" ? "Daily" : "Weekly"} Boss · ${TWISTS.find(t => (screen.event!.kind === "daily" || screen.event!.kind === "weekly") && t.id === screen.event!.twist)?.name ?? ""}`}
         onMatchComplete={(r) => screen.event ? void handleEventComplete(screen.boss, r, screen.event) : handleMatchComplete(screen.boss, r, screen.ascension ?? 0, !!screen.possessed)}
         onAbandon={() => {
