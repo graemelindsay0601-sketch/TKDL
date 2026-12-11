@@ -1,5 +1,7 @@
 import { PageHero, Chapter } from "@/components/premium/Premium";
 import { useState, useEffect } from "react";
+import { useFeature } from "@/lib/useFeature";
+import "./shadow-page.css";
 import { Link } from "wouter";
 import { ShadowCup } from "@/components/shadow/ShadowCup";
 import { ShadowLadder, HauntAFriend } from "@/components/shadow/ShadowExtras";
@@ -10,7 +12,7 @@ import { ShadowReport } from "@/components/shadow/ShadowReport";
 import { ShadowDoubles } from "@/components/shadow/ShadowDoubles";
 import { ShadowPredictions } from "@/components/shadow/ShadowPredictions";
 import { MirrorSeason } from "@/components/shadow/MirrorSeason";
-import { Lock, CircuitBoard, Trophy, Star, Ghost, Shield, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { Lock, CircuitBoard, Ghost, ChevronRight, TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 type BotLeaderboardRow = {
   playerId: number;
@@ -53,18 +55,14 @@ const LEVEL_STEPS = [
 
 const TOTAL_BOT_GAMERSCORE = 1130;
 
-function BotLevelPip({ levelKey, active }: { levelKey: string; active: boolean }) {
-  const color = LEVEL_COLOR[levelKey] ?? "#94a3b8";
-  return (
-    <div className="w-2.5 h-2.5 rounded-full transition-all" style={{
-      background: active ? color : "rgba(255,255,255,0.08)",
-      boxShadow: active ? `0 0 8px ${color}90` : "none",
-    }} />
-  );
-}
+type Tab = "play" | "leagues" | "roster" | "report";
+const TAB_KEY = "tkdl.shadow.tab";
 
 export default function ShadowBot() {
   const [roster, setRoster] = useState<BotLeaderboardRow[]>([]);
+  const reportOn = useFeature("shadow_monthly_report");
+  const [tab, setTab] = useState<Tab>(() => { try { return (sessionStorage.getItem(TAB_KEY) as Tab) || "play"; } catch { return "play"; } });
+  const pick = (t: Tab) => { setTab(t); try { sessionStorage.setItem(TAB_KEY, t); } catch { /* private mode */ } };
 
   useEffect(() => {
     fetch("/api/bots/leaderboard")
@@ -72,12 +70,15 @@ export default function ShadowBot() {
       .catch(() => {});
   }, []);
 
-  const topBots   = roster.filter(b => !b.locked).slice(0, 5);
   const onlineCount = roster.filter(r => !r.locked).length;
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "play", label: "Play" }, { id: "leagues", label: "Shadow leagues" }, { id: "roster", label: "Roster" },
+    ...(reportOn ? [{ id: "report" as Tab, label: "My report" }] : []),
+  ];
+  const view: Tab = tabs.some(t => t.id === tab) ? tab : "play";
 
   return (
     <div className="p-4 md:p-6 max-w-5xl mx-auto space-y-5 pm-page">
-
       {/* ══ HERO ══ */}
       <PageHero kicker="TKDL shadow bot protocol" icon={<CircuitBoard className="w-3.5 h-3.5" />} accent="#ff005c" accent2="#22d3ee"
         title={<><span>Play yourself.</span><br /><span style={{ WebkitTextFillColor: "#ff2f72", textShadow: "0 0 26px rgba(255,0,92,.55)" }}>Beat yourself.</span></>}
@@ -109,128 +110,64 @@ export default function ShadowBot() {
         </div>
       </PageHero>
 
-      {/* ══ TOP BOTS ══ */}
-      {topBots.length > 0 && (
-        <>
-          <Chapter title="Top bots" accent="#ff005c" aside={<span className="pm-chip">By form</span>} />
-          <div className="space-y-2">
-            {topBots.map((bot, i) => {
-              const color = LEVEL_COLOR[bot.accuracyLevel ?? "beginner"] ?? "#94a3b8";
-              const label = LEVEL_LABEL[bot.accuracyLevel ?? "beginner"] ?? "Beginner";
-              const medal = ["linear-gradient(180deg,#ffe58a,#d99a00)", "linear-gradient(180deg,#ffffff,#9aa6bd)", "linear-gradient(180deg,#f0b27a,#9c5a2a)"][i];
-              const pc = ["#ffd24a", "#c0c8d8", "#cd7f32"][i];
+
+      <nav className="sh-tabs" aria-label="Shadow sections">
+        {tabs.map(t => <button key={t.id} type="button" className={view === t.id ? "on" : ""} aria-pressed={view === t.id} onClick={() => pick(t.id)}>{t.label}</button>)}
+      </nav>
+
+      {view === "play" && (<>
+        {/* each one shows only when its switch is on */}
+        <GhostRun />
+        <Rehearsal />
+        <ShadowBounty />
+        <ShadowDoubles />
+        <HauntAFriend />
+      </>)}
+
+      {view === "leagues" && (<>
+        <Chapter title="Shadow Cup" accent="#a78bfa" aside={<span className="pm-chip">Weekly</span>} />
+        <ShadowCup />
+        <Chapter title="Shadow Ladder" accent="#a78bfa" aside={<span className="pm-chip">Nightly</span>} />
+        <ShadowLadder />
+        <MirrorSeason />
+        <ShadowPredictions />
+      </>)}
+
+      {view === "report" && <ShadowReport />}
+
+      {view === "roster" && (<>
+        <Chapter title="Roster" accent="#22d3ee" aside={<span className="pm-chip">{onlineCount} / {roster.length} online</span>} />
+        {roster.length === 0 ? (
+          <div className="pm-card py-10 text-center">
+            <div className="text-sm animate-pulse" style={{ color: "#8f8aa3" }}>Loading bots…</div>
+          </div>
+        ) : (
+          <div className="sh-roster">
+            {roster.map((bot, rank) => {
+              const color = bot.locked ? "#ff5c93" : (LEVEL_COLOR[bot.accuracyLevel ?? "beginner"] ?? "#94a3b8");
+              const label = bot.locked ? "Offline" : (LEVEL_LABEL[bot.accuracyLevel ?? "beginner"] ?? "Beginner");
+              const activeLvl = bot.accuracyLevel ? LEVEL_STEPS.findIndex(st => st.key === bot.accuracyLevel) : -1;
+              const Trend = bot.locked ? null : bot.progressToNext > 70 && activeLvl < LEVEL_STEPS.length - 1 ? TrendingUp : bot.progressToNext < 20 && activeLvl > 0 ? TrendingDown : Minus;
+              const trendC = Trend === TrendingUp ? "#4ade80" : Trend === TrendingDown ? "#ff5c93" : "#8f8aa3";
+              const medal = !bot.locked && rank < 3 ? ["gold", "silver", "bronze"][rank] : "";
               return (
                 <Link key={bot.playerId} href={`/shadow-bot/${bot.playerId}`}>
-                  <div className="pm-lbrow flex items-center gap-3 rounded-2xl px-3 py-3 cursor-pointer transition-all hover:-translate-y-0.5"
-                    style={{ background: i < 3 ? `linear-gradient(90deg, ${pc}26, rgba(23,20,31,.95) 50%, rgba(12,10,18,.97))` : undefined, borderColor: i < 3 ? `${pc}66` : undefined }}>
-                    <div className="shrink-0 flex items-center justify-center rounded-full" style={{ width: 38, height: 38, background: medal ?? "linear-gradient(180deg,#3a3550,#1d1a2b)", color: medal ? "#141018" : "#e4e0f0", fontFamily: "Oswald, sans-serif", fontSize: 15, boxShadow: medal ? `0 0 14px ${pc}66` : "inset 0 1px 0 rgba(255,255,255,.1)" }}>{i + 1}</div>
-                    <div className="min-w-0 flex-1">
-                      <div className="uppercase truncate" style={{ fontFamily: "Oswald, sans-serif", fontSize: 16, letterSpacing: "0.03em", color: "#fff" }}><span style={{ color: "#ff7aa6" }}>Shadow </span>{bot.playerName}</div>
-                      <div className="flex items-center gap-1.5 mt-1">
-                        <span className="pm-chip" style={{ fontSize: 9, padding: "2px 7px", color, borderColor: `${color}66`, background: `${color}14` }}>{label}</span>
-                        <span className="text-[11px]" style={{ color: "#a9a4bd", fontFamily: "Oswald, sans-serif" }}>{bot.totalDarts.toLocaleString()} darts</span>
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <div className="tabular-nums leading-none" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: i === 0 ? 28 : 24, color: i === 0 ? "#ffd24a" : color, textShadow: `0 0 14px ${i === 0 ? "rgba(255,210,74,.55)" : color + "77"}` }}>{bot.computedAvg != null ? bot.computedAvg.toFixed(1) : "—"}</div>
-                      <div className="pm-lab justify-end" style={{ fontSize: 8.5 }}>avg</div>
-                    </div>
+                  <div className={`sh-bot${bot.locked ? " locked" : ""}${medal ? ` ${medal}` : ""}`} style={{ ["--c" as any]: color }}>
+                    <span className="sh-rank">{rank + 1}</span>
+                    <span className="sh-ic">{bot.locked ? <Lock className="w-4 h-4" /> : <Ghost className="w-4 h-4" />}</span>
+                    <span className="sh-main">
+                      <b><em>Shadow</em> {bot.playerName}</b>
+                      <small><span className="sh-lvl">{label}</span>{bot.locked ? `${bot.totalDarts} / 250 darts to activate` : `${bot.totalDarts.toLocaleString()} darts`}</small>
+                      <i className="sh-bar"><i style={{ width: `${bot.locked ? Math.min(100, bot.totalDarts / 2.5) : bot.progressToNext}%` }} /></i>
+                    </span>
+                    <span className="sh-avg">{!bot.locked && bot.computedAvg != null ? <><b>{bot.computedAvg.toFixed(1)}</b><small>avg {Trend && <Trend className="inline w-3 h-3" style={{ color: trendC }} />}</small></> : <ChevronRight className="w-4 h-4" />}</span>
                   </div>
                 </Link>
               );
             })}
           </div>
-        </>
-      )}
-
-      {/* ══ GHOST RUN (behind its switch) ══ */}
-      <GhostRun />
-
-      {/* ══ REHEARSAL (behind its switch) ══ */}
-      <Rehearsal />
-
-      {/* ══ SHADOW BOUNTY (behind its switch) ══ */}
-      <ShadowBounty />
-
-      {/* ══ MONTHLY SHADOW REPORT (behind its switch) ══ */}
-      <ShadowReport />
-
-      {/* ══ SHADOW DOUBLES (behind its switch) ══ */}
-      <ShadowDoubles />
-
-      {/* ══ SHADOW PREDICTIONS (behind its switch) ══ */}
-      <ShadowPredictions />
-
-      {/* ══ MIRROR SEASON (behind its switch) ══ */}
-      <MirrorSeason />
-
-      {/* ══ HAUNT + LADDER ══ */}
-      <HauntAFriend />
-      <Chapter title="Shadow Ladder" accent="#a78bfa" aside={<span className="pm-chip">Nightly</span>} />
-      <ShadowLadder />
-
-      {/* ══ SHADOW CUP ══ */}
-      <Chapter title="Shadow Cup" accent="#a78bfa" aside={<span className="pm-chip">Weekly</span>} />
-      <ShadowCup />
-
-      {/* ══ BOT ROSTER ══ */}
-      <Chapter title="Full roster" accent="#22d3ee" aside={<span className="pm-chip">{onlineCount} / {roster.length} online</span>} />
-      {roster.length === 0 ? (
-        <div className="pm-card py-10 text-center">
-          <div className="text-sm animate-pulse" style={{ color: "#8f8aa3" }}>Loading bots…</div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {roster.map((bot, rank) => {
-            const color     = bot.locked ? "#ff005c" : (LEVEL_COLOR[bot.accuracyLevel ?? "beginner"] ?? "#94a3b8");
-            const label     = bot.locked ? "Offline" : (LEVEL_LABEL[bot.accuracyLevel ?? "beginner"] ?? "Beginner");
-            const activeLvl = bot.accuracyLevel ? LEVEL_STEPS.findIndex(s => s.key === bot.accuracyLevel) : -1;
-            const lvlIdx = activeLvl;
-            const Trend = bot.locked ? null : bot.progressToNext > 70 && lvlIdx < LEVEL_STEPS.length - 1 ? TrendingUp : bot.progressToNext < 20 && lvlIdx > 0 ? TrendingDown : Minus;
-            const trendC = Trend === TrendingUp ? "#4ade80" : Trend === TrendingDown ? "#ff5c93" : "#8f8aa3";
-            return (
-              <Link key={bot.playerId} href={`/shadow-bot/${bot.playerId}`}>
-                <div className="pm-card relative overflow-hidden cursor-pointer transition-transform hover:-translate-y-0.5" style={{ ["--pm-acc" as any]: color, padding: 16, opacity: bot.locked ? 0.8 : 1 }}>
-                  <div className="absolute pointer-events-none" style={{ right: -60, top: -60, width: 180, height: 180, borderRadius: "50%", background: `radial-gradient(circle, ${color}2e, transparent 70%)` }} />
-                  <div className="relative flex items-center gap-3">
-                    <div className="shrink-0 rounded-full p-[2px]" style={{ background: bot.locked ? "linear-gradient(135deg,#ff005c55,#2a0010)" : `conic-gradient(from 200deg, ${color}, #fff8, ${color}, #0000 70%, ${color})`, boxShadow: `0 0 14px ${color}55` }}>
-                      <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{ background: `radial-gradient(circle at 35% 30%, ${color}40, #0d0b14 75%)` }}>
-                        {bot.locked ? <Lock className="w-5 h-5" style={{ color: "#ff7aa6" }} /> : <Ghost className="w-5 h-5" style={{ color: "#fff", filter: `drop-shadow(0 0 6px ${color})` }} />}
-                      </div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="pm-lab" style={{ fontSize: 8.5, color: rank === 0 && !bot.locked ? "#ffd24a" : undefined }}>{rank === 0 && !bot.locked ? "🏆 Top bot · Shadow" : `Bot #${rank + 1} · Shadow`}</div>
-                      <div className={`uppercase leading-tight break-words ${bot.locked ? "" : "pm-chrome"}`} style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 19, letterSpacing: ".03em", color: bot.locked ? "#8f8aa3" : undefined }}>{bot.playerName}</div>
-                      <span className="pm-chip mt-1" style={{ fontSize: 9, padding: "2px 7px", color, borderColor: `${color}66`, background: `${color}14` }}>{bot.locked && <Lock className="w-2.5 h-2.5" />}{label}</span>
-                    </div>
-                    {!bot.locked && bot.computedAvg != null && (
-                      <div className="shrink-0 text-right self-start">
-                        <div className="tabular-nums leading-none" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 26, color, textShadow: `0 0 14px ${color}77` }}>{bot.computedAvg.toFixed(1)}</div>
-                        <div className="pm-lab justify-end" style={{ fontSize: 8.5 }}>avg</div>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="relative flex items-center gap-1.5 mt-3">
-                    {LEVEL_STEPS.map((s, i) => (
-                      <BotLevelPip key={s.key} levelKey={s.key} active={!bot.locked && i <= activeLvl} />
-                    ))}
-                    {Trend && <Trend className="w-3.5 h-3.5 ml-auto" style={{ color: trendC }} />}
-                  </div>
-
-                  <div className="relative flex items-center justify-between mt-2 text-xs" style={{ color: "#8f8aa3", fontFamily: "Oswald, sans-serif", letterSpacing: ".04em" }}>
-                    <span>{bot.locked ? `${bot.totalDarts} / 250 darts to activate` : `${bot.totalDarts.toLocaleString()} darts · ${bot.totalSessions} sessions`}</span>
-                    <span className="flex items-center gap-0.5 uppercase" style={{ color: bot.locked ? "#8f8aa3" : color }}>View <ChevronRight className="w-3 h-3" /></span>
-                  </div>
-                  <div className="relative h-1.5 rounded-full overflow-hidden mt-1.5" style={{ background: "rgba(255,255,255,0.07)" }}>
-                    <div className="h-full rounded-full transition-all duration-500" style={{ width: `${bot.progressToNext}%`, background: `linear-gradient(90deg, ${color}77, ${color})`, boxShadow: `0 0 8px ${color}` }} />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
+        )}
+      </>)}
     </div>
   );
 }
