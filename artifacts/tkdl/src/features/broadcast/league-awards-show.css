@@ -116,7 +116,7 @@
 .la2-noms p { margin: 10px auto 0; max-width: 560px; color: rgba(255,255,255,.55); font: 500 clamp(13px, 1.5vw, 16px)/1.5 Inter, sans-serif; }
 .la2-noms-k { margin: 26px 0 10px; color: var(--award-accent); font-size: 12px; font-weight: 900; letter-spacing: .3em; text-transform: uppercase; }
 .la2-noms-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
-.la2-noms-list article { padding: 16px 18px; text-align: left; border: 1px solid color-mix(in srgb, var(--award-accent) 32%, transparent); background: linear-gradient(145deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); clip-path: polygon(0 0, 100% 0, 100% 78%, 94% 100%, 0 100%); opacity: 0; animation: la2-up .5s cubic-bezier(.2,.8,.2,1) forwards; }
+.la2-noms-list article { padding: 16px 18px; text-align: left; border: 1px solid color-mix(in srgb, var(--award-accent) 32%, transparent); background: linear-gradient(145deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); border-left: 3px solid var(--award-accent); border-radius: 4px; opacity: 0; animation: la2-up .5s cubic-bezier(.2,.8,.2,1) forwards; }
 .la2-noms-list strong { display: block; font-size: clamp(22px, 3vw, 34px); line-height: 1; text-transform: uppercase; }
 .la2-noms-list small { display: block; margin-top: 7px; color: rgba(255,255,255,.6); font: 600 13px Inter, sans-serif; }
 .la2-envelope { margin-top: 28px; }
@@ -129,7 +129,7 @@
 
 .la2-wall { width: min(1100px, 94vw); text-align: center; animation: awards-enter .55s cubic-bezier(.2,.8,.2,1) both; }
 .la2-wall h2 { margin: 6px 0 22px; font-size: clamp(40px, 7vw, 84px); font-style: italic; font-weight: 950; line-height: .95; text-transform: uppercase; letter-spacing: -.04em; }
-.la2-wall h2 em { color: var(--gold); font-style: normal; }
+.la2-wall h2 em { color: var(--gold); font-style: normal; margin-left: .16em; }
 .la2-wall-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
 .la2-wall-grid button { position: relative; padding: 14px 14px 13px; text-align: left; color: white; border: 1px solid color-mix(in srgb, var(--award-accent) 35%, transparent); background: linear-gradient(150deg, color-mix(in srgb, var(--award-accent) 16%, rgba(255,255,255,.03)), rgba(255,255,255,.015)); opacity: 0; animation: la2-up .45s cubic-bezier(.2,.8,.2,1) forwards; }
 .la2-wall-ic { position: absolute; top: 12px; right: 12px; color: var(--award-accent); }

@@ -24,6 +24,9 @@ test("season awards from a small season", () => {
   assert.deepEqual(by.giant.winners.map(w => w.playerId).sort(), [2, 4]);
   assert.equal(by.rivalry.winners.length, 2);
   assert.deepEqual(by.rivalry.winners.map(w => w.playerId).sort(), [1, 2]);
+  // The line names who leads, so it reads right on both cards
+  for (const w of by.rivalry.winners) assert.equal(w.stat, "4 meetings · Graeme leads 3–1");
+  assert.equal(by.wins.nominees[2].stat, "1 win");
   assert.ok(by.streak.winners[0].value >= 3);
   for (const x of a) assert.ok(x.nominees.length <= 3 && x.winners.length >= 1);
 });

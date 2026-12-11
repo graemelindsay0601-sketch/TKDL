@@ -107,6 +107,20 @@ export async function settleSeasonAwards() {
   }
 }
 
+/** One-off: settled seasons keep their winners, but the Winning Machine ("1 wins") and Rivalry ("4–0" with no
+ *  name, read wrongly on the losing player's card) lines are rewritten in the current wording. Only the text changes. */
+export async function refreshSeasonAwardWording() {
+  await ensureSeasonAwards();
+  for (const t of await rows(sql`SELECT season_id FROM season_awards_settled ORDER BY season_id`)) {
+    const s = await seasonRow(Number(t.season_id));
+    if (!s) continue;
+    for (const a of (await compute(s)).filter(x => x.key === "wins" || x.key === "rivalry")) {
+      for (const n of a.nominees) await db.execute(sql`UPDATE season_awards SET stat = ${n.stat}
+        WHERE season_id = ${s.id} AND award_key = ${a.key} AND player_id = ${n.playerId} AND value = ${n.value}`);
+    }
+  }
+}
+
 export function initializeSeasonAwardsScheduler() {
   const tick = async () => { try { await settleSeasonAwards(); } catch (err) { logger.warn({ err }, "Season awards settle failed"); } };
   cron.schedule("23 * * * *", () => { void tick(); });
