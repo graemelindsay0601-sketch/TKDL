@@ -82,6 +82,8 @@ export interface Boss {
   enrageMove?: BossMove;
   lines: BossLines;
   portrait: PortraitSpec;
+  /** Seasonal bosses: their own colour for the 3D arena (ladder bosses use their world's). */
+  accent?: string;
 }
 
 type BossContent = Omit<Boss, "order" | "masterySeconds" | "world" | "gameMode" | "name">;
@@ -437,7 +439,7 @@ const SEASONAL: Record<string, Boss> = {
     enrageMove: { name: "Sack of Coal", description: "Trebles count as singles and your visit can't total more than 60.", effects: [{ treblesAsSingles: true, maxVisitTotal: 60 }] },
     lines: L({ entrance: ["I've checked the list.", "Naughty. Very naughty."], bust: ["Coal for you."], hurt: ["Ho... ho?"], big: ["Into the sack."],
       phase2: "Your fingers are getting cold.", phase3: "No presents. Only coal.", defeated: "...Fine. Nice list. This once.", victory: "See you next December." }),
-    portrait: { face: "horns", primary: "#7f1d1d", secondary: "#14532d", eye: "#fde047" },
+    portrait: { face: "horns", primary: "#7f1d1d", secondary: "#14532d", eye: "#fde047" }, accent: "#ff3b3b",
   },
   "jack-o-lantern": {
     id: "jack-o-lantern", name: "Jack o' Lantern", tagline: "Trick. Definitely trick.", world: "void", gameMode: "CRICKET", botLevel: "pro", order: 0, masterySeconds: 300,
@@ -449,7 +451,7 @@ const SEASONAL: Record<string, Boss> = {
     enrageMove: { name: "Hollow Grin", description: "Every hit only counts as a single mark.", effects: [{ sluggishMarks: true }] },
     lines: L({ entrance: ["Trick or treat?", "Mind the candle."], bust: ["Trick!"], hurt: ["Flickering..."], phase2: "Lights out on your numbers.", phase3: "Hollow and angry.",
       defeated: "...Blown out.", victory: "Happy Halloween." }),
-    portrait: { face: "skull", primary: "#ea580c", secondary: "#431407", eye: "#fde047" },
+    portrait: { face: "skull", primary: "#ea580c", secondary: "#431407", eye: "#fde047" }, accent: "#ff8c00",
   },
   cupid: {
     id: "cupid", name: "Cupid", tagline: "Love hurts.", world: "void", gameMode: "X01", botLevel: "pro", order: 0, masterySeconds: 300,
@@ -461,7 +463,7 @@ const SEASONAL: Record<string, Boss> = {
     enrageMove: { name: "Heartbreak", description: "Your visit can't total more than 50 and every dart costs you 3.", effects: [{ maxVisitTotal: 50, penaltyPerDart: 3 }] },
     lines: L({ entrance: ["Be mine?", "Arrows at the ready."], bust: ["Heartbroken?"], hurt: ["Ouch, my heart."], phase2: "You can't see straight.", phase3: "Now it's personal.",
       defeated: "...It was never meant to be.", victory: "Smitten. And beaten." }),
-    portrait: { face: "crown", primary: "#db2777", secondary: "#500724", eye: "#fbcfe8" },
+    portrait: { face: "crown", primary: "#db2777", secondary: "#500724", eye: "#fbcfe8" }, accent: "#ff4fd8",
   },
 };
 export const seasonalBoss = (id: string): Boss | undefined => SEASONAL[id];
