@@ -171,3 +171,29 @@
 .bev-row.me .bev-row-btn{background:none}
 .bev-raid-top .bev-break em{font:600 12px Oswald,sans-serif;color:#fff}
 .bev-raid-top .bev-break li.sum em{color:#ffd24a}
+
+/* Seasonal boss (Boss Battle part 4) */
+.bev-seasonal{--s-accent:#ff3b3b;position:relative;margin-bottom:12px;padding:14px;border-radius:18px;color:#fff;overflow:hidden;
+  background:radial-gradient(120% 80% at 85% 0%,color-mix(in srgb,var(--s-accent) 30%,transparent),transparent 60%),linear-gradient(165deg,rgba(20,83,45,.35),rgba(12,8,16,.95) 60%);
+  border:1px solid color-mix(in srgb,var(--s-accent) 55%,transparent);box-shadow:0 0 28px color-mix(in srgb,var(--s-accent) 22%,transparent)}
+.bev-seasonal.s-jack-o-lantern{background:radial-gradient(120% 80% at 85% 0%,rgba(234,88,12,.35),transparent 60%),linear-gradient(165deg,rgba(67,20,7,.5),rgba(12,8,16,.95) 60%)}
+.bev-seasonal.s-cupid{background:radial-gradient(120% 80% at 85% 0%,rgba(219,39,119,.35),transparent 60%),linear-gradient(165deg,rgba(80,7,36,.5),rgba(12,8,16,.95) 60%)}
+.bev-seasonal .bev-head{color:var(--s-accent)}
+.bev-seasonal-main{display:flex;gap:12px;align-items:center;margin:8px 0 10px}
+.bev-seasonal-port{flex-shrink:0;filter:drop-shadow(0 0 16px color-mix(in srgb,var(--s-accent) 60%,transparent))}
+.bev-seasonal-txt b{display:block;font:700 26px/1 Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase}
+.bev-seasonal-txt em{display:block;margin-top:4px;color:var(--s-accent);font:italic 600 13px Inter,sans-serif}
+.bev-seasonal-txt p{margin:6px 0 0;color:#b9b3c9;font-size:12px;line-height:1.45}
+.bev-seasonal-moves{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+.bev-seasonal-moves li{display:grid;grid-template-columns:62px 1fr;column-gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.bev-seasonal-moves li span{grid-row:span 2;align-self:center;font:600 9px Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--s-accent)}
+.bev-seasonal-moves li b{font:600 13px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.bev-seasonal-moves li small{color:#a9a4bd;font-size:11px}
+.bev-seasonal-moves li:last-child{border-color:color-mix(in srgb,var(--s-accent) 45%,transparent)}
+.bev-seasonal-hunt{display:flex;align-items:center;gap:10px;margin:10px 0 4px;font-size:11px;color:#a9a4bd}
+.bev-seasonal-hunt div{display:flex;gap:4px;flex:1}
+.bev-seasonal-hunt i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1)}
+.bev-seasonal-hunt i.on{background:var(--s-accent);box-shadow:0 0 8px var(--s-accent)}
+.bev-seasonal-hunt b{color:#fff;font:600 13px Oswald,sans-serif}
+.bev-sticker{display:inline-block;white-space:nowrap;flex-shrink:0;padding:3px 9px;border-radius:999px;font:600 11px Oswald,sans-serif;letter-spacing:.06em;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2)}
+.bev-seasonal .bev-fight{background:linear-gradient(180deg,color-mix(in srgb,var(--s-accent) 90%,#fff 10%),color-mix(in srgb,var(--s-accent) 70%,#000))}

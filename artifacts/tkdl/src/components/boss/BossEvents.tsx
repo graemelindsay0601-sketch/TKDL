@@ -1,9 +1,10 @@
 // Boss Battle events panel: the Daily and Weekly Boss (same for everyone, with a twist and a
 // fastest-kill board), the monthly League Raid, and Be the Boss.
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { CalendarDays, CalendarRange, Swords, Crown, Send, Timer } from "lucide-react";
 import { BossPortrait } from "./BossPortrait";
-import { getBossById, customBoss, BOSSES, moveForPhase, type Boss } from "@/lib/boss-battles-data";
+import { getBossById, customBoss, BOSSES, moveForPhase, seasonalBoss, type Boss } from "@/lib/boss-battles-data";
+import { Snowflake } from "lucide-react";
 import type { TwistId } from "@/lib/darts-rules";
 import { leaderboardTagStyle, type CosmeticDefinition } from "@/lib/cosmetics";
 import { breakdownLines, type RaidBreakdown, type RaidRule } from "@/lib/raid-breakdown";
@@ -25,7 +26,10 @@ function UnlockPreview({ u }: { u: Unlock }) {
 }
 type Custom = { id: number; fromId: number; fromName: string; toId: number; toName: string; curses: string[]; message: string | null; played: boolean; targetWon: boolean | null; seconds: number | null };
 
-export type EventFight = { kind: "daily" | "weekly"; twist: TwistId } | { kind: "custom"; customId: number; fromId: number };
+type Seasonal = { kind: "seasonal"; period: string; bossId: string; name: string; title: string; board: Board[]; fighters: number; mine: Board | null;
+  myWins: number; hunterKills: number; unlocks: (Unlock & { category: string; iconKey?: string })[]; endsAt: string; raidDamage?: { win: number; loss: number } };
+
+export type EventFight = { kind: "daily" | "weekly"; twist: TwistId } | { kind: "seasonal"; bossId: string } | { kind: "custom"; customId: number; fromId: number };
 
 const fmt = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const left = (iso: string) => { const ms = new Date(iso).getTime() - Date.now(); const h = Math.max(0, Math.floor(ms / 3600000)); return h >= 48 ? `${Math.floor(h / 24)} days left` : h >= 1 ? `${h}h left` : "ending soon"; };
@@ -33,13 +37,14 @@ const left = (iso: string) => { const ms = new Date(iso).getTime() - Date.now();
 export function BossEvents({ playerId, meId, defeated, onFight, refreshKey }: {
   playerId: number | null; meId: number | null; defeated: Set<string>; onFight: (boss: Boss, ev: EventFight) => void; refreshKey: number;
 }) {
-  const [data, setData] = useState<{ daily: Ev; weekly: Ev; raid: Raid } | null>(null);
+  const [data, setData] = useState<{ daily: Ev; weekly: Ev; raid: Raid; seasonal?: Seasonal | null } | null>(null);
   useEffect(() => {
     fetch(`/api/boss-battles/events${playerId ? `?playerId=${playerId}` : ""}`, { credentials: "include" }).then(r => r.ok ? r.json() : null).then(setData).catch(() => {});
   }, [playerId, refreshKey]);
   if (!data) return null;
   return (
     <div className="bev">
+      {data.seasonal && seasonalBoss(data.seasonal.bossId) && <SeasonalCard ev={data.seasonal} playerId={playerId} onFight={onFight} />}
       <div className="bev-grid">
         {(["daily", "weekly"] as const).map(k => <EventCard key={k} ev={data[k]} playerId={playerId} onFight={onFight} />)}
       </div>
@@ -71,6 +76,42 @@ function EventCard({ ev, playerId, onFight }: { ev: Ev; playerId: number | null;
       {ev.unlock && <UnlockPreview u={ev.unlock} />}
       <button className="bev-fight" disabled={!playerId} onClick={() => onFight(boss, { kind: ev.kind, twist: ev.twist })}><Swords size={14} /> Fight</button>
       <small className="bev-foot">{ev.fighters} fighting · open to everyone{ev.raidDamage ? ` · raid damage: +${ev.raidDamage.win} for a kill, +${ev.raidDamage.loss} for a try` : ""}</small>
+    </div>
+  );
+}
+
+/** The limited-time seasonal boss: its curses, the fastest kills this season, and its earned-only loot. */
+function SeasonalCard({ ev, playerId, onFight }: { ev: Seasonal; playerId: number | null; onFight: (b: Boss, e: EventFight) => void }) {
+  const boss = seasonalBoss(ev.bossId)!;
+  const accent = ev.unlocks[0]?.color ?? "#ff3b3b";
+  const moves = [boss.moves[0], boss.moves[1], boss.enrageMove].filter((m): m is NonNullable<typeof m> => !!m);
+  const kills = Math.min(ev.myWins, ev.hunterKills);
+  return (
+    <div className={`bev-seasonal s-${ev.bossId}`} style={{ "--s-accent": accent } as CSSProperties}>
+      <div className="bev-head"><Snowflake size={13} /><span>Seasonal Boss · {ev.title.replace(/^The /, "").replace(/ Boss$/, "")}</span><small>{left(ev.endsAt)}</small></div>
+      <div className="bev-seasonal-main">
+        <div className="bev-seasonal-port"><BossPortrait spec={boss.portrait} size={104} mood="talk" id={`seasonal-${boss.id}`} /></div>
+        <div className="bev-seasonal-txt">
+          <b>{boss.name}</b><em>"{boss.tagline}"</em>
+          <p>{boss.lore}</p>
+        </div>
+      </div>
+      <ol className="bev-seasonal-moves">
+        {moves.map((m, i) => <li key={m.name}><span>{i === 2 ? "Enraged" : `Phase ${i + 1}`}</span><b>{m.name}</b><small>{m.description}</small></li>)}
+      </ol>
+      <div className="bev-board">
+        {ev.board.length ? ev.board.slice(0, 3).map((r, i) => (
+          <div key={r.playerId} className={r.playerId === playerId ? "me" : ""}><span>{i + 1}</span><b>{r.name}</b><em><Timer size={10} /> {r.best != null ? fmt(r.best) : "-"}</em></div>
+        )) : <p>Nobody's beaten {boss.name} yet. Be the first.</p>}
+      </div>
+      {playerId && <div className="bev-seasonal-hunt"><span>Your kills this season</span><div>{Array.from({ length: ev.hunterKills }, (_, i) => <i key={i} className={i < kills ? "on" : ""} />)}</div><b>{kills} / {ev.hunterKills}</b></div>}
+      <div className="bev-unlocks">
+        {ev.unlocks.map(u => u.category === "STICKER"
+          ? <div key={u.id} className="bev-unlock"><span className="bev-sticker">{u.iconKey} {u.name}</span><small><b>{u.rarity.toLowerCase()}</b> sticker · {u.who}. Earned only, never in the Store.</small></div>
+          : <UnlockPreview key={u.id} u={u} />)}
+      </div>
+      <button className="bev-fight" disabled={!playerId} onClick={() => onFight(boss, { kind: "seasonal", bossId: boss.id })}><Swords size={14} /> Fight {boss.name}</button>
+      <small className="bev-foot">{ev.fighters} fighting · open to everyone · gone when the season ends{ev.raidDamage ? ` · raid damage: +${ev.raidDamage.win} for a kill` : ""}</small>
     </div>
   );
 }

@@ -26,6 +26,8 @@ import { checkBossBattleAchievements } from "../lib/boss-battle-achievements";
 import { isRecentDuplicateSubmit } from "../lib/recentSubmitGuard";
 import { BOSS_ROSTER, TOTAL_BOSSES, rosterByOrder } from "../shared/darts-rules/boss-roster";
 import { afterBossWin, currentNemesis } from "../lib/boss-rewards-db";
+import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
+import { WORLDS } from "../shared/darts-rules/boss-roster";
 
 const router = Router();
 
@@ -238,6 +240,31 @@ router.post("/boss-battles/rush", bossBattleRateLimit, async (req: Request, res:
   } catch (err) {
     (req as any).log?.error({ err }, "Failed to save Boss Rush");
     res.status(500).json({ error: "Failed to save Boss Rush" });
+  }
+});
+
+/** Profile Trophies shelf (Boss Battle part 4, behind boss_extras): bestiary, Ascension medals, Boss Rush best. Empty while off. */
+router.get("/players/:id/boss-shelf", async (req: Request, res: Response) => {
+  try {
+    const pid = parseInt(paramStr(req.params.id), 10);
+    const on = await isFeatureAvailable(FEATURES.BOSS_EXTRAS, (req.session as any)?.isAdmin === true).catch(() => false);
+    if (!Number.isFinite(pid) || !on) { res.json({ shelf: null }); return; }
+    const [prog, stats, rush] = await Promise.all([
+      db.execute(sql`SELECT boss_id FROM boss_battle_progress WHERE player_id = ${pid}`),
+      db.execute(sql`SELECT COUNT(*) FILTER (WHERE highest_ascension >= 1)::int a1, COUNT(*) FILTER (WHERE highest_ascension >= 2)::int a2 FROM boss_battle_stats WHERE player_id = ${pid}`),
+      db.execute(sql`SELECT MIN(elapsed_seconds) FILTER (WHERE outcome = 'win')::int best, MAX(streak)::int most FROM arcade_runs WHERE player_id = ${pid} AND mode = 'boss_rush'`),
+    ]);
+    const beaten = new Set((prog.rows as any[]).map(r => String(r.boss_id)).filter(id => id in BOSS_ORDER));
+    const worlds = WORLDS.filter(w => BOSS_ROSTER.filter(b => b.world === w.id).every(b => beaten.has(b.id))).map(w => w.name);
+    const st = stats.rows[0] as any ?? {}, ru = rush.rows[0] as any ?? {};
+    res.json({ shelf: beaten.size ? {
+      beaten: beaten.size, total: TOTAL_BOSSES, worlds,
+      ascension: { one: Number(st.a1 ?? 0), two: Number(st.a2 ?? 0) },
+      rush: { bestSeconds: ru.best == null ? null : Number(ru.best), mostBosses: ru.most == null ? 0 : Number(ru.most) },
+    } : null });
+  } catch (err) {
+    (req as any).log?.error({ err }, "Failed to load boss shelf");
+    res.status(500).json({ error: "Failed to load boss shelf" });
   }
 });
 

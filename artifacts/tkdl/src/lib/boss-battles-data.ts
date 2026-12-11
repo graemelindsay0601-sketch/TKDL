@@ -423,3 +423,45 @@ export function customBoss(c: { id: number; fromName: string; curses: string[]; 
     portrait: { face: "crown", primary: "#a78bfa", secondary: "#2e1065", eye: "#fde68a" },
   };
 }
+
+// ── Seasonal bosses (Boss Battle part 4) ────────────────────────────────────
+// Limited-time event bosses; windows and unlocks are in shared/darts-rules/boss-seasonal.ts.
+const SEASONAL: Record<string, Boss> = {
+  krampus: {
+    id: "krampus", name: "Krampus", tagline: "Have you been good this year?", world: "void", gameMode: "X01", botLevel: "pro", order: 0, masterySeconds: 300,
+    lore: "Comes down from the hills every December with a sack and a list. He's checked it twice. You're on the wrong half of it.",
+    moves: [
+      { name: "Naughty List", description: "Your trebles only count as singles.", effects: [{ treblesAsSingles: true }] },
+      { name: "Cold Hands", description: "Each dart scores less than the one before: full, then ¾, then ½.", effects: [{ fatigueMults: [1, 0.75, 0.5] }] },
+    ],
+    enrageMove: { name: "Sack of Coal", description: "Trebles count as singles and your visit can't total more than 60.", effects: [{ treblesAsSingles: true, maxVisitTotal: 60 }] },
+    lines: L({ entrance: ["I've checked the list.", "Naughty. Very naughty."], bust: ["Coal for you."], hurt: ["Ho... ho?"], big: ["Into the sack."],
+      phase2: "Your fingers are getting cold.", phase3: "No presents. Only coal.", defeated: "...Fine. Nice list. This once.", victory: "See you next December." }),
+    portrait: { face: "horns", primary: "#7f1d1d", secondary: "#14532d", eye: "#fde047" },
+  },
+  "jack-o-lantern": {
+    id: "jack-o-lantern", name: "Jack o' Lantern", tagline: "Trick. Definitely trick.", world: "void", gameMode: "CRICKET", botLevel: "pro", order: 0, masterySeconds: 300,
+    lore: "A lantern with a grudge, carved every October and left on the oche. In Cricket he hides your numbers and won't let you shut them.",
+    moves: [
+      { name: "Trick", description: "Only 16, 17 and 18 count for you.", effects: [{ allowedMarkSegments: [16, 17, 18] }] },
+      { name: "Snuffed Out", description: "You can't close any number: your marks cap at 2.", effects: [{ blockClosing: true }] },
+    ],
+    enrageMove: { name: "Hollow Grin", description: "Every hit only counts as a single mark.", effects: [{ sluggishMarks: true }] },
+    lines: L({ entrance: ["Trick or treat?", "Mind the candle."], bust: ["Trick!"], hurt: ["Flickering..."], phase2: "Lights out on your numbers.", phase3: "Hollow and angry.",
+      defeated: "...Blown out.", victory: "Happy Halloween." }),
+    portrait: { face: "skull", primary: "#ea580c", secondary: "#431407", eye: "#fde047" },
+  },
+  cupid: {
+    id: "cupid", name: "Cupid", tagline: "Love hurts.", world: "void", gameMode: "X01", botLevel: "pro", order: 0, masterySeconds: 300,
+    lore: "Turns up every February with a bow and terrible aim, except when he's aiming at you.",
+    moves: [
+      { name: "Heartstrings", description: "No dart can score more than 40.", effects: [{ maxDartValue: 40 }] },
+      { name: "Blind Love", description: "One random dart each visit goes wide and scores 0.", effects: [{ wildDartIndex: -1 }] },
+    ],
+    enrageMove: { name: "Heartbreak", description: "Your visit can't total more than 50 and every dart costs you 3.", effects: [{ maxVisitTotal: 50, penaltyPerDart: 3 }] },
+    lines: L({ entrance: ["Be mine?", "Arrows at the ready."], bust: ["Heartbroken?"], hurt: ["Ouch, my heart."], phase2: "You can't see straight.", phase3: "Now it's personal.",
+      defeated: "...It was never meant to be.", victory: "Smitten. And beaten." }),
+    portrait: { face: "crown", primary: "#db2777", secondary: "#500724", eye: "#fbcfe8" },
+  },
+};
+export const seasonalBoss = (id: string): Boss | undefined => SEASONAL[id];

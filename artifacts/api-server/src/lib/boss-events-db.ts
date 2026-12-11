@@ -10,6 +10,7 @@ import { postHighlight } from "./community-highlights-db";
 import { mondayOf } from "./community-roundup";
 import { londonMidnightUtc } from "./londonDate";
 import { rosterById } from "../shared/darts-rules/boss-roster";
+import { seasonalOn, SEASONAL_UNLOCKS, HUNTER_KILLS } from "../shared/darts-rules/boss-seasonal";
 import { dailyBoss, weeklyBoss, raidFor, raidHealth, leagueMatchDamage, RAID_DAMAGE, validCustomCurses, TWISTS } from "../shared/darts-rules/boss-events";
 
 async function rows(q: ReturnType<typeof sql>): Promise<any[]> { return (await db.execute(q)).rows as any[]; }
@@ -40,6 +41,12 @@ export const ensureBossEvents = () => (ready ??= (async () => {
       VALUES (${u.id}, ${u.category}, ${u.name}, ${u.rarity}, 0, ${u.color}, true, false, ${u.sortOrder})
       ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, rarity = EXCLUDED.rarity, color = EXCLUDED.color, purchasable = false`);
   }
+  // Seasonal boss unlocks: earned only.
+  for (const u of SEASONAL_UNLOCKS) {
+    await db.execute(sql`INSERT INTO cosmetic_definitions (id, category, name, rarity, price, color, icon_key, enabled, purchasable, sort_order)
+      VALUES (${u.id}, ${u.category}, ${u.name}, ${u.rarity}, 0, ${u.color ?? null}, ${u.iconKey ?? null}, true, false, ${u.sortOrder})
+      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, rarity = EXCLUDED.rarity, color = EXCLUDED.color, icon_key = EXCLUDED.icon_key, purchasable = false`);
+  }
 })().catch(e => { ready = null; throw e; }));
 
 async function grant(playerId: number, cosmeticId: string): Promise<boolean> {
@@ -60,7 +67,18 @@ async function board(kind: string, period: string, me: number | null) {
   return { board: list.filter(r => r.won).slice(0, 10), fighters: list.length, mine: me ? list.find(r => r.playerId === me) ?? null : null };
 }
 
-export async function eventsFor(me: number | null, now = new Date()) {
+/** The seasonal boss right now (if any), with its board and unlocks. */
+async function seasonalEvent(me: number | null, now: Date) {
+  const s = seasonalOn(londonDay(now));
+  if (!s) return null;
+  const b = await board("seasonal", s.period, me);
+  const myWins = me ? Number((await rows(sql`SELECT COUNT(*)::int n FROM boss_event_runs WHERE kind = 'seasonal' AND period = ${s.period} AND player_id = ${me} AND won`))[0]?.n ?? 0) : 0;
+  return { kind: "seasonal", period: s.period, bossId: s.boss.id, name: s.boss.name, title: s.boss.title, ...b, myWins, hunterKills: HUNTER_KILLS,
+    unlocks: [s.boss.unlocks.slayer, s.boss.unlocks.hunter], endsAt: londonMidnightUtc(s.endsOn).toISOString(),
+    raidDamage: { win: RAID_DAMAGE.eventWin, loss: RAID_DAMAGE.eventLoss } };
+}
+
+export async function eventsFor(me: number | null, now = new Date(), opts: { seasonal?: boolean } = {}) {
   await ensureBossEvents();
   const out: Record<string, unknown> = {};
   for (const kind of ["daily", "weekly"] as const) {
@@ -71,11 +89,13 @@ export async function eventsFor(me: number | null, now = new Date()) {
       endsAt: kind === "daily" ? londonMidnightUtc(londonDay(new Date(now.getTime() + 86400000))).toISOString() : londonMidnightUtc(mondayOf(new Date(now.getTime() + 7 * 86400000))).toISOString() };
   }
   out.raid = await raidState(me, now);
+  out.seasonal = opts.seasonal ? await seasonalEvent(me, now) : null;
   return out;
 }
 
-export async function recordEventRun(kind: string, pid: number, won: boolean, seconds: number | null, now = new Date()) {
+export async function recordEventRun(kind: string, pid: number, won: boolean, seconds: number | null, now = new Date(), opts: { seasonal?: boolean } = {}) {
   await ensureBossEvents();
+  if (kind === "seasonal") return recordSeasonalRun(pid, won, seconds, now, !!opts.seasonal);
   if (kind !== "daily" && kind !== "weekly") return { error: "Unknown event" };
   const e = currentEvent(kind, now);
   const before = (await rows(sql`SELECT 1 FROM boss_event_runs WHERE kind = ${kind} AND period = ${e.period} AND won LIMIT 1`)).length;
@@ -88,6 +108,24 @@ export async function recordEventRun(kind: string, pid: number, won: boolean, se
       stat: "⚔️", statLabel: "Boss Battle" });
   }
   return { ok: true, ...(await board(kind, e.period, pid)) };
+}
+
+async function recordSeasonalRun(pid: number, won: boolean, seconds: number | null, now: Date, allowed: boolean) {
+  const s = allowed ? seasonalOn(londonDay(now)) : null;
+  if (!s) return { error: "No seasonal boss right now" };
+  const before = (await rows(sql`SELECT 1 FROM boss_event_runs WHERE kind = 'seasonal' AND period = ${s.period} AND won LIMIT 1`)).length;
+  await db.execute(sql`INSERT INTO boss_event_runs (kind, period, player_id, won, seconds) VALUES ('seasonal', ${s.period}, ${pid}, ${won}, ${won ? seconds : null})`);
+  const unlocked: string[] = [];
+  if (won) {
+    if (await grant(pid, s.boss.unlocks.slayer.id)) unlocked.push(s.boss.unlocks.slayer.name);
+    const wins = Number((await rows(sql`SELECT COUNT(*)::int n FROM boss_event_runs WHERE kind = 'seasonal' AND period = ${s.period} AND player_id = ${pid} AND won`))[0]?.n ?? 0);
+    if (wins >= HUNTER_KILLS && await grant(pid, s.boss.unlocks.hunter.id)) unlocked.push(s.boss.unlocks.hunter.name);
+    if (unlocked.length) void createNotification({ playerId: pid, type: "achievement_unlocked", message: `You beat ${s.boss.name}! Unlocked: ${unlocked.join(", ")}.` });
+    if (!before) await postHighlight({ key: `boss-seasonal:${s.period}`, kind: "boss_seasonal", playerId: pid, players: [pid], link: "/boss-battle",
+      title: `${s.boss.name.toUpperCase()} IS DOWN`, line: `${await nameOf(pid)} was first to beat ${s.boss.title.toLowerCase()}, ${s.boss.name}${seconds ? `, in ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : ""}.`,
+      stat: "🎄", statLabel: "Seasonal boss" });
+  }
+  return { ok: true, unlocked, ...(await board("seasonal", s.period, pid)) };
 }
 
 /** Last week's fastest kill gets the Weekly Slayer tag (once per week). */

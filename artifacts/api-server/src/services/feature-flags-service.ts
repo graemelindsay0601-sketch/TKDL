@@ -29,6 +29,7 @@ export const FEATURES = {
   SHADOW_CRICKET: "shadow_cricket",
   M501_BOSSES: "m501_bosses",
   M501_CUP: "m501_cup",
+  BOSS_EXTRAS: "boss_extras",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -114,6 +115,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.BOSS_EXTRAS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Boss Battle part 4 - a limited-time seasonal boss with earned-only loot, a 3D arena entrance and finishing blow, and a profile shelf (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.M501_CUP,

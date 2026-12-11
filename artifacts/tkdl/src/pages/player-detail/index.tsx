@@ -5,6 +5,7 @@ import { WantedChip } from "@/components/community/WantedChip";
 import { HonoursCabinet } from "@/components/profile/HonoursCabinet";
 import { TournamentTrophies } from "@/components/profile/TournamentTrophies";
 import { Master501Shelf } from "@/components/profile/Master501Shelf";
+import { BossShelf } from "@/components/profile/BossShelf";
 import { ClubhouseDoor } from "@/components/clubhouse/ClubhouseDoor";
 import { DartMap } from "@/components/profile/DartMap";
 import { AimCard } from "@/components/profile/AimCard";
@@ -744,6 +745,7 @@ export default function PlayerDetail() {
       <HonoursCabinet playerId={playerId} />
       <TournamentTrophies playerId={playerId} />
       <Master501Shelf playerId={playerId} />
+      <BossShelf playerId={playerId} />
 
       </>)}
       {tab === "modes" && (<>
