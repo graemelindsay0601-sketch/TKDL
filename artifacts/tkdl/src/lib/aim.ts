@@ -45,3 +45,19 @@ export const ALL_AIMS: string[] = [
   ...Array.from({ length: 20 }, (_, i) => `S${20 - i}`),
   "25", "DB",
 ];
+
+/**
+ * Cricket: the automatic aim (a number, 25 = bull). The first number in play the thrower hasn't
+ * closed; once they've closed everything, the highest closed number they can still score on (open
+ * for the opponent); otherwise the bull. Cut-throat scores the other way, but closing comes first
+ * there too, so the same order works.
+ */
+export function cricketAutoAim(mine: readonly number[], theirs: readonly number[], nums: readonly number[], solo = false): number {
+  const open = nums.findIndex((_, k) => (mine[k] ?? 0) < 3);
+  if (open >= 0) return nums[open];
+  if (!solo) { const scoring = nums.findIndex((_, k) => (theirs[k] ?? 0) < 3); if (scoring >= 0) return nums[scoring]; }
+  return 25;
+}
+
+/** One aimed Cricket dart as stored: [aimed number, segment hit (0 = miss), multiplier, picked by the player 1/0]. */
+export type CricketAimEntry = [number, number, number, 0 | 1];
