@@ -170,3 +170,5 @@
 /* A segment an effect has killed: still tappable (the dart counts), but it scores 0. */
 button.dead { position: relative; opacity: .45; }
 button.dead::after { content: ""; position: absolute; left: 14%; right: 14%; top: 50%; height: 2px; background: #ff3b3b; transform: rotate(-24deg); box-shadow: 0 0 6px rgba(255,59,59,.7); pointer-events: none; }
+.m5-twists { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 6px; }
+.m5-twists span { padding: 2px 8px; border-radius: 999px; border: 1px solid rgba(255,210,74,.5); background: rgba(255,210,74,.1); color: #ffd24a; font: 700 9px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }

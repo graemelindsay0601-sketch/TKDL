@@ -45,8 +45,10 @@ function getConfig(tier: number, round: number) {
 }
 
 type Player  = { id: number; name: string; status: string; isActive: boolean };
-type Progress = { currentTier: number; currentRound: number; config: ReturnType<typeof getConfig>; bosses?: Boss[] };
-type StartCfg = NonNullable<ReturnType<typeof getConfig>> & { boss?: { name: string; level: BotLevel; blurb: string } };
+/** Master 501 Cup twists (behind m501_cup on the server). */
+type Twist = { key: string; name: string; blurb: string; mult: number; perDart: boolean };
+type Progress = { currentTier: number; currentRound: number; config: ReturnType<typeof getConfig>; bosses?: Boss[]; cup?: { modifiers: Twist[] } };
+type StartCfg = NonNullable<ReturnType<typeof getConfig>> & { boss?: { name: string; level: BotLevel; blurb: string }; modifiers?: string[] };
 type Phase   = "lobby" | "bullup" | "playing" | "result";
 type BullResult = { playerScore: number; botScore: number; playerFirst: boolean } | null;
 
@@ -91,6 +93,12 @@ export default function Master501() {
   // A boss match is a normal 501 match on the shared scorer, so it needs the 501 game type.
   const [gameTypes, setGameTypes] = useState<GameTypeOption[]>([]);
   const [bossFirst, setBossFirst] = useState<0 | 1>(0);
+  const [twists, setTwists] = useState<string[]>([]);
+  const [cupPoints, setCupPoints] = useState<number | null>(null);
+  // Weekly Master 501 Cup table: only shows when the server says the Cup is on (404 otherwise).
+  type CupTable = { week: string; endsAt: string; standings: { playerId: number; name: string; points: number; wins: number; pos: number }[]; lastWinner: { name: string; points: number } | null };
+  const [cup, setCup] = useState<CupTable | null>(null);
+  useEffect(() => { fetch("/api/master501/cup", { credentials: "include" }).then(r => r.ok ? r.json() : null).then(setCup).catch(() => {}); }, [phase]);
   useEffect(() => { fetch("/api/game-types").then(r => r.json()).then(d => setGameTypes(Array.isArray(d) ? d : [])).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -129,7 +137,7 @@ export default function Master501() {
     try {
       const res  = await fetch("/api/master501/runs", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, tier, round }),
+        body: JSON.stringify({ playerId, tier, round, ...(round <= 3 && twists.length ? { modifiers: twists } : {}) }),
       });
       if (!res.ok) {
         // Previously an unchecked res.ok meant a failed start left startCfg
@@ -219,6 +227,7 @@ export default function Master501() {
           body: JSON.stringify({ result, legsWon, legsLost }),
         });
         patchOk = res.ok;
+        if (res.ok) { const out = await res.json().catch(() => null); setCupPoints(typeof out?.points === "number" ? out.points : null); }
       }
       if (patchOk && playerId) {
         const pr = await fetch(`/api/master501/progress/${playerId}`).then(r => r.ok ? r.json() : null);
@@ -249,6 +258,7 @@ export default function Master501() {
   };
 
   const handlePlayAgain = () => {
+    setCupPoints(null);
     setMatchResult(null); setRunId(null); setStartCfg(null); setSaveFailed(false); setPhase("lobby");
   };
 
@@ -285,6 +295,7 @@ export default function Master501() {
             <div className="text-xl font-black" style={{ fontFamily: "Oswald,sans-serif", color: "rgba(255,255,255,0.5)" }}>
               {matchResult.legsWon} – {matchResult.legsLost}
             </div>
+            {cupPoints !== null && <div className="mt-2 inline-block px-3 py-1 rounded-full" style={{ fontFamily: "Oswald,sans-serif", fontSize: 13, letterSpacing: ".1em", color: "#1a1200", background: "linear-gradient(180deg,#ffe58a,#e0a800)", boxShadow: "0 0 14px rgba(255,210,74,.4)" }}>+{cupPoints} Cup points</div>}
           </div>
 
           {saveFailed && (
@@ -520,6 +531,7 @@ export default function Master501() {
           legsNeeded={startCfg.legsNeeded}
           tierName={startCfg.name}
           tierColor={startCfg.color}
+          modifiers={startCfg.modifiers ?? []}
           onMatchResult={handleMatchResult}
           onAbandon={() => setPhase("lobby")}
           onPracticeStats={s => { pendingStatsRef.current = s; }}
@@ -580,6 +592,27 @@ export default function Master501() {
         </div>
       </PageHero>
 
+      {/* ── WEEKLY CUP ───────────────────────────────────────────────────────── */}
+      {cup && (<>
+        <Chapter title="Master 501 Cup" accent="#ffd24a" aside={<span className="pm-chip" style={{ color: "#ffd24a", borderColor: "rgba(255,210,74,.5)" }}>Ends {new Date(new Date(cup.endsAt).getTime() - 60000).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}</span>} />
+        <PmCard accent="#ffd24a">
+          <div className="p-4 space-y-2">
+            <p className="text-xs" style={{ color: "#a9a4bd" }}>Win ladder rounds this week to score points. Twists score more. Top of the table on Sunday night wins the Cup and the Cup Winner tag.</p>
+            {cup.lastWinner && <div className="text-xs" style={{ color: "#ffd24a" }}>🏆 Last week: {cup.lastWinner.name} · {cup.lastWinner.points} pts</div>}
+            {cup.standings.length === 0 ? (
+              <div className="py-4 text-center text-sm" style={{ color: "#a9a4bd" }}>No points yet this week. Win a ladder round to get on the table.</div>
+            ) : cup.standings.slice(0, 8).map(r => (
+              <div key={r.playerId} className="flex items-center gap-3 rounded-xl px-3 py-2" style={{ background: r.pos === 1 ? "linear-gradient(90deg, rgba(255,210,74,.2), rgba(255,210,74,.03))" : "rgba(255,255,255,.035)", border: `1px solid ${r.pos === 1 ? "rgba(255,210,74,.55)" : "rgba(255,255,255,.08)"}` }}>
+                <span className="w-6 text-center" style={{ fontFamily: "Oswald,sans-serif", fontSize: 16, color: r.pos === 1 ? "#ffd24a" : "#8f8aa3" }}>{r.pos}</span>
+                <span className="flex-1 min-w-0 truncate uppercase" style={{ fontFamily: "Oswald,sans-serif", fontSize: 15, letterSpacing: ".04em", color: "#fff" }}>{r.name}</span>
+                <span className="text-xs" style={{ color: "#8f8aa3" }}>{r.wins} {r.wins === 1 ? "win" : "wins"}</span>
+                <span className="w-14 text-right" style={{ fontFamily: "Oswald,sans-serif", fontSize: 17, color: "#ffd24a" }}>{r.points}</span>
+              </div>
+            ))}
+          </div>
+        </PmCard>
+      </>)}
+
       {/* ── LADDER STANDINGS ─────────────────────────────────────────────────── */}
       <Chapter title="Ladder standings" accent="#00c8a0" aside={<span className="pm-chip">By tier · round</span>} />
       {activeLbRows.length === 0 ? (
@@ -637,6 +670,35 @@ export default function Master501() {
           </select>
         </div>
       </PmCard>
+
+      {/* Cup twists (behind m501_cup): optional, multiply the Cup points of a won ladder round */}
+      {progress?.cup && (
+        <PmCard accent="#ffd24a">
+          <div className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="pm-lab" style={{ color: "#ffd24a" }}>Twists for more Cup points</span>
+              <span className="pm-chip" style={{ color: "#ffd24a", borderColor: "rgba(255,210,74,.5)" }}>×{(progress.cup.modifiers.filter(m => twists.includes(m.key)).reduce((x, m) => x * m.mult, 1)).toFixed(2).replace(/\.?0+$/, "")} points</span>
+            </div>
+            <div className="grid gap-2">
+              {progress.cup.modifiers.map(m => {
+                const on = twists.includes(m.key);
+                return (
+                  <button key={m.key} type="button" aria-pressed={on} onClick={() => setTwists(t => on ? t.filter(x => x !== m.key) : [...t, m.key])}
+                    className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left"
+                    style={{ cursor: "pointer", background: on ? "linear-gradient(90deg, rgba(255,210,74,.22), rgba(255,210,74,.04))" : "rgba(255,255,255,.035)", border: `1px solid ${on ? "rgba(255,210,74,.65)" : "rgba(255,255,255,.1)"}` }}>
+                    <span className="min-w-0">
+                      <span className="block uppercase" style={{ fontFamily: "Oswald,sans-serif", fontSize: 14, letterSpacing: ".05em", color: on ? "#fff" : "#d8d3e6" }}>{m.name}</span>
+                      <span className="block text-xs" style={{ color: "#a9a4bd" }}>{m.blurb}{m.perDart ? " · scored per dart" : ""}</span>
+                    </span>
+                    <span className="shrink-0" style={{ fontFamily: "Oswald,sans-serif", fontSize: 15, color: on ? "#ffd24a" : "#8f8aa3" }}>×{m.mult}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px]" style={{ color: "#8f8aa3" }}>Applies to your next ladder round (not the bosses). Only won rounds earn points.</p>
+          </div>
+        </PmCard>
+      )}
 
       {/* Career ladder — each unlocked round has an inline play / replay button */}
       <Chapter title="Career ladder" accent="#ffd24a" />

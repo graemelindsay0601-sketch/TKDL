@@ -49,3 +49,23 @@ export function nextTierRound(tier: number, round: number, bosses = false): { ti
   return { tier: 5, round: bosses ? 4 : 3 };
 }
 
+
+/**
+ * Run modifiers (behind m501_cup): optional twists on a ladder round (not a boss) that multiply the
+ * Cup points a win earns. The two dart-by-dart ones are scored per dart, since a typed visit
+ * total can't show them.
+ */
+export const M501_MODIFIERS = [
+  { key: "short", name: "Fewer darts", blurb: "3 darts fewer per leg", mult: 1.25, perDart: false },
+  { key: "bigDoubles", name: "Big doubles", blurb: "Finish on D10 to D20 or the bull", mult: 1.25, perDart: true },
+  { key: "noT20", name: "No treble 20", blurb: "Treble 20 scores nothing", mult: 1.5, perDart: true },
+] as const;
+export type M501Modifier = (typeof M501_MODIFIERS)[number]["key"];
+export const isM501Modifier = (k: unknown): k is M501Modifier => M501_MODIFIERS.some(m => m.key === k);
+
+/** Cup points for a won run: 10 per tier plus 5 a round, a boss is 25 per tier; times each twist. */
+export function m501Points(tier: number, round: number, modifiers: readonly string[] = []): number {
+  const base = round === 4 ? 25 * tier : 10 * tier + 5 * (round - 1);
+  const mult = M501_MODIFIERS.filter(m => modifiers.includes(m.key)).reduce((x, m) => x * m.mult, 1);
+  return Math.round(base * mult);
+}

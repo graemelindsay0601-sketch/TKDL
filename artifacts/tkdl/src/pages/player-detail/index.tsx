@@ -4,6 +4,7 @@ import { GafferArmband } from "@/components/gaffer/Armband";
 import { WantedChip } from "@/components/community/WantedChip";
 import { HonoursCabinet } from "@/components/profile/HonoursCabinet";
 import { TournamentTrophies } from "@/components/profile/TournamentTrophies";
+import { Master501Shelf } from "@/components/profile/Master501Shelf";
 import { ClubhouseDoor } from "@/components/clubhouse/ClubhouseDoor";
 import { DartMap } from "@/components/profile/DartMap";
 import { AimCard } from "@/components/profile/AimCard";
@@ -742,6 +743,7 @@ export default function PlayerDetail() {
       {tab === "trophies" && (<>
       <HonoursCabinet playerId={playerId} />
       <TournamentTrophies playerId={playerId} />
+      <Master501Shelf playerId={playerId} />
 
       </>)}
       {tab === "modes" && (<>

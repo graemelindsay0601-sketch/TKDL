@@ -10740,9 +10740,11 @@ export function NinetyNineDartsScorer({ p1Name, config, onWin, onAbandon, onPrac
 // ── Master-501 Scorer ──────────────────────────────────────────────────────────
 // Solo 501 double-out vs a per-leg dart budget. Exceed the budget = leg loss.
 export function Master501Scorer({
-  playerName, dartLimit, legs, legsNeeded, tierName, tierColor, onMatchResult, onAbandon, onPracticeStats, newScoringUI,
+  playerName, dartLimit, legs, legsNeeded, tierName, tierColor, onMatchResult, onAbandon, onPracticeStats, newScoringUI, modifiers = [],
 }: {
   newScoringUI?: boolean;
+  /** Master 501 Cup twists: "short" (fewer darts, already in dartLimit), "bigDoubles" (finish on D10-D20 or the bull), "noT20" (treble 20 scores nothing). */
+  modifiers?: string[];
   playerName: string;
   dartLimit:  number;
   legs:       number;
@@ -10827,10 +10829,12 @@ export function Master501Scorer({
     });
   }, [losingThreshold, resetLeg]);
 
-  const handleDart = useCallback((dart: Dart) => {
+  const handleDart = useCallback((thrown: Dart) => {
     if (bust || legDone || matchDone) return;
     if (visitDarts.length >= 3) return;
     if (dil >= dartLimit) return; // guard: dart limit already triggered
+    // Twist: treble 20 scores nothing.
+    const dart: Dart = modifiers.includes("noT20") && thrown.segment === 20 && thrown.multiplier === 3 ? { ...thrown, value: 0, label: "T20 ✗" } : thrown;
 
     // Track dart in session log
     const phase: "scoring" | "checkout" = score <= 170 ? "checkout" : "scoring";
@@ -10853,11 +10857,13 @@ export function Master501Scorer({
     }
 
     if (rem === 0) {
-      const valid = dart.multiplier === 2 || (dart.segment === 25 && dart.value === 50);
+      const bull = dart.segment === 25 && dart.value === 50;
+      const big = !modifiers.includes("bigDoubles") || bull || dart.segment >= 10;
+      const valid = (dart.multiplier === 2 || bull) && big;
       const newDil = dil + nv.length;
       setDil(newDil);
       if (valid) { totalScoreRef.current += score; coHitsRef.current++; setVD(nv); winLeg(); return; }
-      setBust(true); setBustMsg("BUST — must finish on a double!");
+      setBust(true); setBustMsg(dart.multiplier === 2 || (dart.segment === 25 && dart.value === 50) ? "BUST — big doubles only (D10–D20 or bull)!" : "BUST — must finish on a double!");
       safeTimeout(() => {
         setBust(false); setBustMsg(""); setVD([]);
         if (newDil >= dartLimit) lossLeg();
@@ -10873,7 +10879,7 @@ export function Master501Scorer({
       setDil(newDil); setScore(prev => prev - cum); setVD([]);
       if (newDil >= dartLimit) safeTimeout(() => lossLeg(), 400);
     }
-  }, [bust, legDone, matchDone, visitDarts, score, dil, dartLimit, winLeg, lossLeg]);
+  }, [bust, legDone, matchDone, visitDarts, score, dil, dartLimit, winLeg, lossLeg, modifiers]);
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
   const handleUndo = () => {
@@ -10902,7 +10908,9 @@ export function Master501Scorer({
   const [preferredM5] = useScorerStyle();
   const [matchStyleM5, setMatchStyleM5] = useSnapState<ModernMode | "classic" | null>("Master501Scorer.matchStyle", null);
   const wantedM5: ModernMode | "classic" = matchStyleM5 ?? preferredM5;
-  const modeM5: ModernMode | null = !newScoringUI || wantedM5 === "classic" ? null : wantedM5 === "total" ? "total" : "perdart";
+  // Dart-by-dart twists can't be seen in a typed visit total, so those runs are scored per dart.
+  const perDartOnly = modifiers.includes("noT20") || modifiers.includes("bigDoubles");
+  const modeM5: ModernMode | null = !newScoringUI ? null : perDartOnly ? "perdart" : wantedM5 === "classic" ? null : wantedM5 === "total" ? "total" : "perdart";
   const m5QueueRef = useRef<Dart[]>([]);
   const [m5Tick, setM5Tick] = useState(0);
   const handleDartRefM5 = useRef(handleDart);
@@ -10931,6 +10939,7 @@ export function Master501Scorer({
           <span className="m5-left"><b>{Math.max(0, dartsLeft)}</b> darts left <small>of {dartLimit}</small></span>
           <span className="m5-bar"><i style={{ width: `${frac * 100}%` }} /></span>
         </div>
+        {modifiers.length > 0 && <div className="m5-twists">{modifiers.map(m => <span key={m}>{m === "short" ? "Fewer darts" : m === "bigDoubles" ? "Big doubles" : "No T20"}</span>)}</div>}
         {flash && !bust && <div className={`m5-flash ${legDone === "win" ? "win" : "loss"}`}>{flash}</div>}
       </div>
     );
@@ -10938,7 +10947,7 @@ export function Master501Scorer({
     return (
       <ModernX01
         mode={modeM5}
-        canTotal
+        canTotal={!perDartOnly}
         onMode={m => setMatchStyleM5(m)}
         names={[playerName, ""]}
         solo

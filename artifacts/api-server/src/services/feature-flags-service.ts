@@ -28,6 +28,7 @@ export const FEATURES = {
   AIM_RECORDING: "aim_recording",
   SHADOW_CRICKET: "shadow_cricket",
   M501_BOSSES: "m501_bosses",
+  M501_CUP: "m501_cup",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -113,6 +114,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.M501_CUP,
+        enabled: false,
+        adminTestMode: true,
+        description: "Master 501 Cup - optional run twists for extra points, a weekly Cup table with an earned-only tag, and a profile shelf (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.M501_BOSSES,

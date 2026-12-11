@@ -139,6 +139,7 @@ import { addTournamentSpectatorFoundation, addTournamentNights } from "./db/migr
 import { seedChristmasKnockout2026 } from "./db/migrations/seed_christmas_knockout_2026";
 import { switchOnAimRecording } from "./db/migrations/switch_on_aim_recording";
 import { switchOnShadowFeatures } from "./db/migrations/switch_on_shadow_features";
+import { addM501Cup } from "./db/migrations/add_m501_cup";
 import { seedBroadcastSettings } from "./broadcast/config";
 import { seedCardDefinitions } from "./services/card-definitions-service";
 import { challengeService } from "./services/challenge-service";
@@ -152,6 +153,7 @@ import { initializeCommunityTopPostScheduler } from "./services/communityTopPost
 import { initializeRoundupScheduler } from "./lib/community-roundup";
 import { initializeOcheExtrasScheduler } from "./lib/oche-extras-db";
 import { initializeShadowCupScheduler } from "./lib/shadow-cup-db";
+import { initializeM501CupScheduler } from "./lib/m501-cup-db";
 import { backfillMatchLegs } from "./lib/match-legs-db";
 import { initializeShadowLadderScheduler } from "./lib/shadow-ladder-db";
 import { initializeShadowLegendsScheduler } from "./lib/shadow-extras-db";
@@ -1873,6 +1875,7 @@ async function initSchemaAndData(): Promise<boolean> {
   await runMigrationStep("seedChristmasKnockout2026", seedChristmasKnockout2026);
   await runMigrationStep("switchOnAimRecording", switchOnAimRecording);
   await runMigrationStep("switchOnShadowFeatures", switchOnShadowFeatures);
+  await runMigrationStep("addM501Cup", addM501Cup);
   await runInitStep("syncPlayerNamesOnce", syncPlayerNamesOnce);
   await runInitStep("fixGameDescriptionsOnce", fixGameDescriptionsOnce);
   await runInitStep("fixTacticsDescriptionOnce", fixTacticsDescriptionOnce);
@@ -1937,6 +1940,7 @@ async function initRuntime() {
   await runInitStep("initializeRoundupScheduler", initializeRoundupScheduler);
   await runInitStep("initializeOcheExtrasScheduler", initializeOcheExtrasScheduler);
   await runInitStep("initializeShadowCupScheduler", initializeShadowCupScheduler);
+  await runInitStep("initializeM501CupScheduler", initializeM501CupScheduler);
   await runInitStep("initializeShadowLadderScheduler", initializeShadowLadderScheduler);
   await runInitStep("initializeShadowLegendsScheduler", initializeShadowLegendsScheduler);
   await runInitStep("ensureBossRewards", ensureBossRewards);
