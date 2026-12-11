@@ -1,3 +1,4 @@
+import type { CricketProfile } from "@/lib/bot-engine";
 import { Glow, DartboardBackdrop, Chapter, PmCard, Ring } from "@/components/premium/Premium";
 import { useState, useEffect } from "react";
 import { Link, useParams } from "wouter";
@@ -90,6 +91,38 @@ function formatDate(iso: string) {
   return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+/** Cricket Shadow: how this Shadow plays Cricket, from aimed Practice darts (lib/cricket-shadow.ts on the server). */
+function CricketShadowCard({ c, name }: { c: CricketProfile; name: string }) {
+  const n = c.numbers, pct = (x: number) => (n.n ? Math.round((x / n.n) * 100) : 0);
+  const rows = [
+    { l: "Treble", v: pct(n.treble), c: "#ff5c64" }, { l: "Double", v: pct(n.double), c: "#46dc8c" }, { l: "Single", v: pct(n.single), c: "#e8e4f4" },
+    { l: "Another number", v: pct(n.other), c: "#a78bfa" }, { l: "No mark", v: pct(n.miss), c: "#6f6a82" },
+  ];
+  return (
+    <>
+      <Chapter title="Cricket Shadow" accent="#46dc8c" aside={<span className="pm-chip">{c.ready ? "From your darts" : `${n.n} / ${CRICKET_READY} aimed`}</span>} />
+      <PmCard accent="#46dc8c">
+        <div className="p-4 space-y-3">
+          {c.ready ? (
+            <p className="text-sm" style={{ color: "#c9c4da" }}>Plays Cricket like {name || "you"}: aims in the usual order and lands darts by the rates from {n.n} aimed darts at the numbers{c.bull.n ? ` and ${c.bull.n} at the bull` : ""}.</p>
+          ) : (
+            <p className="text-sm" style={{ color: "#c9c4da" }}>Plays Cricket as the standard bot until there are {CRICKET_READY} aimed darts at the numbers. Practise Cricket with the aim row on the pad to build it ({n.n} so far).</p>
+          )}
+          {n.n > 0 && <div className="space-y-2">
+            {rows.map(r => (
+              <div key={r.l}>
+                <div className="flex justify-between text-xs" style={{ fontFamily: "Oswald, sans-serif", color: "#a39eb6", letterSpacing: ".04em" }}><span>{r.l}</span><span style={{ color: r.c }}>{r.v}%</span></div>
+                <div className="h-1.5 rounded-full overflow-hidden mt-1" style={{ background: "rgba(255,255,255,.07)" }}><div className="h-full rounded-full" style={{ width: `${r.v}%`, background: r.c, boxShadow: `0 0 8px ${r.c}88` }} /></div>
+              </div>
+            ))}
+          </div>}
+        </div>
+      </PmCard>
+    </>
+  );
+}
+const CRICKET_READY = 60;
+
 export default function ShadowBotDetail() {
   const params = useParams<{ playerId: string }>();
   const playerId = Number(params.playerId);
@@ -101,10 +134,11 @@ export default function ShadowBotDetail() {
   const [timeline, setTimeline]   = useState<TimelinePoint[]>([]);
   const [rivalry, setRivalry]     = useState<RivalryRow[]>([]);
   const [traits, setTraits]       = useState<ShadowTrait[]>([]);
+  const [cricket, setCricket]     = useState<CricketProfile | null>(null);
   const [haunts, setHaunts]       = useState<{ won: number; lost: number; victims: string[] } | null>(null);
   useEffect(() => {
     if (!playerId) return;
-    fetch(`/api/players/${playerId}/shadow-profile`).then(r => r.json()).then(d => setTraits(Array.isArray(d?.traits) ? d.traits : [])).catch(() => setTraits([]));
+    fetch(`/api/players/${playerId}/shadow-profile`).then(r => r.json()).then(d => { setTraits(Array.isArray(d?.traits) ? d.traits : []); setCricket(d?.cricket ?? null); }).catch(() => setTraits([]));
     fetch(`/api/players/${playerId}/haunt-record`).then(r => r.json()).then(setHaunts).catch(() => setHaunts(null));
   }, [playerId]);
 
@@ -311,6 +345,9 @@ export default function ShadowBotDetail() {
               </PmCard>
             </>
           )}
+
+          {/* ══ CRICKET SHADOW (behind shadow_cricket: only sent when it's on) ══ */}
+          {cricket && <CricketShadowCard c={cricket} name={stats.playerName ?? ""} />}
 
           {/* ══ DATA SOURCES ══ */}
           <Chapter title="Built from" accent="#ffd24a" aside={<Zap className="w-4 h-4" style={{ color: "#ffd24a" }} />} />

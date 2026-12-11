@@ -480,6 +480,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Cricket Shadow: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SHADOW_CRICKET}, false, true, ${"Cricket Shadow - Shadows play Cricket from the player's aimed Practice darts once there are 60 (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Aim recording: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

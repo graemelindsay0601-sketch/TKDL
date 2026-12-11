@@ -37,6 +37,15 @@ export type ShadowProfile = {
   /** True when there isn't enough dart-by-dart data: play at computedAvg instead. */
   thin?: boolean;
   eraLabel?: string;
+  /** Cricket Shadow (shadow_cricket): outcomes of the player's aimed Practice Cricket darts. */
+  cricket?: CricketProfile;
+};
+
+/** How a player's Cricket darts land against the number aimed at (server: lib/cricket-shadow.ts). */
+export type CricketProfile = {
+  darts: number; ready: boolean; pickedPct: number;
+  numbers: { n: number; treble: number; double: number; single: number; other: number; miss: number };
+  bull: { n: number; inner: number; outer: number; other: number; miss: number };
 };
 
 /** Raw stats that drive every visit function. */
@@ -560,7 +569,12 @@ export function botCricketVisit(
   myMarks: number[],
   cfg: BotConfig,
   nums: number[] = CRICKET_NUMS,
+  /** The opponent's marks, for a Cricket Shadow choosing where to score once its numbers are closed. */
+  oppMarks?: number[],
+  rand: () => number = Math.random,
 ): [Dart, Dart, Dart] {
+  const prof = cfg.shadowProfile?.cricket;
+  if (prof?.ready) return shadowCricketVisit(myMarks, oppMarks ?? myMarks.map(() => 0), prof, nums, rand);
   const darts: Dart[] = [];
   for (let i = 0; i < 3; i++) {
     if (Math.random() > cfg.hitAcc) {
@@ -575,6 +589,39 @@ export function botCricketVisit(
     }
   }
   return darts as [Dart, Dart, Dart];
+}
+
+/**
+ * A Cricket Shadow's visit: each dart aims where the player would (cricketAutoAim's order: first
+ * unclosed number, then a number to score on, then the bull) and lands by the player's own measured
+ * rates. Counts are smoothed towards a club-level shape so a small sample can't give certainties.
+ * A dart that hits "another number" lands on a neighbouring number in play, when there is one.
+ */
+export function shadowCricketVisit(myMarks: number[], oppMarks: number[], prof: CricketProfile, nums: number[] = CRICKET_NUMS, rand: () => number = Math.random): [Dart, Dart, Dart] {
+  const marks = myMarks.slice();
+  const pick = (w: number[]) => { const t = w.reduce((a, b) => a + b, 0); let r = rand() * t; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r < 0) return i; } return w.length - 1; };
+  const out: Dart[] = [];
+  for (let i = 0; i < 3; i++) {
+    const open = nums.findIndex((_, k) => (marks[k] ?? 0) < 3);
+    const scoring = nums.findIndex((_, k) => (oppMarks[k] ?? 0) < 3);
+    const aim = open >= 0 ? nums[open] : scoring >= 0 ? nums[scoring] : 25;
+    let dart: Dart;
+    if (aim === 25) {
+      const b = prof.bull, k = 2; // prior: a club player's bull, 10% inner, 25% outer
+      const o = pick([b.inner + k * 0.1, b.outer + k * 0.25, b.other + k * 0.15, b.miss + k * 0.5]);
+      dart = o === 0 ? makeDart(25, 2) : o === 1 ? makeDart(25, 1) : o === 2 ? makeDart(nums[Math.floor(rand() * Math.max(1, nums.length - 1))] ?? 20, 1) : BOT_MISS;
+    } else {
+      const n = prof.numbers, k = 3; // prior: 12% treble, 6% double, 42% single, 15% another number, 25% miss
+      const o = pick([n.treble + k * 0.12, n.double + k * 0.06, n.single + k * 0.42, n.other + k * 0.15, n.miss + k * 0.25]);
+      if (o <= 2) dart = makeDart(aim, (3 - o) as 1 | 2 | 3);
+      else if (o === 3) { const others = nums.filter(x => x !== aim && x !== 25); dart = others.length ? makeDart(others[Math.floor(rand() * others.length)], 1) : BOT_MISS; }
+      else dart = BOT_MISS;
+    }
+    out.push(dart);
+    const k = nums.indexOf(dart.segment);
+    if (k >= 0) marks[k] = (marks[k] ?? 0) + dart.multiplier;
+  }
+  return out as [Dart, Dart, Dart];
 }
 
 // ── Sequence visit ────────────────────────────────────────────────────────────

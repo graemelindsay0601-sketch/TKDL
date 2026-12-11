@@ -26,6 +26,7 @@ export const FEATURES = {
   MATCH_OF_THE_WEEK: "match_of_the_week",
   GAUNTLET: "gauntlet",
   AIM_RECORDING: "aim_recording",
+  SHADOW_CRICKET: "shadow_cricket",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -111,6 +112,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SHADOW_CRICKET,
+        enabled: false,
+        adminTestMode: true,
+        description: "Cricket Shadow - Shadows play Cricket from the player's aimed Practice darts once there are 60 (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.AIM_RECORDING,

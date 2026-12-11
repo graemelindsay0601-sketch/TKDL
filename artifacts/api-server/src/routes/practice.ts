@@ -9,7 +9,7 @@ import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
 import { currentLeagueId } from "../lib/currentLeague";
 import { getSettingBool } from "../lib/settingsService";
 import { getActiveUnlockIds } from "../services/self-play-unlocks-service";
-import { getFeatureFlag, getFeatureStatus, FEATURES } from "../services/feature-flags-service";
+import { getFeatureFlag, getFeatureStatus, FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
 import { quarantineOne, pendingConfirmations, respondToSession, setPracticePaused, resetPracticeConfirmations } from "../shadow/practice-x01-confirmation";
 import { myPracticeEvidence } from "../shadow/practice-x01-evidence-profile";
 
@@ -1048,7 +1048,20 @@ router.get("/players/:id/shadow-profile", async (req, res): Promise<void> => {
     const { shadowForPlay } = await import("../shadow/live-switch-db");
     const p = era === "all" || era === "current" ? await shadowForPlay(playerId, { ...built, thin }) : built;
     if ("liveModel" in p) thin = false;
+    // Cricket Shadow (behind shadow_cricket): built from this player's aimed Practice Cricket darts.
+    let cricket: unknown = undefined;
+    if (await isFeatureAvailable(FEATURES.SHADOW_CRICKET, (req.session as any)?.isAdmin === true).catch(() => false)) {
+      const { cricketProfile } = await import("../lib/cricket-shadow");
+      const rows = (await db.execute(sql`
+        SELECT e FROM practice_sessions ps, jsonb_array_elements(ps.session_data->'cricketAims') e
+          WHERE ps.player1_id = ${playerId} AND jsonb_typeof(ps.session_data->'cricketAims') = 'array'
+        UNION ALL
+        SELECT e FROM practice_sessions ps, jsonb_array_elements(ps.session_data->'p2CricketAims') e
+          WHERE ps.player2_id = ${playerId} AND jsonb_typeof(ps.session_data->'p2CricketAims') = 'array'`)).rows as { e: unknown }[];
+      cricket = cricketProfile(rows.map(r => r.e as any));
+    }
     res.json({
+      ...(cricket ? { cricket } : {}),
       locked: false,
       totalDarts: counts.total,
       needed: UNLOCK_DARTS, playerName, playerId,

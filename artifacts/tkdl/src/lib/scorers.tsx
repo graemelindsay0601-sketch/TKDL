@@ -3931,7 +3931,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
     dead={n => { const k = NUMS.indexOf(n); return marks[turn][k] >= 3 && (soloMode || marks[turn === 0 ? 1 : 0][k] >= 3); }} onPick={setCricketAimPick} /> : undefined;
   useEffect(() => {
     if (!botConfig || turn !== 1) return;
-    const [d1, d2, d3] = botCricketVisit([...marks[1]], botConfig, NUMS);
+    const [d1, d2, d3] = botCricketVisit([...marks[1]], botConfig, NUMS, [...marks[0]]);
     const t1 = safeTimeout(() => handleDartRefCri.current(d1), 700);
     const t2 = safeTimeout(() => handleDartRefCri.current(d2), 1400);
     const t3 = safeTimeout(() => handleDartRefCri.current(d3), 2100);
