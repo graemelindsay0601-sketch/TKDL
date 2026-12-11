@@ -49,6 +49,49 @@ export function ResultGraphic({ leagueType, data, compact }: { leagueType: Leagu
   const subject = str(data, "playerName") ?? str(data, "winnerName") ?? str(data, "entityName");
   const big = !compact;
 
+  // PRACTICE_ACTIVITY filler: who's been practising most, in plain words.
+  const sessions = num(data, "sessionCount"), windowDays = num(data, "windowDays");
+  if (sessions != null && windowDays != null) {
+    const top = str(data, "topPlayerName"), topN = num(data, "topPlayerSessionCount"), players = num(data, "distinctPlayerCount");
+    const line = `${sessions} practice session${sessions === 1 ? "" : "s"} in the last ${windowDays} days${players && players > 1 ? ` from ${players} players` : ""}`;
+    const lead = top ? `${topN ?? sessions} of them by ${top}` : null;
+    if (big) return (
+      <BigPanel accent={ACCENT} fill={false}>
+        <BigPanelHeader icon="🎯" kind="On the practice board" leagueType={null} accent={ACCENT} />
+        {top && <Subject name={top} leagueAccent={ACCENT} big />}
+        <BigLine>{line}</BigLine>
+        {lead && players && players > 1 && <BigLine>{lead}</BigLine>}
+      </BigPanel>
+    );
+    return (
+      <Panel accent={ACCENT} compact>
+        <PanelTag icon="🎯" kind="On the practice board" leagueType={null} accent={ACCENT} compact />
+        {top && <Subject name={top} leagueAccent={ACCENT} />}
+        <PanelLine>{line}</PanelLine>
+      </Panel>
+    );
+  }
+
+  // FEATURE_SPOTLIGHT filler: the feature's name and its one-line pitch (never the raw keys and snapshot time).
+  const featureName = str(data, "featureName");
+  if (featureName) {
+    const blurb = str(data, "featureBlurb");
+    if (big) return (
+      <BigPanel accent={ACCENT} fill={false}>
+        <BigPanelHeader icon="✨" kind="New in the app" leagueType={null} accent={ACCENT} />
+        <Subject name={featureName} leagueAccent={ACCENT} big />
+        {blurb && <BigLine>{blurb}</BigLine>}
+      </BigPanel>
+    );
+    return (
+      <Panel accent={ACCENT} compact>
+        <PanelTag icon="✨" kind="New in the app" leagueType={null} accent={ACCENT} compact />
+        <Subject name={featureName} leagueAccent={ACCENT} />
+        {blurb && <PanelLine>{blurb}</PanelLine>}
+      </Panel>
+    );
+  }
+
   // MATCH_RESULT / PAIR_RESULT — the guaranteed, factual result card used
   // when a completed match has no more dramatic detector to lead with.
   // `resultKind` distinguishes these baseline stories from ELIMINATION and
