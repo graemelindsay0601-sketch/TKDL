@@ -45,8 +45,10 @@ function getConfig(tier: number, round: number) {
 }
 
 type Player  = { id: number; name: string; status: string; isActive: boolean };
-type Progress = { currentTier: number; currentRound: number; config: ReturnType<typeof getConfig>; bosses?: Boss[] };
-type StartCfg = NonNullable<ReturnType<typeof getConfig>> & { boss?: { name: string; level: BotLevel; blurb: string } };
+/** Master 501 Cup twists (behind m501_cup on the server). */
+type Twist = { key: string; name: string; blurb: string; mult: number; perDart: boolean };
+type Progress = { currentTier: number; currentRound: number; config: ReturnType<typeof getConfig>; bosses?: Boss[]; cup?: { modifiers: Twist[] } };
+type StartCfg = NonNullable<ReturnType<typeof getConfig>> & { boss?: { name: string; level: BotLevel; blurb: string }; modifiers?: string[] };
 type Phase   = "lobby" | "bullup" | "playing" | "result";
 type BullResult = { playerScore: number; botScore: number; playerFirst: boolean } | null;
 
@@ -91,6 +93,8 @@ export default function Master501() {
   // A boss match is a normal 501 match on the shared scorer, so it needs the 501 game type.
   const [gameTypes, setGameTypes] = useState<GameTypeOption[]>([]);
   const [bossFirst, setBossFirst] = useState<0 | 1>(0);
+  const [twists, setTwists] = useState<string[]>([]);
+  const [cupPoints, setCupPoints] = useState<number | null>(null);
   useEffect(() => { fetch("/api/game-types").then(r => r.json()).then(d => setGameTypes(Array.isArray(d) ? d : [])).catch(() => {}); }, []);
 
   useEffect(() => {
@@ -129,7 +133,7 @@ export default function Master501() {
     try {
       const res  = await fetch("/api/master501/runs", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, tier, round }),
+        body: JSON.stringify({ playerId, tier, round, ...(round <= 3 && twists.length ? { modifiers: twists } : {}) }),
       });
       if (!res.ok) {
         // Previously an unchecked res.ok meant a failed start left startCfg
@@ -219,6 +223,7 @@ export default function Master501() {
           body: JSON.stringify({ result, legsWon, legsLost }),
         });
         patchOk = res.ok;
+        if (res.ok) { const out = await res.json().catch(() => null); setCupPoints(typeof out?.points === "number" ? out.points : null); }
       }
       if (patchOk && playerId) {
         const pr = await fetch(`/api/master501/progress/${playerId}`).then(r => r.ok ? r.json() : null);
@@ -249,6 +254,7 @@ export default function Master501() {
   };
 
   const handlePlayAgain = () => {
+    setCupPoints(null);
     setMatchResult(null); setRunId(null); setStartCfg(null); setSaveFailed(false); setPhase("lobby");
   };
 
@@ -285,6 +291,7 @@ export default function Master501() {
             <div className="text-xl font-black" style={{ fontFamily: "Oswald,sans-serif", color: "rgba(255,255,255,0.5)" }}>
               {matchResult.legsWon} – {matchResult.legsLost}
             </div>
+            {cupPoints !== null && <div className="mt-2 inline-block px-3 py-1 rounded-full" style={{ fontFamily: "Oswald,sans-serif", fontSize: 13, letterSpacing: ".1em", color: "#1a1200", background: "linear-gradient(180deg,#ffe58a,#e0a800)", boxShadow: "0 0 14px rgba(255,210,74,.4)" }}>+{cupPoints} Cup points</div>}
           </div>
 
           {saveFailed && (
@@ -520,6 +527,7 @@ export default function Master501() {
           legsNeeded={startCfg.legsNeeded}
           tierName={startCfg.name}
           tierColor={startCfg.color}
+          modifiers={startCfg.modifiers ?? []}
           onMatchResult={handleMatchResult}
           onAbandon={() => setPhase("lobby")}
           onPracticeStats={s => { pendingStatsRef.current = s; }}
@@ -637,6 +645,35 @@ export default function Master501() {
           </select>
         </div>
       </PmCard>
+
+      {/* Cup twists (behind m501_cup): optional, multiply the Cup points of a won ladder round */}
+      {progress?.cup && (
+        <PmCard accent="#ffd24a">
+          <div className="p-4 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="pm-lab" style={{ color: "#ffd24a" }}>Twists for more Cup points</span>
+              <span className="pm-chip" style={{ color: "#ffd24a", borderColor: "rgba(255,210,74,.5)" }}>×{(progress.cup.modifiers.filter(m => twists.includes(m.key)).reduce((x, m) => x * m.mult, 1)).toFixed(2).replace(/\.?0+$/, "")} points</span>
+            </div>
+            <div className="grid gap-2">
+              {progress.cup.modifiers.map(m => {
+                const on = twists.includes(m.key);
+                return (
+                  <button key={m.key} type="button" aria-pressed={on} onClick={() => setTwists(t => on ? t.filter(x => x !== m.key) : [...t, m.key])}
+                    className="flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left"
+                    style={{ cursor: "pointer", background: on ? "linear-gradient(90deg, rgba(255,210,74,.22), rgba(255,210,74,.04))" : "rgba(255,255,255,.035)", border: `1px solid ${on ? "rgba(255,210,74,.65)" : "rgba(255,255,255,.1)"}` }}>
+                    <span className="min-w-0">
+                      <span className="block uppercase" style={{ fontFamily: "Oswald,sans-serif", fontSize: 14, letterSpacing: ".05em", color: on ? "#fff" : "#d8d3e6" }}>{m.name}</span>
+                      <span className="block text-xs" style={{ color: "#a9a4bd" }}>{m.blurb}{m.perDart ? " · scored per dart" : ""}</span>
+                    </span>
+                    <span className="shrink-0" style={{ fontFamily: "Oswald,sans-serif", fontSize: 15, color: on ? "#ffd24a" : "#8f8aa3" }}>×{m.mult}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px]" style={{ color: "#8f8aa3" }}>Applies to your next ladder round (not the bosses). Only won rounds earn points.</p>
+          </div>
+        </PmCard>
+      )}
 
       {/* Career ladder — each unlocked round has an inline play / replay button */}
       <Chapter title="Career ladder" accent="#ffd24a" />

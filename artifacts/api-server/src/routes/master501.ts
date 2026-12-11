@@ -10,9 +10,10 @@ import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service"
 
 const router = Router();
 
-import { M501_TIERS, M501_ROUNDS, M501_BOSSES, getM501Config, m501Pos, nextTierRound } from "../lib/m501-ladder";
+import { M501_TIERS, M501_ROUNDS, M501_BOSSES, M501_MODIFIERS, getM501Config, isM501Modifier, m501Points, m501Pos, nextTierRound } from "../lib/m501-ladder";
 export { M501_TIERS, M501_ROUNDS, M501_BOSSES, getM501Config };
 
+const cupOn = (req: any) => isFeatureAvailable(FEATURES.M501_CUP, (req.session as any)?.isAdmin === true).catch(() => false);
 const bossesOn = (req: any) => isFeatureAvailable(FEATURES.M501_BOSSES, (req.session as any)?.isAdmin === true).catch(() => false);
 
 // GET /api/master501/config
@@ -48,6 +49,7 @@ router.get("/master501/progress/:playerId", async (req, res): Promise<void> => {
       config:       getM501Config(shown.tier, shown.round),
       history:      runsResult.rows as any[],
       ...(bosses ? { bosses: M501_BOSSES } : {}),
+      ...((await cupOn(req)) ? { cup: { modifiers: M501_MODIFIERS } } : {}),
     });
   } catch (err) {
     req.log.error({ err });
@@ -147,6 +149,7 @@ router.post("/master501/runs", matchSubmitRateLimit, async (req, res): Promise<v
       playerId: z.number().int().positive(),
       tier:     z.number().int().min(1).max(5).optional(),
       round:    z.number().int().min(1).max(4).optional(),
+      modifiers: z.array(z.string()).max(3).optional(),
     }).parse(req.body);
     const bosses = await bossesOn(req);
     if (reqRound === 4 && !bosses) { res.status(400).json({ error: "Tier bosses aren't switched on" }); return; }
@@ -179,11 +182,14 @@ router.post("/master501/runs", matchSubmitRateLimit, async (req, res): Promise<v
       }
     }
 
-    const cfg = getM501Config(tier, round)!;
+    const base = getM501Config(tier, round)!;
+    // Twists (behind m501_cup) apply to ladder rounds only, not bosses.
+    const mods = (await cupOn(req)) && round <= 3 ? [...new Set((req.body?.modifiers ?? []).filter(isM501Modifier))] : [];
+    const cfg = { ...base, ...(mods.includes("short") ? { dartLimit: base.dartLimit - 3 } : {}), modifiers: mods };
 
     const runResult = await db.execute(sql`
-      INSERT INTO master501_runs (player_id, tier, round, dart_limit, legs_format, legs_won, legs_lost)
-      VALUES (${playerId}, ${tier}, ${round}, ${cfg.dartLimit}, ${cfg.legs}, 0, 0)
+      INSERT INTO master501_runs (player_id, tier, round, dart_limit, legs_format, legs_won, legs_lost, modifiers)
+      VALUES (${playerId}, ${tier}, ${round}, ${cfg.dartLimit}, ${cfg.legs}, 0, 0, ${JSON.stringify(mods)}::jsonb)
       RETURNING id
     `);
     const runRow = (runResult.rows as any[])[0] as any;
@@ -206,7 +212,7 @@ router.patch("/master501/runs/:runId", matchSubmitRateLimit, async (req, res): P
     }).parse(req.body);
 
     const runResult = await db.execute(sql`
-      SELECT player_id, tier, round FROM master501_runs WHERE id = ${runId}
+      SELECT player_id, tier, round, modifiers FROM master501_runs WHERE id = ${runId}
     `);
     const run = (runResult.rows as any[])[0] as any;
     if (!run) { res.status(404).json({ error: "Run not found" }); return; }
@@ -222,7 +228,8 @@ router.patch("/master501/runs/:runId", matchSubmitRateLimit, async (req, res): P
     const updateResult = await db.execute(sql`
       UPDATE master501_runs
       SET legs_won = ${legsWon}, legs_lost = ${legsLost},
-          result = ${result}, completed_at = NOW()
+          result = ${result}, completed_at = NOW(),
+          points = ${result === "win" && (await cupOn(req)) ? m501Points(Number(run.tier), Number(run.round), Array.isArray(run.modifiers) ? run.modifiers : []) : null}
       WHERE id = ${runId} AND result IS NULL
     `);
     if ((updateResult.rowCount ?? 0) === 0) {
@@ -335,6 +342,7 @@ router.patch("/master501/runs/:runId", matchSubmitRateLimit, async (req, res): P
 
     res.json({
       result,
+      points: result === "win" && (await cupOn(req)) ? m501Points(Number(run.tier), Number(run.round), Array.isArray(run.modifiers) ? run.modifiers : []) : null,
       nextTier,
       nextRound,
       nextConfig: getM501Config(nextTier, nextRound),
