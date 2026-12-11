@@ -24,7 +24,7 @@ test("admits a format only when every competitive integration is verified", () =
 
 test("fails closed when any integration is missing", () => {
   for (const field of ["scorerResult", "winnerResolution", "officialPersistence", "spectatorProjection"] as const) {
-    const result = assessTournamentFormat({ ...verified, [field]: false });
+    const result = assessTournamentFormat({ ...verified, [field]: false }, { requireSpectator: true });
     assert.equal(result.eligible, false, field);
     assert.ok(result.reasons.length > 0, field);
   }
@@ -44,4 +44,12 @@ test("lists only fully verified formats and preserves their order", () => {
   ]);
   assert.deepEqual(formats.map(format => format.key), ["x01", "cricket"]);
   assert.ok(formats.every(format => format.tournamentEligible));
+});
+
+test("without spectator mode, a spectator projection isn't required; certified engines only", async () => {
+  const { tournamentEvidenceFor } = await import("../tournament-format-registry.ts");
+  assert.equal(assessTournamentFormat({ ...verified, spectatorProjection: false }).eligible, true);
+  const g = (engine: string, category = "competitive") => tournamentEvidenceFor({ key: engine, name: engine, engine, category, enabled: true });
+  assert.deepEqual(["X01", "Cricket", "Gauntlet", "Killer"].map(e => assessTournamentFormat(g(e)).eligible), [true, true, true, false]);
+  assert.equal(assessTournamentFormat(g("X01", "practice")).eligible, false);
 });

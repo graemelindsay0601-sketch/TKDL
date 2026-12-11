@@ -43,6 +43,10 @@ const Master501 = lazyWithRetry(() => import("@/pages/master501"), "master501");
 const HallOfFame = lazyWithRetry(() => import("@/pages/hall-of-fame"), "hall-of-fame");
 const HallOfShame = lazyWithRetry(() => import("@/pages/hall-of-shame"), "hall-of-shame");
 const LeagueRecords = lazyWithRetry(() => import("@/pages/league-records"), "league-records");
+const Tournaments = lazyWithRetry(() => import("@/pages/tournaments"), "tournaments");
+const CreateTournament = lazyWithRetry(() => import("@/pages/tournaments/create"), "tournament-create");
+const TournamentPage = lazyWithRetry(() => import("@/pages/tournaments/detail"), "tournament-detail");
+const TournamentMatch = lazyWithRetry(() => import("@/pages/tournaments/play"), "tournament-match");
 const Broadcast = lazyWithRetry(() => import("@/pages/broadcast"), "broadcast");
 const TkdlLive = lazyWithRetry(() => import("@/pages/tkdl-live"), "tkdl-live");
 const Kiosk = lazyWithRetry(() => import("@/pages/kiosk"), "kiosk");
@@ -110,6 +114,9 @@ function AppRoutes() {
       </Route>
       <Route path="/tkdl-live">
         <Suspense fallback={null}><TkdlLive /></Suspense>
+      </Route>
+      <Route path="/tournaments/:id/play/:fixtureId">
+        <Suspense fallback={null}><TournamentMatch /></Suspense>
       </Route>
       <Route path="/kiosk">
         <Suspense fallback={null}><Kiosk /></Suspense>
@@ -211,6 +218,15 @@ function AppRoutes() {
             </Route>
             <Route path="/records">
               <RoutePage><LeagueRecords /></RoutePage>
+            </Route>
+            <Route path="/tournaments/new">
+              <RoutePage><CreateTournament /></RoutePage>
+            </Route>
+            <Route path="/tournaments/:id">
+              <RoutePage><TournamentPage /></RoutePage>
+            </Route>
+            <Route path="/tournaments">
+              <RoutePage><Tournaments /></RoutePage>
             </Route>
             <Route path="/community">
               <RoutePage><Community /></RoutePage>

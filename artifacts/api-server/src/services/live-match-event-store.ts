@@ -1,15 +1,8 @@
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { LiveMatchVersionConflict } from "./live-match-errors";
 
-export class LiveMatchVersionConflict extends Error {
-  readonly currentVersion: number;
-
-  constructor(currentVersion: number) {
-    super("Live match state changed; reload the latest snapshot before retrying");
-    this.name = "LiveMatchVersionConflict";
-    this.currentVersion = currentVersion;
-  }
-}
+export { LiveMatchVersionConflict };
 
 export type AppendLiveMatchEventInput = {
   fixtureId: string;

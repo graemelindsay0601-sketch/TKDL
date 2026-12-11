@@ -124,4 +124,20 @@ export async function addTournamentSpectatorFoundation(): Promise<void> {
   `);
   await db.execute(sql`CREATE UNIQUE INDEX IF NOT EXISTS live_match_events_event_key_idx ON live_match_events(fixture_id, event_key)`);
   await db.execute(sql`CREATE INDEX IF NOT EXISTS live_match_events_fixture_idx ON live_match_events(fixture_id, version)`);
+
+  // First release (Dec 2026): knockout and groups-then-knockout, singles, results kept in the
+  // tournament only. Fixtures carry their stage, group, round and where the winner goes next.
+  await db.execute(sql`ALTER TABLE tournaments ADD COLUMN IF NOT EXISTS champion_entry_id UUID REFERENCES tournament_entries(id) ON DELETE SET NULL`);
+  await db.execute(sql`ALTER TABLE tournament_fixtures
+    ADD COLUMN IF NOT EXISTS stage TEXT NOT NULL DEFAULT 'knockout',
+    ADD COLUMN IF NOT EXISTS group_key TEXT,
+    ADD COLUMN IF NOT EXISTS round_number INTEGER,
+    ADD COLUMN IF NOT EXISTS next_fixture_number INTEGER,
+    ADD COLUMN IF NOT EXISTS next_slot TEXT,
+    ADD COLUMN IF NOT EXISTS legs_a INTEGER,
+    ADD COLUMN IF NOT EXISTS legs_b INTEGER,
+    ADD COLUMN IF NOT EXISTS result_detail TEXT,
+    ADD COLUMN IF NOT EXISTS result_stats JSONB,
+    ADD COLUMN IF NOT EXISTS result_source TEXT,
+    ADD COLUMN IF NOT EXISTS played_at TIMESTAMPTZ`);
 }

@@ -1,62 +1,74 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import { asc } from "drizzle-orm";
 import { db, gameTypesTable } from "@workspace/db";
 import { requireAdminSession } from "../middleware/requireAdminSession";
+import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
 import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
-import { assessTournamentFormat, type TournamentFormatEvidence } from "../lib/tournament-format-registry";
+import { assessTournamentFormat, tournamentEvidenceFor } from "../lib/tournament-format-registry";
+import {
+  TournamentError, createTournament, setEntries, startTournament, recordResult, resetResult, deleteTournament,
+  listTournaments, getTournament,
+} from "../lib/tournament-service";
 
+// Tournaments, first release: admin-created, singles, knockout or groups then knockout. Results
+// are kept in the tournament only (no league matches, Elo or stats). No spectator mode yet.
+// Everything is behind the tournament_creator switch (admin preview until switched on).
 const router = Router();
 router.use("/admin/tournaments", requireAdminSession);
 router.use("/admin/tournament-formats", requireAdminSession);
 
-async function previewEnabled(req: any): Promise<boolean> {
-  return isFeatureAvailable(FEATURES.TOURNAMENT_CREATOR, req.session?.isAdmin === true);
-}
+const isAdmin = (req: Request) => (req.session as any)?.isAdmin === true;
+const enabled = (req: Request) => isFeatureAvailable(FEATURES.TOURNAMENT_CREATOR, isAdmin(req));
 
-router.get("/admin/tournament-formats", async (req, res): Promise<void> => {
-  res.set("Cache-Control", "no-store");
-  if (!(await previewEnabled(req))) {
-    res.status(403).json({ error: "Tournament Creator Testing Grounds preview is switched off" });
-    return;
+/** Run a handler behind the switch, turning TournamentError into its status and message. */
+const handle = (fn: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response): Promise<void> => {
+  try {
+    if (!(await enabled(req))) { res.status(404).json({ error: "Not available" }); return; }
+    const out = await fn(req, res);
+    if (!res.headersSent) res.json(out ?? { ok: true });
+  } catch (err) {
+    if (err instanceof TournamentError) { res.status(err.status).json({ error: err.message }); return; }
+    req.log?.error({ err }, "Tournament request failed");
+    res.status(500).json({ error: "Something went wrong" });
   }
+};
 
+router.get("/admin/tournament-formats", handle(async () => {
   const gameTypes = await db.select().from(gameTypesTable).orderBy(asc(gameTypesTable.sortOrder));
-  const formats = gameTypes.map(gameType => {
-    // Certification is intentionally explicit. Merely appearing in GameScorer
-    // or the legacy single-match broadcast does not certify a tournament adapter.
-    const evidence: TournamentFormatEvidence = {
-      key: gameType.key,
-      name: gameType.name,
-      engine: gameType.engine,
-      category: gameType.category,
-      enabled: gameType.enabled,
-      scorerResult: false,
-      winnerResolution: false,
-      officialPersistence: false,
-      spectatorProjection: false,
-    };
-    return { ...evidence, ...assessTournamentFormat(evidence) };
+  const formats = gameTypes.map(g => {
+    const evidence = tournamentEvidenceFor({ key: g.key, name: g.name, engine: g.engine, category: g.category, enabled: g.enabled });
+    return { key: g.key, name: g.name, engine: g.engine, category: g.category, ...assessTournamentFormat(evidence) };
   });
+  return { formats };
+}));
 
-  res.json({
-    preview: "admin_only",
-    creationEnabled: false,
-    message: "No game format is selectable until its scorer, winner, official result and durable spectator adapters have passed certification.",
-    formats,
-  });
-});
+// canManage: this session has the admin PIN unlocked, so admin controls work.
+router.get("/tournaments", handle(async req => ({ tournaments: await listTournaments(isAdmin(req)), canManage: isAdmin(req) })));
+router.get("/tournaments/:id", handle(async req => ({ ...(await getTournament(String(req.params.id), isAdmin(req))), canManage: isAdmin(req) })));
 
-router.get("/admin/tournaments", async (req, res): Promise<void> => {
-  res.set("Cache-Control", "no-store");
-  if (!(await previewEnabled(req))) {
-    res.status(403).json({ error: "Tournament Creator Testing Grounds preview is switched off" });
-    return;
-  }
-  res.json({
-    preview: "admin_only",
-    tournaments: [],
-    message: "Tournament storage is installed. Tournament creation remains locked until at least one competitive format is certified.",
-  });
-});
+/** Result from the scorer. No login needed (the shared tablet), like league match saves; admins can correct. */
+router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit, handle(async req => {
+  const b = req.body ?? {};
+  return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
+    detail: b.detail, stats: b.stats, key: b.key, source: "scorer" });
+}));
+
+router.post("/admin/tournaments", handle(async req => {
+  const b = req.body ?? {};
+  const id = await createTournament({ name: b.name, description: b.description, gameTypeKey: b.gameTypeKey, format: b.format,
+    settings: b.settings ?? {}, playerIds: b.playerIds ?? [], seedOrder: b.seedOrder }, (req.session as any)?.userId ? String((req.session as any).userId) : null);
+  return { id };
+}));
+router.put("/admin/tournaments/:id/entries", handle(async req => {
+  await setEntries(String(req.params.id), req.body?.playerIds ?? [], req.body?.seedOrder);
+}));
+router.post("/admin/tournaments/:id/start", handle(async req => { await startTournament(String(req.params.id)); }));
+router.post("/admin/tournaments/:id/fixtures/:fixtureId/result", handle(async req => {
+  const b = req.body ?? {};
+  return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
+    detail: b.detail ?? "Entered by admin", stats: null, key: b.key, source: "admin" });
+}));
+router.post("/admin/tournaments/:id/fixtures/:fixtureId/reset", handle(async req => { await resetResult(String(req.params.id), String(req.params.fixtureId)); }));
+router.delete("/admin/tournaments/:id", handle(async req => { await deleteTournament(String(req.params.id)); }));
 
 export default router;
