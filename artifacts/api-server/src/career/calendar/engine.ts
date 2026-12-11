@@ -10,6 +10,7 @@ import type { Npc } from "../world/types.ts";
 import { CALENDAR_GENERATION_VERSION, CURRENT_EVENT_DATABASE_VERSION, WEEKS_PER_SEASON, DAYS_PER_WEEK, type EventStatus } from "./config.ts";
 import { generateSeason, canonicalJson, definitionHash, type EventInstanceDraft, type InstanceSnapshot } from "./generation.ts";
 import { catalogueFor } from "./catalogue.ts";
+import { snapshotPatch } from "./snapshot-patch.ts";
 import { bestOfForRound, a2MatchFormat, assessCapability, CAPABILITY_ENGINE_VERSION } from "./formats.ts";
 import { evaluateRule, type ParticipantFacts, type Rule, type RuleOutcome } from "./eligibility.ts";
 import { npcFacts, type CalendarProviders } from "./providers.ts";
@@ -262,35 +263,50 @@ async function addMidweek(tx: CareerExecutor, root: RootRow, season: number, fro
  * failed on a deployment the newest edition can be missing rows; add any shipped definition these drafts need
  * (insert-only, never rewrites a stored one) so creating a Career or a season never depends on startup having succeeded.
  */
-async function ensureDraftDefinitions(tx: CareerExecutor, drafts: readonly EventInstanceDraft[]) {
+async function ensureDraftDefinitions(tx: CareerExecutor, drafts: readonly EventInstanceDraft[]): Promise<Map<string, string>> {
   const wanted = new Map<string, { version: number; key: string }>();
   for (const d of drafts) wanted.set(`${d.eventDatabaseVersion}:${d.definitionKey}`, { version: d.eventDatabaseVersion, key: d.definitionKey });
-  if (!wanted.size) return;
+  const hashes = new Map<string, string>(); // "version:key" -> the stored definition's hash
+  if (!wanted.size) return hashes;
   const pairs = [...wanted.values()];
-  const present = new Set((await tx.execute(sql`SELECT event_database_version, definition_key FROM career_event_definitions
-    WHERE (event_database_version, definition_key) IN (${sql.join(pairs.map(p => sql`(${p.version}::int, ${p.key}::text)`), sql`, `)})`)).rows
-    .map(r => `${Number(r.event_database_version)}:${String(r.definition_key)}`));
+  const stored = (await tx.execute(sql`SELECT event_database_version, definition_key, definition_hash FROM career_event_definitions
+    WHERE (event_database_version, definition_key) IN (${sql.join(pairs.map(p => sql`(${p.version}::int, ${p.key}::text)`), sql`, `)})`)).rows;
+  for (const r of stored) hashes.set(`${Number(r.event_database_version)}:${String(r.definition_key)}`, String(r.definition_hash));
+  const present = new Set(hashes.keys());
   const missing = pairs.flatMap(p => {
     if (present.has(`${p.version}:${p.key}`)) return [];
     const definition = catalogueFor(p.version).find(d => d.key === p.key);
     return definition ? [{ version: p.version, definition_key: definition.key, definition_hash: definitionHash(definition), circuit: definition.circuit,
       classification: definition.classification, definition }] : [];
   });
-  if (!missing.length) return;
+  if (!missing.length) return hashes;
   await tx.execute(sql`INSERT INTO career_event_definitions (event_database_version, definition_key, definition_hash, circuit, classification, definition)
     SELECT d.version, d.definition_key, d.definition_hash, d.circuit, d.classification, d.definition
     FROM jsonb_to_recordset(${packedRows(missing)}) AS d(version integer, definition_key text, definition_hash text, circuit text, classification text, definition jsonb)
     ON CONFLICT (event_database_version, definition_key) DO NOTHING`);
+  for (const m of missing) if (!hashes.has(`${m.version}:${m.definition_key}`)) hashes.set(`${m.version}:${m.definition_key}`, m.definition_hash);
+  return hashes;
 }
 
 export async function insertDrafts(tx: CareerExecutor, root: RootRow, season: number, drafts: readonly EventInstanceDraft[]) {
-  await ensureDraftDefinitions(tx, drafts);
+  const storedHash = await ensureDraftDefinitions(tx, drafts);
+  // Send each snapshot as a patch on its stored definition when the stored definition is exactly the
+  // shipped one (same hash); Postgres rebuilds the identical snapshot. About two thirds less to send.
+  const defFor = new Map<string, { def: unknown; hash: string } | null>();
+  const patchFor = (d: EventInstanceDraft) => {
+    const k = `${d.eventDatabaseVersion}:${d.definitionKey}`;
+    if (!defFor.has(k)) { const def = catalogueFor(d.eventDatabaseVersion).find(x => x.key === d.definitionKey); defFor.set(k, def ? { def, hash: definitionHash(def) } : null); }
+    const ref = defFor.get(k);
+    if (!ref || storedHash.get(k) !== ref.hash) return null;
+    return snapshotPatch(ref.def, d.snapshot);
+  };
   const rows = drafts.map(d => ({ id: d.id, season, instance_key: d.instanceKey, ordinal: d.ordinal, event_database_version: d.eventDatabaseVersion, definition_key: d.definitionKey,
     name: d.name, family: d.family, circuit: d.circuit, classification: d.classification, ranking_category: d.rankingCategory, presentation_tier: d.presentationTier,
     featured: d.featured, calendar_priority: d.calendarPriority, venue_key: d.venueKey, city: d.city, country: d.country, region: d.region, zone: d.zone,
     locality_key: d.localityKey, start_week: d.startWeek, end_week: d.endWeek, start_day: d.startDay, end_day: d.endDay,
     registration_opens_week: d.registrationOpensWeek, registration_closes_week: d.registrationClosesWeek, field_size: d.fieldSize,
-    minimum_entrants: d.minimumEntrants, executable: d.executable, series_key: d.seriesKey, series_day: d.seriesDay, snapshot: d.snapshot }));
+    minimum_entrants: d.minimumEntrants, executable: d.executable, series_key: d.seriesKey, series_day: d.seriesDay,
+    ...((p => (p ? { patch: p, def_hash: storedHash.get(`${d.eventDatabaseVersion}:${d.definitionKey}`) } : { snapshot: d.snapshot }))(patchFor(d))) }));
   for (let i = 0; i < rows.length; i += 150) {
     await tx.execute(sql`INSERT INTO career_event_instances (career_save_id, id, season, instance_key, ordinal, event_database_version, definition_key, name, family,
         circuit, classification, ranking_category, presentation_tier, featured, calendar_priority, venue_key, city, country, region, zone, locality_key,
@@ -300,13 +316,29 @@ export async function insertDrafts(tx: CareerExecutor, root: RootRow, season: nu
         r.circuit, r.classification, r.ranking_category, r.presentation_tier, r.featured, r.calendar_priority, r.venue_key, r.city, r.country, r.region, r.zone, r.locality_key,
         r.start_week, r.end_week, r.start_day, r.end_day, r.registration_opens_week, r.registration_closes_week, r.field_size, r.minimum_entrants, r.executable,
         r.series_key, r.series_day, CASE WHEN r.executable THEN 'SCHEDULED' ELSE 'CANCELLED' END,
-        CASE WHEN r.executable THEN NULL ELSE 'INTENTIONALLY_BENCHED' END, r.snapshot
+        CASE WHEN r.executable THEN NULL ELSE 'INTENTIONALLY_BENCHED' END,
+        CASE WHEN r.patch IS NULL THEN r.snapshot ELSE
+          ((d.definition - ARRAY(SELECT jsonb_array_elements_text(r.patch->'del'))) || (r.patch->'set')
+            || COALESCE((SELECT jsonb_object_agg(n.key, ((d.definition->n.key) - ARRAY(SELECT jsonb_array_elements_text(n.value->'del'))) || (n.value->'set'))
+                         FROM jsonb_each(r.patch->'sub') n), '{}'::jsonb)) END
       FROM jsonb_to_recordset(${packedRows(rows.slice(i, i + 150))}) AS r(id uuid, season integer, instance_key text, ordinal integer,
         event_database_version integer, definition_key text, name text, family text, circuit text, classification text, ranking_category text,
         presentation_tier text, featured boolean, calendar_priority integer, venue_key text, city text, country text, region text, zone text, locality_key text,
         start_week integer, end_week integer, start_day integer, end_day integer, registration_opens_week integer, registration_closes_week integer,
-        field_size integer, minimum_entrants integer, executable boolean, series_key text, series_day integer, snapshot jsonb)
+        field_size integer, minimum_entrants integer, executable boolean, series_key text, series_day integer, snapshot jsonb, patch jsonb, def_hash text)
+      LEFT JOIN career_event_definitions d ON r.patch IS NOT NULL AND d.event_database_version = r.event_database_version
+        AND d.definition_key = r.definition_key AND d.definition_hash = r.def_hash
       ON CONFLICT DO NOTHING`);
+  }
+  // Local check (CAREER_SNAPSHOT_SELFCHECK=1): every stored snapshot must equal the one generated.
+  if (process.env.CAREER_SNAPSHOT_SELFCHECK === "1") {
+    for (let i = 0; i < drafts.length; i += 150) {
+      const part = drafts.slice(i, i + 150).map(d => ({ id: d.id, snapshot: d.snapshot }));
+      const bad = (await tx.execute(sql`SELECT count(*)::int n FROM career_event_instances e JOIN jsonb_to_recordset(${JSON.stringify(part)}::jsonb) AS f(id uuid, snapshot jsonb)
+        ON e.id = f.id WHERE e.career_save_id = ${root.id}::uuid AND e.snapshot IS DISTINCT FROM f.snapshot`)).rows[0] as { n: number };
+      if (Number(bad.n) > 0) throw new Error(`Career snapshot self-check failed: ${bad.n} instance snapshots differ`);
+    }
+    console.log(`[career] snapshot self-check passed for ${drafts.length} instances`);
   }
 }
 
