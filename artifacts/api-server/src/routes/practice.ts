@@ -13,6 +13,7 @@ import { getFeatureFlag, getFeatureStatus, FEATURES } from "../services/feature-
 import { quarantineOne, pendingConfirmations, respondToSession, setPracticePaused, resetPracticeConfirmations } from "../shadow/practice-x01-confirmation";
 import { myPracticeEvidence } from "../shadow/practice-x01-evidence-profile";
 
+import { practiceModeName } from "../lib/practice-mode-name";
 const router = Router();
 
 const SessionBody = z.object({
@@ -889,11 +890,13 @@ router.get("/players/:id/shadow-bot-stats", async (req, res): Promise<void> => {
           0)                                                                            AS weighted_spd
         FROM ranked
       `),
+      // One row per game, named from the game list (some sessions were saved with a placeholder name).
       db.execute(sql`
-        SELECT game_type_key, game_type_name, COUNT(*)::int AS sessions,
-               COALESCE(SUM(p1_darts), 0)::int AS darts
-        FROM practice_sessions WHERE player1_id = ${playerId}
-        GROUP BY game_type_key, game_type_name ORDER BY sessions DESC
+        SELECT ps.game_type_key, MAX(gt.name) AS gt_name, MAX(NULLIF(ps.game_type_name, 'x')) AS saved_name,
+               COUNT(*)::int AS sessions, COALESCE(SUM(ps.p1_darts), 0)::int AS darts
+        FROM practice_sessions ps LEFT JOIN game_types gt ON gt.key = ps.game_type_key
+        WHERE ps.player1_id = ${playerId}
+        GROUP BY ps.game_type_key ORDER BY sessions DESC
       `),
       // Pull real league match data — checkout accuracy + 180s
       db.execute(sql`
@@ -930,8 +933,8 @@ router.get("/players/:id/shadow-bot-stats", async (req, res): Promise<void> => {
     // Combined dart count: practice + real match darts both count toward unlock
     const totalDarts = practiceDarts + matchDarts;
 
-    const gameModeSessions = (gameModeQ.rows as { game_type_key: string; game_type_name: string; sessions: number; darts: number }[])
-      .map(r => ({ gameTypeKey: r.game_type_key, gameTypeName: r.game_type_name, sessions: Number(r.sessions), darts: Number(r.darts) }));
+    const gameModeSessions = (gameModeQ.rows as { game_type_key: string; gt_name: string | null; saved_name: string | null; sessions: number; darts: number }[])
+      .map(r => ({ gameTypeKey: r.game_type_key, gameTypeName: practiceModeName(r.game_type_key, r.gt_name ?? r.saved_name), sessions: Number(r.sessions), darts: Number(r.darts) }));
 
     const thinSpots = gameModeSessions.filter(g => g.sessions < THIN);
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clearFeatureCache } from "@/lib/useFeature";
 import { Lock } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -29,6 +30,7 @@ export function PinScreen({ onUnlock }: { onUnlock: () => void }) {
           // We only need a client-side flag to know which UI to show;
           // the raw PIN itself is never stored or resent.
           sessionStorage.setItem(ADMIN_PIN_KEY, "1");
+          clearFeatureCache();
           onUnlock();
         } else {
           setShake(true);

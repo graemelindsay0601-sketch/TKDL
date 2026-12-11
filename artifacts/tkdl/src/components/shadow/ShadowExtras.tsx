@@ -100,7 +100,7 @@ export function HauntAFriend() {
 
       <div className="sc-haunt-send">
         <select value={target} onChange={e => setTarget(e.target.value)} aria-label="Who to haunt">
-          <option value="">Who should your shadow haunt?</option>
+          <option value="">Pick a player</option>
           {others.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
         <button className="sc-send" disabled={!target || busy} onClick={send}><Send size={13} /> Haunt</button>
