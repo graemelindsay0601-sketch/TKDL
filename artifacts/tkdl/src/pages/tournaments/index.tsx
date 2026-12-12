@@ -1,8 +1,8 @@
 // Tournaments list. Admins see drafts and a "New tournament" button.
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
-import { Crown, Plus, Swords } from "lucide-react";
-import { PageHero } from "@/components/premium/Premium";
+import { Crown, Plus, Swords, Trophy } from "lucide-react";
+import { PageHero, PmEmpty } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
 import { api, formatLabel, type Tournament } from "@/features/tournaments/api";
 import "./tournaments.css";
@@ -22,7 +22,7 @@ export default function Tournaments() {
         {!q.data?.canManage && user?.isAdmin && <p className="tn-note" style={{ marginTop: 12 }}>To create or manage tournaments, unlock <Link href="/admin" style={{ color: "#ffd24a" }}>Admin</Link> with your PIN first.</p>}
       </PageHero>
       {q.isError && <p className="tn-err">{(q.error as Error).message}</p>}
-      {q.isSuccess && !list.length && <div className="tn-empty">No tournaments yet.{q.data?.canManage ? " Create the first one." : ""}</div>}
+      {q.isSuccess && !list.length && <PmEmpty icon={<Trophy className="w-6 h-6" />} title="No tournaments yet" line={q.data?.canManage ? "Create the first one with New tournament." : "Knockouts and group nights show up here when one starts."} />}
       <div className="tn-list">
         {list.map(t => (
           <Link key={t.id} href={`/tournaments/${t.id}`} className={`tn-card${t.lifecycle === "in_progress" ? " live" : ""}`}>

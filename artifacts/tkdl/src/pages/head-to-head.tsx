@@ -1,5 +1,5 @@
 import { MatchLink } from "@/components/MatchLink";
-import { Glow, DartboardBackdrop, PmCard, Chapter } from "@/components/premium/Premium";
+import { Glow, DartboardBackdrop, PmCard, PmEmpty, Chapter } from "@/components/premium/Premium";
 import { useState, useEffect, type CSSProperties } from "react";
 import { Link, useSearch } from "wouter";
 import { ArrowLeft, Swords, TrendingUp, Target, Flame, Trophy, History, Crown, Coins, Gauge, Sparkles } from "lucide-react";
@@ -190,15 +190,7 @@ export default function HeadToHead() {
 
       {/* Nothing picked yet — the page was otherwise blank below the picker */}
       {!loading && (!p1Id || !p2Id) && (
-        <div className="pm-card p-8 text-center">
-          <Swords className="w-8 h-8 mx-auto mb-3" style={{ color: "rgba(255,255,255,0.15)" }} />
-          <div className="text-sm font-bold" style={{ color: "rgba(255,255,255,0.4)", fontFamily: "Oswald, sans-serif" }}>
-            Pick two players above
-          </div>
-          <div className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.25)" }}>
-            See their full head-to-head record, form, and match history
-          </div>
-        </div>
+        <PmEmpty accent="#ff2d55" icon={<Swords className="w-6 h-6" />} title="Pick two players" line="Their full head-to-head record, form and every meeting." />
       )}
 
       {/* Picked, but the lookup came back empty (fetch failed / no such pair) */}
