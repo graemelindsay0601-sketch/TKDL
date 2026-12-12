@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { ChevronDown } from "lucide-react";
+import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 
 export function PlayerChallenges({ playerId }: { playerId: number }) {
   const [daily, setDaily] = useState<any[]>([]);
@@ -7,6 +8,7 @@ export function PlayerChallenges({ playerId }: { playerId: number }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     if (!playerId) return;
@@ -16,7 +18,6 @@ export function PlayerChallenges({ playerId }: { playerId: number }) {
       fetch(`/api/card-clash/challenges/daily/${playerId}`)
         .then((r) => r.json())
         .then((d) => {
-          console.log("Daily challenges response:", d);
           // Handle both direct array and nested structure
           return Array.isArray(d) ? d : (d?.challenges || []);
         })
@@ -27,7 +28,6 @@ export function PlayerChallenges({ playerId }: { playerId: number }) {
       fetch(`/api/card-clash/challenges/weekly/${playerId}`)
         .then((r) => r.json())
         .then((d) => {
-          console.log("Weekly challenges response:", d);
           // Handle both direct array and nested structure
           return Array.isArray(d) ? d : (d?.challenges || []);
         })
@@ -37,8 +37,14 @@ export function PlayerChallenges({ playerId }: { playerId: number }) {
         }),
     ])
       .then(([d, w]) => {
-        setDaily(Array.isArray(d) ? d : []);
-        setWeekly(Array.isArray(w) ? w : []);
+        // Card Clash challenges can't be done while it's benched; then nearest to done first, finished ones last.
+        const tidy = (xs: any[]) => (Array.isArray(xs) ? xs : [])
+          .filter(c => !(CARD_CLASH_BENCHED && /card_clash/.test(String(c.requirement_type ?? ""))))
+          .sort((a, b) => Number(!!a.is_completed) - Number(!!b.is_completed)
+            || (b.progress ?? 0) / Math.max(1, b.requirement_value ?? 1) - (a.progress ?? 0) / Math.max(1, a.requirement_value ?? 1)
+            || (a.requirement_value ?? 0) - (b.requirement_value ?? 0));
+        setDaily(tidy(d));
+        setWeekly(tidy(w));
         setLoading(false);
       })
       .catch((e) => {
@@ -132,28 +138,30 @@ export function PlayerChallenges({ playerId }: { playerId: number }) {
     );
   };
 
+  const LIMIT = 3;
+  const doneD = daily.filter(c => c.is_completed).length, doneW = weekly.filter(c => c.is_completed).length;
+  const list = (xs: any[], type: "daily" | "weekly", label: string, done: number) => xs.length > 0 && (
+    <div style={{ marginBottom: "14px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "8px" }}>
+        <h4 style={{ fontSize: "11px", color: "rgba(255,255,255,0.7)", textTransform: "uppercase", letterSpacing: ".12em", fontFamily: "Oswald, sans-serif" }}>{label}</h4>
+        <span style={{ fontSize: "11px", color: done ? "#22e08a" : "rgba(255,255,255,0.4)" }}>{done} of {xs.length} done</span>
+      </div>
+      <div style={{ display: "grid", gap: "8px" }}>
+        {(showAll ? xs : xs.slice(0, LIMIT)).map((c, i) => renderChallenge(c, type, i))}
+      </div>
+    </div>
+  );
+  const more = Math.max(0, daily.length - LIMIT) + Math.max(0, weekly.length - LIMIT);
+
   return (
     <div>
-      <h3 style={{ fontSize: "14px", fontWeight: "600", marginBottom: "12px", color: "#fff", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-        🎯 Challenges
-      </h3>
-
-      {daily.length > 0 && (
-        <div style={{ marginBottom: "16px" }}>
-          <h4 style={{ fontSize: "12px", color: "rgba(255,255,255,0.7)", marginBottom: "8px", textTransform: "uppercase" }}>Daily</h4>
-          <div style={{ display: "grid", gap: "8px" }}>
-            {daily.map((c, i) => renderChallenge(c, "daily", i))}
-          </div>
-        </div>
-      )}
-
-      {weekly.length > 0 && (
-        <div>
-          <h4 style={{ fontSize: "12px", color: "rgba(255,255,255,0.7)", marginBottom: "8px", textTransform: "uppercase" }}>Weekly</h4>
-          <div style={{ display: "grid", gap: "8px" }}>
-            {weekly.map((c, i) => renderChallenge(c, "weekly", i))}
-          </div>
-        </div>
+      {list(daily, "daily", "Today", doneD)}
+      {list(weekly, "weekly", "This week", doneW)}
+      {more > 0 && (
+        <button onClick={() => setShowAll(v => !v)} className="w-full py-2 rounded-xl text-xs font-bold uppercase"
+          style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".1em", color: "rgba(255,255,255,.45)", background: "rgba(255,255,255,.03)", border: "1px solid rgba(255,255,255,.08)" }}>
+          {showAll ? "Show fewer" : `Show all ${daily.length + weekly.length}`}
+        </button>
       )}
     </div>
   );

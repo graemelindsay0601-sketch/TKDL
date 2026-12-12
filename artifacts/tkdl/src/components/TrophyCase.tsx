@@ -21,6 +21,8 @@ interface TrophyCaseProps {
   /** Tail of the empty-state hint sentence — "Pin up to 5 achievements below
    *  to build your trophy case — {emptyHintSuffix}" */
   emptyHintSuffix?: string;
+  /** Replaces the whole empty-state hint (e.g. where there's no list below to pin from). */
+  emptyHint?: string;
   pinLimit?: number;
 }
 
@@ -29,7 +31,7 @@ interface TrophyCaseProps {
 // its achievement detail page) across player-detail/index.tsx and
 // account.tsx. Extracted so both pages (and any future surface) render
 // identically and can share the TROPHY_CASE_STYLE cosmetic skin below.
-export function TrophyCase({ pins, editable, onTogglePin, styleCosmetic, emptyHintSuffix = "it shows on your profile too.", pinLimit = 5 }: TrophyCaseProps) {
+export function TrophyCase({ pins, editable, onTogglePin, styleCosmetic, emptyHintSuffix = "it shows on your profile too.", emptyHint, pinLimit = 5 }: TrophyCaseProps) {
   const skin = trophyCaseStyle(styleCosmetic);
 
   if (pins.length === 0) {
@@ -38,7 +40,7 @@ export function TrophyCase({ pins, editable, onTogglePin, styleCosmetic, emptyHi
       <div className="flex items-center gap-2 mb-3 px-3 py-2 rounded-xl text-xs"
         style={{ background: "rgba(255,255,255,0.02)", border: "1px dashed rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.3)" }}>
         <Pin className="w-3.5 h-3.5 shrink-0" style={{ color: "rgba(255,255,255,0.25)" }} />
-        Pin up to {pinLimit} achievements below to build your trophy case — {emptyHintSuffix}
+        {emptyHint ?? <>Pin up to {pinLimit} achievements below to build your trophy case — {emptyHintSuffix}</>}
       </div>
     );
   }

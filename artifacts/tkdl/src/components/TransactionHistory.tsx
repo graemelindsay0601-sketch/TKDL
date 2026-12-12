@@ -114,6 +114,7 @@ export function TransactionHistory({ playerId }: { playerId: number }) {
     <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
       {rows.map(tx => {
         const meta = REASON_META[tx.reason] ?? DEFAULT_META;
+        const detail = readableDetail(tx.detail);
         const credit = tx.delta > 0;
         return (
           <div key={tx.id} className="flex items-center gap-2.5 py-2 px-1"
@@ -124,10 +125,10 @@ export function TransactionHistory({ playerId }: { playerId: number }) {
             </div>
             <div className="flex-1 min-w-0">
               <div className="text-xs font-bold truncate" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.8)" }}>
-                {tx.detail || meta.label}
+                {detail || meta.label}
               </div>
               <div style={{ fontSize: "0.6rem", color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-                {tx.detail ? meta.label + " · " : ""}{timeAgo(tx.createdAt)}
+                {detail ? meta.label + " · " : ""}{timeAgo(tx.createdAt)}
               </div>
             </div>
             <div className="text-right shrink-0">
@@ -157,4 +158,14 @@ export function TransactionHistory({ playerId }: { playerId: number }) {
       )}
     </div>
   );
+}
+
+/** New-achievement payouts are stored as "v2:<key>:<level>" (e.g. v2:m501-flawless:1); show them as words. */
+function readableDetail(d: string | null | undefined): string {
+  if (!d) return "";
+  const m = /^v2:([a-z0-9-]+):(\d+)$/i.exec(d);
+  if (!m) return d;
+  const AREA: Record<string, string> = { m501: "Master 501", practice: "Practice", league: "League", teams: "Teams", modes: "Modes", career: "Career" };
+  const words = m[1].split("-").map((w, i) => (i === 0 && AREA[w]) || (w.charAt(0).toUpperCase() + w.slice(1)));
+  return `${words.join(" ")}${Number(m[2]) > 1 ? ` · level ${m[2]}` : ""}`;
 }

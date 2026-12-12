@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Shield, Target, LogOut, Lock, User, TrendingUp, TrendingDown,
   Zap, Trophy, Dumbbell, CircuitBoard, Star, ChevronDown, ChevronRight,
-  Award, Flame, CheckCircle, Clock, Brain, BarChart3,
+  Award, Flame, CheckCircle, Clock, Brain, BarChart3, Settings2,
   MessageSquare, Bell, BellRing, BellOff, Send, X, Image, ArrowLeft, MailOpen, Images, Camera, Sparkles, Pin,
   Palette, Coins, ShoppingBag, Pencil, Check, Smile, Plus,
 } from "lucide-react";
@@ -567,13 +567,14 @@ export default function AccountPage() {
   const [statSaving, setStatSaving] = useState(false);
 
   // ── Tab + Community state ────────────────────────────────────────────
-  type AccountTab = "overview" | "activity" | "achievements" | "coach" | "social" | "stats" | "analytics" | "cards" | "challenges" | "cosmetics" | "wallet";
-  // The Cards tab is Card Clash's collection book: hidden while Card Clash is benched (lib/card-clash-bench.ts).
-  const ACCOUNT_TABS: readonly AccountTab[] = (["overview", "activity", "achievements", "coach", "social", "stats", "analytics", "cards", "challenges", "cosmetics", "wallet"] as const)
-    .filter(tab => !(CARD_CLASH_BENCHED && tab === "cards"));
-  const [activeTab, setActiveTab] = useState<AccountTab>(() => {
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    return ACCOUNT_TABS.includes(requested as AccountTab) ? requested as AccountTab : "overview";
+  // Three sections. Old ?tab= links still land in the right one.
+  type AccountSection = "me" | "messages" | "settings";
+  const [section, setSection] = useState<AccountSection>(() => {
+    const q = new URLSearchParams(window.location.search);
+    const t = q.get("tab") ?? q.get("section");
+    if (q.get("dm") || t === "social" || t === "messages") return "messages";
+    if (t === "cosmetics" || t === "settings") return "settings";
+    return "me";
   });
   const [socialTab,        setSocialTab]       = useState<"dms" | "notifications" | "photos">("dms");
   const [achSource,        setAchSource]       = useState<"league" | "bot" | "tour" | "m501">("league");
@@ -644,7 +645,7 @@ export default function AccountPage() {
   }, [user?.playerId]);
 
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "activity" || !claimAccountLoad(user.playerId, "activity")) return;
+    if (!user?.playerId || section !== "me" || !claimAccountLoad(user.playerId, "activity")) return;
     const id = user.playerId;
     void Promise.all([
       apiFetchJsonOr<any>(`/api/players/${id}/practice-stats`, null).then(setPractice),
@@ -653,30 +654,30 @@ export default function AccountPage() {
       apiFetchJsonOr<any[]>(`/api/tour/runs/${id}`, []).then(setTourRuns),
       apiFetchJsonOr<any>(`/api/players/${id}/shadow-bot-stats`, null).then(setShadow),
     ]);
-  }, [activeTab, user?.playerId]);
+  }, [section, user?.playerId]);
 
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "achievements" || !claimAccountLoad(user.playerId, "achievement-progress")) return;
+    if (!user?.playerId || section !== "me" || !claimAccountLoad(user.playerId, "achievement-progress")) return;
     apiFetchJsonOr<any[]>(`/api/players/${user.playerId}/achievement-progress`, [])
       .then(setAchProgress);
-  }, [activeTab, user?.playerId]);
+  }, [section, user?.playerId]);
 
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "achievements" || !claimAccountLoad(user.playerId, "achievement-catalogs")) return;
+    if (!user?.playerId || section !== "me" || !claimAccountLoad(user.playerId, "achievement-catalogs")) return;
     const id = user.playerId;
     void Promise.all([
       fetch(`/api/players/${id}/shadow-achievements`).then(r => r.ok ? r.json() : []).then(setShadowAchs),
       fetch(`/api/tour/achievements/${id}`).then(r => r.ok ? r.json() : []).then(setTourAchs),
     ]);
-  }, [activeTab, user?.playerId]);
+  }, [section, user?.playerId]);
 
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "achievements") return;
+    if (!user?.playerId || section !== "me") return;
     fetch(`/api/players/${user.playerId}/pinned-achievements`)
       .then(r => r.ok ? r.json() : null)
       .then(d => setPins(Array.isArray(d?.pins) ? d.pins : []))
       .catch(() => {});
-  }, [activeTab, user?.playerId]);
+  }, [section, user?.playerId]);
 
   const isPinned = (system: string, key: string) => pins.some(p => p.system === system && p.key === key);
   const togglePin = (system: string, key: string, display: { name: string; icon: string; rarity: string | null }) => {
@@ -771,7 +772,7 @@ export default function AccountPage() {
     if (dmParam) {
       const dmId = Number(dmParam);
       if (!isNaN(dmId) && dmId > 0 && dmId !== user.playerId) {
-        setActiveTab("social"); setSocialTab("dms");
+        setSection("messages"); setSocialTab("dms");
         setActiveConvId(dmId);
         void loadThread(dmId);
         void loadConversations();
@@ -783,7 +784,7 @@ export default function AccountPage() {
   }, [user?.playerId]);
 
   useEffect(() => {
-    if (activeTab !== "social") return;
+    if (section !== "messages") return;
     if (socialTab === "dms") {
       // Note: intentionally NOT resetting activeConvId/threadMessages here —
       // switching to another Social sub-tab and back should return you to
@@ -811,7 +812,7 @@ export default function AccountPage() {
         .catch(() => setPhotosError(true))
         .finally(() => setPhotosLoading(false));
     }
-  }, [activeTab, socialTab, loadConversations, user?.playerId, myPhotoPosts, notifsEnabled, photosError]);
+  }, [section, socialTab, loadConversations, user?.playerId, myPhotoPosts, notifsEnabled, photosError]);
 
   useEffect(() => {
     if (!user?.playerId || !notifsEnabled) return;
@@ -822,7 +823,7 @@ export default function AccountPage() {
   }, [user?.playerId, notifsEnabled]);
 
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "coach") return;
+    if (!user?.playerId || section !== "me") return;
     if (coachDrills.length > 0 || coachLoading) return;
     setCoachLoading(true);
     fetch(`/api/players/${user.playerId}/practice-routine`)
@@ -835,7 +836,7 @@ export default function AccountPage() {
       .catch(() => {})
       .finally(() => setCoachLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, user?.playerId]);
+  }, [section, user?.playerId]);
 
   async function unlockCoachBonusPack() {
     if (!user?.playerId || unlockingBonusPack) return;
@@ -862,12 +863,12 @@ export default function AccountPage() {
   }
 
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "coach") return;
+    if (!user?.playerId || section !== "me") return;
     fetch(`/api/players/${user.playerId}/drills/next-recommendation`)
       .then(r => r.ok ? r.json() : null)
       .then((rec: any) => setNextDrillRec(rec && rec.drill ? rec : null))
       .catch(() => setNextDrillRec(null));
-  }, [activeTab, user?.playerId, drillsVersion]);
+  }, [section, user?.playerId, drillsVersion]);
 
   useEffect(() => {
     if (activeConvId === null) return;
@@ -1053,12 +1054,12 @@ export default function AccountPage() {
   // here uses (see the CosmeticsShop-owned `owned.ownedIds` pattern).
   const [ownedCosmeticIds, setOwnedCosmeticIds] = useState<string[]>([]);
   useEffect(() => {
-    if (!user?.playerId || activeTab !== "social") return;
+    if (!user?.playerId || section !== "messages") return;
     fetch(`/api/players/${user.playerId}/cosmetics`)
       .then(r => (r.ok ? r.json() : null))
       .then(data => setOwnedCosmeticIds(data?.ownedIds ?? []))
       .catch(() => {});
-  }, [activeTab, user?.playerId]);
+  }, [section, user?.playerId]);
   const ownedStickers = cosmeticsCatalog.filter(c => c.category === "STICKER" && ownedCosmeticIds.includes(c.id));
 
   const recentForm: ("W" | "L")[] = useMemo(() => {
@@ -1428,45 +1429,27 @@ export default function AccountPage() {
         })()}
       </div>
 
-      {/* ── Account Tabs ────────────────────────────────────────── */}
-      {/* Horizontally scrolling, not flex-1-split-evenly — with 11 tabs now
-          (Wallet added this personalization pass), splitting the full width
-          evenly squeezed every label past readable and pushed the whole
-          card wider than the viewport, which is what was making the
-          fullscreen layout's own scroll behave oddly. Each tab keeps a
-          fixed, readable width and the strip scrolls instead, same pattern
-          as the horizontal scrollers on community.tsx (overflow-x-auto +
-          scrollbarWidth:"none" on the track, shrink-0 on each item). */}
-      <div className="flex gap-1.5 p-1.5 rounded-2xl overflow-x-auto"
-        style={{ background: "linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015))", border: "1px solid rgba(255,255,255,0.1)", scrollbarWidth: "none" }}>
+      {/* ── Account sections: Me, Messages, Settings ─────────────────────────── */}
+      <div className="flex gap-1 p-1 rounded-2xl sticky top-2 z-20"
+        style={{ background: "linear-gradient(180deg, rgba(20,16,42,.92), rgba(10,8,20,.92))", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.1)" }}>
         {([
-          { id: "overview"      as const, label: "Overview",  Icon: User                               },
-          { id: "activity"      as const, label: "Activity",  Icon: Zap                              },
-          { id: "achievements"  as const, label: "Earned",    Icon: Award                            },
-          { id: "coach"         as const, label: "Coach",     Icon: Brain                            },
-          ...(CARD_CLASH_BENCHED ? [] : [{ id: "cards" as const, label: "Cards", Icon: Sparkles }]),
-          { id: "wallet"        as const, label: "Wallet",    Icon: Coins                            },
-          { id: "cosmetics"     as const, label: "Customize", Icon: Palette                          },
-          { id: "challenges"    as const, label: "Challenges", Icon: Trophy                          },
-          { id: "social"        as const, label: "Social",    Icon: MessageSquare, badge: unreadNotifCount },
-          { id: "stats"         as const, label: "Stats",     Icon: TrendingUp                             },
-          { id: "analytics"     as const, label: "Analytics", Icon: BarChart3                        },
+          { id: "me"       as const, label: "Me",       Icon: User },
+          { id: "messages" as const, label: "Messages", Icon: MessageSquare, badge: unreadNotifCount },
+          { id: "settings" as const, label: "Settings", Icon: Settings2 },
         ]).map(tab => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-            className="shrink-0 relative flex flex-col items-center justify-center gap-1 py-2 rounded-xl text-xs font-bold transition-all"
+          <button key={tab.id} onClick={() => setSection(tab.id)}
+            className="flex-1 relative flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-bold uppercase transition-all"
             style={{
-              width: "68px",
-              background: activeTab === tab.id ? `linear-gradient(180deg, ${accountAccent}55, ${accountAccent}1a)` : "transparent",
-              border:     activeTab === tab.id ? `1px solid ${accountAccent}` : "1px solid transparent",
-              color:      activeTab === tab.id ? "#fff" : "#a9a4bd",
-              boxShadow:  activeTab === tab.id ? `0 0 14px ${accountAccent}55` : undefined,
-              fontFamily: "Oswald, sans-serif", letterSpacing: "0.06em",
+              background: section === tab.id ? `linear-gradient(180deg, ${accountAccent}55, ${accountAccent}1a)` : "transparent",
+              border:     section === tab.id ? `1px solid ${accountAccent}` : "1px solid transparent",
+              color:      section === tab.id ? "#fff" : "#a9a4bd",
+              boxShadow:  section === tab.id ? `0 0 14px ${accountAccent}55` : undefined,
+              fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em",
             }}>
-            <tab.Icon className="w-3.5 h-3.5 shrink-0" />
-            <span style={{ fontSize: "0.6rem", lineHeight: 1, whiteSpace: "nowrap" }}>{tab.label.toUpperCase()}</span>
+            <tab.Icon className="w-3.5 h-3.5 shrink-0" />{tab.label}
             {"badge" in tab && (tab as any).badge > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center text-white"
-                style={{ background: "#ff005c", fontSize: "0.45rem", fontFamily: "Oswald, sans-serif", fontWeight: 900 }}>
+              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full flex items-center justify-center text-white"
+                style={{ background: "#ff005c", fontSize: "0.5rem", fontFamily: "Oswald, sans-serif", fontWeight: 900 }}>
                 {(tab as any).badge > 9 ? "9+" : (tab as any).badge}
               </span>
             )}
@@ -1474,192 +1457,7 @@ export default function AccountPage() {
         ))}
       </div>
 
-      {activeTab === "overview" && (<>
-
-      <ScorerStylePicker />
-
-      {user?.playerId && <DartsLocker playerId={user.playerId} setup={(player as any)?.dartsSetup ?? null} editable onSaved={(dartsSetup: DartsSetup) => setStats((prev: any) => prev ? { ...prev, player: { ...prev.player, dartsSetup } } : prev)} />}
-
-      {/* ── Gamerscore ─────────────────────────────────────────── */}
-      <div className="pdc-card p-4">
-        <div className="flex items-center justify-between mb-3">
-          <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", letterSpacing: "0.2em", color: "rgba(255,255,255,0.2)", textTransform: "uppercase" }}>
-            Gamerscore
-          </div>
-          <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "2rem", fontWeight: 900, color: "#ffd24a", lineHeight: 1, textShadow: "0 0 12px rgba(255,210,74,0.5)" }}>
-            {gsTotal.toLocaleString()}<span style={{ fontSize: "0.8rem", color: "rgba(255,210,74,0.5)", marginLeft: "2px" }}>G</span>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {[
-            { label: "League",     val: gsLeague, col: "#ff005c" },
-            { label: "Shadow Bot", val: gsBot,    col: "#00e5a0" },
-            { label: "Tour",       val: gsTour,   col: "#a855f7" },
-            { label: "M·501",      val: gsM501,   col: "#00c8a0" },
-          ].map(({ label, val, col }) => (
-            <div key={label} className="flex-1 rounded-xl p-2.5 text-center"
-              style={{ background: `${col}0c`, border: `1px solid ${col}22` }}>
-              <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "1.1rem", fontWeight: 800, color: col, lineHeight: 1 }}>
-                {val}G
-              </div>
-              <div style={{ fontSize: "0.5rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", marginTop: "2px" }}>
-                {label}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Titles ───────────────────────────────────────────── */}
-      {user?.playerId && (
-        <SectionCard title="Titles" icon={Award} accent="#a855f7" collapsible>
-          {(() => {
-            const RC: Record<string,string> = { Common:"#9ca3af", Rare:"#3b82f6", Epic:"#a855f7", Legendary:"#ffd24a" };
-            const earnedCount = titleList.filter((t: any) => t.earned).length;
-            const FILTERS = [
-              { key:"earned", label:"Earned" },
-              { key:"all",    label:"All" },
-              { key:"league", label:"League" },
-              { key:"practice", label:"Practice" },
-              { key:"game",   label:"Games" },
-              { key:"master501", label:"M501" },
-              { key:"bot",    label:"Shadow Bot" },
-            ];
-            const visible = titleList.filter((t: any) =>
-              titleFilter === "earned" ? t.earned :
-              titleFilter === "all"    ? true :
-              t.category === titleFilter
-            );
-            return (
-              <div className="space-y-3">
-                {/* Header row */}
-                <div className="flex items-center justify-between">
-                  <div style={{ fontSize: "0.6rem", color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em" }}>
-                    {earnedCount > 0
-                      ? `${earnedCount} earned · tap to equip`
-                      : "Earn titles through league matches, M501, Practice & Shadow Bot"}
-                  </div>
-                  {earnedCount > 0 && (
-                    <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", color: "#a855f7", fontWeight: 800, letterSpacing: "0.06em" }}>
-                      {earnedCount}/{titleList.length}
-                    </div>
-                  )}
-                </div>
-
-                {/* Filter tabs */}
-                <div className="flex flex-wrap gap-1.5">
-                  {FILTERS.map(f => (
-                    <button key={f.key} onClick={() => setTitleFilter(f.key)}
-                      style={{
-                        fontFamily: "Oswald, sans-serif", fontSize: "0.5rem", fontWeight: 700,
-                        letterSpacing: "0.1em", padding: "3px 8px", borderRadius: "6px",
-                        background: titleFilter === f.key ? "rgba(168,85,247,0.2)" : "rgba(255,255,255,0.04)",
-                        border: `1px solid ${titleFilter === f.key ? "#a855f780" : "rgba(255,255,255,0.08)"}`,
-                        color: titleFilter === f.key ? "#a855f7" : "rgba(255,255,255,0.35)",
-                        cursor: "pointer",
-                      }}>
-                      {f.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Grid */}
-                {visible.length === 0 ? (
-                  <div style={{ fontSize: "0.65rem", color: "rgba(255,255,255,0.2)", textAlign: "center", padding: "16px 0" }}>
-                    No titles here yet
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-2 gap-2">
-                    {visible.map((t: any) => {
-                      const c = t.earned ? (RC[t.rarity as string] ?? "#9ca3af") : "rgba(255,255,255,0.12)";
-                      return (
-                        <button key={t.key}
-                          disabled={!t.earned || titleSaving}
-                          onClick={() => t.earned && handleSetTitle(t.isActive ? null : t.key)}
-                          className="text-left rounded-xl p-3 transition-all"
-                          style={{
-                            background: t.isActive ? `${RC[t.rarity]}18` : t.earned ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.015)",
-                            border: `1px solid ${t.isActive ? (RC[t.rarity] + "55") : t.earned ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)"}`,
-                            boxShadow: t.isActive ? `0 0 14px ${RC[t.rarity]}22` : undefined,
-                            cursor: t.earned ? "pointer" : "default",
-                            opacity: t.earned ? 1 : 0.4,
-                          }}>
-                          <div style={{ fontSize: "1rem", lineHeight: 1, marginBottom: "4px", filter: t.earned ? undefined : "grayscale(1)" }}>
-                            {t.earned ? t.icon : "🔒"}
-                          </div>
-                          <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.68rem", color: c, fontWeight: 800, letterSpacing: "0.06em", lineHeight: 1.2 }}>
-                            {t.title}
-                          </div>
-                          <div style={{ fontSize: "0.5rem", color: t.earned ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.12)", marginTop: "3px", letterSpacing: "0.08em", fontFamily: "Oswald, sans-serif" }}>
-                            {t.earned ? t.rarity : t.description}
-                          </div>
-                          {t.isActive && (
-                            <div style={{ fontSize: "0.45rem", color: RC[t.rarity], marginTop: "3px", letterSpacing: "0.12em", fontFamily: "Oswald, sans-serif", fontWeight: 700 }}>
-                              ✓ ACTIVE
-                            </div>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
-        </SectionCard>
-      )}
-
-      {/* ── Card Clash Info ────────────────────────────────────────── */}
-      {user?.playerId && (
-        <div className="space-y-4">
-          <CoinBalance playerId={user.playerId} />
-        </div>
-      )}
-
-      {/* ── Coach's Corner ────────────────────────────────────── */}
-      {(insights.strengths.length > 0 || insights.focuses.length > 0) && (
-        <SectionCard title="Coach's Corner" icon={Zap} accent="#ffd24a">
-          <div className="grid grid-cols-2 gap-3">
-            {insights.strengths.length > 0 && (
-              <div>
-                <div className="flex items-center gap-1.5 mb-2">
-                  <TrendingUp className="w-3 h-3" style={{ color: "#00e5a0" }} />
-                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", letterSpacing: "0.18em", color: "#00e5a0", textTransform: "uppercase" }}>
-                    Strengths
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  {insights.strengths.map((s, i) => (
-                    <div key={i} className="flex items-start gap-1.5">
-                      <CheckCircle className="w-3 h-3 shrink-0 mt-0.5" style={{ color: "#00e5a0" }} />
-                      <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.4 }}>{s}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-            {insights.focuses.length > 0 && (
-              <div>
-                <div className="flex items-center gap-1.5 mb-2">
-                  <TrendingDown className="w-3 h-3" style={{ color: "#f59e0b" }} />
-                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", letterSpacing: "0.18em", color: "#f59e0b", textTransform: "uppercase" }}>
-                    Focus On
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  {insights.focuses.map((f, i) => (
-                    <div key={i} className="flex items-start gap-1.5">
-                      <Flame className="w-3 h-3 shrink-0 mt-0.5" style={{ color: "#f59e0b" }} />
-                      <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.4 }}>{f}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </SectionCard>
-      )}
-
+      {section === "me" && (<>
       {/* ── League / Season ──────────────────────────────────── */}
       <SectionCard title="This Season" icon={Trophy} accent="#ffd24a">
         <div className="grid grid-cols-3 gap-3 mb-4">
@@ -1728,384 +1526,63 @@ export default function AccountPage() {
         )}
       </SectionCard>
 
+      <Suspense fallback={<div className="pdc-card p-6 text-center" style={{ color: "rgba(255,255,255,.45)" }}>Loading account section…</div>}>
+      {user?.playerId && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <SectionCard title="Daily & Weekly Challenges" icon={Trophy} accent="#ffd24a">
+            <PlayerChallenges playerId={user.playerId} />
+          </SectionCard>
+        </div>
+      )}
+      </Suspense>
       {/* ── Personal Goals ────────────────────────────────────── */}
       {user?.playerId && <PersonalGoals playerId={user.playerId} />}
 
-      </>)}
-
-      {/* ── Activity Tab ─────────────────────────────────────────── */}
-      {activeTab === "activity" && (
-        <div className="space-y-3">
-
-      {/* ── Master 501 ───────────────────────────────────────── */}
-      <SectionCard title="Master 501" icon={Target} accent="#00e5a0">
-        {m501 ? (
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-xl flex items-center justify-center shrink-0"
-              style={{ background: `${m501.config?.color ?? "#94a3b8"}18`, border: `1px solid ${m501.config?.color ?? "#94a3b8"}33` }}>
-              <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "1.4rem", fontWeight: 900, color: m501.config?.color ?? "#94a3b8" }}>
-                T{m501.currentTier}
-              </span>
-            </div>
-            <div className="flex-1">
-              <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "1.1rem", fontWeight: 800, color: "#fff", letterSpacing: "0.04em" }}>
-                {m501.config?.name ?? "Challenger"}
-              </div>
-              <div style={{ fontSize: "0.62rem", color: "rgba(255,255,255,0.35)", marginTop: "2px" }}>
-                Round {m501.currentRound} · {m501.config?.label ?? "Best of 5"}
-              </div>
-              {m501.history && m501.history.length > 0 && (
-                <div style={{ fontSize: "0.58rem", color: "rgba(255,255,255,0.25)", marginTop: "3px" }}>
-                  {m501.history.length} run{m501.history.length !== 1 ? "s" : ""} completed
-                </div>
-              )}
-            </div>
-            <Link href="/master501"
-              className="px-3 py-1.5 rounded-lg transition-opacity hover:opacity-70"
-              style={{ background: "rgba(0,229,160,0.08)", border: "1px solid rgba(0,229,160,0.2)",
-                color: "#00e5a0", fontFamily: "Oswald, sans-serif", fontSize: "0.62rem", letterSpacing: "0.1em" }}>
-              Play
-            </Link>
-          </div>
-        ) : (
-          <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif" }}>Loading…</div>
-        )}
-      </SectionCard>
-
-      {/* ── Tour ─────────────────────────────────────────────── */}
-      <SectionCard title="Tour Mode" icon={Star} accent="#a855f7">
-        {tourTrophies.length > 0 || activeRuns.length > 0 ? (
-          <div className="space-y-3">
-            {tourTrophies.length > 0 && (
-              <div>
-                <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.5rem", letterSpacing: "0.15em",
-                  color: "rgba(255,255,255,0.2)", textTransform: "uppercase", marginBottom: "0.5rem" }}>
-                  Trophy Cabinet · {tourTrophies.length}
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {tourTrophies.slice(0, 6).map((t: any) => (
-                    <div key={t.id} className="px-2.5 py-1.5 rounded-lg flex items-center gap-1.5"
-                      style={{ background: "rgba(255,210,74,0.07)", border: "1px solid rgba(255,210,74,0.18)" }}>
-                      <Trophy className="w-3 h-3" style={{ color: "#ffd24a" }} />
-                      <span style={{ fontSize: "0.65rem", color: "rgba(255,255,255,0.6)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.04em" }}>
-                        {t.tourName ?? t.tour_name ?? "Tour Win"}
-                      </span>
-                    </div>
-                  ))}
-                  {tourTrophies.length > 6 && (
-                    <div className="px-2.5 py-1.5 rounded-lg"
-                      style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-                      <span style={{ fontSize: "0.65rem", color: "rgba(255,255,255,0.3)" }}>+{tourTrophies.length - 6} more</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-            {activeRuns.length > 0 && (
-              <div>
-                <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.5rem", letterSpacing: "0.15em",
-                  color: "rgba(255,255,255,0.2)", textTransform: "uppercase", marginBottom: "0.5rem" }}>
-                  Active Runs · {activeRuns.length}
-                </div>
-                {activeRuns.slice(0, 2).map((r: any) => (
-                  <Link key={r.id} href={`/tour/${r.id}`}
-                    className="flex items-center justify-between px-3 py-2 rounded-xl transition-opacity hover:opacity-80 mb-1.5 block"
-                    style={{ background: "rgba(168,85,247,0.07)", border: "1px solid rgba(168,85,247,0.2)" }}>
-                    <div>
-                      <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.75rem", color: "#fff", letterSpacing: "0.04em" }}>
-                        {r.tourName ?? r.tour_name ?? "Tour Run"}
-                      </div>
-                      <div style={{ fontSize: "0.58rem", color: "rgba(255,255,255,0.3)", marginTop: "1px" }}>
-                        {r.difficulty} · In progress
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4" style={{ color: "#a855f7" }} />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="flex items-center justify-between">
-            <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-              No trophies yet — enter a tour to start your career
-            </span>
-            <Link href="/tour"
-              className="px-3 py-1.5 rounded-lg transition-opacity hover:opacity-70 shrink-0"
-              style={{ background: "rgba(168,85,247,0.08)", border: "1px solid rgba(168,85,247,0.2)",
-                color: "#a855f7", fontFamily: "Oswald, sans-serif", fontSize: "0.62rem", letterSpacing: "0.1em" }}>
-              Browse Tours
-            </Link>
-          </div>
-        )}
-      </SectionCard>
-
-      {/* ── Shadow Bot ───────────────────────────────────────── */}
-      <SectionCard title="Shadow Bot" icon={CircuitBoard} accent="#00e5a0">
-        {shadowStats ? (
-          shadowStats.locked ? (
-            <div>
-              <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.45)", marginBottom: "0.75rem" }}>
-                Log <strong style={{ color: "#00e5a0" }}>{(shadowStats.dartsNeeded ?? 250) - (shadowStats.totalDarts ?? 0)}</strong> more practice darts to unlock your digital clone
-              </div>
-              <div className="flex items-center justify-between mb-1.5">
-                <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", letterSpacing: "0.12em",
-                  color: "rgba(255,255,255,0.25)", textTransform: "uppercase" }}>
-                  Practice Darts
-                </span>
-                <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.65rem", color: "#00e5a0" }}>
-                  {shadowStats.totalDarts ?? 0} / {shadowStats.dartsNeeded ?? 250}
-                </span>
-              </div>
-              <div style={{ height: 5, background: "rgba(255,255,255,0.06)", borderRadius: 3, overflow: "hidden" }}>
-                <div style={{ height: "100%", borderRadius: 3, transition: "width 0.8s ease", background: "linear-gradient(90deg, #00e5a0, #00c885)",
-                  width: `${Math.min(100, ((shadowStats.totalDarts ?? 0) / (shadowStats.dartsNeeded ?? 250)) * 100)}%` }} />
-              </div>
-              <Link href="/practice"
-                className="mt-3 w-full flex items-center justify-center gap-2 py-2 rounded-xl transition-opacity hover:opacity-75"
-                style={{ background: "rgba(0,229,160,0.07)", border: "1px solid rgba(0,229,160,0.2)",
-                  color: "#00e5a0", fontFamily: "Oswald, sans-serif", fontSize: "0.65rem", letterSpacing: "0.12em" }}>
-                <Dumbbell className="w-3.5 h-3.5" />
-                Practise Now to Unlock
-              </Link>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { label: "Matches",  val: shadowStats.totalMatches ?? 0 },
-                  { label: "Win Rate", val: `${shadowStats.matchWinRate ?? 0}%` },
-                  { label: "Level",    val: shadowStats.accuracyLevel ?? shadowStats.nextLevel ?? "–" },
-                ].map(({ label, val }) => (
-                  <div key={label} className="rounded-xl p-2.5 text-center"
-                    style={{ background: "rgba(0,229,160,0.05)", border: "1px solid rgba(0,229,160,0.12)" }}>
-                    <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "1.1rem", fontWeight: 800, color: "#00e5a0", lineHeight: 1 }}>
-                      {val}
-                    </div>
-                    <div style={{ fontSize: "0.5rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif",
-                      letterSpacing: "0.1em", textTransform: "uppercase", marginTop: "3px" }}>
-                      {label}
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <Link href={`/shadow-bot/${user.playerId}`}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl transition-opacity hover:opacity-80"
-                style={{ background: "linear-gradient(135deg, rgba(0,229,160,0.16), rgba(0,229,160,0.07))",
-                  border: "1px solid rgba(0,229,160,0.35)", color: "#00e5a0",
-                  fontFamily: "Oswald, sans-serif", fontSize: "0.72rem", letterSpacing: "0.14em", fontWeight: 800 }}>
-                <CircuitBoard className="w-3.5 h-3.5" />
-                CHALLENGE YOUR CLONE ⚔️
-              </Link>
-            </div>
-          )
-        ) : (
-          <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)" }}>Loading…</div>
-        )}
-      </SectionCard>
-
-      {/* ── Practice ─────────────────────────────────────────── */}
-      <SectionCard title="Practice" icon={Dumbbell} accent="#0066ff">
-        {practiceStats ? (
+      {/* ── Coach's Corner ────────────────────────────────────── */}
+      {(insights.strengths.length > 0 || insights.focuses.length > 0) && (
+        <SectionCard title="Coach's Corner" icon={Zap} accent="#ffd24a">
           <div className="grid grid-cols-2 gap-3">
-            <div className="col-span-2 grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {[
-                { label: "Sessions",  val: practiceStats.total_sessions ?? 0 },
-                { label: "140+",      val: practiceStats.visit_stats?.v140 ?? 0 },
-                { label: "100+",      val: practiceStats.visit_stats?.v100 ?? 0 },
-                { label: "180s",      val: practiceStats.total_180s ?? 0 },
-                { label: "Best Avg",  val: practiceStats.best_session_avg ? Number(practiceStats.best_session_avg).toFixed(1) : "–" },
-              ].map(({ label, val }) => (
-                <div key={label} className="rounded-xl p-2.5 text-center"
-                  style={{ background: "rgba(0,102,255,0.06)", border: "1px solid rgba(0,102,255,0.14)" }}>
-                  <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "1.1rem", fontWeight: 800, color: "#4d94ff", lineHeight: 1 }}>
-                    {val}
-                  </div>
-                  <div style={{ fontSize: "0.5rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif",
-                    letterSpacing: "0.1em", textTransform: "uppercase", marginTop: "3px" }}>
-                    {label}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {practiceStats.avg_three_dart && (
-              <div className="col-span-2">
-                <div className="flex items-center justify-between mb-1">
-                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.5rem", letterSpacing: "0.14em",
-                    color: "rgba(255,255,255,0.2)", textTransform: "uppercase" }}>Avg 3-Dart Score</span>
-                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.7rem", fontWeight: 700, color: "#4d94ff" }}>
-                    {Number(practiceStats.avg_three_dart).toFixed(1)}
+            {insights.strengths.length > 0 && (
+              <div>
+                <div className="flex items-center gap-1.5 mb-2">
+                  <TrendingUp className="w-3 h-3" style={{ color: "#00e5a0" }} />
+                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", letterSpacing: "0.18em", color: "#00e5a0", textTransform: "uppercase" }}>
+                    Strengths
                   </span>
                 </div>
+                <div className="space-y-1.5">
+                  {insights.strengths.map((s, i) => (
+                    <div key={i} className="flex items-start gap-1.5">
+                      <CheckCircle className="w-3 h-3 shrink-0 mt-0.5" style={{ color: "#00e5a0" }} />
+                      <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.4 }}>{s}</span>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
-            <div className="col-span-2">
-              <Link href="/practice"
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl transition-opacity hover:opacity-80"
-                style={{ background: "linear-gradient(135deg, rgba(77,148,255,0.14), rgba(77,148,255,0.07))",
-                  border: "1px solid rgba(77,148,255,0.3)", color: "#4d94ff",
-                  fontFamily: "Oswald, sans-serif", fontSize: "0.72rem", letterSpacing: "0.14em", fontWeight: 800 }}>
-                <Dumbbell className="w-3.5 h-3.5" />
-                {practiceStats.total_sessions === 0 ? "START PRACTISING" : "PRACTICE NOW"} →
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)" }}>Loading…</div>
-        )}
-      </SectionCard>
-
-        </div>
-      )}
-
-      {/* ── Achievements Tab ─────────────────────────────────────── */}
-      {activeTab === "achievements" && (
-        <div className="space-y-3">
-
-        {/* ── Trophy Highlights — the curated show-off strip, up to 5 pins ── */}
-        <FeaturedStatBadge statKey={player?.featuredStatKey} values={spotlightValues} />
-        <TrophyCase
-          pins={pins}
-          editable
-          onTogglePin={togglePin}
-          styleCosmetic={equippedTrophyCaseStyle}
-          emptyHintSuffix="it shows on your player profile too."
-        />
-
-        {/* Featured Stat Spotlight picker — free, no coin cost. */}
-        <div className="flex items-center gap-2 flex-wrap px-3 py-2 rounded-xl text-xs"
-          style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}>
-          <span style={{ color: "rgba(255,255,255,0.35)", fontFamily: "Oswald, sans-serif" }}>Feature a stat:</span>
-          <select
-            value={player?.featuredStatKey ?? ""}
-            disabled={statSaving}
-            onChange={e => setFeaturedStat(e.target.value || null)}
-            style={{
-              fontSize: "0.72rem", fontFamily: "Oswald, sans-serif", fontWeight: 700, color: "rgba(255,255,255,0.8)",
-              background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)",
-              borderRadius: "6px", padding: "4px 8px", cursor: statSaving ? "default" : "pointer",
-            }}
-          >
-            <option value="">None</option>
-            {SPOTLIGHT_STAT_KEYS.map(key => (
-              <option key={key} value={key}>{SPOTLIGHT_STATS[key].label}</option>
-            ))}
-          </select>
-        </div>
-
-        {/* Source selector */}
-        <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
-          {([
-            { key: "league" as const, label: "League", accent: "#ff005c",
-              unlocked: achTotals.unlocked, total: achTotals.total },
-            { key: "bot"    as const, label: "Bot",    accent: "#00e5a0",
-              unlocked: shadowAchs.filter((a: any) => a.unlocked).length, total: shadowAchs.length },
-            { key: "tour"   as const, label: "Tour",   accent: "#a855f7",
-              unlocked: tourAchs.filter((a: any) => a.unlocked).length, total: tourAchs.length },
-            { key: "m501"   as const, label: "M·501",  accent: "#00c8a0",
-              unlocked: m501AchCategories.flatMap(c => c.achievements).filter((a: any) => a.isUnlocked).length,
-              total:    m501AchCategories.flatMap(c => c.achievements).length },
-          ]).map(({ key, label, accent, unlocked, total }) => (
-            <button key={key} onClick={() => setAchSource(key)}
-              className="flex-1 flex flex-col items-center py-2 rounded-lg transition-all"
-              style={{
-                background: achSource === key ? `${accent}18` : "transparent",
-                border: achSource === key ? `1px solid ${accent}40` : "1px solid transparent",
-                color: achSource === key ? accent : "rgba(255,255,255,0.35)",
-              }}>
-              <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.6rem", fontWeight: 800, letterSpacing: "0.08em" }}>{label}</span>
-              <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.5rem", color: achSource === key ? `${accent}cc` : "rgba(255,255,255,0.2)", marginTop: "1px" }}>
-                {unlocked}/{total}
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {/* Near-miss */}
-        {achSource === "league" && nearMissAchievements.length > 0 && (
-          <div className="rounded-xl p-3 space-y-1.5" style={{ background: "rgba(245,158,11,0.05)", border: "1px solid rgba(245,158,11,0.2)" }}>
-            <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.52rem", letterSpacing: "0.14em", color: "#f59e0b", marginBottom: "0.5rem" }}>
-              ⚡ WITHIN REACH
-            </div>
-            {nearMissAchievements.slice(0, 3).map((a: any) => {
-              const pct = Math.round((a.currentProgress / a.criteriaValue) * 100);
-              return (
-                <div key={a.key} className="flex items-center gap-2">
-                  <span style={{ fontSize: "0.75rem" }}>{a.icon ?? "🏆"}</span>
-                  <div className="flex-1 min-w-0">
-                    <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.62rem", color: "rgba(255,255,255,0.75)", letterSpacing: "0.04em" }}>{a.name}</div>
-                    <div style={{ height: 3, background: "rgba(255,255,255,0.08)", borderRadius: 2, overflow: "hidden", marginTop: 2 }}>
-                      <div style={{ height: "100%", borderRadius: 2, background: "linear-gradient(90deg,#f59e0b,rgba(245,158,11,0.4))", width: `${pct}%` }} />
-                    </div>
-                  </div>
-                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", color: "#f59e0b", fontWeight: 700 }}>{pct}%</span>
+            {insights.focuses.length > 0 && (
+              <div>
+                <div className="flex items-center gap-1.5 mb-2">
+                  <TrendingDown className="w-3 h-3" style={{ color: "#f59e0b" }} />
+                  <span style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", letterSpacing: "0.18em", color: "#f59e0b", textTransform: "uppercase" }}>
+                    Focus On
+                  </span>
                 </div>
-              );
-            })}
+                <div className="space-y-1.5">
+                  {insights.focuses.map((f, i) => (
+                    <div key={i} className="flex items-start gap-1.5">
+                      <Flame className="w-3 h-3 shrink-0 mt-0.5" style={{ color: "#f59e0b" }} />
+                      <span style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.65)", lineHeight: 1.4 }}>{f}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
-        )}
-
-        {achSource === "league" && (
-          achByCategory.length > 0 ? (
-            <AchievementPortal categories={achByCategory} cfgMap={CATEGORY_CFG} defaultOpen={["Career"]}
-              pinSystem="core" pins={pins} onTogglePin={(key, display) => togglePin("core", key, display)} />
-          ) : (
-            <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif", textAlign: "center", padding: "24px 0" }}>
-              No achievements yet — play some matches to get started
-            </div>
-          )
-        )}
-
-        {achSource === "bot" && (
-          shadowAchsByCategory.length > 0 ? (
-            <AchievementPortal categories={shadowAchsByCategory} cfgMap={SHADOW_CAT} defaultOpen={["Darts Thrown"]}
-              unlockedField="unlocked" progressField="currentValue" valueField="criteriaValue" gsField="gamerscore"
-              pinSystem="shadow-bot" pins={pins} onTogglePin={(key, display) => togglePin("shadow-bot", key, display)} />
-          ) : (
-            <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif", textAlign: "center", padding: "24px 0" }}>
-              No Shadow Bot achievements yet
-            </div>
-          )
-        )}
-
-        {achSource === "tour" && (
-          tourAchsByCategory.length > 0 ? (
-            <AchievementPortal categories={tourAchsByCategory} cfgMap={TOUR_CAT} defaultOpen={["career"]}
-              unlockedField="unlocked" progressField="_noProgress" valueField="criteriaValue" gsField="gamerscore"
-              pinSystem="tour" pins={pins} onTogglePin={(key, display) => togglePin("tour", key, display)} />
-          ) : (
-            <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif", textAlign: "center", padding: "24px 0" }}>
-              No Tour achievements yet — enter a tour to get started
-            </div>
-          )
-        )}
-
-        {achSource === "m501" && (
-          m501AchCategories.length > 0 ? (
-            <AchievementPortal categories={m501AchCategories}
-              cfgMap={{ "Master-501": { label: "Master 501", accent: "#00e5a0", emoji: "🎯" } }}
-              defaultOpen={["Master-501"]}
-              pinSystem="core" pins={pins} onTogglePin={(key, display) => togglePin("core", key, display)} />
-          ) : (
-            <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif", textAlign: "center", padding: "24px 0" }}>
-              No M·501 achievements yet — start playing to unlock them
-            </div>
-          )
-        )}
-
-        <Link href="/achievements"
-          className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl transition-opacity hover:opacity-70"
-          style={{ background: "rgba(168,85,247,0.05)", border: "1px solid rgba(168,85,247,0.15)",
-            color: "rgba(168,85,247,0.6)", fontFamily: "Oswald, sans-serif", fontSize: "0.65rem", letterSpacing: "0.1em" }}>
-          View Full Achievement List
-          <ChevronRight className="w-3.5 h-3.5" />
-        </Link>
-
-        </div>
+        </SectionCard>
       )}
 
-      {/* ── Coach Tab ─────────────────────────────────────────────── */}
-      {activeTab === "coach" && (
+      {user?.playerId && (
         <div className="space-y-3">
           {nextDrillRec && (
             <div className="rounded-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap"
@@ -2308,7 +1785,7 @@ export default function AccountPage() {
           </div>
 
           {user?.playerId && (
-            <div className="grid" style={{ gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
+            <div className="grid grid-cols-1 sm:grid-cols-2" style={{ gap: "12px" }}>
               <DrillProgressTracker key={`dpt-${drillsVersion}`} playerId={user.playerId} />
               <AdaptiveDifficulty key={`ad-${drillsVersion}`} playerId={user.playerId} />
             </div>
@@ -2327,60 +1804,187 @@ export default function AccountPage() {
             />
           )}
 
-          {/* ── Change Password ──────────────────────────────────── */}
-          <SectionCard title="Change Password" icon={Lock} accent="rgba(255,255,255,0.2)" collapsible>
-            <form onSubmit={handleChangePassword} className="space-y-3">
-              {[
-                { label: "Current password", val: curPwd,     set: setCurPwd,   id: "cur",  auto: "current-password" },
-                { label: "New password",      val: newPwd,     set: setNewPwd,   id: "new",  auto: "new-password" },
-                { label: "Confirm new",       val: confirmPwd, set: setConfirm,  id: "conf", auto: "new-password" },
-              ].map(({ label, val, set, id, auto }) => (
-                <div key={id}>
-                  <label className="block mb-1" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.54rem",
-                    letterSpacing: "0.14em", color: "rgba(255,255,255,0.22)", textTransform: "uppercase" }}>
-                    {label}
-                  </label>
-                  <input type="password" autoComplete={auto} value={val} onChange={e => set(e.target.value)}
-                    className="w-full rounded-xl px-4 py-2.5 text-sm outline-none transition-all"
-                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
-                      color: "#fff", fontFamily: "inherit" }}
-                    onFocus={e => (e.target.style.borderColor = "rgba(255,0,92,0.4)")}
-                    onBlur={e =>  (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
-                    required />
-                </div>
-              ))}
-              <button type="submit" disabled={pwdLoading}
-                className="w-full py-2.5 rounded-xl font-bold transition-opacity disabled:opacity-50"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
-                  color: "rgba(255,255,255,0.7)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.12em", fontSize: "0.78rem" }}>
-                {pwdLoading ? "Saving…" : "Update Password"}
-              </button>
-            </form>
-          </SectionCard>
-
-          {/* ── Admin Panel ──────────────────────────────────────── */}
-          {user.isAdmin && (
-            <SectionCard title="Admin Panel" icon={Shield} accent="#ffd24a">
-              <div className="space-y-3">
-                <p style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.35)" }}>
-                  Season management, player accounts, game types, achievement sweeps, Elo overrides, and more.
-                </p>
-                <Link href="/admin"
-                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl transition-opacity hover:opacity-80"
-                  style={{ background: "linear-gradient(135deg, rgba(255,210,74,0.18), rgba(255,210,74,0.07))",
-                    border: "1px solid rgba(255,210,74,0.35)", color: "#ffd24a",
-                    fontFamily: "Oswald, sans-serif", fontSize: "0.72rem", letterSpacing: "0.14em", fontWeight: 800 }}>
-                  <Shield className="w-3.5 h-3.5" />
-                  OPEN ADMIN PANEL ⚡
-                </Link>
-              </div>
-            </SectionCard>
-          )}
         </div>
       )}
 
-      {/* ── Social Tab ──────────────────────────────────────────── */}
-      {activeTab === "social" && (
+      {/* ── Titles ───────────────────────────────────────────── */}
+      {user?.playerId && (
+        <SectionCard title="Titles" icon={Award} accent="#a855f7" collapsible>
+          {(() => {
+            const RC: Record<string,string> = { Common:"#9ca3af", Rare:"#3b82f6", Epic:"#a855f7", Legendary:"#ffd24a" };
+            const earnedCount = titleList.filter((t: any) => t.earned).length;
+            const FILTERS = [
+              { key:"earned", label:"Earned" },
+              { key:"all",    label:"All" },
+              { key:"league", label:"League" },
+              { key:"practice", label:"Practice" },
+              { key:"game",   label:"Games" },
+              { key:"master501", label:"M501" },
+              { key:"bot",    label:"Shadow Bot" },
+            ];
+            const visible = titleList.filter((t: any) =>
+              titleFilter === "earned" ? t.earned :
+              titleFilter === "all"    ? true :
+              t.category === titleFilter
+            );
+            return (
+              <div className="space-y-3">
+                {/* Header row */}
+                <div className="flex items-center justify-between">
+                  <div style={{ fontSize: "0.6rem", color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em" }}>
+                    {earnedCount > 0
+                      ? `${earnedCount} earned · tap to equip`
+                      : "Earn titles through league matches, M501, Practice & Shadow Bot"}
+                  </div>
+                  {earnedCount > 0 && (
+                    <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.55rem", color: "#a855f7", fontWeight: 800, letterSpacing: "0.06em" }}>
+                      {earnedCount}/{titleList.length}
+                    </div>
+                  )}
+                </div>
+
+                {/* Filter tabs */}
+                <div className="flex flex-wrap gap-1.5">
+                  {FILTERS.map(f => (
+                    <button key={f.key} onClick={() => setTitleFilter(f.key)}
+                      style={{
+                        fontFamily: "Oswald, sans-serif", fontSize: "0.5rem", fontWeight: 700,
+                        letterSpacing: "0.1em", padding: "3px 8px", borderRadius: "6px",
+                        background: titleFilter === f.key ? "rgba(168,85,247,0.2)" : "rgba(255,255,255,0.04)",
+                        border: `1px solid ${titleFilter === f.key ? "#a855f780" : "rgba(255,255,255,0.08)"}`,
+                        color: titleFilter === f.key ? "#a855f7" : "rgba(255,255,255,0.35)",
+                        cursor: "pointer",
+                      }}>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Grid */}
+                {visible.length === 0 ? (
+                  <div style={{ fontSize: "0.65rem", color: "rgba(255,255,255,0.2)", textAlign: "center", padding: "16px 0" }}>
+                    No titles here yet
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2">
+                    {visible.map((t: any) => {
+                      const c = t.earned ? (RC[t.rarity as string] ?? "#9ca3af") : "rgba(255,255,255,0.12)";
+                      return (
+                        <button key={t.key}
+                          disabled={!t.earned || titleSaving}
+                          onClick={() => t.earned && handleSetTitle(t.isActive ? null : t.key)}
+                          className="text-left rounded-xl p-3 transition-all"
+                          style={{
+                            background: t.isActive ? `${RC[t.rarity]}18` : t.earned ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.015)",
+                            border: `1px solid ${t.isActive ? (RC[t.rarity] + "55") : t.earned ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.04)"}`,
+                            boxShadow: t.isActive ? `0 0 14px ${RC[t.rarity]}22` : undefined,
+                            cursor: t.earned ? "pointer" : "default",
+                            opacity: t.earned ? 1 : 0.4,
+                          }}>
+                          <div style={{ fontSize: "1rem", lineHeight: 1, marginBottom: "4px", filter: t.earned ? undefined : "grayscale(1)" }}>
+                            {t.earned ? t.icon : "🔒"}
+                          </div>
+                          <div style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.68rem", color: c, fontWeight: 800, letterSpacing: "0.06em", lineHeight: 1.2 }}>
+                            {t.title}
+                          </div>
+                          <div style={{ fontSize: "0.5rem", color: t.earned ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.12)", marginTop: "3px", letterSpacing: "0.08em", fontFamily: "Oswald, sans-serif" }}>
+                            {t.earned ? t.rarity : t.description}
+                          </div>
+                          {t.isActive && (
+                            <div style={{ fontSize: "0.45rem", color: RC[t.rarity], marginTop: "3px", letterSpacing: "0.12em", fontFamily: "Oswald, sans-serif", fontWeight: 700 }}>
+                              ✓ ACTIVE
+                            </div>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+        </SectionCard>
+      )}
+
+      {/* ── Trophy case: pin Classics from your profile ── */}
+      {user?.playerId && (
+        <div className="space-y-3">
+        {/* ── Trophy Highlights — the curated show-off strip, up to 5 pins ── */}
+        <FeaturedStatBadge statKey={player?.featuredStatKey} values={spotlightValues} />
+        <TrophyCase
+          pins={pins}
+          editable
+          onTogglePin={togglePin}
+          styleCosmetic={equippedTrophyCaseStyle}
+          emptyHint="Pin up to 5 Classics from the Trophies tab on your profile. They show on your profile and the Hub."
+        />
+
+        {/* Featured Stat Spotlight picker — free, no coin cost. */}
+        <div className="flex items-center gap-2 flex-wrap px-3 py-2 rounded-xl text-xs"
+          style={{ background: "rgba(255,255,255,0.02)", border: "1px solid rgba(255,255,255,0.06)" }}>
+          <span style={{ color: "rgba(255,255,255,0.35)", fontFamily: "Oswald, sans-serif" }}>Feature a stat:</span>
+          <select
+            value={player?.featuredStatKey ?? ""}
+            disabled={statSaving}
+            onChange={e => setFeaturedStat(e.target.value || null)}
+            style={{
+              fontSize: "0.72rem", fontFamily: "Oswald, sans-serif", fontWeight: 700, color: "rgba(255,255,255,0.8)",
+              background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.12)",
+              borderRadius: "6px", padding: "4px 8px", cursor: statSaving ? "default" : "pointer",
+            }}
+          >
+            <option value="">None</option>
+            {SPOTLIGHT_STAT_KEYS.map(key => (
+              <option key={key} value={key}>{SPOTLIGHT_STATS[key].label}</option>
+            ))}
+          </select>
+        </div>
+
+        </div>
+      )}
+
+      <Suspense fallback={<div className="pdc-card p-6 text-center" style={{ color: "rgba(255,255,255,.45)" }}>Loading account section…</div>}>
+      {user?.playerId && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <SectionCard title="Wallet" icon={Coins} accent="#ffd24a">
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <CoinBalance playerId={user.playerId} />
+
+              <button
+                onClick={() => { setSection("settings"); setTimeout(() => document.getElementById("acct-store")?.scrollIntoView({ behavior: "smooth" }), 80); }}
+                className="flex items-center justify-center gap-2 w-full"
+                style={{
+                  background: "linear-gradient(135deg, #ffd24a, #f0a93a)", color: "#1a1200",
+                  fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: "0.8rem", letterSpacing: "0.04em",
+                  padding: "12px 0", borderRadius: "10px", border: "none", cursor: "pointer",
+                }}
+              >
+                <ShoppingBag className="w-4 h-4" /> OPEN STORE
+              </button>
+
+              <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.4)", lineHeight: 1.5 }}>
+                Earned from league matches, practice, Master 501, Tour, Card Clash &amp; challenges. Spend it in the Store on profile banners, avatar frames, name styles, icons &amp; card packs.
+              </div>
+            </div>
+          </SectionCard>
+
+          <SectionCard title="Transaction History" icon={Zap} accent="#38bdf8">
+            <TransactionHistory playerId={user.playerId} />
+          </SectionCard>
+        </div>
+      )}
+
+      </Suspense>
+
+      {user?.playerId && (
+        <Link href={`/players/${user.playerId}`} className="flex items-center justify-center gap-2 w-full py-3 rounded-2xl text-xs font-bold uppercase transition-opacity hover:opacity-80"
+          style={{ fontFamily: "Oswald, sans-serif", letterSpacing: "0.12em", color: "#ffd24a", background: "rgba(255,210,74,0.06)", border: "1px solid rgba(255,210,74,0.25)" }}>
+          <BarChart3 className="w-3.5 h-3.5" /> Full stats on your profile <ChevronRight className="w-3.5 h-3.5" />
+        </Link>
+      )}
+      </>)}
+
+      {section === "messages" && (
         <div className="space-y-3">
 
         {/* Social sub-nav */}
@@ -2860,100 +2464,75 @@ export default function AccountPage() {
         </div>
       )}
 
+      {section === "settings" && (<>
+      <ScorerStylePicker />
+
+      {user?.playerId && <DartsLocker playerId={user.playerId} setup={(player as any)?.dartsSetup ?? null} editable onSaved={(dartsSetup: DartsSetup) => setStats((prev: any) => prev ? { ...prev, player: { ...prev.player, dartsSetup } } : prev)} />}
+
       <Suspense fallback={<div className="pdc-card p-6 text-center" style={{ color: "rgba(255,255,255,.45)" }}>Loading account section…</div>}>
-      {/* ── Stats Tab ─────────────────────────────────────────────── */}
-      {activeTab === "stats" && user?.playerId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <StreakWidget playerId={user.playerId} />
-            <TimeOfDayPerformance playerId={user.playerId} />
-          </div>
-          <CategoryStatsEnhanced playerId={user.playerId} />
-        </div>
-      )}
-
-      {activeTab === "analytics" && user?.playerId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <AdvancedAnalyticsDashboard playerId={user.playerId} />
-
-          <SectionCard title="Overall Stats" icon={BarChart3} accent="#00e5a0" collapsible>
-            <OverallStats playerId={user.playerId} />
-          </SectionCard>
-
-          <SectionCard title="By Game Type" icon={Target} accent="#ff005c" collapsible>
-            <ByGameType playerId={user.playerId} />
-          </SectionCard>
-
-          <SectionCard title="Monthly Trends" icon={TrendingUp} accent="#0066ff" collapsible>
-            <Trends playerId={user.playerId} />
-          </SectionCard>
-
-          <SectionCard title="Dart Profile" icon={Zap} accent="#ffd24a" collapsible>
-            <DartAnalysis playerId={user.playerId} />
-          </SectionCard>
-        </div>
-      )}
-
-      {!CARD_CLASH_BENCHED && activeTab === "cards" && user?.playerId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <CoinBalance playerId={user.playerId} />
-          <div style={{
-            padding: "16px",
-            background: "rgba(255,255,255,0.02)",
-            border: "1px solid rgba(255,255,255,0.05)",
-            borderRadius: "12px",
-          }}>
-            <CardCollectionBook playerId={user.playerId} />
-          </div>
-        </div>
-      )}
-
-      {activeTab === "wallet" && user?.playerId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <SectionCard title="Wallet" icon={Coins} accent="#ffd24a">
-            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-              <CoinBalance playerId={user.playerId} />
-
-              <button
-                onClick={() => setActiveTab("cosmetics")}
-                className="flex items-center justify-center gap-2 w-full"
-                style={{
-                  background: "linear-gradient(135deg, #ffd24a, #f0a93a)", color: "#1a1200",
-                  fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: "0.8rem", letterSpacing: "0.04em",
-                  padding: "12px 0", borderRadius: "10px", border: "none", cursor: "pointer",
-                }}
-              >
-                <ShoppingBag className="w-4 h-4" /> OPEN STORE
-              </button>
-
-              <div style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.4)", lineHeight: 1.5 }}>
-                Earned from league matches, practice, Master 501, Tour, Card Clash &amp; challenges. Spend it in the Store on profile banners, avatar frames, name styles, icons &amp; card packs.
-              </div>
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Transaction History" icon={Zap} accent="#38bdf8">
-            <TransactionHistory playerId={user.playerId} />
-          </SectionCard>
-        </div>
-      )}
-
-      {activeTab === "cosmetics" && user?.playerId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <SectionCard title="Store" icon={Palette} accent="#ffd24a">
+      {user?.playerId && (
+        <div id="acct-store" style={{ display: "flex", flexDirection: "column", gap: "16px", scrollMarginTop: 64 }}>
+          <SectionCard title="Customize" icon={Palette} accent="#ffd24a">
             <CosmeticsShop playerId={user.playerId} playerName={user.playerName} />
           </SectionCard>
         </div>
       )}
 
-      {activeTab === "challenges" && user?.playerId && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <SectionCard title="Daily & Weekly Challenges" icon={Trophy} accent="#ffd24a">
-            <PlayerChallenges playerId={user.playerId} />
+      </Suspense>
+      {user && (
+        <div className="space-y-3">
+          {/* ── Change Password ──────────────────────────────────── */}
+          <SectionCard title="Change Password" icon={Lock} accent="rgba(255,255,255,0.2)" collapsible>
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              {[
+                { label: "Current password", val: curPwd,     set: setCurPwd,   id: "cur",  auto: "current-password" },
+                { label: "New password",      val: newPwd,     set: setNewPwd,   id: "new",  auto: "new-password" },
+                { label: "Confirm new",       val: confirmPwd, set: setConfirm,  id: "conf", auto: "new-password" },
+              ].map(({ label, val, set, id, auto }) => (
+                <div key={id}>
+                  <label className="block mb-1" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.54rem",
+                    letterSpacing: "0.14em", color: "rgba(255,255,255,0.22)", textTransform: "uppercase" }}>
+                    {label}
+                  </label>
+                  <input type="password" autoComplete={auto} value={val} onChange={e => set(e.target.value)}
+                    className="w-full rounded-xl px-4 py-2.5 text-sm outline-none transition-all"
+                    style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)",
+                      color: "#fff", fontFamily: "inherit" }}
+                    onFocus={e => (e.target.style.borderColor = "rgba(255,0,92,0.4)")}
+                    onBlur={e =>  (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
+                    required />
+                </div>
+              ))}
+              <button type="submit" disabled={pwdLoading}
+                className="w-full py-2.5 rounded-xl font-bold transition-opacity disabled:opacity-50"
+                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)",
+                  color: "rgba(255,255,255,0.7)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.12em", fontSize: "0.78rem" }}>
+                {pwdLoading ? "Saving…" : "Update Password"}
+              </button>
+            </form>
           </SectionCard>
+
+          {/* ── Admin Panel ──────────────────────────────────────── */}
+          {user.isAdmin && (
+            <SectionCard title="Admin Panel" icon={Shield} accent="#ffd24a">
+              <div className="space-y-3">
+                <p style={{ fontSize: "0.7rem", color: "rgba(255,255,255,0.35)" }}>
+                  Season management, player accounts, game types, achievement sweeps, Elo overrides, and more.
+                </p>
+                <Link href="/admin"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl transition-opacity hover:opacity-80"
+                  style={{ background: "linear-gradient(135deg, rgba(255,210,74,0.18), rgba(255,210,74,0.07))",
+                    border: "1px solid rgba(255,210,74,0.35)", color: "#ffd24a",
+                    fontFamily: "Oswald, sans-serif", fontSize: "0.72rem", letterSpacing: "0.14em", fontWeight: 800 }}>
+                  <Shield className="w-3.5 h-3.5" />
+                  OPEN ADMIN PANEL ⚡
+                </Link>
+              </div>
+            </SectionCard>
+          )}
         </div>
       )}
-      </Suspense>
+      </>)}
 
     </div>
   );
