@@ -72,10 +72,11 @@ export default function AchievementDetailPage() {
     setNotFound(false);
     fetch(`/api/achievements/detail/${system}/${key}`)
       .then(r => {
-        if (r.status === 404) { setNotFound(true); return null; }
+        // Any error (a bad link, an unknown system) is "not found", never rendered as an achievement.
+        if (!r.ok) { setNotFound(true); return null; }
         return r.json();
       })
-      .then(d => { if (d) setData(d as AchievementDetail); })
+      .then(d => { if (d && (d as AchievementDetail).reward) setData(d as AchievementDetail); else if (d) setNotFound(true); })
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
   }, [system, key]);

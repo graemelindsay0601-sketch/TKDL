@@ -7,6 +7,20 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 type Acc = { accent?: string };
 const accVar = (accent?: string) => (accent ? ({ ["--pm-acc" as string]: accent } as CSSProperties) : {});
 
+/** The premium empty state: a glowing icon, a chrome title and one line (the Master 501 "No runs yet" style). */
+export function PmEmpty({ accent = "#ffd24a", icon, title, line, children }: { accent?: string; icon: ReactNode; title: string; line?: ReactNode; children?: ReactNode }) {
+  return (
+    <PmCard accent={accent}>
+      <div className="px-4 py-8 text-center">
+        <div className="w-14 h-14 mx-auto rounded-full flex items-center justify-center" style={{ background: `radial-gradient(circle at 35% 30%, ${accent}66, #0d0b14 75%)`, border: `1px solid ${accent}99`, boxShadow: `0 0 18px ${accent}59`, color: "#fff" }}>{icon}</div>
+        <div className="pm-chrome uppercase mt-3" style={{ fontFamily: "Oswald,sans-serif", fontWeight: 700, fontSize: 20 }}>{title}</div>
+        {line && <div className="text-sm mt-1" style={{ color: "#a9a4bd" }}>{line}</div>}
+        {children}
+      </div>
+    </PmCard>
+  );
+}
+
 export function PmCard({ accent, className = "", style, children, id }: Acc & { className?: string; style?: CSSProperties; children: ReactNode; id?: string }) {
   return <div id={id} className={`pm-card ${className}`} style={{ ...accVar(accent), ...style }}>{children}</div>;
 }
