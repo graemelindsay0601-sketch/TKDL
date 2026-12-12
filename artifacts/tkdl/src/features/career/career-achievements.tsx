@@ -11,7 +11,7 @@ type Data = { groups: Group[]; earned: number; total: number };
 const ART: Record<string, string> = {
   "first-event": "seal-first", "first-win": "seal-one", "first-title": "seal-trophy", "first-pro": "seal-up", "tour-card": "seal-card", "q-school-final": "seal-flame",
   "ranked": "seal-stairs", "first-pro-title": "seal-star", "first-major": "seal-podium", "worlds": "seal-crown", "major-title": "seal-king", "world-champion": "seal-crownskull",
-  "top-32": "seal-twostar", "world-no-1": "seal-gem", titles: "seal-trophy", finals: "seal-podium", matches: "seal-swords", ranking: "seal-stairs", prize: "seal-chips",
+  "top-32": "seal-twostar", "world-no-1": "seal-sun", titles: "seal-trophy", finals: "seal-podium", matches: "seal-swords", ranking: "seal-stairs", prize: "seal-chips",
   seasons: "seal-calendar", decider: "seal-pulse", "decider-king": "seal-bolt", flawless: "seal-shield", "home-title": "seal-house", "abroad-title": "seal-ticket",
   "major-semi": "seal-rosette", "comeback-card": "seal-repeat",
 };
