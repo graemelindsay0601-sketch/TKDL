@@ -273,6 +273,7 @@ export const GRAPHIC_KIND_BY_STORY_TYPE: Record<StoryType, GraphicKind> = {
   SHADOW_BOT_PROMO: "ResultGraphic",
   FEATURE_SPOTLIGHT: "ResultGraphic",
   ARCADE_MILESTONE: "ResultGraphic",
+  BIG_MOMENT: "ResultGraphic",
   SHADOW_CALL: "ResultGraphic",
 };
 

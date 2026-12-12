@@ -126,7 +126,7 @@ import { detectShiftWarsStories, type ShiftWarsStandingsFacts, type ShiftWarsTea
 import { detectArchiveH2HStories, detectSeasonComparison, type ArchiveH2HFacts, type SeasonComparisonFacts } from "./story-detectors-archive";
 import { detectTeamResult, type TeamResultFacts } from "./story-detectors-team-result";
 import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
-import { detectShadowBotPromo, detectShadowCall, detectPracticeActivity, detectFeatureSpotlight, detectArcadeMilestone, type PracticeActivityFacts } from "./story-detectors-filler";
+import { detectShadowBotPromo, detectShadowCall, detectPracticeActivity, detectFeatureSpotlight, detectArcadeMilestone, detectBigMoment, winningVisit, type PracticeActivityFacts } from "./story-detectors-filler";
 import { listEnabledFeatureSpotlights } from "./feature-spotlight-registry";
 import { factsWithSnapshotCutoff } from "./cutoff-snapshot-math";
 import { logger } from "../lib/logger";
@@ -2155,6 +2155,26 @@ export async function detectAndUpdateStories(opts?: { cutoffStart?: Date; cutoff
       milestoneLabel:event.milestone_label,
     }), 100, null);
   }
+
+  // Big moments (match highlights): a 100+ match-winning checkout, replayed from the match's own dart log,
+  // or maximums. Singles only, one per match, the best three of the window.
+  const momentRows = (await db.execute(sql`
+    SELECT m.id, m.winner_id, m.loser_id, COALESCE(m.winner_180s, 0) AS w180, COALESCE(m.loser_180s, 0) AS l180, l.winner_darts
+    FROM matches m LEFT JOIN match_dart_logs l ON l.match_id = m.id
+    WHERE m.played_at > ${cutoffStart} AND m.played_at <= ${cutoffEnd} AND m.game_type !~* '^(team_|multi_killer$|killer_[0-9]+player$)'
+      AND (COALESCE(m.winner_180s, 0) + COALESCE(m.loser_180s, 0) > 0 OR l.match_id IS NOT NULL)
+    ORDER BY m.played_at DESC LIMIT 40
+  `).catch(() => ({ rows: [] }))).rows as { id: number; winner_id: number; loser_id: number; w180: number; l180: number; winner_darts: unknown }[];
+  const moments = momentRows.map(r => {
+    const visit = Array.isArray(r.winner_darts) ? winningVisit(r.winner_darts as { seg: number; mult: number; val: number; phase?: string }[]) : null;
+    const finish = visit ? visit.reduce((a, d) => a + d.val, 0) : 0;
+    if (visit && finish >= 100 && finish <= 170) return { score: 1000 + finish, f: { matchId: Number(r.id), playerId: Number(r.winner_id), opponentId: Number(r.loser_id), momentKind: "BIG_FINISH" as const, finish, maximums: Number(r.w180), darts: visit } };
+    const w = Number(r.w180), l = Number(r.l180);
+    if (w + l > 0) { const winnerSide = w >= l; return { score: Math.max(w, l), f: { matchId: Number(r.id), playerId: Number(winnerSide ? r.winner_id : r.loser_id), opponentId: Number(winnerSide ? r.loser_id : r.winner_id),
+      momentKind: "MAXIMUM" as const, finish: null, maximums: Math.max(w, l), darts: [{ seg: 20, mult: 3, val: 60 }, { seg: 20, mult: 3, val: 60 }, { seg: 20, mult: 3, val: 60 }] } }; }
+    return null;
+  }).filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.score - a.score).slice(0, 3);
+  for (const m of moments) await recordUpsert(detectBigMoment(m.f), 100, null);
 
   // Shadow Predictions settled since the previous cutoff: what the Shadows
   // called and who actually won. Only once Predictions is switched on for

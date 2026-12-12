@@ -5,7 +5,7 @@
 // so three.js only downloads when someone watches a replay.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { FastForward, Ghost, SkipForward, X } from "lucide-react";
+import { FastForward, Ghost, SkipForward, X, Zap } from "lucide-react";
 import { buildOche, type Oche } from "./oche-scene";
 import type { ReplayDart } from "./landing";
 import "./oche-replay.css";
@@ -41,14 +41,15 @@ export function replaySteps(m: OcheMatch): Step[] {
   return out;
 }
 
-export default function OcheReplay(props: { data: OcheMatch; tag: string; onClose: () => void }) {
+/** `real`: a real league match's highlight (TKDL LIVE) rather than a Shadow match: real names, no averages. */
+export default function OcheReplay(props: { data: OcheMatch; tag: string; onClose: () => void; real?: boolean }) {
   const { tag, onClose } = props;
   // Freeze the match when the replay opens: a background refetch must not restart it.
   const [data] = useState(props.data);
   const host = useRef<HTMLDivElement>(null);
   const oche = useRef<Oche | null>(null);
   const steps = useMemo(() => replaySteps(data), [data]);
-  const names: [string, string] = [`Shadow ${data.p1.name}`, `Shadow ${data.p2.name}`];
+  const names: [string, string] = props.real ? [data.p1.name, data.p2.name] : [`Shadow ${data.p1.name}`, `Shadow ${data.p2.name}`];
   const [i, setI] = useState(0);
   const [landed, setLanded] = useState(0);
   const [scored, setScored] = useState(false);
@@ -113,25 +114,25 @@ export default function OcheReplay(props: { data: OcheMatch; tag: string; onClos
       <div className="oc-stage">
         <div ref={host} className="oc-canvas" aria-hidden="true" />
         <div className="oc-top">
-          <span className="oc-tag"><Ghost size={12} /> {tag}<em>Leg {s.leg + 1}</em></span>
+          <span className="oc-tag">{props.real ? <Zap size={12} /> : <Ghost size={12} />} {tag}<em>Leg {s.leg + 1}</em></span>
           <button className="oc-x" onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
         {scored && !done && s.v.score === 180 ? (
           <div key={`s${i}`} className="oc-stamp" aria-label="One hundred and eighty"><b>180</b><small>One hundred and eighty</small></div>
-        ) : line && <p key={`${i}-${done}`} className={`oc-call${s.v.checkout || done ? " gold" : ""}${done ? " done" : ""}`}>{done && <small>Winner</small>}{line}{done && <span className="oc-call-sub">wins {Math.max(...data.result.score)}–{Math.min(...data.result.score)}</span>}</p>}
+        ) : line && <p key={`${i}-${done}`} className={`oc-call${s.v.checkout || done ? " gold" : ""}${done ? " done" : ""}`}>{done && <small>{props.real ? tag : "Winner"}</small>}{line}{done && <span className="oc-call-sub">{props.real ? `${data.result.legs[0]?.visits[0]?.score ?? ""} · ${data.result.legs[0]?.visits[0]?.darts.map(label).join(" ")}` : `wins ${Math.max(...data.result.score)}–${Math.min(...data.result.score)}`}</span>}</p>}
         <div className="oc-bug">
-          <div className="oc-bug-head"><span>TKDL</span><em>Shadow replay</em><span className="oc-bug-legs">Legs</span></div>
+          <div className="oc-bug-head"><span>TKDL</span><em>{props.real ? "Match highlight" : "Shadow replay"}</em>{!props.real && <span className="oc-bug-legs">Legs</span>}</div>
           {[0, 1].map(p => <div key={p} className={`oc-row p${p}${!done && s.v.p === p ? " on" : ""}${done && data.result.winner === p ? " won" : ""}`}>
             <i aria-hidden />
             <span className="oc-name">{names[p]}</span>
-            <span className="oc-legs">{legs[p]}</span>
+            {!props.real && <span className="oc-legs">{legs[p]}</span>}
             <b className="oc-left">{left[p]}</b>
           </div>)}
           {!done && <div className={`oc-visit p${s.v.p}`}>
             <span className="oc-darts">{s.v.darts.map((d, k) => <em key={k} className={`${k < landed ? "in" : ""} ${d.mult === 3 ? "t" : d.mult === 2 ? "d" : ""}`}>{k < landed ? label(d) : "·"}</em>)}</span>
             <b className={`oc-score${scored && s.v.score >= 100 ? " big" : ""}${scored && s.v.bust ? " bust" : ""}`}>{scored ? (s.v.bust ? "BUST" : s.v.score) : ""}</b>
           </div>}
-          {done && <div className="oc-visit"><span className="oc-dim">Averages {data.result.avgs[0]} · {data.result.avgs[1]}</span></div>}
+          {done && !props.real && <div className="oc-visit"><span className="oc-dim">Averages {data.result.avgs[0]} · {data.result.avgs[1]}</span></div>}
         </div>
         <div className="oc-controls">
           {!done && <button className="oc-btn" onClick={() => setFast(f => !f)}><FastForward size={14} /> {fast ? "Normal" : "Faster"}</button>}

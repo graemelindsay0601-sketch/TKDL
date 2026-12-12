@@ -33,6 +33,7 @@ import {
   pct, str, num, bool, WinnerBeat,
 } from "./kit";
 import { GraphicFrame } from "./GraphicFrame";
+import { BigMomentCard } from "./BigMomentCard";
 import type { GraphicData, LeagueType } from "../types";
 import { LEAGUE_ACCENT } from "../theme";
 
@@ -48,6 +49,9 @@ export function ResultGraphic({ leagueType, data, compact }: { leagueType: Leagu
   const leagueAccent = leagueType ? LEAGUE_ACCENT[leagueType] : ACCENT;
   const subject = str(data, "playerName") ?? str(data, "winnerName") ?? str(data, "entityName");
   const big = !compact;
+
+  // BIG_MOMENT: the standout darts, on a board, with a 3D replay.
+  if (str(data, "momentKind")) return <BigMomentCard data={data as Record<string, unknown>} compact={!big} />;
 
   // PRACTICE_ACTIVITY filler: who's been practising most, in plain words.
   const sessions = num(data, "sessionCount"), windowDays = num(data, "windowDays");
