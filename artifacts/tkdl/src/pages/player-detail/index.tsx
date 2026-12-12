@@ -17,7 +17,7 @@ import { WrappedLauncher } from "@/components/profile/SeasonWrapped";
 import { ThemePicker, useProfileTheme } from "@/components/profile/ProfileThemes";
 import { RivalStrip } from "@/components/profile/RivalStrip";
 import { AchievementsShelf } from "@/components/achievements-v2/AchievementsShelf";
-import { useAchievementsV2Status } from "@/components/achievements-v2/api";
+import { useAchievementsV2Status, useAchievementsV2 } from "@/components/achievements-v2/api";
 import { useGetPlayerStats, getGetPlayerStatsQueryKey } from "@workspace/api-client-react";
 import { useParams, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
@@ -147,6 +147,9 @@ export default function PlayerDetail() {
   const [achTab, setAchTab] = useState<"all" | "league" | "m501" | "bot" | "tour">("league");
   const [showAllAch, setShowAllAch] = useState(false);
   const v2Live = useAchievementsV2Status();
+  // One points number: the new achievement points once they're live (the old Gamerscore lives in Classics).
+  const { data: v2Data } = useAchievementsV2(v2Live ? playerId : null, true);
+  const v2Score = v2Data && "view" in v2Data ? v2Data.view.score : null;
   const [openAchievements, setOpenAchievements] = useState(true);
 
   const [expandedH2H, setExpandedH2H] = useState<number | null>(null);
@@ -469,6 +472,12 @@ export default function PlayerDetail() {
   }), [leagueAchs, m501Achs, normalizedBotAchs, normalizedTourAchs]);
   const activeAchs = useMemo(() => achSourceMap[achTab] ?? achSourceMap.league, [achSourceMap, achTab]);
 
+  /** The frozen Classics this player earned, rarest first: the profile shelf once the new achievements are live. */
+  const classicsEarned = useMemo(() => {
+    const R: Record<string, number> = { Mythic: 0, Legendary: 1, Epic: 2, Rare: 3, Common: 4 };
+    return achSourceMap.all.filter((a: any) => a.isUnlocked)
+      .sort((a: any, b: any) => (R[a.rarity] ?? 5) - (R[b.rarity] ?? 5) || String(b.unlockedAt ?? "").localeCompare(String(a.unlockedAt ?? "")));
+  }, [achSourceMap]);
   const unlockedCount = useMemo(() => activeAchs.filter((a: any) => a.isUnlocked).length, [activeAchs]);
   const closeCount = useMemo(() => activeAchs.filter((a: any) => !a.isUnlocked && (a.progressPct ?? 0) >= 50).length, [activeAchs]);
 
@@ -690,9 +699,10 @@ export default function PlayerDetail() {
               </div>
             ))}
           </div>
-          {(gamerscore?.total || playerCurrency) && (
+          {((v2Live ? v2Score : gamerscore?.total) || playerCurrency) && (
             <div className="flex gap-2 flex-wrap">
-              {gamerscore?.total ? <span className="pm-chip" style={{ color: "#ffe9a3", borderColor: "rgba(255,210,74,.45)", background: "rgba(255,210,74,.08)" }}>Gamerscore {gamerscore.total.toLocaleString("en-GB")}G</span> : null}
+              {v2Live ? (v2Score ? <Link href={`/achievements?player=${playerId}`} className="pm-chip" style={{ color: "#ffe9a3", borderColor: "rgba(255,210,74,.45)", background: "rgba(255,210,74,.08)" }}>{v2Score.toLocaleString("en-GB")} achievement pts</Link> : null)
+                : gamerscore?.total ? <span className="pm-chip" style={{ color: "#ffe9a3", borderColor: "rgba(255,210,74,.45)", background: "rgba(255,210,74,.08)" }}>Gamerscore {gamerscore.total.toLocaleString("en-GB")}G</span> : null}
               {playerCurrency && <span className="pm-chip" style={{ color: "#a5f3ff", borderColor: "rgba(0,217,255,.4)", background: "rgba(0,217,255,.08)" }}>{(playerCurrency.cardPoints ?? 0).toLocaleString("en-GB")} coins</span>}
             </div>
           )}
@@ -1891,7 +1901,42 @@ export default function PlayerDetail() {
       {/* ══ ACHIEVEMENTS (new) — shows only once live, or for an admin preview ══ */}
       <div id="pm-trophies" style={{ scrollMarginTop: 64 }}><AchievementsShelf playerId={playerId} /></div>
 
-      {/* ══ ACHIEVEMENTS (the old badges; Classics once the new ones are live) ══ */}
+      {/* ══ ACHIEVEMENTS (the old badges). Once the new ones are live they're the frozen Classics: a small shelf of
+          what this player earned, no progress or "within reach" (they can't be earned any more). ══ */}
+      {v2Live ? (
+        <div>
+          <div className="flex items-end justify-between mb-2 gap-2">
+            <div>
+              <h2 className="pm-metal uppercase" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 26, letterSpacing: "0.06em" }}>Classics</h2>
+              <p className="text-xs mt-0.5" style={{ color: "#a9a4bd" }}>
+                <span style={{ color: "#ffd24a" }}>{classicsEarned.length}</span> of the original badges, kept as earned
+              </p>
+            </div>
+            <Link href={`/achievements/classics?player=${playerId}`} className="text-xs font-bold uppercase whitespace-nowrap hover:underline"
+              style={{ fontFamily: "Oswald, sans-serif", letterSpacing: "0.08em", color: "#ffd24a" }}>See all →</Link>
+          </div>
+          <FeaturedStatBadge statKey={(player as any).featuredStatKey} values={spotlightValues} />
+          <TrophyCase pins={pins} editable={isOwnProfile} onTogglePin={togglePin} styleCosmetic={equippedTrophyCaseStyle} emptyHintSuffix="it shows on the Hub too." />
+          {classicsEarned.length === 0 ? (
+            <div className="pdc-card pm-empty px-6 py-6 text-center text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>No Classic badges earned before they were frozen.</div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {(showAllAch ? classicsEarned : classicsEarned.slice(0, 6)).map((a: any) => (
+                <AchievementCard key={a.id} a={a}
+                  pinned={isOwnProfile ? isPinned(a._pinSystem, a.key) : undefined}
+                  onTogglePin={isOwnProfile ? () => togglePin(a._pinSystem, a.key, { name: a.name, icon: a.icon, rarity: a.rarity ?? null }) : undefined}
+                  pinDisabled={pins.length >= 5} />
+              ))}
+            </div>
+          )}
+          {classicsEarned.length > 6 && (
+            <button onClick={() => setShowAllAch(v => !v)} className="w-full mt-2 py-2.5 rounded-xl text-xs font-bold uppercase hover:bg-white/[0.04]"
+              style={{ fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", color: "rgba(255,255,255,0.4)", background: "rgba(255,255,255,0.025)", border: "1px solid rgba(255,255,255,0.07)" }}>
+              {showAllAch ? "Show fewer" : `Show all ${classicsEarned.length}`}
+            </button>
+          )}
+        </div>
+      ) : (
       <div>
         <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
           <div className="flex items-center gap-2">
@@ -1995,6 +2040,7 @@ export default function PlayerDetail() {
         )}
         </>}
       </div>
+      )}
 
       {/* ── Trophy Cabinet ── */}
       {(() => {
