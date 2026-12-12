@@ -480,6 +480,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Career achievements: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.CAREER_ACHIEVEMENTS}, false, true, ${"Career achievements - milestones, tiered tracks and story moments worked out from each save's record (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Tournament spectator mode: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

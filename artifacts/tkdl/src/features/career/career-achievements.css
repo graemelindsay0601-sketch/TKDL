@@ -1,0 +1,18 @@
+.cach{margin:14px 0;padding:16px;border-radius:18px;color:#fff;background:radial-gradient(120% 80% at 90% 0%,rgba(255,210,74,.14),transparent 60%),linear-gradient(165deg,rgba(255,255,255,.05),rgba(10,8,16,.94));border:1px solid rgba(255,210,74,.28)}
+.cach-head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+.cach-head h2{margin:0;font:700 22px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;background:linear-gradient(180deg,#fff,#ffe7a0 55%,#d9a440);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cach-head span{font:600 14px Oswald,sans-serif;color:#ffd24a}
+.cach-group h3{margin:14px 0 8px;font:600 11px Oswald,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#a9a4bd}
+.cach-group ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.cach-group li{display:flex;gap:8px;align-items:center;padding:8px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);opacity:.55;filter:grayscale(.85)}
+.cach-group li.on{opacity:1;filter:none;border-color:rgba(255,210,74,.35);background:linear-gradient(160deg,rgba(255,210,74,.1),rgba(255,255,255,.02))}
+.cach-group li img{width:42px;height:42px;flex-shrink:0;object-fit:contain}
+.cach-group li div{min-width:0}
+.cach-group li b{display:block;font:600 13px Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase;line-height:1.1}
+.cach-group li small{display:block;color:#a9a4bd;font-size:10.5px;line-height:1.3;margin-top:2px}
+.cach-group li em{display:block;font-style:normal;font-size:10.5px;color:#ffd24a;margin-top:3px}
+.cach-group li:not(.on) em{color:#8f8aa3}
+.cach-pips{display:flex;gap:3px;margin-top:4px}
+.cach-pips i{width:14px;height:4px;border-radius:2px;background:rgba(255,255,255,.15)}
+.cach-pips i.on{background:#ffd24a;box-shadow:0 0 6px rgba(255,210,74,.6)}
+.cach-group.tracks ul{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}

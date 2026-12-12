@@ -28,6 +28,8 @@ import { createCareerLifeService } from "../career/life/service.ts";
 import { createCareerLifeRouter } from "../career/life/router.ts";
 import { createCareerLegacyService } from "../career/legacy/service.ts";
 import { createCareerLegacyRouter } from "../career/legacy/router.ts";
+import { createCareerAchievementsService } from "../career/achievements/service.ts";
+import { createCareerAchievementsRouter } from "../career/achievements/router.ts";
 import { createCareerRecordsService } from "../career/records/service.ts";
 import { createCareerRecordsRouter } from "../career/records/router.ts";
 import { createCareerClubService } from "../career/club/service.ts";
@@ -79,6 +81,7 @@ router.use(createCareerGoalsRouter(createCareerGoalsService(db)));
 router.use(createCareerRecognitionRouter(createCareerRecognitionService(db)));
 router.use(createCareerLifeRouter(createCareerLifeService(db,sporting.calendar)));
 router.use(createCareerLegacyRouter(createCareerLegacyService(db)));
+router.use(createCareerAchievementsRouter(createCareerAchievementsService(db)));
 router.use(createCareerRecordsRouter(createCareerRecordsService(db)));
 router.use(createCareerClubRouter(createCareerClubService(db), createCareerTeamNightsService(db), createCareerCountyLiveService(db),
   createCareerCountyTrialService(db), createCareerLocalCompetitionService(db)));
