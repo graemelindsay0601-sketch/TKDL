@@ -259,6 +259,10 @@ const CTA_THEME: Record<"pink" | "green" | "blue", { grad: string; glow: string;
   blue:  { grad: "linear-gradient(135deg, #0066ff, #0047b3)", glow: "0 0 24px rgba(0,102,255,0.25)", pulseClass: "sm-cta-ready-blue" },
 };
 
+const LAST_GAME_KEY = "tkdl:last-game-type";
+/** The game type you last submitted on this phone, so the usual one is already picked. */
+function lastGameType(): string { try { return localStorage.getItem(LAST_GAME_KEY) ?? ""; } catch { return ""; } }
+
 function SubmitCTA({ ready, submitting, disabled, readyLabel, idleLabel = "Select winner & loser above", type = "button", onClick, theme = "pink" }: {
   ready: boolean; submitting: boolean; disabled: boolean; readyLabel: string; idleLabel?: string;
   type?: "button" | "submit"; onClick?: () => void; theme?: "pink" | "green" | "blue";
@@ -1113,6 +1117,40 @@ function DoublesTeamCard({ team: t, isWinner, isLoser, isOther, disabled, onClic
   );
 }
 
+/** Compact pick chip: avatar, name and Elo. Three to a row so the whole league fits without scrolling. */
+function SinglesPlayerChip({ player: p, isYou, isWinner, isLoser, isOther, disabled, onClick }: {
+  player: any; isYou: boolean; isWinner: boolean; isLoser: boolean; isOther: boolean; disabled: boolean; onClick: () => void;
+}) {
+  const derivedTier = p.elo >= 1400 ? "Diamond" : p.elo >= 1250 ? "Platinum" : p.elo >= 1100 ? "Gold" : p.elo >= 950 ? "Silver" : "Bronze";
+  const tierColor = TIER_COLOR[(p as any).tier || derivedTier] ?? "#94a3b8";
+  const acc = isWinner ? "#22c55e" : isLoser ? "#ff005c" : tierColor;
+  const on = isWinner || isLoser;
+  return (
+    <button type="button" onClick={onClick} disabled={disabled}
+      className="relative text-left transition-all duration-150 focus:outline-none active:scale-[.97]"
+      style={{
+        borderRadius: 14, border: "1px solid transparent", padding: "8px 8px 7px",
+        background: `linear-gradient(160deg, ${acc}${on ? "33" : "12"}, rgba(20,17,30,.97) 60%) padding-box, linear-gradient(160deg, ${acc}${on ? "ee" : "66"}, rgba(255,255,255,.06) 50%, ${acc}33) border-box`,
+        boxShadow: on ? `0 0 18px ${acc}44` : "0 6px 14px rgba(0,0,0,.35)",
+        opacity: isOther ? 0.4 : 1,
+      }}>
+      <div className="flex items-center gap-2">
+        <div className="shrink-0 w-8 h-8 rounded-full overflow-hidden flex items-center justify-center" style={{ border: `1.5px solid ${acc}`, background: "radial-gradient(circle at 35% 30%, #2a2540, #0d0b14)" }}>
+          {p.avatarUpdatedAt
+            ? <img src={`/api/players/${p.playerId ?? p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" className="w-full h-full object-cover" loading="lazy" />
+            : <span style={{ fontFamily: "Oswald, sans-serif", fontSize: 14, color: "#fff" }}>{String(p.name).charAt(0).toUpperCase()}</span>}
+        </div>
+        <div className="min-w-0">
+          <div className="uppercase leading-tight truncate" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 13, letterSpacing: ".03em", color: isWinner ? "#4ade80" : isLoser ? "#ff7a9c" : "#fff" }}>{p.name}</div>
+          <div className="leading-tight" style={{ fontSize: 10, color: isWinner ? "#4ade80" : isLoser ? "#ff7a9c" : "#8b86a0", fontFamily: "Oswald, sans-serif", letterSpacing: ".06em" }}>
+            {isWinner ? "WINNER" : isLoser ? "LOSER" : isYou ? `YOU · ${p.elo}` : `${p.elo} ELO`}
+          </div>
+        </div>
+      </div>
+    </button>
+  );
+}
+
 function SinglesPlayerCard({ player: p, isYou, isWinner, isLoser, isOther, disabled, onClick }: {
   player: any; isYou: boolean; isWinner: boolean; isLoser: boolean; isOther: boolean; disabled: boolean; onClick: () => void;
 }) {
@@ -1245,7 +1283,7 @@ export default function SubmitMatch() {
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { winnerId: 0, loserId: 0, stake: 5, gameType: "", notes: "" },
+    defaultValues: { winnerId: 0, loserId: 0, stake: 5, gameType: lastGameType(), notes: "" },
   });
 
   const winnerId = form.watch("winnerId");
@@ -1254,6 +1292,9 @@ export default function SubmitMatch() {
 
   const activePlayers = players?.filter(p => p.isActive && p.status !== "ELIMINATED") ?? [];
 
+  // You first, then the table order (points, then name) so the chips read like the standings.
+  const pickOrder = [...activePlayers].sort((a, b) =>
+    Number(b.id === currentPlayer?.playerId) - Number(a.id === currentPlayer?.playerId) || (b.points ?? 0) - (a.points ?? 0) || String(a.name).localeCompare(String(b.name)));
   const winner = activePlayers.find(p => p.id === Number(winnerId)) ?? null;
   const loser  = activePlayers.find(p => p.id === Number(loserId))  ?? null;
 
@@ -1318,7 +1359,8 @@ export default function SubmitMatch() {
               { id:selectedLoser.id, name:selectedLoser.name, result:"loss", pointsBefore:selectedLoser.points, pointsAfter:data.newLoserPoints ?? Math.max(0,selectedLoser.points-values.stake), eloBefore:selectedLoser.elo, eloAfter:Math.max(800,selectedLoser.elo-Number(data.eloChange ?? 0)), rank:data.newLoserRank, rankChange:data.loserRankChange, record:`${selectedLoser.seasonWins ?? 0}W–${(selectedLoser.seasonLosses ?? 0)+1}L`, eliminated:Boolean(data.loserEliminated) },
             ],
           });
-          form.reset({ winnerId: 0, loserId: 0, stake: 5, gameType: "", notes: "" });
+          try { if (values.gameType) localStorage.setItem(LAST_GAME_KEY, values.gameType); } catch { /* fine */ }
+          form.reset({ winnerId: 0, loserId: 0, stake: 5, gameType: lastGameType(), notes: "" });
           queryClient.invalidateQueries({ queryKey: getGetLeaderboardQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetStatsSummaryQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetRecentActivityQueryKey() });
@@ -1426,9 +1468,9 @@ export default function SubmitMatch() {
                 <div className="w-8 h-8 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: "#ff005c" }} />
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {activePlayers.map(p => (
-                  <SinglesPlayerCard key={p.id} player={p} isYou={!!currentPlayer && p.id === currentPlayer.playerId}
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+                {pickOrder.map(p => (
+                  <SinglesPlayerChip key={p.id} player={p} isYou={!!currentPlayer && p.id === currentPlayer.playerId}
                     isWinner={Number(winnerId) === p.id} isLoser={Number(loserId) === p.id}
                     isOther={Number(winnerId) !== p.id && Number(loserId) !== p.id && bothSelected}
                     disabled={submitMutation.isPending}
@@ -1534,13 +1576,20 @@ export default function SubmitMatch() {
             )}
           />
 
-          {/* ── SUBMIT ── */}
+          {/* ── SUBMIT: sticks above the bottom bar once both players are picked, so there's no scrolling down to it ── */}
+          <div style={bothSelected ? { position: "sticky", bottom: "calc(env(safe-area-inset-bottom, 0px) + 78px)", zIndex: 15 } : undefined}>
+          {bothSelected && (
+            <div className="text-center text-[11px] mb-1.5 rounded-lg py-1" style={{ color: "#c9c4da", fontFamily: "Oswald, sans-serif", letterSpacing: ".08em", background: "rgba(10,8,20,.85)", backdropFilter: "blur(6px)" }}>
+              {(form.watch("gameType") || "No game type")} · stake {stake}
+            </div>
+          )}
           <SubmitCTA
             type="submit" theme="pink"
             submitting={submitMutation.isPending} disabled={submitMutation.isPending || maxStake === 0}
             ready={bothSelected} readyLabel={`Confirm: ${winner?.name} def. ${loser?.name}`}
             idleLabel="Select winner & loser above"
           />
+          </div>
 
         </form>
       </Form>
