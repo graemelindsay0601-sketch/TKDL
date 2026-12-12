@@ -1638,6 +1638,15 @@ const SHADOW_CALL_PHRASES: Phrase[] = [
   ph("SHADOW_CALL.qr.4", "B", "quick_reaction", "{{winnerName}} won't mind proving the machines wrong.", "positive", { requires: SHADOW_MISSED, tone: "humour" }),
 ];
 
+const BIG_FINISH_REQUIRES = ["playerId", "opponentId", "finish"];
+const MAXIMUM_REQUIRES = ["playerId", "opponentId", "maximums"];
+const BIG_MOMENT_PHRASES: Phrase[] = [
+  ph("BIG_MOMENT.qf.1", "A", "quick_fact", "{{playerName}} finished it in style against {{opponentName}}: a {{finish}} checkout.", "positive", { requires: BIG_FINISH_REQUIRES }),
+  ph("BIG_MOMENT.qr.1", "B", "quick_reaction", "Let's see that again. Those are the actual darts, straight from the scorer.", "positive", { requires: BIG_FINISH_REQUIRES }),
+  ph("BIG_MOMENT.qf.2", "A", "quick_fact", "{{finish}} to win it. {{playerName}} won't forget that one in a hurry, and neither will {{opponentName}}.", "positive", { requires: BIG_FINISH_REQUIRES }),
+  ph("BIG_MOMENT.qf.3", "A", "quick_fact", "Maximum alert: {{playerName}} found {{maximums}} × 180 against {{opponentName}}.", "positive", { requires: MAXIMUM_REQUIRES }),
+  ph("BIG_MOMENT.qr.3", "B", "quick_reaction", "Three in the bed. You don't see that every break at Kilbirnie.", "positive", { requires: MAXIMUM_REQUIRES }),
+];
 const ARCADE_MILESTONE_REQUIRES = ["playerId", "arcadeMode", "milestoneLabel"];
 const ARCADE_MILESTONE_PHRASES: Phrase[] = [
   ph("ARCADE_MILESTONE.qf.1", "A", "quick_fact", "Arcade update — {{milestoneLabel}}.", "positive", { requires: ARCADE_MILESTONE_REQUIRES }),
@@ -1863,6 +1872,7 @@ export const COMMENTARY_LIBRARY: Partial<Record<StoryType, Phrase[]>> = {
   SHADOW_BOT_PROMO: SHADOW_BOT_PROMO_PHRASES,
   FEATURE_SPOTLIGHT: FEATURE_SPOTLIGHT_PHRASES,
   ARCADE_MILESTONE: ARCADE_MILESTONE_PHRASES,
+  BIG_MOMENT: BIG_MOMENT_PHRASES,
   SHADOW_CALL: SHADOW_CALL_PHRASES,
 };
 

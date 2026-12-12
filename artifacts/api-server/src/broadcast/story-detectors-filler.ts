@@ -187,3 +187,34 @@ export function detectShadowCall(facts: ShadowCallFacts): StoryCandidate {
     components: { competitiveImportance: 3, unexpectedness: facts.called ? 2 : 8, historicalSignificance: 2, performanceAnomaly: 0, entertainmentValue: 6 },
   };
 }
+
+// ── BIG_MOMENT ───────────────────────────────────────────────────────────
+// A real singles match's standout darts: a 100+ match-winning checkout (its exact darts, read from the
+// match's own dart log, so the show can replay them) or maximums. One per match.
+export type MomentDart = { seg: number; mult: number; val: number };
+export type BigMomentFacts = { matchId: number; playerId: number; opponentId: number; momentKind: "BIG_FINISH" | "MAXIMUM";
+  finish: number | null; maximums: number; darts: MomentDart[] };
+
+export function detectBigMoment(facts: BigMomentFacts): StoryCandidate {
+  return {
+    storyType: "BIG_MOMENT",
+    leagueType: "singles",
+    subjectKeys: [`singles:${facts.playerId}`, `singles:${facts.opponentId}`],
+    sentiment: "positive",
+    tags: ["moment", facts.momentKind === "BIG_FINISH" ? "big_finish" : "maximum"],
+    facts: { matchId: facts.matchId, playerId: facts.playerId, opponentId: facts.opponentId, momentKind: facts.momentKind,
+      finish: facts.finish, maximums: facts.maximums, darts: facts.darts },
+    components: { competitiveImportance: 20, unexpectedness: 20, historicalSignificance: 10, performanceAnomaly: 40, entertainmentValue: 40 },
+  };
+}
+
+/** The match-winning visit from a winner's flat dart log: the trailing checkout darts (at most three) that end on
+ *  a double, as long as they add up to a finish. Null when the log can't show it reliably. Pure. */
+export function winningVisit(darts: { seg: number; mult: number; val: number; phase?: string }[]): MomentDart[] | null {
+  if (!darts.length) return null;
+  const last = darts[darts.length - 1];
+  if (!(last.mult === 2 || (last.seg === 25 && last.val === 50))) return null;
+  const tail: MomentDart[] = [];
+  for (let i = darts.length - 1; i >= 0 && tail.length < 3; i--) { if (darts[i].phase && darts[i].phase !== "checkout") break; tail.unshift({ seg: darts[i].seg, mult: darts[i].mult, val: darts[i].val }); }
+  return tail.length ? tail : null;
+}
