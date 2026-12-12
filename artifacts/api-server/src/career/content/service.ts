@@ -21,6 +21,7 @@ import {evaluateRequirement,sponsorCatalogue,type SportingFacts} from "../financ
 import {catalogueFor} from "../calendar/catalogue.ts";
 import {LOCALITIES,localVenue} from "../calendar/geography.ts";
 import {identity} from "./events.ts";
+import { packRows } from "../../shared/darts-rules/pack.ts";
 import {BRANDS,brandById} from "./brands.ts";
 import {representativeForSponsor} from "./sponsor-representatives.ts";
 import {parseNpcSponsorSnapshot} from "../sponsorship/npc-foundation.ts";
@@ -52,6 +53,8 @@ const makerBrandByKitId:Readonly<Record<string,string>>={
   "kit-250-161":"northstar-performance","kit-250-162":"northstar-performance","kit-250-163":"northstar-performance","kit-250-164":"northstar-performance","kit-250-165":"northstar-performance",
   "kit-250-221":"vector-nine","kit-250-222":"vector-nine","kit-250-223":"vector-nine","kit-250-224":"vector-nine","kit-250-225":"vector-nine",
 };
+const MAP_PACKED=["venue","content","opportunity","financialCommitment","capability","field","fieldDescriptor","seeding","dates"];
+
 export function canSelectCareerKit(kitDesignId:string,activeMakerIds:readonly string[],currentlySelectedId?:string) {
   if(!/^kit-(?:50-(?:0[1-9]|[1-4][0-9]|50)|pro-(?:0[1-9]|10)|100-(?:0[1-9]|[1-3][0-9]|40)|250-(?:10[1-9]|1[1-9][0-9]|2[0-4][0-9]|250))$/.test(kitDesignId))return false;
   if(kitDesignId===currentlySelectedId)return true;
@@ -410,15 +413,16 @@ export function createCareerContentService(database:CareerDatabase,sporting:Care
       const events=calendar.events.filter(e=>(!q.country||e.venue.country===q.country)&&(!q.region||e.venue.region===q.region)&&(!q.city||e.venue.city===q.city)&&
         (q.scope!=="REGION"||(e.venue.country===(q.country??home.country)&&e.venue.region===(q.region??locality?.region)))&&
         (q.scope!=="LOCAL"||(e.venue.country===(q.country??home.country)&&e.venue.city===(q.city??locality?.city))));
-      return {season:calendar.season,scope:q.scope,home:{country:home.country,region:locality?.region??null,city:locality?.city??null},
-        fromWeek:q.fromWeek,toWeek:q.toWeek,total:events.length,
-        events:events.map(e=>({id:e.id,name:e.name,definitionId:e.definitionKey,canonicalEventId:e.content?.canonicalEventId??e.definitionKey,
+      const rows=events.map(e=>({id:e.id,name:e.name,definitionId:e.definitionKey,canonicalEventId:e.content?.canonicalEventId??e.definitionKey,
           // The venue once (content.venue repeated it for every event: about a third of a 12MB season map).
           venue:venueContent(e.venue.key),dates:e.dates,status:e.status,content:withoutVenue(e.content??{...identity(catalogueFor(e.eventDatabaseVersion).find(d=>d.key===e.definitionKey)!),titleSponsorId:null}),
           // Only the figures the map's travel plan shows; the full preview and the sporting routes are read for the inspected event alone.
           opportunity:e.opportunity,financialCommitment:mapCosts(e.finance),
           fieldDescriptor:e.content?.fieldDescription??identity(catalogueFor(e.eventDatabaseVersion).find(d=>d.key===e.definitionKey)!).fieldDescription,
-          seeding:e.seedingPolicy,field:e.field,capability:e.capability}))};
+          seeding:e.seedingPolicy,field:e.field,capability:e.capability}));
+      const meta={season:calendar.season,scope:q.scope,home:{country:home.country,region:locality?.region??null,city:locality?.city??null},
+        fromWeek:q.fromWeek,toWeek:q.toWeek,total:events.length};
+      return {...meta,events:rows};
     },
     async players(actor:CareerActor,saveId:string,query:unknown={}) {
       const q=z.object({offset:z.coerce.number().int().min(0).default(0),limit:z.coerce.number().int().min(1).max(100).default(50),
@@ -510,7 +514,13 @@ export function createCareerContentRouter(service:CareerContentService) {
   router.get("/saves/:id/world-localities",auth,(req,res)=>{id(req);res.json(service.localities());});
   router.get("/saves/:id/guidance",auth,async(req,res)=>res.json(await service.guidance(res.locals.careerActor,id(req))));
   router.put("/saves/:id/guidance",auth,authedWriteRateLimit,async(req,res)=>res.json(await service.editGuidance(res.locals.careerActor,id(req),req.body)));
-  router.get("/saves/:id/world-map",auth,async(req,res)=>res.json(await service.map(res.locals.careerActor,id(req),req.query)));
+  router.get("/saves/:id/world-map",auth,async(req,res)=>{
+    const {pack,...query}=req.query;
+    const map=await service.map(res.locals.careerActor,id(req),query);
+    // ?pack=1: the same rows with their repeated venue/content/cost blocks sent once (shared/darts-rules/pack.ts).
+    if(pack==="1"){const {events,...meta}=map;res.json({...meta,packed:packRows(events as unknown as Record<string,unknown>[],MAP_PACKED)});return;}
+    res.json(map);
+  });
   router.get("/saves/:id/world-players",auth,async(req,res)=>res.json(await service.players(res.locals.careerActor,id(req),req.query)));
   router.get("/saves/:id/trophy-cabinet",auth,async(req,res)=>res.json(await service.trophies(res.locals.careerActor,id(req),req.query)));
   router.get("/saves/:id/presentation",auth,async(req,res)=>res.json(await service.presentation(res.locals.careerActor,id(req))));

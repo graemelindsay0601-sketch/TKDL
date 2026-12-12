@@ -19,6 +19,13 @@ import type {
  * this browser. Live match/tournament queries keep their shorter freshness.
  * Mutations invalidate the whole save so every screen re-reads authoritative state.
  */
+import { unpackRows, type PackedRows } from "@/lib/darts-rules";
+/** Long event lists come packed (repeated venue/content blocks sent once); rebuild the same rows. */
+function unpacked<T extends { packed?: PackedRows }>(r: T): Omit<T, "packed"> {
+  if (!r?.packed) return r;
+  const { packed, ...rest } = r;
+  return { ...rest, events: unpackRows(packed) } as unknown as Omit<T, "packed">;
+}
 const BASE = "/api/career";
 const get = <T,>(path: string) => apiFetchJson<T>(`${BASE}${path}`, { credentials: "same-origin", cache: "no-cache" }); // re-checked each time; unchanged = 304
 const send = <T,>(method: "POST" | "DELETE" | "PUT", path: string, body?: unknown) => apiFetchJson<T>(`${BASE}${path}`, {
@@ -228,7 +235,7 @@ export type CalendarQuery = { scope?: "WORLD" | "MY_SCHEDULE" | "AVAILABLE" | "F
   /** "overview": the season overview only, no events (the Career header). */
   view?: "overview" };
 export const useCalendar = (saveId: string, q: CalendarQuery, enabled = true) => useQuery({ queryKey: careerKey(saveId, "calendar", q), enabled, staleTime: STALE,
-  queryFn: () => get<CalendarResponse>(`/saves/${saveId}/calendar${qs(q)}`) });
+  queryFn: () => get<CalendarResponse & { packed?: PackedRows }>(`/saves/${saveId}/calendar${qs({ ...q, pack: "1" } as CalendarQuery)}`).then(unpacked) });
 export const useEvent = (saveId: string, eventId: string) => useQuery({ queryKey: careerKey(saveId, "event", eventId), queryFn: () => get<EventDetail>(`/saves/${saveId}/events/${eventId}`), staleTime: STALE });
 export type EventMoneyHistory = { eventId: string; visits: { eventId: string; name: string; season: number; week: number; finishingPosition: number; stageReached: string; champion: boolean; spentPence: number; wonPence: number }[];
   totals: { visits: number; titles: number; spentPence: number; wonPence: number; netPence: number };
@@ -317,6 +324,8 @@ export const useBuyCareerPurchase=(saveId:string)=>useSaveMutation(saveId,(key:s
 export const useFinance = (saveId: string, enabled=true) => useQuery({ queryKey: careerKey(saveId, "finance"), queryFn: () => get<FinanceSummary>(`/saves/${saveId}/finance`), enabled, staleTime: STALE });
 export const useLedger = (saveId: string, limit = 25, before?: { beforeCreatedAt: string; beforeId: string } | null) => useQuery({ queryKey: careerKey(saveId, "ledger", limit, before ?? null), staleTime: STALE,
   queryFn: () => get<{ entries: LedgerEntry[]; next: { beforeCreatedAt: string; beforeId: string } | null }>(`/saves/${saveId}/finance/ledger${qs({ limit, ...(before ?? {}) })}`) });
+/** Only "who could sign you next" (a few KB, for Home) instead of the whole sponsor workspace. */
+export const useSponsorProspects = (saveId: string) => useQuery({ queryKey: careerKey(saveId, "sponsors", "prospects"), queryFn: () => get<{ prospects: unknown[] }>(`/saves/${saveId}/sponsors?view=prospects`), staleTime: STALE });
 export const useSponsors = (saveId: string) => useQuery({ queryKey: careerKey(saveId, "sponsors"), queryFn: () => get<SponsorsResponse>(`/saves/${saveId}/sponsors`), staleTime: STALE });
 export type CommercialInboxMessage={id:string;source:"SPONSOR_JOURNEY"|"PRODUCT_LIFECYCLE";eventType:string;sponsorKey:string;sponsorName:string;
   representative:string;title:string;summary:string;createdAt:string;read:boolean};
@@ -344,7 +353,7 @@ export const updateSponsorActivity = (saveId:string,activityId:string,action:"AC
   send("PUT",`/saves/${saveId}/sponsors/activities/${activityId}`,{action,...(week===undefined?{}:{week})});
 export const useWorldContent=(saveId:string)=>useQuery({queryKey:careerKey(saveId,"world-content"),queryFn:()=>get<import("../../../../api-server/src/career/content/service").WorldContent>(`/saves/${saveId}/world-content`),staleTime:STALE});
 export const useWorldLocalities=(saveId:string,enabled=true)=>useQuery({queryKey:careerKey(saveId,"world-localities"),queryFn:()=>get<import("../../../../api-server/src/career/content/service").WorldLocalitiesContent>(`/saves/${saveId}/world-localities`),enabled,staleTime:STALE});
-export const useWorldMap=(saveId:string,enabled=true)=>useQuery({queryKey:careerKey(saveId,"world-map"),queryFn:()=>get<import("../../../../api-server/src/career/content/service").MapContent>(`/saves/${saveId}/world-map`),enabled,staleTime:STALE});
+export const useWorldMap=(saveId:string,enabled=true)=>useQuery({queryKey:careerKey(saveId,"world-map"),queryFn:()=>get<import("../../../../api-server/src/career/content/service").MapContent & { packed?: PackedRows }>(`/saves/${saveId}/world-map?pack=1`).then(unpacked),enabled,staleTime:STALE});
 export const useWorldPlayers=(saveId:string,offset=0,search="",status="ALL",id?:string)=>useQuery({queryKey:careerKey(saveId,"world-players",offset,search,status,id??null),queryFn:()=>get<import("../../../../api-server/src/career/content/service").WorldPlayersContent>(`/saves/${saveId}/world-players?offset=${offset}&limit=50&search=${encodeURIComponent(search)}&status=${status}${id?`&id=${id}`:""}`),staleTime:STALE});
 export const useGuidance=(saveId:string)=>useQuery({queryKey:careerKey(saveId,"guidance"),queryFn:()=>get<{mode:string;dismissed:string[];canEdit:boolean}>(`/saves/${saveId}/guidance`),staleTime:STALE});
 export const useEditGuidance=(saveId:string)=>useSaveMutation(saveId,(body:{mode?:string;dismiss?:string})=>send("PUT",`/saves/${saveId}/guidance`,body));

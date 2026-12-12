@@ -12,6 +12,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
+import { CURRENT_EVENT_DATABASE_VERSION } from "../src/career/calendar/config.ts";
 
 const arg = (k, d) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const BASE = arg("base", "http://localhost:8790"), OUT = arg("out", null);
@@ -56,8 +57,8 @@ await scenario("S1", "Create a new Career", async () => {
   const list = await get("/saves");
   check(list.status === 200, "save list loads", list.status);
   const s = await get(`/saves/${state.fresh}`);
-  check(s.status === 200 && s.body.currentSeason === 1 && s.body.currentWeek === 1 && s.body.status === "ACTIVE" && s.body.eventDatabaseVersion === 5,
-    "the new save is ACTIVE at season 1 week 1 on the current event database (v5)", s.body);
+  check(s.status === 200 && s.body.currentSeason === 1 && s.body.currentWeek === 1 && s.body.status === "ACTIVE" && s.body.eventDatabaseVersion === CURRENT_EVENT_DATABASE_VERSION,
+    `the new save is ACTIVE at season 1 week 1 on the current event database (v${CURRENT_EVENT_DATABASE_VERSION})`, s.body);
   for (const p of ["sporting", "finance", "calendar", "sponsors", "rankings", "life", "legacy", "trophy-cabinet?offset=0&limit=50", "relationships", "world-content", "presentation"]) {
     const r = await get(`/saves/${state.fresh}/${p}`); check(r.status === 200, `GET ${p.split("?")[0]} → 200`, r.status === 200 ? undefined : r.body);
   }
@@ -75,16 +76,23 @@ await scenario("S2", "Resume an active Career", async () => {
 });
 
 await scenario("S3", "Resume a legacy Career (event database v2, created before the A9 upgrade)", async () => {
+  // Since v18 an older save is moved onto the current event catalogue when it's opened: future,
+  // unentered events are refreshed, and everything already played or entered keeps its original
+  // snapshot (calendar/engine.ts ensureCurrentEventCatalogue).
   const s = (await get(`/saves/${state.legacy}`)).body;
-  check(s.eventDatabaseVersion === 2, "the save keeps its pinned event database version", s.eventDatabaseVersion);
+  check(s.eventDatabaseVersion === CURRENT_EVENT_DATABASE_VERSION, `the save is moved onto the current event catalogue (v${CURRENT_EVENT_DATABASE_VERSION})`, s.eventDatabaseVersion);
   for (const p of ["calendar", "sporting", "finance", "legacy", "rankings", "presentation", "trophy-cabinet?offset=0&limit=50"]) {
     const r = await get(`/saves/${state.legacy}/${p}`); check(r.status === 200, `GET ${p.split("?")[0]} → 200`, r.status === 200 ? undefined : r.body);
   }
   const pres = (await get(`/saves/${state.legacy}/presentation`)).body;
   check(pres.identity && pres.identity.kitDesignId === undefined, "an older save without a premium kit ID keeps its original template shirt (no kit substituted)", pres.identity);
+  const kept = ev => (ev.events ?? []).filter(e => ["COMPLETED", "IN_PROGRESS", "DRAWN", "DRAW_PENDING"].includes(e.status) || e.entered).map(e => e.id).sort();
+  const before = kept((await get(`/saves/${state.legacy}/calendar`)).body);
   const a = await advance(state.legacy, 1);
   check(a.res.status === 200, "advance after the upgrade succeeds", a.res.body);
-  check((await get(`/saves/${state.legacy}`)).body.eventDatabaseVersion === 2, "advancing never silently rewrites the version");
+  const after = new Set((((await get(`/saves/${state.legacy}/calendar`)).body.events) ?? []).map(e => e.id));
+  check(before.every(id => after.has(id)), "events already played or entered are never replaced by the catalogue refresh", before.filter(id => !after.has(id)));
+  check((await get(`/saves/${state.legacy}`)).body.eventDatabaseVersion === CURRENT_EVENT_DATABASE_VERSION, "advancing keeps the save on the current catalogue");
 });
 
 await scenario("S4", "Enter and complete tournaments", async () => {
