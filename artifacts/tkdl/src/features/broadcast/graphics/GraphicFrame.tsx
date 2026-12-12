@@ -62,7 +62,9 @@ function chipStyle(accent: string, strong: boolean): CSSProperties {
 }
 
 export function GraphicFrame({ kind, icon, accent, leagueType, data, highlightKeys = [], compact = true }: GraphicFrameProps) {
-  const entries = Object.entries(data);
+  // Internal bookkeeping never goes on screen: ids/keys, snapshot times and raw timestamps.
+  const entries = Object.entries(data).filter(([key, value]) => !key.startsWith("__") && !/(Key|Id|Ids|Cutoff|At)$/.test(key)
+    && !(typeof value === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)));
   const allHighlighted = entries.filter(([key]) => highlightKeys.includes(key));
   const allRest = entries.filter(([key]) => !highlightKeys.includes(key));
 
