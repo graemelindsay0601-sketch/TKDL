@@ -52,6 +52,7 @@ import { createCareerLifeService } from "../src/career/life/service.ts";
 import { createCareerLifeRouter } from "../src/career/life/router.ts";
 import { createCareerLegacyService } from "../src/career/legacy/service.ts";
 import { createCareerLegacyRouter } from "../src/career/legacy/router.ts";
+import { createCareerAchievementsService } from "../src/career/achievements/service.ts";
 import { captureRetirement } from "../src/career/legacy/persistence.ts";
 import { createCareerRecordsService } from "../src/career/records/service.ts";
 import { createCareerRecordsRouter } from "../src/career/records/router.ts";
@@ -258,6 +259,8 @@ router.use(createCareerGoalsRouter(createCareerGoalsService(db)));
 router.use(createCareerRecognitionRouter(createCareerRecognitionService(db)));
 router.use(createCareerLifeRouter(createCareerLifeService(db)));
 router.use(createCareerLegacyRouter(legacyService));
+// Career achievements: the harness has no feature flags, so the service is mounted directly.
+{ const ach = createCareerAchievementsService(db); router.get("/saves/:id/achievements", async (req, res) => { try { res.json(await ach.read(actor, String(req.params.id))); } catch (e) { res.status(500).json({ error: String(e) }); } }); }
 router.use(createCareerRecordsRouter(createCareerRecordsService(db)));
 router.use(createCareerClubRouter(createCareerClubService(db), createCareerTeamNightsService(db), createCareerCountyLiveService(db)));
 router.use(createCareerMoneyRouter(createCareerMoneyService(db)));

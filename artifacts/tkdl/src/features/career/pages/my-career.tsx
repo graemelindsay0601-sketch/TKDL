@@ -14,6 +14,7 @@ import {CareerPageHero} from "../page-hero";
 import {CareerShirt} from "../identity";
 import {usePresentation, useUpdateCareerDifficulty, errorMessage} from "../api";
 import {CareerPerformanceTrend} from "./career-trends";
+import {CareerAchievements} from "../career-achievements";
 
 /** Discovery links render as venue-plate tiles (decorative art; same destinations as before). */
 const TILE_PLATES=["professional-floor","studio","conference","small-arena","historic-theatre","exhibition","hotel-ballroom"] as const;
@@ -28,7 +29,7 @@ export function MyCareerPage({ctx,section="overview"}:{ctx:ShellContext;section?
       {section==="overview"&&<><PlayerLegacyProfile ctx={ctx}/><DifficultySettings saveId={id} difficulty={ctx.save.difficulty} retired={ctx.retired}/><div className="pl-overview-briefings"><div className="pl-overview-briefing pl-overview-briefing--focus"><GoalsSummary saveId={id}/></div><div className="pl-overview-briefing pl-overview-briefing--standing"><RecognitionSummary saveId={id}/></div></div>
 </>}
      {section==="performance"&&<><CareerPerformanceTrend saveId={id} season={ctx.save.currentSeason} week={ctx.save.currentWeek} retired={ctx.retired}/>{links([["Results & statistics","/history/facts"],["Ranking history & races","/journey"],["Played opponents & H2H","/relationships"]])}<HistoryPage ctx={ctx} initialTab="TIMELINE"/></>}
-    {section==="achievements"&&<><TrophyCabinet ctx={ctx}/>{links([["Finals and milestones","/history/facts"],["Season awards and records","/history"]])}</>}
+    {section==="achievements"&&<><CareerAchievements saveId={ctx.save.id}/><TrophyCabinet ctx={ctx}/>{links([["Finals and milestones","/history/facts"],["Season awards and records","/history"]])}</>}
     {section==="life"&&<><CareerPageHero kicker="My Career" title="Career Life" accent="#c99bff" stage={{venue:{venueType:"studio"},eventClass:"PROFESSIONAL_TOUR"}}
       subtitle={<p>Your rivals, partners, public profile, stories and goals: the life around the oche.</p>} portrait={shirt}/>{links([["Nights out: club, streaming & leagues","/nights"],["Sporting rivals & relationships","/relationships"],["Finances & sponsor contracts","/finances"],["Public profile & commercial decisions","/life"],["Reputation & recognition","/recognition"],["Career stories","/stories"],["Current focus & goals","/goals"],["Profile & shirt customisation","/presentation"]])}<LifeSummary saveId={id}/></>}
     {section==="history"&&<><CareerTimeline ctx={ctx}/><LegacyPage ctx={ctx}/></>}

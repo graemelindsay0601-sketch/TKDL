@@ -31,6 +31,7 @@ export const FEATURES = {
   M501_CUP: "m501_cup",
   BOSS_EXTRAS: "boss_extras",
   TOURNAMENT_LIVE: "tournament_live",
+  CAREER_ACHIEVEMENTS: "career_achievements",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -116,6 +117,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.CAREER_ACHIEVEMENTS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Career achievements - milestones, tiered tracks and story moments worked out from each save's record (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.TOURNAMENT_LIVE,
