@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { readableGameType } from "../shared/darts-rules/game-type-label.ts";
 import { logger } from "../lib/logger";
 
 export type ResultPosterInput = {
@@ -35,7 +36,7 @@ export async function upsertResultPoster(input: ResultPosterInput): Promise<void
     const major=input.stake>=20;
     const featured=input.stake>=10;
     const kicker=major?"BIG RESULT":featured?"MATCH RESULT":"FINAL WHISTLE";
-    const reason=`${input.gameType.replaceAll("_"," ")} · ${input.stake} point${input.stake===1?"":"s"} at stake`;
+    const reason=`${readableGameType(input.gameType)} · ${input.stake} point${input.stake===1?"":"s"} at stake`;
     await db.execute(sql`
       INSERT INTO match_posters(
         session_id,format,side_a,side_b,kicker,reason,level,status,winner_name,

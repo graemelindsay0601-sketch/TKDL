@@ -6,6 +6,14 @@ import { useAuth } from "@/context/auth";
 import { useToast } from "@/hooks/use-toast";
 import { ShareCardButton } from "@/components/ShareCardButton";
 import type { ShareCardSpec } from "@/lib/share-card";
+import { readableGameType } from "@/lib/darts-rules";
+
+/** Posters saved before game names were tidied store the raw code ("team ffa round the clock · 5 points at stake"). */
+function tidyReason(r: string | null | undefined): string {
+  if (!r) return "";
+  const [game, ...rest] = r.split(" · ");
+  return [/[A-Z]/.test(game) ? game : readableGameType(game.trim().replace(/ /g, "_")), ...rest].join(" · ");
+}
 import { renderMatchPoster, type MatchPosterSpec } from "@/lib/match-poster-art";
 
 type Poster = {
@@ -70,7 +78,7 @@ function PosterArtwork({ poster }: { poster: Poster }) {
 // Share payload — independent of which canvas renderer actually drew the
 // pixels (see the `render` prop below).
 function posterSpec(p: Poster): ShareCardSpec {
-  return { eyebrow: p.kicker, title: `${p.sideA} vs ${p.sideB}`, subtitle: p.status === "finished" && p.winnerName ? `${p.winnerName} won · ${p.reason ?? "Result confirmed"}` : p.reason ?? "Next on the oche", accent: ACCENT[p.format] ?? "#ff005c" };
+  return { eyebrow: p.kicker, title: `${p.sideA} vs ${p.sideB}`, subtitle: p.status === "finished" && p.winnerName ? `${p.winnerName} won · ${tidyReason(p.reason) || "Result confirmed"}` : tidyReason(p.reason) || "Next on the oche", accent: ACCENT[p.format] ?? "#ff005c" };
 }
 
 function matchPosterArtSpec(p: Poster): MatchPosterSpec {
@@ -158,7 +166,7 @@ export default function PosterLibrary() {
             <span className="text-xs font-black uppercase" style={{ color: ACCENT[p.format] ?? "#ff005c", fontFamily: "Oswald,sans-serif" }}>{p.kicker}</span>
             <small className="text-white/30">{new Date(p.createdAt).toLocaleDateString("en-GB")}</small>
           </div>
-          <p className="min-h-8 text-xs text-white/35">{p.status === "finished" && p.winnerName ? `${p.winnerName} won. ` : ""}{p.reason}</p>
+          <p className="min-h-8 text-xs text-white/35">{p.status === "finished" && p.winnerName ? `${p.winnerName} won. ` : ""}{tidyReason(p.reason)}</p>
           {p.withdrawn && <span className="mb-2 inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-white/40"><Archive className="h-3 w-3" />Withdrawn</span>}
           <div className="mt-3 flex items-center justify-between gap-2">
             <span className="flex items-center gap-1 text-[10px] font-black uppercase text-white/30"><Radio className="h-3 w-3" />{p.format}</span>
