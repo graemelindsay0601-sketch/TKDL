@@ -480,6 +480,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Scouting Reports: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SCOUTING_REPORTS}, false, true, ${"Scouting Reports - a Darts DNA page per player: play style, numbers against the league, form, best and worst formats, favourite targets and how to beat them (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Career achievements: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)

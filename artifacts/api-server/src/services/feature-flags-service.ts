@@ -32,6 +32,7 @@ export const FEATURES = {
   BOSS_EXTRAS: "boss_extras",
   TOURNAMENT_LIVE: "tournament_live",
   CAREER_ACHIEVEMENTS: "career_achievements",
+  SCOUTING_REPORTS: "scouting_reports",
   TOURNAMENT_CREATOR: "tournament_creator",
 } as const;
 
@@ -117,6 +118,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.SCOUTING_REPORTS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Scouting Reports - a Darts DNA page per player: play style, numbers against the league, form, best and worst formats, favourite targets and how to beat them (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.CAREER_ACHIEVEMENTS,

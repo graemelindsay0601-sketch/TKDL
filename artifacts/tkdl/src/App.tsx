@@ -18,6 +18,7 @@ const SubmitMatch = lazyWithRetry(() => import("@/pages/submit-match"), "submit-
 const Players = lazyWithRetry(() => import("@/pages/players"), "players");
 const PlayerDetail = lazyWithRetry(() => import("@/pages/player-detail"), "player-detail");
 const ComparePage = lazyWithRetry(() => import("@/pages/compare"), "compare");
+const ScoutingPage = lazyWithRetry(() => import("@/pages/scouting"), "scouting");
 const RivalriesPage = lazyWithRetry(() => import("@/pages/rivalries"), "rivalries");
 const Clubhouse = lazyWithRetry(() => import("@/pages/clubhouse"), "clubhouse");
 const Seasons = lazyWithRetry(() => import("@/pages/seasons"), "seasons");
@@ -139,6 +140,9 @@ function AppRoutes() {
             </Route>
             <Route path="/players">
               <RoutePage><Players /></RoutePage>
+            </Route>
+            <Route path="/players/:id/scouting">
+              <RoutePage><ScoutingPage /></RoutePage>
             </Route>
             <Route path="/compare/:a/:b?">
               <RoutePage><ComparePage /></RoutePage>

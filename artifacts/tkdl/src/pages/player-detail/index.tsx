@@ -23,7 +23,8 @@ import { useParams, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
 import { format } from "date-fns";
 import { useState, useEffect, useMemo, useRef, type CSSProperties } from "react";
-import { Trophy, Skull, Flame, ArrowLeft, ChevronDown, Zap, Dumbbell, CircuitBoard, X, MessageSquare, Sparkles, Building2, Pin, Layers, Users, Ghost, Calendar, Swords } from "lucide-react";
+import { Trophy, Skull, Flame, ArrowLeft, ChevronDown, Zap, Dumbbell, CircuitBoard, X, MessageSquare, Sparkles, Building2, Pin, Layers, Users, Ghost, Calendar, Swords, Fingerprint } from "lucide-react";
+import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import {
   FormStrip, EloSparkline, AchievementCard,
@@ -107,6 +108,7 @@ export default function PlayerDetail() {
   const params = useParams<{ id: string }>();
   const playerId = Number(params.id);
   const { user } = useAuth();
+  const scoutingOn = useFeature("scouting_reports");
 
   const { data: stats, isLoading } = useGetPlayerStats(playerId, {
     query: { staleTime: 5 * 60 * 1000, queryKey: getGetPlayerStatsQueryKey(playerId) },
@@ -548,17 +550,24 @@ export default function PlayerDetail() {
     <>
     <div className={`pm-page space-y-5 pb-8 ${profileTheme.theme !== "match-night" ? `pf-themed pf-theme-${profileTheme.theme}` : ""}`}>
 
-      <div className="flex items-center justify-between">
-        <Link href="/players" className="inline-flex items-center gap-1.5 text-xs hover:underline"
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <Link href="/players" className="inline-flex items-center gap-1.5 text-xs hover:underline whitespace-nowrap"
           style={{ color: "rgba(255,255,255,0.3)" }}>
           <ArrowLeft className="w-3 h-3" /> All Players
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap justify-end [&>a]:whitespace-nowrap">
         <Link href={user && user.playerId !== playerId ? `/compare/${user.playerId}/${playerId}` : `/compare/${playerId}`}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-opacity hover:opacity-75"
           style={{ background: "rgba(255,210,74,0.1)", border: "1px solid rgba(255,210,74,0.3)", color: "#ffd24a", fontFamily: "Oswald, sans-serif", letterSpacing: "0.08em" }}>
           <Swords className="w-3.5 h-3.5" /> {user && user.playerId !== playerId ? "Compare with me" : "Compare"}
         </Link>
+        {scoutingOn && (
+          <Link href={`/players/${playerId}/scouting`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-opacity hover:opacity-75"
+            style={{ background: "rgba(34,211,238,0.1)", border: "1px solid rgba(34,211,238,0.3)", color: "#22d3ee", fontFamily: "Oswald, sans-serif", letterSpacing: "0.08em" }}>
+            <Fingerprint className="w-3.5 h-3.5" /> Scout
+          </Link>
+        )}
         {user && user.playerId !== playerId && (
           <Link href={`/account?dm=${playerId}`}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-opacity hover:opacity-75"

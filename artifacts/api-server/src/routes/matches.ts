@@ -19,6 +19,7 @@ import { logAdminAction } from "../lib/adminAudit";
 import { reverseRecordedParticipant } from "../lib/match-rollback";
 import { upsertResultPoster } from "../services/matchPosterService";
 import { recordLiveFeat } from "../lib/achievements-v2/store.ts";
+import { resetScoutingCache } from "../lib/scouting-db";
 
 const SubmitMatchBody = z.object({
   winnerId:                z.number().int().positive(),
@@ -397,6 +398,7 @@ router.post("/matches", matchSubmitRateLimit, async (req, res): Promise<void> =>
 
   // Bust achievement-progress cache for both players
   invalidateProgressCache([winnerId, loserId]);
+  resetScoutingCache();
 
   // Leaderboard-position rank diff for winner & loser — computed once here
   // (awaited, not fire-and-forget) so it's available both for the response
@@ -1005,6 +1007,7 @@ router.delete("/matches/:id", requireAdminSession, async (req, res): Promise<voi
     }).where(eq(seasonsTable.id, match.seasonId));
   });
 
+  resetScoutingCache();
   invalidateProgressCache(participants.length > 0
     ? participants.map(p => p.playerId)
     : [match.winnerId, match.loserId]);

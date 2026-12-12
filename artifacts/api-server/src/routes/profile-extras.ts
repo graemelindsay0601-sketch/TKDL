@@ -8,6 +8,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { aimSummary, type AimedDart } from "../lib/aim-stats";
 import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
+import { scoutingReport } from "../lib/scouting-db";
 
 const router = Router();
 const rows = async <T = Record<string, unknown>>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
@@ -71,6 +72,17 @@ router.get("/players/:id/dart-map", async (req, res): Promise<void> => {
     if ((seg >= 1 && seg <= 20 && mult >= 1 && mult <= 3) || (seg === 25 && (mult === 1 || mult === 2))) map.push({ seg, mult, n });
   }
   res.json({ total, misses, cells: map });
+});
+
+/** Scouting Report ("Darts DNA"), behind scouting_reports. A logged-in viewer also gets their own record against this player. */
+router.get("/players/:id/scouting", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
+  if (!(await isFeatureAvailable(FEATURES.SCOUTING_REPORTS, (req.session as any)?.isAdmin === true).catch(() => false))) { res.status(404).json({ error: "Not available" }); return; }
+  const viewer = Number((req.session as any)?.playerId) || null;
+  const report = await scoutingReport(id, viewer);
+  if (!report) { res.status(404).json({ error: "Player not found" }); return; }
+  res.json(report);
 });
 
 export default router;
