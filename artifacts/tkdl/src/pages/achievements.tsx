@@ -7,6 +7,7 @@ import { AchievementRewardModal } from "../components/AchievementRewardModal";
 import { useAchievementModal } from "../utils/use-achievement-modal";
 import { useFetch } from "@/hooks/use-fetch";
 import { Link } from "wouter";
+import { AchievementsSwitch } from "@/components/achievements-v2/AchievementsSwitch";
 import { useAchievementsV2Status } from "@/components/achievements-v2/api";
 
 // ── League achievement helpers ─────────────────────────────────────────────────
@@ -670,6 +671,7 @@ export default function Achievements() {
 
   return (
     <div className="space-y-5 pm-page">
+      {v2Live && <AchievementsSwitch on="classics" />}
       <PageHero kicker={v2Live ? "The original badges" : "League · Tour · Shadow Bot · Trophies"} icon={<Trophy className="w-3.5 h-3.5" />} gold accent="#ffd24a" accent2="#a855f7"
         title={v2Live ? "Classics" : "Achievement Centre"}
         sub="League · Tour · Shadow Bot · Master-501 · Trophies" />
@@ -678,10 +680,8 @@ export default function Achievements() {
         <div className="pm-card p-4" style={{ ["--pm-acc" as any]: "#ffd24a" }}>
           <div className="text-[11px] uppercase font-bold" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".18em", color: "#ffd24a" }}>Classics</div>
           <p className="text-sm mt-1" style={{ color: "rgba(255,255,255,.75)" }}>
-            These are the original achievements, kept exactly as you earned them. They're now frozen: the League, Practice, Master-501, Doubles, Shift Wars,
-            arcade and Shadow Bot badges here won't be given out any more, because the new achievements have replaced them.
+            The original badges, kept exactly as they were earned. They're frozen now: nothing here is given out any more, because the new Cabinet has replaced them.
           </p>
-          <Link href="/achievements" className="inline-block mt-2 text-xs font-bold uppercase" style={{ fontFamily: "Oswald, sans-serif", color: "#ffd24a" }}>Go to the new cabinet →</Link>
         </div>
       )}
 

@@ -6,6 +6,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { useAchievementsV2, METALS, METAL_NAME, fmt, seasonGoalText, type AreaView, type TrackView, type FeatView, type SeasonView, type Metal } from "@/components/achievements-v2/api";
 import { trackArt, featArt, LOCKED } from "@/components/achievements-v2/art";
 import { InspectSheet, type InspectItem } from "@/components/achievements-v2/InspectSheet";
+import { AchievementsSwitch } from "@/components/achievements-v2/AchievementsSwitch";
 import "./achievements-v2.css";
 
 const METAL_RANK: Record<Metal, number> = { BRONZE: 1, SILVER: 2, GOLD: 3, PLATINUM: 4, DIAMOND: 5 };
@@ -124,6 +125,7 @@ export default function AchievementsV2Page() {
 
   return (
     <div className="av2">
+      <AchievementsSwitch on="cabinet" />
       {data && "preview" in data && data.preview && <div className="av2-preview">Admin preview, worked out live from history. Players can't see this until achievements are switched on.</div>}
       <UpdateNotice />
       <header className="av2-hero">
