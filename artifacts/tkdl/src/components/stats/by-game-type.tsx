@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { readableGameType } from "@/lib/darts-rules";
 import { ChevronDown, ChevronRight } from "lucide-react";
 
 interface GameTypeStats {
@@ -120,7 +121,7 @@ export function ByGameType({ playerId }: ByGameTypeProps) {
             <div style={{ display: "flex", alignItems: "center", gap: "12px", flex: 1 }}>
               {expandedType === gt.gameType ? <ChevronDown size={18} /> : <ChevronRight size={18} />}
               <div style={{ textAlign: "left" }}>
-                <div style={{ fontWeight: "600", fontSize: "14px" }}>{gt.gameType}</div>
+                <div style={{ fontWeight: "600", fontSize: "14px" }}>{readableGameType(gt.gameType)}</div>
                 <div style={{ fontSize: "12px", color: "rgba(255,255,255,0.5)" }}>
                   {gt.wins}W - {gt.losses}L ({(gt.winRate * 100).toFixed(0)}%)
                 </div>

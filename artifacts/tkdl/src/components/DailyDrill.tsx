@@ -32,7 +32,7 @@ export function DailyDrill({ chapter = true }: { chapter?: boolean }) {
           </div>
           <div className="grid grid-cols-2 gap-2 mt-3">
             <div className="pm-drill-stat"><b>{mine?.best ?? "—"}</b><span>{mine?.best !== null && mine?.best !== undefined ? `your best (${drill.unit})` : "not played yet"}</span></div>
-            <div className="pm-drill-stat"><b>{mine?.rank ? `#${mine.rank}` : "—"}</b><span>of {data.players} today</span></div>
+            <div className="pm-drill-stat"><b>{mine?.rank ? `#${mine.rank}` : data.players > 0 ? data.players : "—"}</b><span>{mine?.rank ? `of ${data.players} today` : data.players === 0 ? "nobody's played yet" : data.players === 1 ? "player so far today" : "players so far today"}</span></div>
           </div>
           {data.leaderboard.length > 0 && (
             <div className="mt-3 space-y-1.5">

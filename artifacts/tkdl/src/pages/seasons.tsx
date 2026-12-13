@@ -5,6 +5,7 @@ import { useState, useEffect, useMemo, type CSSProperties } from "react";
 import { Archive, ArrowDown, ArrowUp, CalendarDays, CircleDot, Trophy, Hash, Search, Clock, ChevronDown, ChevronUp, Plus, Check, X, Target } from "lucide-react";
 import { apiFetchJson, apiFetchJsonOr } from "@/lib/api-fetch";
 import { useToast } from "@/hooks/use-toast";
+import { readableGameType } from "@/lib/darts-rules";
 import "@/styles/season-archive.css";
 
 // Fetch players hook
@@ -246,7 +247,7 @@ function PlayoffSection({ seasonId, standings }: { seasonId: number; standings: 
                   {ROUND_LABELS[m.round] ?? m.round}
                 </span>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs" style={{ color: "rgba(255,255,255,0.2)", fontSize: "0.6rem" }}>{m.game_type}</span>
+                  <span className="text-xs" style={{ color: "rgba(255,255,255,0.2)", fontSize: "0.6rem" }}>{readableGameType(m.game_type)}</span>
                   {isAdmin && (
                     <button onClick={() => deleteMatch(m.id)} className="text-xs opacity-30 hover:opacity-70 transition-opacity" style={{ color: "#ff005c" }}>
                       <X className="w-3 h-3" />

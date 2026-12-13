@@ -504,11 +504,13 @@ router.get("/tour/achievements/:playerId", async (req, res): Promise<void> => {
     const unlockedKeys = new Set(unlocked.map(r => r.achievement_key));
     const all = (await db.execute(sql`SELECT * FROM tour_achievement_definitions ORDER BY category, gamerscore`)).rows as any[];
 
-    res.json(all.map(def => ({
+    const list = all.map(def => ({
       ...def,
       unlocked: unlockedKeys.has(def.key),
       awardedAt: unlocked.find(u => u.achievement_key === def.key)?.awarded_at ?? null,
-    })));
+    }));
+    // ?earned=1: only what's unlocked (the profile's Classics shelf).
+    res.json(req.query.earned === "1" ? list.filter(a => a.unlocked) : list);
   } catch (err) {
     req.log.error({ err }, "Failed to get tour achievements");
     res.status(500).json({ error: "Failed to get tour achievements" });

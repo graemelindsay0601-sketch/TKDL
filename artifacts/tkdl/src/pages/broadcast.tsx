@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "wouter";
 import { ArrowUpRight, Trophy, Target, Radio, Pause, Play, Maximize, ArrowLeft, Users, Zap, Crown, Activity, Medal, RotateCcw, FastForward, X, Sparkles } from "lucide-react";
+import { readableGameType } from "@/lib/darts-rules";
 import "./broadcast.css";
 
 type Standing = { id: number; name: string; points: number; wins: number; losses: number; detail: string; out: boolean };
@@ -296,7 +297,7 @@ export default function Broadcast() {
       <div className="ls-feature-column">
         <section className="ls-result ls-panel">
           <div className="ls-panel-heading"><span className="ls-eyebrow"><Radio size={14}/>LATEST RESULT</span><span>{latest ? matchDate(latest.playedAt) : "MATCH CENTRE"}</span></div>
-          {latest ? <><div className="ls-result-stage"><div className="ls-result-label">{latest.gameType || "League match"}</div><div className="ls-winner-kicker"><Crown size={15}/> MATCH WINNER</div><h2>{latest.winnerName}</h2><div className="ls-victory"><span>TAKES THE WIN</span><ArrowUpRight size={27}/></div><div className="ls-versus"><span>DEFEATED</span><strong>{latest.loserName}</strong></div></div><div className="ls-result-foot"><span><Activity size={13}/> RESULT RECORDED</span><strong>{latest.stake} <small>PT WAGER</small></strong></div></> : <div className="ls-empty">{loaded ? "The next result belongs here." : "Loading the latest result…"}</div>}
+          {latest ? <><div className="ls-result-stage"><div className="ls-result-label">{readableGameType(latest.gameType) || "League match"}</div><div className="ls-winner-kicker"><Crown size={15}/> MATCH WINNER</div><h2>{latest.winnerName}</h2><div className="ls-victory"><span>TAKES THE WIN</span><ArrowUpRight size={27}/></div><div className="ls-versus"><span>DEFEATED</span><strong>{latest.loserName}</strong></div></div><div className="ls-result-foot"><span><Activity size={13}/> RESULT RECORDED</span><strong>{latest.stake} <small>PT WAGER</small></strong></div></> : <div className="ls-empty">{loaded ? "The next result belongs here." : "Loading the latest result…"}</div>}
           <div className="ls-target" aria-hidden="true"><i/><i/><i/></div>
         </section>
         <section className="ls-leader ls-panel"><div><div className="ls-eyebrow"><Trophy size={14}/>{league?.label ?? "LEAGUE"} LEADER</div><h3>{leader?.name ?? "A title to play for"}</h3><p>{leader && runnerUp ? leader.points === runnerUp.points ? `Level on points with ${runnerUp.name}` : `${leader.points - runnerUp.points} points ahead of ${runnerUp.name}` : league?.note ?? "Waiting for the first standings"}</p></div><div className="ls-leader-points">{leader?.points ?? "—"}<span>POINTS</span></div></section>

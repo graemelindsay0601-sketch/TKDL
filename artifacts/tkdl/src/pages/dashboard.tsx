@@ -31,6 +31,7 @@ import { LeagueTargetCard } from "@/components/league-target/LeagueTargetCard";
 import { GafferCard } from "@/components/gaffer/GafferCard";
 import { WantedBoard } from "@/components/community/WantedChip";
 import { RaidHubCard } from "@/components/boss/BossEvents";
+import { readableGameType } from "@/lib/darts-rules";
 import { MonthlyLeagueReports } from "@/components/monthly-league-reports";
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -775,62 +776,13 @@ export default function Dashboard() {
 
       <StateBand leaderboard={leaderboard} summary={summary} currentPlayer={currentPlayer} form={formData?.results ?? null} />
 
-      <WantedBoard me={currentPlayer?.playerId ?? null} />
-      <LeagueTargetCard />
-
-      <GafferCard />
-
-      {appSettings?.boss_battle_enabled && <RaidHubCard />}
-
       <QuickActions liveScorerEnabled={appSettings?.live_scorer_enabled ?? false} />
 
-      <MatchSpotlight />
-
-      <MatchOfTheWeek />
-
-      <HubShadowCalls />
-
-      <ForYouZone currentPlayer={currentPlayer} myStreak={myStreak} />
-
-      <PulseSection pulse={pulse} loading={pulseLoading} previousVisit={visit?.previousVisit ?? null} currentPlayerId={currentPlayer?.playerId ?? null} />
-
-      <ExploreAndReference settings={appSettings} />
-
-      <Flashback />
-
-      <DailyDrill />
-      <MonthlyLeagueReports compact />
-
-      {/* ── LEADERBOARD + RECENT ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      {/* What happened: straight after your standing and the buttons (it used to sit at the very bottom). */}
         <div className="min-w-0">
-          <Chapter title="Standings" accent="#ffd24a" aside={<Link href="/leaderboard" className="pm-chip" style={{ color: "#ffd24a", borderColor: "rgba(255,210,74,.45)" }}>View all →</Link>} />
-          <PmCard accent="#ffd24a">
-            {top5.map((entry, i) => {
-              const medal = i === 0 ? "linear-gradient(180deg,#ffe58a,#d99a00)" : i === 1 ? "linear-gradient(180deg,#ffffff,#9aa6bd)" : i === 2 ? "linear-gradient(180deg,#f0b27a,#9c5a2a)" : "linear-gradient(180deg,#3a3550,#1d1a2b)";
-              return (
-                <Link key={entry.playerId} href={`/players/${entry.playerId}`}>
-                  <div className="pm-row cursor-pointer transition-colors hover:bg-white/[0.03]" style={{ background: i === 0 ? "linear-gradient(90deg, rgba(255,210,74,.1), transparent 55%)" : undefined }}>
-                    <div className="shrink-0 flex items-center justify-center" style={{ width: 40, height: 40, borderRadius: "50%", background: medal, color: i < 3 ? "#141018" : "#e4e0f0", fontFamily: "Oswald, sans-serif", fontSize: 15, boxShadow: i < 3 ? "0 0 12px rgba(255,255,255,.15)" : undefined }}>{entry.position}</div>
-                    <RankChange change={entry.positionChange} />
-                    <div className="flex-1 min-w-0">
-                      <div className={`uppercase truncate ${i === 0 ? "pm-metal" : ""}`} style={{ fontFamily: "Oswald, sans-serif", fontSize: 16, letterSpacing: "0.04em", color: i === 0 ? undefined : "#fff" }}>{entry.playerName}</div>
-                      {(entry as any).title && <div className="truncate" style={{ fontSize: 12, color: "#a9a4bd", fontStyle: "italic" }}>{(entry as any).title}</div>}
-                    </div>
-                    <TierBadge tier={entry.tier} />
-                    <span className="pm-num tabular-nums shrink-0" style={{ fontSize: 20, color: i === 0 ? "#ffd24a" : "#ff7aa6", minWidth: "2.6rem", textAlign: "right", textShadow: `0 0 10px ${i === 0 ? "rgba(255,210,74,.5)" : "rgba(255,92,147,.4)"}` }}>{entry.points}</span>
-                  </div>
-                </Link>
-              );
-            })}
-            {top5.length === 0 && <div className="py-8 text-center text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>No data yet</div>}
-          </PmCard>
-        </div>
-
-        <div className="min-w-0">
-          <Chapter title="Recent matches" accent="#4ade80" />
+          <Chapter title="Recent matches" accent="#4ade80" aside={<Link href="/leaderboard" className="pm-chip" style={{ color: "#4ade80", borderColor: "rgba(74,222,128,.4)" }}>Standings →</Link>} />
           <PmCard accent="#4ade80">
-            {recent?.slice(0, 6).map((m: any, i: number) => (
+            {recent?.slice(0, 4).map((m: any, i: number) => (
               <div key={m.matchId} className="pm-row relative fade-in-up" style={{ animationDelay: `${i * 50}ms`, background: "linear-gradient(90deg, rgba(74,222,128,.07), transparent 45%)" }}>
                 <i className="absolute left-0 rounded" style={{ top: 10, bottom: 10, width: 3, background: "#4ade80", boxShadow: "0 0 10px #4ade80" }} />
                 <div className="min-w-0 flex-1">
@@ -844,7 +796,7 @@ export default function Dashboard() {
                     <span className="uppercase" style={{ color: "#e4e0f0" }}>{m.loserName}</span>
                     {m.isTeamMatch && <span className="pm-chip" style={{ minHeight: 18, padding: "0 6px", fontSize: 9, color: "#7ff5d3", borderColor: "rgba(62,224,180,.4)" }}>Team</span>}
                   </div>
-                  <div className="truncate" style={{ fontSize: 12, color: "#a9a4bd", marginTop: 2 }}>{m.gameType ? `${m.gameType} · ` : ""}{format(new Date(m.playedAt), "d MMM, h:mm a")}</div>
+                  <div className="truncate" style={{ fontSize: 12, color: "#a9a4bd", marginTop: 2 }}>{m.gameType ? `${readableGameType(m.gameType)} · ` : ""}{format(new Date(m.playedAt), "d MMM, h:mm a")}</div>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="pm-num" style={{ fontSize: 17, color: "#4ade80" }}>+{m.pointsAwarded ?? 0} pts</div>
@@ -856,7 +808,25 @@ export default function Dashboard() {
             {(!recent || recent.length === 0) && <div className="py-8 text-center text-sm" style={{ color: "rgba(255,255,255,0.4)" }}>No matches yet</div>}
           </PmCard>
         </div>
-      </div>
+
+      {/* Events and challenges: these cards only show when something's on. */}
+      <WantedBoard me={currentPlayer?.playerId ?? null} />
+      <LeagueTargetCard />
+      <GafferCard />
+      {appSettings?.boss_battle_enabled && <RaidHubCard />}
+      <MatchSpotlight />
+      <MatchOfTheWeek />
+      <HubShadowCalls />
+      <DailyDrill />
+
+      <ForYouZone currentPlayer={currentPlayer} myStreak={myStreak} />
+
+      <PulseSection pulse={pulse} loading={pulseLoading} previousVisit={visit?.previousVisit ?? null} currentPlayerId={currentPlayer?.playerId ?? null} />
+
+      <MonthlyLeagueReports compact />
+      <Flashback />
+      {/* The mini Standings table and Explore links were dropped: both are one tap away in the bottom bar and menu. */}
+
     </div>
   );
 }

@@ -8,6 +8,7 @@ import { format } from "date-fns";
 import { useFetch } from "@/hooks/use-fetch";
 import { RivalryStory } from "@/components/rivalries/RivalryStory";
 import "./head-to-head.css";
+import { readableGameType } from "@/lib/darts-rules";
 import { RivalryDepth } from "@/components/h2h/RivalryDepth";
 
 type Player = { id: number; name: string; elo: number; tier: string; wins: number; currentStreak: number; total180s: number; avgDartsToWin: number | null };
@@ -412,7 +413,7 @@ export default function HeadToHead() {
                         </div>
                         <h3><em>{match.winnerName}</em> beat {match.loserName}</h3>
                         <div className="rivalry-event__details">
-                          <span>{match.gameType}</span>
+                          <span>{readableGameType(match.gameType)}</span>
                           {match.seasonName && <span>{match.seasonName}</span>}
                           {match.stake > 0 && <span><Coins /> {match.stake} pts</span>}
                           {match.eloChange > 0 && <span><Gauge /> ±{match.eloChange} Elo</span>}
