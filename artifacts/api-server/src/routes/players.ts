@@ -520,9 +520,21 @@ router.get("/players/:id/achievement-progress", async (req, res): Promise<void> 
   const params = IdParam.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
   const id = params.data.id;
+  const earnedOnly = req.query.earned === "1";
 
   const cached = progressCache.get(id);
-  if (cached && Date.now() < cached.expiresAt) { res.json(cached.data); return; }
+  if (cached && Date.now() < cached.expiresAt) { res.json(earnedOnly ? (cached.data as any[]).filter((a: any) => a.isUnlocked) : cached.data); return; }
+
+  // ?earned=1: just the badges this player unlocked (the profile's Classics shelf). Skips the whole
+  // progress calculation below, which is the expensive part, and sends a fraction of the data.
+  if (earnedOnly) {
+    const rows = await db.select({ a: achievementsTable, unlockedAt: playerAchievementsTable.unlockedAt })
+      .from(playerAchievementsTable)
+      .innerJoin(achievementsTable, eq(achievementsTable.id, playerAchievementsTable.achievementId))
+      .where(eq(playerAchievementsTable.playerId, id));
+    res.json(rows.map(r => ({ ...r.a, isUnlocked: true, unlockedAt: r.unlockedAt, currentProgress: r.a.criteriaValue, progressPct: 100 })));
+    return;
+  }
 
   const [player] = await db.select().from(playersTable).where(eq(playersTable.id, id));
   if (!player) { res.status(404).json({ error: "Player not found" }); return; }

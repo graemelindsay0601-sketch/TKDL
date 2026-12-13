@@ -856,7 +856,8 @@ router.get("/players/:id/shadow-achievements", async (req, res): Promise<void> =
     const playerId = parseInt(req.params.id, 10);
     if (!playerId) { res.status(400).json({ error: "Invalid player id" }); return; }
     const progress = await getShadowAchievementProgress(playerId);
-    res.json(progress);
+    // ?earned=1: only what's unlocked (the profile's Classics shelf).
+    res.json(req.query.earned === "1" && Array.isArray(progress) ? progress.filter((a: any) => a.unlocked) : progress);
   } catch (err) {
     req.log.error({ err }, "Failed to get shadow achievements");
     res.status(500).json({ error: "Failed to get shadow achievements" });

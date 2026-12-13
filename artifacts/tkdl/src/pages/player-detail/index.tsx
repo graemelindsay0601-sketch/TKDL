@@ -17,7 +17,7 @@ import { WrappedLauncher } from "@/components/profile/SeasonWrapped";
 import { ThemePicker, useProfileTheme } from "@/components/profile/ProfileThemes";
 import { RivalStrip } from "@/components/profile/RivalStrip";
 import { AchievementsShelf } from "@/components/achievements-v2/AchievementsShelf";
-import { useAchievementsV2Status, useAchievementsV2 } from "@/components/achievements-v2/api";
+import { useAchievementsV2Status, useAchievementsV2, useAchievementsV2Access } from "@/components/achievements-v2/api";
 import { useGetPlayerStats, getGetPlayerStatsQueryKey } from "@workspace/api-client-react";
 import { useParams, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
@@ -147,6 +147,10 @@ export default function PlayerDetail() {
   const [achTab, setAchTab] = useState<"all" | "league" | "m501" | "bot" | "tour">("league");
   const [showAllAch, setShowAllAch] = useState(false);
   const v2Live = useAchievementsV2Status();
+  // Once the new achievements are live the old ones are frozen Classics, and the profile only shows the ones
+  // earned, so it asks for just those (?earned=1): a few KB instead of ~430 KB of every old badge with progress.
+  const v2Access = useAchievementsV2Access();
+  const classicsQ = v2Access.loaded ? (v2Access.enabled ? "?earned=1" : "") : null;
   // One points number: the new achievement points once they're live (the old Gamerscore lives in Classics).
   const { data: v2Data } = useAchievementsV2(v2Live ? playerId : null, true);
   const v2Score = v2Data && "view" in v2Data ? v2Data.view.score : null;
@@ -220,7 +224,8 @@ export default function PlayerDetail() {
   const [expandedGame, setExpandedGame] = useState<string | null>(null);
   const [gameSessionsCache, setGameSessionsCache] = useState<Record<string, any[]>>({});
   const [gameSessionsLoading, setGameSessionsLoading] = useState<Record<string, boolean>>({});
-  const [gameTypes, setGameTypes] = useState<any[]>([]);
+  // From the stats already loaded above (this used to fetch /stats a second time).
+  const gameTypes: any[] = Array.isArray((stats as any)?.gameTypes) ? (stats as any).gameTypes : [];
 
   const [selectedSession, setSelectedSession] = useState<any | null>(null);
   const [sessionDetailLoading, setSessionDetailLoading] = useState(false);
@@ -285,8 +290,8 @@ export default function PlayerDetail() {
       fetch(`/api/players/${playerId}/dart-profile`).then(r => r.json()),
       fetch(`/api/players/${playerId}/gamerscore`).then(r => r.json()),
       fetch(`/api/tour/trophies/${playerId}`).then(r => r.json()),
-      fetch(`/api/players/${playerId}/shadow-achievements`).then(r => r.json()),
-      fetch(`/api/tour/achievements/${playerId}`).then(r => r.json()),
+      classicsQ != null ? fetch(`/api/players/${playerId}/shadow-achievements${classicsQ}`).then(r => r.json()) : Promise.resolve([]),
+      classicsQ != null ? fetch(`/api/tour/achievements/${playerId}${classicsQ}`).then(r => r.json()) : Promise.resolve([]),
       fetch(`/api/card-clash/shop/currency/${playerId}`).then(r => r.json()).catch(() => null),
       fetch(`/api/players/${playerId}/career-journey`).then(r => r.json()).catch(() => null),
     ]).then(([practiceStats, sessions, dartProf, gScore, trophies, shadowA, tourA, currency, journey]) => {
@@ -300,25 +305,17 @@ export default function PlayerDetail() {
       setPlayerCurrency(currency);
       setCareerJourney(Array.isArray(journey?.events) ? journey.events : []);
     }).catch(() => {});
-  }, [playerId]);
+  }, [playerId, classicsQ]);
 
   useEffect(() => {
-    if (!playerId) return;
+    if (!playerId || classicsQ == null) return;
     setAchProgress([]);
-    fetch(`/api/players/${playerId}/achievement-progress`)
+    fetch(`/api/players/${playerId}/achievement-progress${classicsQ}`)
       .then(r => r.json())
       .then(d => setAchProgress(Array.isArray(d) ? d : []))
       .catch(() => {});
-  }, [playerId]);
+  }, [playerId, classicsQ]);
 
-  useEffect(() => {
-    if (!playerId) return;
-    setGameTypes([]);
-    fetch(`/api/players/${playerId}/stats`)
-      .then(r => r.json())
-      .then(d => { if (Array.isArray(d.gameTypes)) setGameTypes(d.gameTypes); })
-      .catch(() => {});
-  }, [playerId]);
 
   const [doublesTeam, setDoublesTeam] = useState<any | null>(null);
   useEffect(() => {
@@ -1668,8 +1665,8 @@ export default function PlayerDetail() {
       </PmCard>
       </div>
 
-      {/* ══ SHADOW BOT ACHIEVEMENTS ══ */}
-      <div>
+      {/* ══ SHADOW BOT ACHIEVEMENTS (old system; once the new achievements are live these are Classics, on the shelf) ══ */}
+      {!v2Live && <div>
       <Chapter title="Bot achievements" id="pm-bot" accent="#4ade80" />
       <div className="pm-card" style={{ ["--pm-acc" as string]: "#4ade80" } as CSSProperties}>
         <button className="w-full px-4 py-3 flex items-center justify-between" style={{ borderBottom: openShadowBot ? "1px solid rgba(255,255,255,0.07)" : undefined }} onClick={() => setOpenShadowBot(v => !v)}>
@@ -1761,7 +1758,7 @@ export default function PlayerDetail() {
           )}
         </div>
       </div>
-      </div>
+      </div>}
 
       </>)}
       {tab === "stats" && (<>
