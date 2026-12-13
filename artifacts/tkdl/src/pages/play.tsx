@@ -431,6 +431,54 @@ function PlayerSlot({ label, color, value, onChange, exclude, players }: {
   );
 }
 
+/**
+ * 1v1 picker: tap-chips like Submit Match instead of two dropdowns. You're filled in as Player 1, so it's
+ * usually one tap for the opponent. Tap a picked player to clear them; with both picked, a tap swaps Player 2.
+ */
+function OneVsOnePicker({ players, p1, p2, onP1, onP2, meId }: {
+  players: Player[]; p1: string; p2: string; onP1: (v: string) => void; onP2: (v: string) => void; meId: number | null;
+}) {
+  const order = [...players].sort((a, b) =>
+    Number(b.id === meId) - Number(a.id === meId) || (b.points ?? 0) - (a.points ?? 0) || String(a.name).localeCompare(String(b.name)));
+  const tap = (id: string) => {
+    if (id === p1) return onP1("");
+    if (id === p2) return onP2("");
+    if (!p1) return onP1(id);
+    onP2(id);
+  };
+  const SIDE = { p1: "#22c55e", p2: "#ee0a78" };
+  return (
+    <div>
+      <div className="flex justify-between text-[10px] font-bold uppercase mb-1.5 px-0.5" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".12em" }}>
+        <span style={{ color: SIDE.p1 }}>Player 1{p1 ? `: ${players.find(p => String(p.id) === p1)?.name ?? ""}` : ""}</span>
+        <span style={{ color: SIDE.p2 }}>{p2 ? `${players.find(p => String(p.id) === p2)?.name ?? ""}: ` : ""}Player 2</span>
+      </div>
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+        {order.map(p => {
+          const id = String(p.id), side = id === p1 ? "p1" : id === p2 ? "p2" : null;
+          const acc = side ? SIDE[side] : "#8b86a0";
+          return (
+            <button key={p.id} type="button" onClick={() => tap(id)} className="relative text-left active:scale-[.97] transition-all"
+              style={{
+                borderRadius: 14, padding: "8px 8px 7px", border: "1px solid transparent",
+                background: `linear-gradient(160deg, ${acc}${side ? "33" : "10"}, rgba(20,17,30,.97) 60%) padding-box, linear-gradient(160deg, ${acc}${side ? "ee" : "55"}, rgba(255,255,255,.06) 50%, ${acc}33) border-box`,
+                boxShadow: side ? `0 0 16px ${acc}44` : "0 6px 14px rgba(0,0,0,.35)",
+                opacity: p1 && p2 && !side ? 0.45 : 1,
+              }}>
+              <div className="uppercase truncate leading-tight" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 13, color: side ? acc : "#fff" }}>{p.name}</div>
+              <div className="leading-tight" style={{ fontSize: 10, color: side ? acc : "#8b86a0", fontFamily: "Oswald, sans-serif", letterSpacing: ".06em" }}>
+                {side === "p1" ? "PLAYER 1" : side === "p2" ? "PLAYER 2" : p.id === meId ? `YOU · ${p.points}PTS` : `${p.points}PTS · ${p.elo}`}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+const LAST_PLAY_GAME_KEY = "tkdl:last-play-game";
+
 // ── Setup Screen ───────────────────────────────────────────────────────────────
 function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void }) {
   const [matchdayDraft] = useState(() => readMatchdayDraft());
@@ -518,6 +566,15 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   useEffect(() => {
     fetch("/api/game-types").then(r => r.json()).then(setGameTypes).catch(() => {});
   }, []);
+
+  // Singles: pick the game you last started on this phone, so the usual one is ready to go.
+  useEffect(() => {
+    if (format !== "1v1" || selectedGame || gameTypes.length === 0) return;
+    let key: string | null = null;
+    try { key = localStorage.getItem(LAST_PLAY_GAME_KEY); } catch { /* fine */ }
+    const gt = key ? gameTypes.find(g => g.key === key) : undefined;
+    if (gt) { setGame(gt); setGameListOpen(false); }
+  }, [format, gameTypes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Reset game selection, tab, and the Uneven Teams toggle when format
   // changes — switching the base format (e.g. Singles → 2v2) always starts
@@ -847,6 +904,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
 
   const handleStart = () => {
     if (!canStart || !selectedGame) return;
+    if (format === "1v1" && !unevenActive) { try { localStorage.setItem(LAST_PLAY_GAME_KEY, selectedGame.key); } catch { /* fine */ } }
     if (format === "killer-ffa") {
       onStart({ format, team1: ffaPlayers.filter((p): p is Player => !!p), team2: [], gameType: selectedGame, stake: stakeN });
     } else if (multiActive) {
@@ -1128,12 +1186,8 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
 
         {/* 1v1 */}
         {format === "1v1" && !unevenActive && (
-          <div className="grid grid-cols-2 gap-3">
-            <PlayerSlot label="Player 1" color="#22c55e" value={team1Ids[0]} onChange={v => updateTeam(1, 0, v)}
-              exclude={[team2Ids[0]].filter(Boolean)} players={players} />
-            <PlayerSlot label="Player 2" color="#ee0a78" value={team2Ids[0]} onChange={v => updateTeam(2, 0, v)}
-              exclude={[team1Ids[0]].filter(Boolean)} players={players} />
-          </div>
+          <OneVsOnePicker players={players} p1={team1Ids[0]} p2={team2Ids[0]} meId={currentPlayer?.playerId ?? null}
+            onP1={v => updateTeam(1, 0, v)} onP2={v => updateTeam(2, 0, v)} />
         )}
 
         {/* 2v2 or 3v3 */}
