@@ -3,6 +3,7 @@ import { Award, ChevronRight, Crown, ExternalLink, Medal, Skull, TrendingDown, T
 import { Link } from "wouter";
 import { ShareCardButton } from "@/components/ShareCardButton";
 import { renderMatchPoster } from "@/lib/match-poster-art";
+import { readableGameType } from "@/lib/darts-rules";
 import { DartboardBackdrop, Glow } from "@/components/premium/Premium";
 
 // This modal's "Share result" button and the Poster Library (see
@@ -95,7 +96,7 @@ export function FinalWhistle({ receipt, onClose }: { receipt: FinalWhistleReceip
       <div className="relative px-5 sm:px-8 pt-6 pb-5 text-center" style={{ zIndex: 1 }}>
         <button type="button" onClick={onClose} className="absolute right-4 top-4 p-2 rounded-full text-white/50 hover:text-white" style={{ background:"rgba(255,255,255,.06)", border:"1px solid rgba(255,255,255,.12)" }} aria-label="Close result"><X size={18}/></button>
         <span className="pm-chip" style={{ color:"#ffd24a", borderColor:"rgba(255,210,74,.5)", background:"rgba(255,210,74,.1)" }}><Medal size={13}/> Final Whistle</span>
-        <div className="pm-lab mt-3" style={{ justifyContent:"center" }}>{receipt.competition} · {receipt.gameType || "501"}</div>
+        <div className="pm-lab mt-3" style={{ justifyContent:"center" }}>{receipt.competition} · {readableGameType(receipt.gameType) || "501"}</div>
         <div className="mt-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
           <div className="min-w-0 fw-pop">
             <InitialRing name={receipt.winnerName} color="#4ade80" size={64} />
@@ -141,7 +142,7 @@ export function FinalWhistle({ receipt, onClose }: { receipt: FinalWhistleReceip
           <Link href={`/match-centre/${receipt.matchKey}`} onClick={onClose} className="pm-chip justify-center" style={{ minHeight:44, color:"#fff" }}><ExternalLink size={14}/>Match record</Link>
           <Link href="/leaderboard" onClick={onClose} className="pm-chip justify-center" style={{ minHeight:44, color:"#fff" }}>Standings</Link>
           <ShareCardButton className="col-span-2 sm:col-span-1" filename={`tkdl-result-${receipt.matchKey}`} label="Share result"
-            spec={{ eyebrow:`${receipt.competition} · Final Whistle`, title:`${receipt.winnerName} beat ${receipt.loserName}`, subtitle:`${receipt.gameType || "501"} · ${receipt.stake} points at stake`, accent: FORMAT_ACCENT[posterFormatFor(receipt.competition)] }}
+            spec={{ eyebrow:`${receipt.competition} · Final Whistle`, title:`${receipt.winnerName} beat ${receipt.loserName}`, subtitle:`${readableGameType(receipt.gameType) || "501"} · ${receipt.stake} points at stake`, accent: FORMAT_ACCENT[posterFormatFor(receipt.competition)] }}
             render={() => renderMatchPoster({
               format: posterFormatFor(receipt.competition),
               kicker: receipt.stake >= 20 ? "Big Result" : receipt.stake >= 10 ? "Match Result" : "Final Whistle",

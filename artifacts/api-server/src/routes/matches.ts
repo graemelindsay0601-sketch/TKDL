@@ -19,6 +19,7 @@ import { logAdminAction } from "../lib/adminAudit";
 import { reverseRecordedParticipant } from "../lib/match-rollback";
 import { upsertResultPoster } from "../services/matchPosterService";
 import { recordLiveFeat } from "../lib/achievements-v2/store.ts";
+import { readableGameType } from "../shared/darts-rules/game-type-label.ts";
 import { resetScoutingCache } from "../lib/scouting-db";
 
 const SubmitMatchBody = z.object({
@@ -622,7 +623,7 @@ router.post("/matches", matchSubmitRateLimit, async (req, res): Promise<void> =>
       void sendMatchResultBroadcast(
         [winnerId, loserId],
         "🎯 Match Result",
-        `${winner.name} beat ${loser.name} • ${gameType === "Cricket" ? "Cricket" : gameType === "gauntlet" ? "The Gauntlet" : `${gameType} Singles`}`,
+        `${winner.name} beat ${loser.name} • ${gameType === "gauntlet" ? "The Gauntlet" : readableGameType(gameType) || "Singles"}`,
         { winnerId, loserId, gameType },
         resultSourceKey,
       );

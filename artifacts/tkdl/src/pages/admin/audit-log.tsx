@@ -2,6 +2,7 @@ import { useEffect, useState, useMemo } from "react";
 import { format } from "date-fns";
 import { History, RefreshCw } from "lucide-react";
 import { useListPlayers } from "@workspace/api-client-react";
+import { readableGameType } from "@/lib/darts-rules";
 import { CollapsibleAdminSection } from "./collapsible-section";
 
 type AuditRow = {
@@ -83,7 +84,7 @@ function summarize(row: AuditRow, nameById: Map<number, string>): string {
     case "match.edit":
       return `${d.before?.winner ?? "?"} beat ${d.before?.loser ?? "?"} → ${d.after?.winner ?? "?"} beat ${d.after?.loser ?? "?"}`;
     case "match.delete":
-      return `${d.winner ?? "?"} beat ${d.loser ?? "?"} · ${d.stake ?? "?"} pts · ${d.gameType ?? "match"}`;
+      return `${d.winner ?? "?"} beat ${d.loser ?? "?"} · ${d.stake ?? "?"} pts · ${readableGameType(d.gameType) || "match"}`;
     case "doubles.match.delete":
     case "shift_wars.match.delete":
       return `${d.title ?? "Team result"}${d.playedAt ? ` · played ${format(new Date(d.playedAt), "d MMM yyyy HH:mm")}` : ""}`;

@@ -9,6 +9,7 @@ import { Trophy, Calendar, Hash, ArrowLeft, Medal, Flame, Zap, Crown, BarChart3,
 import { useSettings } from "@/hooks/use-settings";
 import { useCosmeticsCatalog, nameStyleCSS, nameStyleClassName } from "@/lib/cosmetics";
 import { ShareCardButton } from "@/components/ShareCardButton";
+import { readableGameType } from "@/lib/darts-rules";
 import { apiFetchJson } from "@/lib/api-fetch";
 
 function useSeasonMatches(seasonId: number) {
@@ -611,7 +612,7 @@ export default function SeasonDetail() {
                       </Link>
                     </div>
                     <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.3)" }}>
-                      {m.gameType}
+                      {readableGameType(m.gameType)}
                       {m.winnerDarts && ` · ${m.winnerDarts} darts in all`}
                       {m.winner180s > 0 && ` · ${m.winner180s}×180`}
                     </div>
@@ -759,7 +760,7 @@ export default function SeasonDetail() {
                           <span className="text-xs" style={{ color: "rgba(255,255,255,0.25)" }}>beat</span>
                           <span className="font-bold" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.5)" }}>{m.loserTeamName}</span>
                         </div>
-                        <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.3)" }}>{m.gameType}</div>
+                        <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.3)" }}>{readableGameType(m.gameType)}</div>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="text-xs font-bold font-mono" style={{ color: "#ffd24a" }}>±{m.eloChange}</div>

@@ -38,6 +38,7 @@ import { FeaturedStatBadge } from "@/components/FeaturedStatBadge";
 import { useSpotlightValues } from "@/lib/statSpotlight";
 import { SeasonRecapModal } from "@/components/SeasonRecapCard";
 import { DartsLocker } from "@/components/DartsLocker";
+import { readableGameType } from "@/lib/darts-rules";
 import { BOSSES } from "@/lib/boss-battles-data";
 
 // Renders a GitHub-style contribution calendar: 7 rows (Sun–Sat) x up to 53
@@ -1083,7 +1084,7 @@ export default function PlayerDetail() {
                       {m.isTeamMatch && <span className="pm-chip shrink-0" style={{ minHeight: 18, padding: "0 6px", fontSize: 9, color: "#7ff5d3", borderColor: "rgba(62,224,180,.4)", background: "rgba(62,224,180,.12)" }}>Team</span>}
                     </div>
                     <div className="truncate" style={{ fontSize: 12, color: "#a9a4bd", marginTop: 2 }}>
-                      {m.gameType ? `${m.gameType} · ` : ""}{format(new Date(m.playedAt), "d MMM yy")}
+                      {m.gameType ? `${readableGameType(m.gameType)} · ` : ""}{format(new Date(m.playedAt), "d MMM yy")}
                     </div>
                   </div>
                   <div className="text-right shrink-0">
@@ -1181,7 +1182,7 @@ export default function PlayerDetail() {
                                 {m.isWin ? "WIN" : "LOSS"}
                               </span>
                               <span className="text-xs truncate" style={{ color: "rgba(255,255,255,0.35)", fontStyle: "italic" }}>
-                                {m.gameType}
+                                {readableGameType(m.gameType)}
                               </span>
                             </div>
                             <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.2)" }}>
@@ -1799,7 +1800,7 @@ export default function PlayerDetail() {
                       <div className="flex items-center gap-1.5 mb-1">
                         <span className="text-sm font-bold truncate"
                           style={{ fontFamily: "Oswald, sans-serif", color: isBest ? "#ffd24a" : isWorst ? "rgba(255,0,92,0.7)" : "rgba(255,255,255,0.75)" }}>
-                          {g.gameType}
+                          {readableGameType(g.gameType)}
                         </span>
                         {isBest && (
                           <span className="px-1.5 py-0.5 rounded font-black"

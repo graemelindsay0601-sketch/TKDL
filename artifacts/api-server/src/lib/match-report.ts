@@ -5,6 +5,7 @@
  * fact behind it exists.
  */
 import { commentary } from "./match-commentary.ts";
+import { readableGameType } from "../shared/darts-rules/game-type-label.ts";
 import { wonLegDarts, type LegStory, type MatchFormat } from "./leg-rebuild.ts";
 
 export type ReportDart = { seg: number; mult: number; val: number; phase?: string; typed?: boolean };
@@ -29,7 +30,7 @@ export type MatchReport = { records: string[]; headline: string; standfirst: str
 const pick = <T,>(seed: number, list: T[]): T => list[Math.abs(seed) % list.length];
 const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const isX01 = (g: string) => /^\d{3,4}(_|$)/.test(g);
-const gameName = (g: string) => g.replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
+const gameName = (g: string) => readableGameType(g) || "Darts";
 const plural = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
 const some = (k: number, one: string, many = `${one}s`) => (k === 1 ? `a ${one}` : plural(k, one, many));
 

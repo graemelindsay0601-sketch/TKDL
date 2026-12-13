@@ -31,6 +31,7 @@ import { LeagueTargetCard } from "@/components/league-target/LeagueTargetCard";
 import { GafferCard } from "@/components/gaffer/GafferCard";
 import { WantedBoard } from "@/components/community/WantedChip";
 import { RaidHubCard } from "@/components/boss/BossEvents";
+import { readableGameType } from "@/lib/darts-rules";
 import { MonthlyLeagueReports } from "@/components/monthly-league-reports";
 
 // ══════════════════════════════════════════════════════════════════════════
@@ -844,7 +845,7 @@ export default function Dashboard() {
                     <span className="uppercase" style={{ color: "#e4e0f0" }}>{m.loserName}</span>
                     {m.isTeamMatch && <span className="pm-chip" style={{ minHeight: 18, padding: "0 6px", fontSize: 9, color: "#7ff5d3", borderColor: "rgba(62,224,180,.4)" }}>Team</span>}
                   </div>
-                  <div className="truncate" style={{ fontSize: 12, color: "#a9a4bd", marginTop: 2 }}>{m.gameType ? `${m.gameType} · ` : ""}{format(new Date(m.playedAt), "d MMM, h:mm a")}</div>
+                  <div className="truncate" style={{ fontSize: 12, color: "#a9a4bd", marginTop: 2 }}>{m.gameType ? `${readableGameType(m.gameType)} · ` : ""}{format(new Date(m.playedAt), "d MMM, h:mm a")}</div>
                 </div>
                 <div className="text-right shrink-0">
                   <div className="pm-num" style={{ fontSize: 17, color: "#4ade80" }}>+{m.pointsAwarded ?? 0} pts</div>
