@@ -4,7 +4,7 @@ import { WhoPlayed } from "@/components/WhoPlayed";
 import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useListPlayers, useSubmitMatch, getGetLeaderboardQueryKey, getGetStatsSummaryQueryKey, getGetRecentActivityQueryKey, getListMatchesQueryKey } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useSettings } from "@/hooks/use-settings";
 import { Swords, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, AlertCircle, User, Building2, Radio } from "lucide-react";
@@ -30,8 +30,9 @@ import { teamRoster, wagerShares, totalWagerError, validCombinedSelection, type 
 import type { LiveScoreState } from "@/lib/scorers";
 import { isScorerRecoveryState, recoveryMatchesEngine, type ScorerRecoveryState } from "@/lib/scorer-recovery";
 import { clearMatchdayDraft, readMatchdayDraft } from "@/lib/matchday";
-import { PlayerPickButton } from "@/components/PlayerPicker";
+import { PlayerPickButton, PlayerPickSheet } from "@/components/PlayerPicker";
 import "./play-setup.css";
+import "./play-wizard.css";
 
 const PLAY_SNAPSHOT_KEY = "tkdl_play_snapshot";
 
@@ -1045,6 +1046,204 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   };
 
   const tabs = TABS_BY_FORMAT[format];
+
+  // ── Three-step singles setup (Who / What / Stakes) ────────────────────────────
+  // The default for singles. It drives the same state and handleStart as the full setup below, so stake checks,
+  // match length and starting all go through the same code. Team formats use the full setup ("Other formats").
+  const [wizClassic, setWizClassic] = useState(false);
+  const [wizStep, setWizStep] = useState<1 | 2 | 3>(1);
+  const [wizAllGames, setWizAllGames] = useState(false);
+  const wizOn = !wizClassic && format === "1v1" && !unevenActive && !matchdayDraft;
+  const meIdStr = currentPlayer?.playerId ? String(currentPlayer.playerId) : "";
+  const { data: gameCounts } = useQuery<Record<string, number>>({
+    queryKey: ["game-counts", currentPlayer?.playerId],
+    queryFn: async () => { const r = await fetch(`/api/players/${currentPlayer!.playerId}/game-counts`, { credentials: "include" }); return r.ok ? r.json() : {}; },
+    enabled: wizOn && !!currentPlayer?.playerId, staleTime: 10 * 60 * 1000,
+  });
+  // Same game typed by hand ("501", "3 darts") or scored ("501_double_out") counts as one card.
+  const WIZ_DEFAULT = ["501_double_out", "301_double_out", "cricket", "three_darts", "around_the_world", "gauntlet"];
+  const wizAlias: Record<string, string> = { "501": "501_double_out", "501doubleout": "501_double_out", "301": "301_double_out", "301doubleout": "301_double_out",
+    cricket: "cricket", aroundtheworld: "around_the_world", "3darts": "three_darts", threedarts: "three_darts", gauntlet: "gauntlet", thegauntlet: "gauntlet" };
+  const wizKeyOf = (raw: string) => {
+    if (gameTypes.some(g => g.key === raw)) return raw;
+    const n = raw.toLowerCase().replace(/[^a-z0-9]/g, "");
+    return wizAlias[n] ?? gameTypes.find(g => g.name.toLowerCase().replace(/[^a-z0-9]/g, "") === n)?.key ?? null;
+  };
+  const wizPlayed: Record<string, number> = {};
+  for (const [raw, nPlayed] of Object.entries(gameCounts ?? {}) as [string, number][]) { const k = wizKeyOf(raw); if (k) wizPlayed[k] = (wizPlayed[k] ?? 0) + nPlayed; }
+  const wizGames = (() => {
+    // The core games always get a card; any spare slots go to the player's other most-played games.
+    const byPlays = (a: GameTypeOption, b: GameTypeOption) => (wizPlayed[b.key] ?? 0) - (wizPlayed[a.key] ?? 0);
+    const core = WIZ_DEFAULT.map(k => gameTypes.find(g => g.key === k)).filter((g): g is GameTypeOption => !!g);
+    const extra = gameTypes.filter(g => !WIZ_DEFAULT.includes(g.key) && (wizPlayed[g.key] ?? 0) > 0 && g.category !== "team").sort(byPlays);
+    return [...core, ...extra.slice(0, Math.max(0, 6 - core.length))].sort((a, b) => byPlays(a, b) || WIZ_DEFAULT.indexOf(a.key) - WIZ_DEFAULT.indexOf(b.key));
+  })();
+  const wizUsual = wizGames.find(g => (wizPlayed[g.key] ?? 0) > 0)?.key ?? null;
+  const WIZ_COLOR: Record<string, [string, string]> = { X01: ["rgba(255,0,92,.35)", "rgba(255,0,92,.7)"], Cricket: ["rgba(34,197,94,.3)", "rgba(34,197,94,.7)"],
+    CountUp: ["rgba(255,122,26,.32)", "rgba(255,122,26,.75)"], Sequence: ["rgba(34,211,238,.28)", "rgba(34,211,238,.7)"], Gauntlet: ["rgba(168,85,247,.32)", "rgba(168,85,247,.7)"] };
+  const wizColor = (g: GameTypeOption, i: number) => g.key.startsWith("301") ? ["rgba(0,102,255,.35)", "rgba(0,102,255,.7)"] : WIZ_COLOR[g.engine] ?? [["rgba(255,210,74,.28)", "rgba(255,210,74,.7)"], ["rgba(168,85,247,.32)", "rgba(168,85,247,.7)"]][i % 2];
+  const wizTitle = (g: GameTypeOption) => {
+    const m = /^(\d{3,4})\b/.exec(g.name);
+    if (m) return { big: m[1], sub: g.name.replace(/^\d{3,4}\s*[–-]?\s*/, "") || "Double out", cls: "" };
+    if (g.key === "three_darts") return { big: "3 Darts", sub: "Highest visit wins", cls: "" };
+    const short = g.name.replace(/^The /, "");
+    return { big: short, sub: g.description?.split(/[.;]/)[0]?.slice(0, 28) ?? "", cls: short.length > 9 ? "xs" : short.length > 6 ? "sm" : "" };
+  };
+  const opp = players.find(p => String(p.id) === team2Ids[0]);
+  const me = players.find(p => String(p.id) === team1Ids[0]);
+  const avatar = (p?: Player) => p?.avatarUpdatedAt ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" /> : (p?.name?.[0] ?? "?").toUpperCase();
+  const isX01 = selectedGame?.engine === "X01";
+  const quickStakes = [1, 5, 10].filter(v => !maxStake || v <= maxStake);
+  const [wizPickMe, setWizPickMe] = useState(false);
+
+  if (wizOn) {
+    const oppList = [...players].filter(p => String(p.id) !== team1Ids[0])
+      .sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name));
+    const steps = (
+      <div className="msw-steps">{[1, 2, 3].map(n => <i key={n} className={n === wizStep ? "on" : n < wizStep ? "done" : ""} />)}</div>
+    );
+    const close = () => { if (wizStep > 1) setWizStep(s => (s - 1) as 1 | 2 | 3); else window.history.length > 1 ? window.history.back() : window.location.assign("/"); };
+    return (
+      <main className="msw">
+        <div className="msw-bg" />
+        <div className="msw-hdr">
+          <button type="button" className="msw-x" onClick={close} aria-label={wizStep > 1 ? "Back" : "Close"}>{wizStep > 1 ? <ChevronRight className="w-4 h-4" style={{ transform: "rotate(180deg)" }} /> : "✕"}</button>
+          <div className="t">{wizStep === 1 ? "Match scorer" : `${me?.name ?? "?"} v ${opp?.name ?? "?"}${wizStep === 3 && selectedGame ? ` · ${wizTitle(selectedGame).big}` : ""}`}</div>
+          {steps}
+        </div>
+
+        {wizStep === 1 && (<>
+          <div className="msw-big">Who's on<br /><span>the oche?</span></div>
+          <div className="msw-face">
+            <button type="button" className="msw-slot" onClick={() => setWizPickMe(true)}>
+              <div className={`msw-ring ${me ? "" : "empty"}`}>{me ? avatar(me) : "?"}</div>
+              <b>{me?.name ?? "Player 1"}</b><small>{me ? (String(me.id) === meIdStr ? `YOU · ${me.points} PTS` : `${me.points} PTS · TAP TO CHANGE`) : "TAP TO PICK"}</small>
+            </button>
+            <div className="msw-vs"><span>VS</span></div>
+            <div className="msw-slot p2">
+              <div className={`msw-ring ${opp ? "p2" : "empty"}`}>{opp ? avatar(opp) : "?"}</div>
+              <b style={opp ? undefined : { color: "#8e88a6" }}>{opp?.name ?? "Opponent"}</b><small>{opp ? `${opp.points} PTS · ${opp.elo} ELO` : "TAP BELOW"}</small>
+            </div>
+          </div>
+          {rematch && (
+            <button type="button" className="msw-rematch" onClick={() => { loadRematch(); setWizStep(3); }}>
+              <span className="i"><RotateCcw className="w-5 h-5" /></span>
+              <span className="min-w-0"><small>REMATCH</small><b>vs {rematch.opponent.name} · {wizTitle(rematch.game).big}</b></span>
+              <em>GO</em>
+            </button>
+          )}
+          <div className="msw-lbl">{rematch ? "Or pick your opponent" : "Pick your opponent"}</div>
+          <div className="msw-grid">
+            {oppList.map(p => (
+              <button type="button" key={p.id} className={`msw-pl ${String(p.id) === team2Ids[0] ? "on" : ""}`}
+                onClick={() => updateTeam(2, 0, String(p.id) === team2Ids[0] ? "" : String(p.id))}>
+                <div className="a" style={{ ["--t" as string]: p.elo >= 1250 ? "#e4e9f5" : p.elo >= 1100 ? "#ffd24a" : p.elo >= 950 ? "#c0c8d8" : "#cd7f32" }}>{avatar(p)}</div>
+                <b>{p.name}</b><small>{p.points} pts</small>
+              </button>
+            ))}
+          </div>
+          <button type="button" className="msw-other" onClick={() => setWizClassic(true)}>Team games &amp; other formats</button>
+          <PlayerPickSheet open={wizPickMe} title="Pick Player 1" players={players} value={team1Ids[0] || null} meId={currentPlayer?.playerId ?? null}
+            exclude={[team2Ids[0]].filter(Boolean)} accent="#22c55e" clearable={false} onClose={() => setWizPickMe(false)}
+            onPick={p => { if (p) updateTeam(1, 0, String(p.id)); }} />
+          <button type="button" className="msw-cta" disabled={!me || !opp} onClick={() => setWizStep(selectedGame ? 3 : 2)}>
+            {!me ? "Pick Player 1" : !opp ? "Pick your opponent" : <>Next: the game <ChevronRight className="w-5 h-5" /></>}
+          </button>
+        </>)}
+
+        {wizStep === 2 && (<>
+          <div className="msw-big">What are<br /><span>we playing?</span></div>
+          <div className="msw-lead">{Object.keys(wizPlayed).length ? "Your usual games first" : "The league's favourites"}</div>
+          <div className="msw-games">
+            {wizGames.map((g, i) => {
+              const t = wizTitle(g); const [c1, c2] = wizColor(g, i);
+              return (
+                <button type="button" key={g.key} className={`msw-g ${selectedGame?.key === g.key ? "on" : ""}`} style={{ ["--c1" as string]: c1, ["--c2" as string]: c2 }}
+                  onClick={() => { setGame(g); setGameListOpen(false); }}>
+                  {wizUsual === g.key && <span className="tag">YOUR USUAL</span>}
+                  <div className={`n ${t.cls}`}>{t.cls === "xs" ? t.big.split(" ").reduce<string[]>((acc, w) => { const l = acc.length - 1; if (l >= 0 && (acc[l] + " " + w).length <= 9) acc[l] += " " + w; else acc.push(w); return acc; }, []).map((ln, k) => <span key={k} style={{ display: "block" }}>{ln}</span>) : t.big}</div>
+                  <div className="s">{t.sub}</div>
+                  <div className="d">{wizPlayed[g.key] ? `Played ${wizPlayed[g.key]} time${wizPlayed[g.key] === 1 ? "" : "s"}` : "Not played yet"}</div>
+                </button>
+              );
+            })}
+          </div>
+          {selectedGame && !wizGames.some(g => g.key === selectedGame.key) && (
+            <div className="msw-chosen"><Zap className="w-4 h-4" /> {selectedGame.name}</div>
+          )}
+          <button type="button" className="msw-more" onClick={() => setWizAllGames(true)}>All {gameTypes.filter(g => g.category !== "team").length} games <ChevronRight className="w-4 h-4" /></button>
+          {wizAllGames && (
+            <div className="msw-sheet" onClick={() => setWizAllGames(false)}>
+              <div onClick={e => e.stopPropagation()}>
+                <h3>All games</h3>
+                {["competitive", "party", "practice", "mini-games"].map(cat => {
+                  const list = gameTypes.filter(g => g.category === cat);
+                  if (!list.length) return null;
+                  return (<div key={cat}><div className="cat">{cat === "mini-games" ? "Mini-games" : cat}</div>
+                    {list.map(g => (
+                      <button type="button" key={g.key} className={`gl ${selectedGame?.key === g.key ? "on" : ""}`} onClick={() => { setGame(g); setGameListOpen(false); setWizAllGames(false); }}>
+                        <span className="min-w-0"><span className="block truncate">{g.name}</span><small className="truncate">{g.description}</small></span>
+                      </button>
+                    ))}</div>);
+                })}
+              </div>
+            </div>
+          )}
+          <button type="button" className="msw-cta" disabled={!selectedGame} onClick={() => setWizStep(3)}>
+            {selectedGame ? <>Next: stake &amp; length <ChevronRight className="w-5 h-5" /></> : "Pick a game"}
+          </button>
+        </>)}
+
+        {wizStep === 3 && (<>
+          <div className="msw-big">Set the<br /><span>stakes</span></div>
+          <div className="msw-dial">
+            <div className="k">POINTS ON THE LINE</div>
+            <div className="row">
+              <button type="button" className="btn" onClick={() => setStake(v => String(Math.max(1, (Number(v) || 1) - 1)))} aria-label="Less">−</button>
+              <div className="val">{stake || 0}</div>
+              <button type="button" className="btn" onClick={() => setStake(v => String(Math.min(maxStake || 999, (Number(v) || 0) + 1)))} aria-label="More">+</button>
+            </div>
+            <div className="msw-quick">
+              {quickStakes.map(v => <button type="button" key={v} className={stakeN === v ? "on" : ""} onClick={() => setStake(String(v))}>{v}</button>)}
+              {maxStake > 0 && <button type="button" className={stakeN === maxStake ? "on" : ""} onClick={() => setStake(String(maxStake))}>Max {maxStake}</button>}
+            </div>
+            <div className={`hint ${stakeErr ? "err" : ""}`}>{stakeErr || `Winner takes ${stakeN} point${stakeN === 1 ? "" : "s"} from the loser`}</div>
+          </div>
+
+          {isX01 && (<>
+            <div className="msw-lbl">Match length</div>
+            <div className="msw-ls">
+              <button type="button" className={formatMode === "legs" ? "on" : ""} onClick={() => setFormatMode("legs")}>Legs</button>
+              <button type="button" className={formatMode === "sets" ? "on" : ""} onClick={() => setFormatMode("sets")}>Sets</button>
+            </div>
+            {formatMode === "legs" ? (
+              <div className="msw-seg">
+                {[1, 3, 5, 7].map(n => (
+                  <button type="button" key={n} className={selectedLegs === n ? "on" : ""} onClick={() => setSelectedLegs(n)}>
+                    {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `best of ${n}`}</small>
+                  </button>
+                ))}
+              </div>
+            ) : (<>
+              <div className="msw-setrow"><div className="sk">SETS TO WIN</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.sets === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, sets: n }))}>{n}</button>)}</div></div>
+              <div className="msw-setrow"><div className="sk">LEGS PER SET</div><div className="msw-nums">{[2, 3, 4].map(n => <button type="button" key={n} className={selectedSets.legsPerSet === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, legsPerSet: n }))}>{n}</button>)}</div></div>
+              <div className="msw-sum">First to {selectedSets.sets} set{selectedSets.sets === 1 ? "" : "s"} · first to {selectedSets.legsPerSet} legs in each set</div>
+            </>)}
+          </>)}
+
+          {selectedGame?.engine !== "Gauntlet" && (
+            <button type="button" className="msw-tog" onClick={() => setBullUp(v => !v)}>
+              <span>Bull up<small>Closest to bull throws first</small></span><span className={`msw-sw ${bullUp ? "on" : ""}`} />
+            </button>
+          )}
+          <button type="button" className="msw-other" onClick={() => setWizStep(2)}>{selectedGame?.name} · change game</button>
+          <button type="button" className={`msw-cta ${canStart ? "go" : ""}`} disabled={!canStart} onClick={handleStart}>
+            {canStart ? <>🎯 Game on</> : stakeErr ? "Check the stake" : "Pick a game"}
+          </button>
+        </>)}
+      </main>
+    );
+  }
 
   return (
     <main className="match-scorer-setup-live">

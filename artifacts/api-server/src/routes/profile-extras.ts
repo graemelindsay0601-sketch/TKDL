@@ -85,4 +85,13 @@ router.get("/players/:id/scouting", async (req, res): Promise<void> => {
   res.json(report);
 });
 
+/** How often this player has played each game (league results), for the Match Scorer's "your usual games". Tiny. */
+router.get("/players/:id/game-counts", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
+  const rows = (await db.execute(sql`SELECT game_type AS g, COUNT(*)::int AS n FROM matches
+    WHERE (winner_id = ${id} OR loser_id = ${id}) AND game_type IS NOT NULL GROUP BY game_type`)).rows as { g: string; n: number }[];
+  res.json(Object.fromEntries(rows.map(r => [r.g, Number(r.n)])));
+});
+
 export default router;
