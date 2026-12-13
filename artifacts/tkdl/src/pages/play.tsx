@@ -431,6 +431,7 @@ function OneVsOnePicker({ players, p1, p2, onP1, onP2, meId }: {
 }
 
 const LAST_PLAY_GAME_KEY = "tkdl:last-play-game";
+const LAST_PLAY_MATCH_KEY = "tkdl:last-play-match";
 
 // ── Setup Screen ───────────────────────────────────────────────────────────────
 function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void }) {
@@ -855,9 +856,34 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     else setTeam2Ids(prev => { const n = [...prev]; n[idx] = val; return n; });
   };
 
+  // Rematch card: last singles opponent + game started on this phone.
+  const rematch = (() => {
+    try {
+      const raw = localStorage.getItem(LAST_PLAY_MATCH_KEY); if (!raw) return null;
+      const v = JSON.parse(raw) as { opponentId: number; gameKey: string };
+      const opponent = players.find(p => p.id === v.opponentId); const game = gameTypes.find(g => g.key === v.gameKey);
+      return opponent && game && opponent.id !== currentPlayer?.playerId ? { opponent, game } : null;
+    } catch { return null; }
+  })();
+  const loadRematch = () => {
+    if (!rematch) return;
+    const meId = currentPlayer?.playerId;
+    if (meId && players.some(p => p.id === meId)) updateTeam(1, 0, String(meId));
+    updateTeam(2, 0, String(rematch.opponent.id));
+    setGame(rematch.game); setGameListOpen(false);
+    setTimeout(() => document.getElementById("ms-start")?.scrollIntoView({ behavior: "smooth", block: "end" }), 60);
+  };
+
   const handleStart = () => {
     if (!canStart || !selectedGame) return;
-    if (format === "1v1" && !unevenActive) { try { localStorage.setItem(LAST_PLAY_GAME_KEY, selectedGame.key); } catch { /* fine */ } }
+    if (format === "1v1" && !unevenActive) {
+      try {
+        localStorage.setItem(LAST_PLAY_GAME_KEY, selectedGame.key);
+        const meId = currentPlayer?.playerId ? String(currentPlayer.playerId) : "";
+        const opp = team1Ids[0] === meId ? team2Ids[0] : team2Ids[0] === meId ? team1Ids[0] : team2Ids[0];
+        if (opp) localStorage.setItem(LAST_PLAY_MATCH_KEY, JSON.stringify({ opponentId: Number(opp), gameKey: selectedGame.key }));
+      } catch { /* fine */ }
+    }
     if (format === "killer-ffa") {
       onStart({ format, team1: ffaPlayers.filter((p): p is Player => !!p), team2: [], gameType: selectedGame, stake: stakeN });
     } else if (multiActive) {
@@ -1036,14 +1062,18 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
         <span className="ms-live-status"><i /> OFFICIAL MATCH</span>
       </header>
 
-      <section className="ms-live-intro">
-        <div>
-          <p className="ms-live-kicker">PRE-GAME SETUP</p>
-          <h2>Set the stage.<br /><span>Own the oche.</span></h2>
-          <p>Confirm your sides, set the terms, then choose tonight’s game.</p>
-        </div>
-        <div className="ms-live-match-stamp"><Radio /><span>LIVE FROM<br />MATCHDAY</span></div>
-      </section>
+      {/* Rematch: your last singles opponent and game, one tap to load them (replaces the big "Set the stage" banner). */}
+      {format === "1v1" && !unevenActive && !matchdayDraft && rematch && (
+        <button type="button" onClick={loadRematch} className="w-full flex items-center gap-3 rounded-2xl px-4 py-3 text-left active:scale-[.99] transition-all"
+          style={{ background: "linear-gradient(120deg, rgba(255,0,92,.22), rgba(20,16,32,.95) 60%) padding-box, linear-gradient(120deg, #ff2d55, rgba(255,255,255,.08) 60%, rgba(255,210,74,.5)) border-box", border: "1px solid transparent", boxShadow: "0 0 22px rgba(255,0,92,.2)" }}>
+          <span className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ background: "radial-gradient(circle at 35% 30%, #ff5c8a, #5a0a24)", color: "#fff" }}><Swords className="w-5 h-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[10px] font-bold uppercase" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".16em", color: "#ff7aa6" }}>Rematch</span>
+            <span className="block uppercase truncate" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 17, color: "#fff" }}>vs {rematch.opponent.name} · {rematch.game.name}</span>
+          </span>
+          <ChevronRight className="w-5 h-5 shrink-0" style={{ color: "#ffd24a" }} />
+        </button>
+      )}
 
       {matchdayDraft && <div className="ms-live-matchday-banner"><span className="ms-live-banner-icon"><Radio /></span><div><strong>Loaded from Matchday Control</strong><span>{matchdayDraft.sideAName} vs {matchdayDraft.sideBName} · choose the game and wager to begin.</span></div><span className="ms-live-banner-state">SYNCED</span></div>}
 
@@ -1608,16 +1638,6 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
           </div>
         )}
         {gameListOpen && <div id="ms-live-game-options" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {/* Custom / Handicap — head-to-head only; lets Player 1 and Player 2
-             start on independently typed scores (e.g. 501 v 301). */}
-          {format === "1v1" && !unevenActive && (
-            <CustomHandicapCard
-              accent="#ff005c"
-              selected={selectedGame?.key === CUSTOM_HANDICAP_KEY}
-              onSelect={gt => { setGame(gt); setGameListOpen(false); }}
-              onClear={() => setGame(g => (g?.key === CUSTOM_HANDICAP_KEY ? null : g))}
-            />
-          )}
           {/* Uneven Teams only ever plays X01 or Cricket (the two engines
              with a team variant), regardless of which base format (Singles/
              2v2/3v3) the toggle was switched on from — so it always shows
@@ -1646,6 +1666,16 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
                 <GameCard key={gt.key} gt={gt} selected={selectedGame?.key === gt.key} isNew={FEATURED_GAMES.has(gt.key)}
                   onSelect={() => { setGame(gt); setGameListOpen(false); }} onRules={() => setRulesGame(gt)} />
               ))
+          )}
+          {/* Custom / Handicap — head-to-head only, after the normal games; lets Player 1 and Player 2
+             start on independently typed scores (e.g. 501 v 301). */}
+          {format === "1v1" && !unevenActive && (
+            <CustomHandicapCard
+              accent="#ff005c"
+              selected={selectedGame?.key === CUSTOM_HANDICAP_KEY}
+              onSelect={gt => { setGame(gt); setGameListOpen(false); }}
+              onClear={() => setGame(g => (g?.key === CUSTOM_HANDICAP_KEY ? null : g))}
+            />
           )}
           {!unevenActive && (condensed.hidden > 0 || showAllGames) && format === "1v1" && tabGames.length > 8 && (
             <button type="button" className="ms-live-more-games col-span-full" onClick={() => setShowAllGames(v => !v)}>
@@ -1716,25 +1746,33 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
           <ul className="list-disc pl-5 space-y-1">{startIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>
         </div>
       )}
+      {/* Start sticks above the bottom bar so it's always in reach, and says what's still missing. */}
+      {/* Spacer so the pinned Start bar never covers the last section. */}
+      <div aria-hidden style={{ height: 84 }} />
+      <div id="ms-start" className="ms-start-pinned" style={{ position: "fixed", left: 12, right: 12, bottom: "calc(env(safe-area-inset-bottom, 0px) + 74px)", zIndex: 40, maxWidth: 720, margin: "0 auto" }}>
       <button
         onClick={handleStart}
         disabled={!canStart}
         aria-describedby={unevenActive && startIssues.length > 0 ? "uneven-start-issues" : undefined}
         className="ms-live-start-button w-full px-4 py-4 text-sm sm:text-base uppercase rounded-full transition-all"
-        style={{ background: canStart ? "linear-gradient(180deg, #ffe58a, #e0a800)" : "rgba(255,255,255,0.04)",
-          color: canStart ? "#1a1200" : "rgba(255,255,255,0.45)",
-          border: canStart ? "1px solid #ffd24a" : "1px solid rgba(255,255,255,0.1)",
+        style={{ background: canStart ? "linear-gradient(180deg, #ffe58a, #e0a800)" : "linear-gradient(180deg, #2a2338, #15111e)",
+          color: canStart ? "#1a1200" : "rgba(255,255,255,0.6)",
+          border: canStart ? "1px solid #ffd24a" : "1px solid rgba(255,255,255,0.14)",
           fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", cursor: canStart ? "pointer" : "not-allowed",
-          boxShadow: canStart ? "0 0 26px rgba(255,210,74,0.45)" : undefined }}>
+          boxShadow: canStart ? "0 0 26px rgba(255,210,74,0.45), 0 10px 30px rgba(0,0,0,.5)" : "0 10px 30px rgba(0,0,0,.55)" }}>
         {canStart
           ? format === "killer-ffa"
             ? `Start ${selectedGame?.engine === "MultiKiller" ? "Killer" : selectedGame?.name} — ${ffaCount} Players`
             : multiActive
             ? `Start Killer — ${multiParticipants.length} Teams`
+            : format === "1v1" && !unevenActive && team2Ids[0]
+            ? `Start ${selectedGame?.name} vs ${players.find(p => String(p.id) === (team1Ids[0] === String(currentPlayer?.playerId ?? "") ? team2Ids[0] : team1Ids[0]))?.name ?? ""}`
             : `Start — ${selectedGame?.name}`
+          : format === "1v1" && !unevenActive ? (!team1Ids[0] ? "Pick Player 1" : !team2Ids[0] ? "Pick your opponent" : !selectedGame ? "Pick a game" : stakeErr ? "Check the stake" : "Select players, game & stake")
           : format === "killer-ffa" ? "Select players & game" : multiActive ? (multiReady && !multiPicksReady ? "Pick who played for each team" : "Select teams & game") : (format === "doubles-event" || format === "shift-wars") ? (!unevenActive && whoPlayedMissing ? "Pick who played for each team" : "Select teams, game & stake") : "Select players, game & stake"}
         {canStart && <ChevronRight className="inline ml-2 w-5 h-5" />}
       </button>
+      </div>
 
       {rulesGame && <RulesModal game={rulesGame} onClose={() => setRulesGame(null)} />}
     </main>
