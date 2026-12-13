@@ -25,3 +25,4 @@ export * from "./profile-level.ts";
 export * from "./season-awards.ts";
 export * from "./pack.ts";
 export * from "./scouting.ts";
+export * from "./game-type-label.ts";
