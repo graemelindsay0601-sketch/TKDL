@@ -6,6 +6,7 @@ import { Archive, ArrowDown, ArrowUp, CalendarDays, CircleDot, Trophy, Hash, Sea
 import { apiFetchJson, apiFetchJsonOr } from "@/lib/api-fetch";
 import { useToast } from "@/hooks/use-toast";
 import { readableGameType } from "@/lib/darts-rules";
+import { PlayerPickButton } from "@/components/PlayerPicker";
 import "@/styles/season-archive.css";
 
 // Fetch players hook
@@ -174,21 +175,13 @@ function PlayoffSection({ seasonId, standings }: { seasonId: number; standings: 
           <div className="grid grid-cols-2 gap-2 mb-3">
             <div>
               <div className="text-xs mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif", fontSize: "0.6rem" }}>PLAYER 1</div>
-              <select value={form.player1Id} onChange={e => setForm(f => ({ ...f, player1Id: e.target.value }))}
-                className="w-full px-2 py-1.5 rounded text-sm"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff" }}>
-                <option value="">Select...</option>
-                {activePlayers.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              <PlayerPickButton compact label="Player 1" accent="#22c55e" players={activePlayers as any[]} value={form.player1Id || null} exclude={[form.player2Id].filter(Boolean)}
+                onChange={p => setForm(f => ({ ...f, player1Id: p ? String(p.id) : "" }))} />
             </div>
             <div>
               <div className="text-xs mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif", fontSize: "0.6rem" }}>PLAYER 2</div>
-              <select value={form.player2Id} onChange={e => setForm(f => ({ ...f, player2Id: e.target.value }))}
-                className="w-full px-2 py-1.5 rounded text-sm"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff" }}>
-                <option value="">Select...</option>
-                {activePlayers.filter((p: any) => p.id !== parseInt(form.player1Id)).map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
+              <PlayerPickButton compact label="Player 2" accent="#ee0a78" players={activePlayers as any[]} value={form.player2Id || null} exclude={[form.player1Id].filter(Boolean)}
+                onChange={p => setForm(f => ({ ...f, player2Id: p ? String(p.id) : "" }))} />
             </div>
             <div>
               <div className="text-xs mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif", fontSize: "0.6rem" }}>ROUND</div>

@@ -31,6 +31,7 @@ import { useWakeLock, useZoomLock, useExitGuard, readMatchSnapshot, writeMatchSn
 import { SnapStateProvider, type SnapValues } from "@/lib/snap-state";
 import { ResumeMatchCard } from "@/components/ResumeMatchCard";
 import "@/styles/practice-refresh.css";
+import { PlayerPickButton } from "@/components/PlayerPicker";
 import { useFeature } from "@/lib/useFeature";
 
 type Player = { id: number; name: string; points: number; elo: number; status: string; isActive: boolean };
@@ -550,28 +551,13 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         </h2>
         <div className={`grid gap-3 ${mode === "2p" ? "grid-cols-2" : ""}`}>
           {([["p1", p1Id, p2Id], ...(mode === "2p" ? [["p2", p2Id, p1Id]] : [])] as [string, string, string][]).map(([which, val, other]) => (
-            <div key={which} className="pdc-card p-3"
-              style={{ borderColor: val ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)" }}>
-              <div className="text-xs font-bold uppercase mb-2" style={{
-                fontFamily: "Oswald, sans-serif",
-                color: which === "p1" ? "#22c55e" : "#ee0a78", letterSpacing: "0.1em",
-              }}>
-                {which === "p1" ? (mode === "2p" || mode === "group" ? "Player 1" : "Player") : "Player 2"}
-              </div>
-              <select value={val}
-                onChange={e => {
-                  const id = e.target.value;
-                  if (which === "p1") { setP1Id(id); if (id === p2Id) setP2Id(""); setGroupIds(g => g.map(x => (x === id ? "" : x))); }
-                  else { setP2Id(id); if (id === p1Id) setP1Id(""); }
-                }}
-                className="w-full rounded-lg px-3 py-2 text-sm"
-                style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: val ? "#fff" : "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-                <option value="" style={{ color: "#111" }}>Select…</option>
-                {players.filter(p => p.id !== Number(other)).map(p => (
-                  <option key={p.id} value={p.id} style={{ color: "#111" }}>{p.name}</option>
-                ))}
-              </select>
-            </div>
+            <PlayerPickButton key={which} label={which === "p1" ? (mode === "2p" || mode === "group" ? "Player 1" : "Player") : "Player 2"}
+              accent={which === "p1" ? "#22c55e" : "#ee0a78"} players={players} value={val || null} exclude={[other].filter(Boolean)} meId={currentPlayer?.playerId ?? null}
+              onChange={p => {
+                const id = p ? String(p.id) : "";
+                if (which === "p1") { setP1Id(id); if (id && id === p2Id) setP2Id(""); setGroupIds(g => g.map(x => (x === id ? "" : x))); }
+                else { setP2Id(id); if (id && id === p1Id) setP1Id(""); }
+              }} />
           ))}
         </div>
       </div>
@@ -600,15 +586,8 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
               const val = groupIds[i];
               const taken = new Set([p1Id, ...groupIds.slice(1, groupCount).filter((_, k) => k + 1 !== i)].filter(Boolean));
               return (
-                <div key={i} className="pdc-card p-2.5" style={{ borderColor: val ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)" }}>
-                  <div className="text-xs font-bold uppercase mb-1.5" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", color: GROUP_COLORS[i % GROUP_COLORS.length] }}>Player {i + 1}</div>
-                  <select value={val} onChange={e => setGroupSlot(i, e.target.value)}
-                    className="w-full rounded-lg px-2.5 py-2 text-sm"
-                    style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: val ? "#fff" : "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-                    <option value="" style={{ color: "#111" }}>Select…</option>
-                    {players.filter(p => !taken.has(String(p.id))).map(p => <option key={p.id} value={p.id} style={{ color: "#111" }}>{p.name}</option>)}
-                  </select>
-                </div>
+                <PlayerPickButton key={i} label={`Player ${i + 1}`} accent={GROUP_COLORS[i % GROUP_COLORS.length]} players={players} value={val || null}
+                  exclude={[...taken]} meId={currentPlayer?.playerId ?? null} onChange={p => setGroupSlot(i, p ? String(p.id) : "")} />
               );
             })}
           </div>
