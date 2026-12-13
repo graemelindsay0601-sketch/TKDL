@@ -30,6 +30,7 @@ import { teamRoster, wagerShares, totalWagerError, validCombinedSelection, type 
 import type { LiveScoreState } from "@/lib/scorers";
 import { isScorerRecoveryState, recoveryMatchesEngine, type ScorerRecoveryState } from "@/lib/scorer-recovery";
 import { clearMatchdayDraft, readMatchdayDraft } from "@/lib/matchday";
+import { PlayerPickButton } from "@/components/PlayerPicker";
 import "./play-setup.css";
 
 const PLAY_SNAPSHOT_KEY = "tkdl_play_snapshot";
@@ -304,28 +305,12 @@ function DoublesTeamSlot({ label, color, value, onChange, exclude, teams }: {
   label: string; color: string; value: string;
   onChange: (v: string) => void; exclude: string[]; teams: DoublesTeam[];
 }) {
-  const selected = teams.find(t => t.id === Number(value));
+  // Tap-to-pick sheet (same as the player pickers) instead of a "Select team…" dropdown.
+  const items = teams.map(t => ({ id: t.id, name: t.teamName, points: t.points, elo: (t as any).elo ?? null }));
   return (
-    <div className="pdc-card p-3" style={{ borderColor: value ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)" }}>
-      <div className="text-xs font-bold uppercase mb-2" style={{ fontFamily: "Oswald, sans-serif", color, letterSpacing: "0.1em" }}>
-        {label}
-      </div>
-      <select
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full rounded-lg px-3 py-2 text-sm"
-        style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: value ? "#fff" : "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-        <option value="" style={{ color: "#111" }}>Select team…</option>
-        {teams.filter(t => !exclude.includes(String(t.id))).map(t => (
-          <option key={t.id} value={t.id} style={{ color: "#111" }}>{t.teamName} ({t.points}pts)</option>
-        ))}
-      </select>
-      {selected && (
-        <div className="mt-1.5 text-xs" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-          {selected.teamName} · {selected.points}pts · ELO {selected.elo}
-        </div>
-      )}
-    </div>
+    <PlayerPickButton label={label} accent={color} players={items} value={value || null} exclude={exclude} placeholder="Tap to pick a team"
+      onChange={t => onChange(t ? String(t.id) : "")}
+      sub={t => `${t.points}pts${t.elo != null ? ` · ELO ${t.elo}` : ""}`} />
   );
 }
 
@@ -357,28 +342,12 @@ function ShiftWarsTeamSlot({ label, color, value, onChange, exclude, teams }: {
   label: string; color: string; value: string;
   onChange: (v: string) => void; exclude: string[]; teams: ShiftWarsTeam[];
 }) {
-  const selected = teams.find(t => t.id === Number(value));
+  // Tap-to-pick sheet (same as the player pickers) instead of a "Select team…" dropdown.
+  const items = teams.map(t => ({ id: t.id, name: t.name, points: t.points, elo: (t as any).elo ?? null }));
   return (
-    <div className="pdc-card p-3" style={{ borderColor: value ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)" }}>
-      <div className="text-xs font-bold uppercase mb-2" style={{ fontFamily: "Oswald, sans-serif", color, letterSpacing: "0.1em" }}>
-        {label}
-      </div>
-      <select
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full rounded-lg px-3 py-2 text-sm"
-        style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: value ? "#fff" : "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-        <option value="" style={{ color: "#111" }}>Select team…</option>
-        {teams.filter(t => !exclude.includes(String(t.id))).map(t => (
-          <option key={t.id} value={t.id} style={{ color: "#111" }}>{t.name} ({t.points}pts)</option>
-        ))}
-      </select>
-      {selected && (
-        <div className="mt-1.5 text-xs" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-          {selected.name} · {selected.points}pts
-        </div>
-      )}
-    </div>
+    <PlayerPickButton label={label} accent={color} players={items} value={value || null} exclude={exclude} placeholder="Tap to pick a team"
+      onChange={t => onChange(t ? String(t.id) : "")}
+      sub={t => `${t.points}pts${t.elo != null ? ` · ELO ${t.elo}` : ""}`} />
   );
 }
 
@@ -406,28 +375,12 @@ function PlayerSlot({ label, color, value, onChange, exclude, players }: {
   label: string; color: string; value: string;
   onChange: (v: string) => void; exclude: string[]; players: Player[];
 }) {
-  const selected = players.find(p => p.id === Number(value));
+  // Same tap-to-pick sheet as Head to Head and Practice, in place of the old "Pick…" dropdown.
+  const me = useCurrentPlayer();
   return (
-    <div className="pdc-card p-3" style={{ borderColor: value ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.05)" }}>
-      <div className="text-xs font-bold uppercase mb-2" style={{ fontFamily: "Oswald, sans-serif", color, letterSpacing: "0.1em" }}>
-        {label}
-      </div>
-      <select
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full rounded-lg px-3 py-2 text-sm"
-        style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: value ? "#fff" : "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-        <option value="" style={{ color: "#111" }}>Pick…</option>
-        {players.filter(p => !exclude.includes(String(p.id))).map(p => (
-          <option key={p.id} value={p.id} style={{ color: "#111" }}>{p.name}</option>
-        ))}
-      </select>
-      {selected && (
-        <div className="mt-1.5 text-xs" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>
-          {selected.balanceName ? `${selected.balanceName} · ${selected.points} shared team pts` : `${selected.points}pts · ELO ${selected.elo}`}
-        </div>
-      )}
-    </div>
+    <PlayerPickButton label={label} accent={color} players={players} value={value || null} exclude={exclude} meId={me?.playerId ?? null}
+      onChange={p => onChange(p ? String(p.id) : "")}
+      sub={p => (p as any).balanceName ? `${(p as any).balanceName} · ${p.points} shared team pts` : `${p.points}pts · ELO ${p.elo}`} />
   );
 }
 
@@ -1391,21 +1344,19 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
                       return (
                         <div key={idx} className="p-2 rounded-lg space-y-2" style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)" }}>
                           <div className="flex items-center gap-2">
-                            <select
-                              value={id}
-                              onChange={e => {
-                                const newId = e.target.value;
-                                setExtraTeamIds(prev => prev.map((v, i) => i === idx ? newId : v));
-                                setExtraTeamPlayerIds(prev => {
-                                  const { [id]: _drop, ...rest } = prev;
-                                  return { ...rest, [newId]: [] };
-                                });
-                              }}
-                              className="flex-1 rounded-lg px-3 py-2 text-sm"
-                              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)", color: "#fff", fontFamily: "Oswald, sans-serif" }}>
-                              <option value="">Pick a {format === "doubles-event" ? "pairing" : "department"}…</option>
-                              {candidates.map(t => <option key={t.id} value={t.id}>{t.name} ({t.points} team pts)</option>)}
-                            </select>
+                            <div className="flex-1 min-w-0">
+                              <PlayerPickButton compact accent="#f97316" players={candidates.map(t => ({ id: t.id, name: t.name, points: t.points }))} value={id || null}
+                                clearable={false} placeholder={`Pick a ${format === "doubles-event" ? "pairing" : "department"}`}
+                                onChange={t => {
+                                  if (!t) return;
+                                  const newId = String(t.id);
+                                  setExtraTeamIds(prev => prev.map((v, i) => i === idx ? newId : v));
+                                  setExtraTeamPlayerIds(prev => {
+                                    const { [id]: _drop, ...rest } = prev;
+                                    return { ...rest, [newId]: [] };
+                                  });
+                                }} />
+                            </div>
                             <button type="button"
                               onClick={() => {
                                 setExtraTeamIds(prev => prev.filter((_, i) => i !== idx));

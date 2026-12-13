@@ -16,6 +16,7 @@ import { CurseCodex } from "@/components/board-curse/CurseCodex";
 import { DartCurseScorer } from "@/components/board-curse/DartCurseScorer";
 import { CurseHall, CurseLeagueCard, IncomingCurses, SendCurse, type CurseChallenge } from "@/components/board-curse/CurseSocial";
 import type { DartCurseMode } from "@/lib/board-curse-dart";
+import { PlayerPickButton } from "@/components/PlayerPicker";
 import "./board-curse.css";
 
 type RosterPlayer = { id: number; name: string; status: string; isActive: boolean };
@@ -569,10 +570,8 @@ export default function BoardCursePage() {
           <div className="bc-panel-heading"><span>Player Terminal</span><small>01</small></div>
           <div className="bc-field">
             <span className="bc-field-label">You</span>
-            <select value={playerId ?? ""} onChange={e => setPlayerId(Number(e.target.value) || null)} className="bc-select">
-              <option value="" style={{ color: "#111" }}>Select player…</option>
-              {roster.map(p => <option key={p.id} value={p.id} style={{ color: "#111" }}>{p.name}</option>)}
-            </select>
+            <PlayerPickButton compact accent="#8b5cf6" label="You" placeholder="Tap to pick" players={roster} value={playerId} meId={playerId}
+              onChange={p => setPlayerId(p ? p.id : null)} />
           </div>
           <div className="bc-contract-card">
             <span>Active Contract</span>
@@ -673,13 +672,17 @@ export default function BoardCursePage() {
       {format === "local" && (
         <div className="bc-field">
           <span className="bc-field-label">Opponent</span>
-          <select value={opponentSelection} onChange={e => setOpponentSelection(e.target.value)} className="bc-select">
-            <option value="" style={{ color: "#111" }}>Select a player…</option>
-            {opponents.map(p => (
-              <option key={p.id} value={String(p.id)} style={{ color: "#111" }}>{p.name}</option>
-            ))}
-            <option value={GUEST_OPTION} style={{ color: "#111" }}>Guest (not in the app)</option>
-          </select>
+          <div className="flex gap-2 items-stretch">
+            <div className="flex-1 min-w-0">
+              <PlayerPickButton compact accent="#8b5cf6" label="Opponent" placeholder={opponentSelection === GUEST_OPTION ? "Guest" : "Tap to pick"} players={opponents}
+                value={opponentSelection === GUEST_OPTION ? null : opponentSelection || null} onChange={p => setOpponentSelection(p ? String(p.id) : "")} />
+            </div>
+            <button type="button" onClick={() => setOpponentSelection(opponentSelection === GUEST_OPTION ? "" : GUEST_OPTION)}
+              className="px-3 rounded-full text-xs font-bold uppercase whitespace-nowrap"
+              style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".08em", border: `1px solid ${opponentSelection === GUEST_OPTION ? "#c4b5fd" : "rgba(139,92,246,.45)"}`, background: opponentSelection === GUEST_OPTION ? "rgba(139,92,246,.35)" : "rgba(139,92,246,.08)", color: "#e9e3ff" }}>
+              Guest
+            </button>
+          </div>
           {opponentSelection === GUEST_OPTION && (
             <input value={guestName} onChange={e => setGuestName(e.target.value)} placeholder="Guest's name" autoFocus
               className="bc-select" style={{ marginTop: "8px" }} />

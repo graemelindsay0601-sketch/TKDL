@@ -9,6 +9,8 @@ import { useFetch } from "@/hooks/use-fetch";
 import { RivalryStory } from "@/components/rivalries/RivalryStory";
 import "./head-to-head.css";
 import { readableGameType } from "@/lib/darts-rules";
+import { PlayerPickButton } from "@/components/PlayerPicker";
+import { useCurrentPlayer } from "@/context/auth";
 import { RivalryDepth } from "@/components/h2h/RivalryDepth";
 
 type Player = { id: number; name: string; elo: number; tier: string; wins: number; currentStreak: number; total180s: number; avgDartsToWin: number | null };
@@ -115,6 +117,7 @@ function FormDots({ matches, forPlayerId, limit = 10 }: { matches: H2HMatch[]; f
 export default function HeadToHead() {
   const search = useSearch();
   const params = new URLSearchParams(search);
+  const me = useCurrentPlayer();
   const [p1Id, setP1Id] = useState(params.get("p1") ? Number(params.get("p1")) : 0);
   const [p2Id, setP2Id] = useState(params.get("p2") ? Number(params.get("p2")) : 0);
   const [showFullTimeline, setShowFullTimeline] = useState(false);
@@ -151,20 +154,14 @@ export default function HeadToHead() {
           <div className="grid grid-cols-[1fr_auto_1fr] gap-3 items-end mt-4">
             <div>
               <label className="pm-lab block mb-1.5" style={{ color: "#ff7aa6" }}>Player 1</label>
-              <select value={p1Id} onChange={e => setP1Id(Number(e.target.value))} className="w-full rounded-full px-3 text-sm uppercase"
-                style={{ height: 42, background: "linear-gradient(180deg, rgba(255,0,92,.22), rgba(255,0,92,.06))", border: "1px solid rgba(255,0,92,.55)", color: "#fff", fontFamily: "Oswald, sans-serif", letterSpacing: "0.04em", boxShadow: "0 0 16px rgba(255,0,92,.2)" }}>
-                <option value={0}>Pick…</option>
-                {activePlayers.map((p: PlayerOption) => (<option key={p.id} value={p.id}>{p.name}</option>))}
-              </select>
+              <PlayerPickButton compact label="Player 1" accent="#ff2d55" players={activePlayers as PlayerOption[]} value={p1Id || null} meId={me?.playerId ?? null}
+                exclude={[p2Id]} onChange={p => setP1Id(p ? p.id : 0)} />
             </div>
             <div className="pm-metal pb-2" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 22 }}>VS</div>
             <div>
               <label className="pm-lab block mb-1.5 text-right" style={{ color: "#9cc6ff" }}>Player 2</label>
-              <select value={p2Id} onChange={e => setP2Id(Number(e.target.value))} className="w-full rounded-full px-3 text-sm uppercase"
-                style={{ height: 42, background: "linear-gradient(180deg, rgba(0,102,255,.25), rgba(0,102,255,.06))", border: "1px solid rgba(0,102,255,.6)", color: "#fff", fontFamily: "Oswald, sans-serif", letterSpacing: "0.04em", boxShadow: "0 0 16px rgba(0,102,255,.22)" }}>
-                <option value={0}>Pick…</option>
-                {activePlayers.filter((p: PlayerOption) => p.id !== p1Id).map((p: PlayerOption) => (<option key={p.id} value={p.id}>{p.name}</option>))}
-              </select>
+              <PlayerPickButton compact label="Player 2" accent="#3b82f6" align="right" players={activePlayers as PlayerOption[]} value={p2Id || null} meId={me?.playerId ?? null}
+                exclude={[p1Id]} onChange={p => setP2Id(p ? p.id : 0)} />
             </div>
           </div>
         </div>
