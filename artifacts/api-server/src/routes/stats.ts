@@ -477,7 +477,7 @@ router.get("/stats/hall-of-fame", async (_req, res): Promise<void> => {
     champions: completedSeasons
       .filter(season => season.championId && season.championName)
       .sort((a, b) => String(b.endDate ?? b.startDate).localeCompare(String(a.endDate ?? a.startDate)) || b.id - a.id)
-      .map(season => ({ id: season.id, name: season.name, championId: season.championId, championName: season.championName, endDate: season.endDate })),
+      .map(season => ({ id: season.id, name: season.name, championId: season.championId, championName: season.championName, startDate: season.startDate ?? null, endDate: season.endDate })),
   });
 });
 

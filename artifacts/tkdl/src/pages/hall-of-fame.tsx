@@ -8,7 +8,16 @@ import { useCosmeticsCatalog, nameStyleCSS, nameStyleClassName, type CosmeticDef
 import { useFetch } from "@/hooks/use-fetch";
 
 type PlayerRecord = { id: number; name: string; careerWins: number; careerLosses: number; careerGamesPlayed: number; careerWinRate: number; careerPeakElo: number; careerPoints: number; leagueTitles: number; longestWinStreak: number; longestLossStreak: number; careerBiggestPointsFall: number; sessions: number; total180s: number; tourTrophies: number; achievements: number; eliminationsCount: number; timesEliminated: number; biggestSingleLoss: number; cricketWins?: number; atwWins?: number; nineMarkVisits?: number; trebleSkips?: number; cricketBlanks?: number; bullTrouble?: number; atwStalls?: number; bountiesClaimed?: number; calloutBest?: number; calloutsDucked?: number };
-type Champion = { id: number; name: string; championId: number; championName: string; endDate: string | null };
+type Champion = { id: number; name: string; championId: number; championName: string; startDate?: string | null; endDate: string | null };
+/** "1–25 Nov 2026": tells apart two seasons with the same name (November 2026 was split in two). */
+function seasonSpan(c: Champion): string {
+  const d = (x?: string | null) => (x ? new Date(`${String(x).slice(0, 10)}T12:00:00`) : null);
+  const a = d(c.startDate), b = d(c.endDate);
+  if (!b) return "Season";
+  const mon = (x: Date) => x.toLocaleDateString("en-GB", { month: "short" });
+  if (!a) return `${b.getDate()} ${mon(b)} ${b.getFullYear()}`;
+  return a.getMonth() === b.getMonth() ? `${a.getDate()}–${b.getDate()} ${mon(b)} ${b.getFullYear()}` : `${a.getDate()} ${mon(a)} – ${b.getDate()} ${mon(b)} ${b.getFullYear()}`;
+}
 type HofData = {
   mostTitles: PlayerRecord[]; mostWins: PlayerRecord[]; highestElo: PlayerRecord[]; mostPoints: PlayerRecord[]; longestStreak: PlayerRecord[];
   mostSessions: PlayerRecord[]; most180s: PlayerRecord[]; mostTourTrophies: PlayerRecord[]; mostAchievements: PlayerRecord[];
@@ -204,7 +213,7 @@ export function HallPage({ shame = false }: { shame?: boolean }) {
           <SectionTitle icon={<Crown className="w-4 h-4"/>} eyebrow="THE HONOURS BOARD" title="League Legends" description="Championships and competitive records from the TKDL league." accent="#ffd24a" />
           {data.champions.length > 0 && <div className="pm-card overflow-hidden mb-4" style={{ ["--pm-acc" as any]: "#ffd24a" }}>
             <div className="px-4 pt-3.5 flex items-center gap-2"><History className="w-4 h-4" style={{color:"#ffd24a"}}/><span className="pm-lab" style={{color:"#ffd24a", fontSize: 10.5}}>Champions timeline</span></div>
-            <div className="flex gap-3 overflow-x-auto p-4">{data.champions.map((season,index)=><div key={season.id} className="min-w-[155px] rounded-xl p-3" style={{background:index===0?"linear-gradient(160deg, rgba(255,210,74,.24), rgba(20,17,30,.95))":"linear-gradient(160deg, rgba(255,255,255,.06), rgba(20,17,30,.95))",border:`1px solid ${index===0?"rgba(255,210,74,.6)":"rgba(255,210,74,.2)"}`,boxShadow:index===0?"0 0 18px rgba(255,210,74,.2)":undefined}}><div className="text-[0.55rem] tracking-widest" style={{color:"rgba(255,210,74,.55)"}}>{season.endDate ? new Date(`${season.endDate}T12:00:00`).getFullYear() : "SEASON"}</div><div className="font-black uppercase truncate mt-1" style={{fontFamily:"Oswald, sans-serif",color:"#fff"}}>{season.name}</div><Link href={`/players/${season.championId}`}><div className="text-xs font-bold mt-2 truncate" style={{color:"#ffd24a"}}>🏆 {season.championName}</div></Link></div>)}</div>
+            <div className="flex gap-3 overflow-x-auto p-4">{data.champions.map((season,index)=><div key={season.id} className="min-w-[155px] rounded-xl p-3" style={{background:index===0?"linear-gradient(160deg, rgba(255,210,74,.24), rgba(20,17,30,.95))":"linear-gradient(160deg, rgba(255,255,255,.06), rgba(20,17,30,.95))",border:`1px solid ${index===0?"rgba(255,210,74,.6)":"rgba(255,210,74,.2)"}`,boxShadow:index===0?"0 0 18px rgba(255,210,74,.2)":undefined}}><div className="text-[0.55rem] tracking-widest" style={{color:"rgba(255,210,74,.55)"}}>{seasonSpan(season)}</div><div className="font-black uppercase truncate mt-1" style={{fontFamily:"Oswald, sans-serif",color:"#fff"}}>{season.name}</div><Link href={`/players/${season.championId}`}><div className="text-xs font-bold mt-2 truncate" style={{color:"#ffd24a"}}>🏆 {season.championName}</div></Link></div>)}</div>
           </div>}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <RecordCard icon={<Crown className="w-4 h-4" />} label="Most League Titles" accent="#ffd24a" top={data.mostTitles} valueKey="leagueTitles" description="Completed Singles championships won." nameStyle={nameStyleFor(data.mostTitles?.[0]?.id)} />
