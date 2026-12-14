@@ -28,8 +28,22 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   league_target: "League Target",
   gaffer: "The Gaffer",
   tour_career_2: "Career 2.0 BETA",
+  // Newer features that shipped behind admin preview (Dec 2026). Shadow flags live on the Shadow page; Card Clash's shop and coins stay benched.
+  gauntlet: "The Gauntlet",
+  scouting_reports: "Scouting Reports",
+  career_achievements: "Career Achievements",
+  boss_extras: "Boss Battle Extras (Krampus, 3D arena)",
+  tournament_live: "Tournaments on TKDL LIVE",
+  tournament_creator: "Tournament Creator",
+  m501_bosses: "Master-501 Tier Bosses",
+  m501_cup: "Master-501 Monthly Cup",
+  match_of_the_week: "Match of the Week",
+  h2h_depth: "Head-to-Head in Depth",
+  aim_recording: "Dart Map Recording",
 };
-const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2"];
+const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2",
+  "gauntlet", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
+  "match_of_the_week", "h2h_depth", "aim_recording"];
 
 interface StagedFlag {
   featureName: string;
