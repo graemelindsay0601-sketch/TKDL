@@ -1112,7 +1112,16 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   );
 
   if (wizOn) {
-    const oppList = [...players].filter(p => String(p.id) !== team1Ids[0])
+    // Nobody logged in (shared device): tap two players and the matchup is made. First tap is Player 1, second is
+    // Player 2; tap a picked player again to take them off. Logged in: you're Player 1 and the grid picks the opponent.
+    const shared = !meIdStr;
+    const tapTile = (id: string) => {
+      if (!shared) { updateTeam(2, 0, id === team2Ids[0] ? "" : id); return; }
+      if (id === team1Ids[0]) { updateTeam(1, 0, ""); return; }
+      if (id === team2Ids[0]) { updateTeam(2, 0, ""); return; }
+      if (!team1Ids[0]) updateTeam(1, 0, id); else updateTeam(2, 0, id);
+    };
+    const oppList = [...players].filter(p => shared || String(p.id) !== team1Ids[0])
       .sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name));
     const steps = (
       <div className="msw-steps">{[1, 2, 3].map(n => <i key={n} className={n === wizStep ? "on" : n < wizStep ? "done" : ""} />)}</div>
@@ -1133,12 +1142,12 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
           <div className="msw-face">
             <button type="button" className="msw-slot" onClick={() => setWizPickMe(true)}>
               <div className={`msw-ring ${me ? "" : "empty"}`}>{me ? avatar(me) : "?"}</div>
-              <b>{me?.name ?? "Player 1"}</b><small>{me ? (String(me.id) === meIdStr ? `YOU · ${me.points} PTS` : `${me.points} PTS · TAP TO CHANGE`) : "TAP TO PICK"}</small>
+              <b>{me?.name ?? "Player 1"}</b><small>{me ? (String(me.id) === meIdStr ? `YOU · ${me.points} PTS` : `${me.points} PTS`) : "TAP BELOW"}</small>
             </button>
             <div className="msw-vs"><span>VS</span></div>
             <div className="msw-slot p2">
               <div className={`msw-ring ${opp ? "p2" : "empty"}`}>{opp ? avatar(opp) : "?"}</div>
-              <b style={opp ? undefined : { color: "#8e88a6" }}>{opp?.name ?? "Opponent"}</b><small>{opp ? `${opp.points} PTS · ${opp.elo} ELO` : "TAP BELOW"}</small>
+              <b style={opp ? undefined : { color: "#8e88a6" }}>{opp?.name ?? (shared ? "Player 2" : "Opponent")}</b><small>{opp ? `${opp.points} PTS · ${opp.elo} ELO` : "TAP BELOW"}</small>
             </div>
           </div>
           {rematch && (
@@ -1148,11 +1157,12 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               <em>GO</em>
             </button>
           )}
-          <div className="msw-lbl">{rematch ? "Or pick your opponent" : "Pick your opponent"}</div>
+          <div className="msw-lbl">{shared ? "Tap two players" : rematch ? "Or pick your opponent" : "Pick your opponent"}</div>
           <div className="msw-grid">
             {oppList.map(p => (
-              <button type="button" key={p.id} className={`msw-pl ${String(p.id) === team2Ids[0] ? "on" : ""}`}
-                onClick={() => updateTeam(2, 0, String(p.id) === team2Ids[0] ? "" : String(p.id))}>
+              <button type="button" key={p.id} className={`msw-pl ${String(p.id) === team2Ids[0] ? "on" : shared && String(p.id) === team1Ids[0] ? "p1" : ""}`}
+                onClick={() => tapTile(String(p.id))}>
+                {shared && (String(p.id) === team1Ids[0] || String(p.id) === team2Ids[0]) && <span className="tb">{String(p.id) === team1Ids[0] ? "P1" : "P2"}</span>}
                 <div className="a" style={{ ["--t" as string]: p.elo >= 1250 ? "#e4e9f5" : p.elo >= 1100 ? "#ffd24a" : p.elo >= 950 ? "#c0c8d8" : "#cd7f32" }}>{avatar(p)}</div>
                 <b>{p.name}</b><small>{p.points} pts</small>
               </button>
@@ -1162,7 +1172,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             exclude={[team2Ids[0]].filter(Boolean)} accent="#22c55e" clearable={false} onClose={() => setWizPickMe(false)}
             onPick={p => { if (p) updateTeam(1, 0, String(p.id)); }} />
           <button type="button" className="msw-cta" disabled={!me || !opp} onClick={() => setWizStep(selectedGame ? 3 : 2)}>
-            {!me ? "Pick Player 1" : !opp ? "Pick your opponent" : <>Next: the game <ChevronRight className="w-5 h-5" /></>}
+            {!me ? (shared ? "Tap two players" : "Pick Player 1") : !opp ? (shared ? "Tap Player 2" : "Pick your opponent") : <>Next: the game <ChevronRight className="w-5 h-5" /></>}
           </button>
         </>)}
 
