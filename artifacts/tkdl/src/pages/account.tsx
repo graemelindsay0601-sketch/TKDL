@@ -1,4 +1,5 @@
 import { ScorerStylePicker } from "@/components/ScorerStylePicker";
+import { MotionPicker } from "@/components/MotionPicker";
 import { Glow, DartboardBackdrop } from "@/components/premium/Premium";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef, useCallback } from "react";
@@ -2466,6 +2467,7 @@ export default function AccountPage() {
 
       {section === "settings" && (<>
       <ScorerStylePicker />
+      <MotionPicker />
 
       {user?.playerId && <DartsLocker playerId={user.playerId} setup={(player as any)?.dartsSetup ?? null} editable onSaved={(dartsSetup: DartsSetup) => setStats((prev: any) => prev ? { ...prev, player: { ...prev.player, dartsSetup } } : prev)} />}
 

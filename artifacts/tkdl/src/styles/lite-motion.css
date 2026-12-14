@@ -1,0 +1,8 @@
+/* Lite mode (lib/motion-mode.ts): animations finish instantly instead of looping, so elements land on their final
+   look; spinners still spin; falling seasonal effects are hidden. Nothing else changes. */
+html.lite-motion *, html.lite-motion *::before, html.lite-motion *::after {
+  animation-duration: .001s !important; animation-iteration-count: 1 !important; animation-delay: 0s !important;
+  transition-duration: .001s !important; transition-delay: 0s !important; scroll-behavior: auto !important;
+}
+html.lite-motion .animate-spin { animation-duration: 1s !important; animation-iteration-count: infinite !important; }
+html.lite-motion .pm-season-fx { display: none !important; }
