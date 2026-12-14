@@ -1,11 +1,13 @@
-# Voice lab: makes a few caller lines with Chatterbox (MIT licence), cloned from the Daniel B clip.
+# Voice lab: player-name calls in the lively voice (Chatterbox, MIT licence), cloned from the Daniel B clip.
 import torchaudio as ta, os
 from chatterbox.tts import ChatterboxTTS
 m = ChatterboxTTS.from_pretrained(device="cpu")
-lines = {"180": "One hundred and eighty!", "140": "One hundred and forty!", "60": "Sixty.", "noscore": "No score.",
-         "req121": "Graeme, you require one hundred and twenty-one.", "gameshot": "Game shot, and the leg!", "gameon": "Game on!"}
+# Spoken spelling for each name (the written name can mislead the voice).
+names = {"graeme_a": "Graeme", "graeme_b": "Graham", "graeme_c": "Gray-um", "graeme_d": "Grame",
+         "sean": "Shawn", "richard": "Richard", "ryan": "Ryan", "robert": "Robert", "cavan": "Cavan", "kyle": "Kyle",
+         "ronnie": "Ronnie", "jamie": "Jamie", "cameron": "Cameron", "scott": "Scott", "aiden": "Aiden",
+         "brodie": "Brodie", "joanna": "Joanna", "roddie": "Roddie"}
 os.makedirs("voice-lab/out", exist_ok=True)
-for ex in (0.5, 0.8):
-    for k, t in lines.items():
-        w = m.generate(t, audio_prompt_path="voice-lab/ref_daniel.wav", exaggeration=ex, cfg_weight=0.4 if ex > 0.6 else 0.5)
-        ta.save(f"voice-lab/out/ex{int(ex*10)}_{k}.wav", w, m.sr)
+for k, n in names.items():
+    w = m.generate(f"{n}, you require forty.", audio_prompt_path="voice-lab/ref_daniel.wav", exaggeration=0.8, cfg_weight=0.4)
+    ta.save(f"voice-lab/out/name_{k}.wav", w, m.sr)
