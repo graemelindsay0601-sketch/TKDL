@@ -16,8 +16,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useToast } from "@/hooks/use-toast";
-import { useQueryClient } from "@tanstack/react-query";
-import { Swords, AlertCircle, Crown, Skull, X, Trophy, Users, Target, Building2, Zap } from "lucide-react";
+import { useQueryClient, useQuery } from "@tanstack/react-query";
+import { Swords, AlertCircle, Crown, Skull, X, Trophy, Users, Target } from "lucide-react";
 import { Link } from "wouter";
 import { useFeature } from "@/lib/useFeature";
 import { useState, useEffect, useRef, type ReactNode } from "react";
@@ -29,6 +29,7 @@ import { useFetch } from "@/hooks/use-fetch";
 import { useCurrentPlayer } from "@/context/auth";
 import { apiFetchJson } from "@/lib/api-fetch";
 import { FinalWhistle, type FinalWhistleReceipt } from "@/components/final-whistle";
+import "./submit-v2.css";
 
 const TIER_COLOR: Record<string, string> = {
   Diamond:  "#38bdf8",
@@ -310,28 +311,13 @@ function QuickRematch({ currentPlayerId, onPick }: { currentPlayerId: number; on
   if (top.length === 0) return null;
 
   return (
-    <div className="mb-5">
-      <div className="flex items-center gap-1.5 mb-2.5 ml-0.5">
-        <Zap className="w-3 h-3" style={{ color: "var(--color-gold)" }} />
-        <span className="text-xs font-black uppercase tracking-widest" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.4)", fontSize: "0.62rem" }}>
-          Quick rematch — your most-played opponents
-        </span>
-      </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
+    <div>
+      <div className="rd-lbl">Rematch<em>your usual opponents</em></div>
+      <div className="rd-rm">
         {top.map(r => (
-          <button key={r.opponentId} type="button" onClick={() => onPick(currentPlayerId, r.opponentId)}
-            className="pdc-card flex-shrink-0 flex items-center gap-2.5 px-3.5 py-2 hover:opacity-90 transition-opacity"
-            style={{ borderRadius: 14 }}>
-            <div className="w-7 h-7 rounded-full flex items-center justify-center flex-shrink-0 font-black text-xs"
-              style={{ fontFamily: "Oswald, sans-serif", background: "radial-gradient(circle at 32% 28%, #3a2f10, #1a1508 70%)", border: "1px solid rgba(255,210,74,0.4)", color: "var(--color-gold)" }}>
-              {r.opponentName.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase()}
-            </div>
-            <div className="text-left">
-              <div className="text-sm font-semibold whitespace-nowrap" style={{ color: "rgba(255,255,255,0.9)" }}>vs {r.opponentName}</div>
-              <div className="text-xs font-mono" style={{ color: "rgba(255,255,255,0.35)" }}>
-                you <span style={{ color: "#22c55e" }}>{r.wins}W</span> <span style={{ color: "#ff005c" }}>{r.losses}L</span>
-              </div>
-            </div>
+          <button key={r.opponentId} type="button" onClick={() => onPick(currentPlayerId, r.opponentId)}>
+            <i>{r.opponentName.slice(0, 1).toUpperCase()}</i>
+            <span><b>v {r.opponentName}</b><small>you {r.wins}–{r.losses}</small></span>
           </button>
         ))}
       </div>
@@ -1118,131 +1104,48 @@ function DoublesTeamCard({ team: t, isWinner, isLoser, isOther, disabled, onClic
 }
 
 /** Compact pick chip: avatar, name and Elo. Three to a row so the whole league fits without scrolling. */
-function SinglesPlayerChip({ player: p, isYou, isWinner, isLoser, isOther, disabled, onClick }: {
-  player: any; isYou: boolean; isWinner: boolean; isLoser: boolean; isOther: boolean; disabled: boolean; onClick: () => void;
-}) {
-  const derivedTier = p.elo >= 1400 ? "Diamond" : p.elo >= 1250 ? "Platinum" : p.elo >= 1100 ? "Gold" : p.elo >= 950 ? "Silver" : "Bronze";
-  const tierColor = TIER_COLOR[(p as any).tier || derivedTier] ?? "#94a3b8";
-  const acc = isWinner ? "#22c55e" : isLoser ? "#ff005c" : tierColor;
-  const on = isWinner || isLoser;
+// ── Result Desk game cards ─────────────────────────────────────────────────
+// The value saved is the same typed name as before ("501", "Cricket"...), so stats and achievements read it as they always have.
+const DESK_GAMES: { value: string; big: string; small?: boolean; c1: string; c2: string }[] = [
+  { value: "501", big: "501", c1: "rgba(255,0,92,.35)", c2: "rgba(255,0,92,.7)" },
+  { value: "Cricket", big: "Cricket", small: true, c1: "rgba(34,197,94,.3)", c2: "rgba(34,197,94,.7)" },
+  { value: "301", big: "301", c1: "rgba(0,102,255,.35)", c2: "rgba(0,102,255,.7)" },
+  { value: "3 Darts", big: "3 Darts", small: true, c1: "rgba(255,122,26,.32)", c2: "rgba(255,122,26,.75)" },
+  { value: "Around the World", big: "Around|the World", small: true, c1: "rgba(34,211,238,.28)", c2: "rgba(34,211,238,.7)" },
+  { value: "Gauntlet", big: "Gauntlet", small: true, c1: "rgba(168,85,247,.32)", c2: "rgba(168,85,247,.7)" },
+];
+const deskKey = (v: string) => {
+  const n = v.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const map: Record<string, string> = { "501": "501", "501doubleout": "501", "301": "301", "301doubleout": "301", cricket: "Cricket", "3darts": "3 Darts", threedarts: "3 Darts",
+    aroundtheworld: "Around the World", gauntlet: "Gauntlet", thegauntlet: "Gauntlet" };
+  return map[n] ?? null;
+};
+const avatarSrc = (p?: { id: number; avatarUpdatedAt?: string | null } | null) =>
+  p?.avatarUpdatedAt ? `/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}` : null;
+
+function DeskHeader({ mode, setMode, doubles, shiftWars, sub }: { mode: "singles" | "doubles" | "shiftwars"; setMode: (m: "singles" | "doubles" | "shiftwars") => void; doubles: boolean; shiftWars: boolean; sub: string }) {
+  const month = new Date().toLocaleString("en-GB", { month: "long" });
   return (
-    <button type="button" onClick={onClick} disabled={disabled}
-      className="relative text-left transition-all duration-150 focus:outline-none active:scale-[.97]"
-      style={{
-        borderRadius: 14, border: "1px solid transparent", padding: "8px 8px 7px",
-        background: `linear-gradient(160deg, ${acc}${on ? "33" : "12"}, rgba(20,17,30,.97) 60%) padding-box, linear-gradient(160deg, ${acc}${on ? "ee" : "66"}, rgba(255,255,255,.06) 50%, ${acc}33) border-box`,
-        boxShadow: on ? `0 0 18px ${acc}44` : "0 6px 14px rgba(0,0,0,.35)",
-        opacity: isOther ? 0.4 : 1,
-      }}>
-      <div className="flex items-center gap-2">
-        <div className="shrink-0 w-8 h-8 rounded-full overflow-hidden flex items-center justify-center" style={{ border: `1.5px solid ${acc}`, background: "radial-gradient(circle at 35% 30%, #2a2540, #0d0b14)" }}>
-          {p.avatarUpdatedAt
-            ? <img src={`/api/players/${p.playerId ?? p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" className="w-full h-full object-cover" loading="lazy" />
-            : <span style={{ fontFamily: "Oswald, sans-serif", fontSize: 14, color: "#fff" }}>{String(p.name).charAt(0).toUpperCase()}</span>}
+    <div className="space-y-3">
+      <div className="rd-strap"><div className="l"><b />RESULT DESK</div><div className="r">{month}<em>{mode === "singles" ? "Singles" : mode === "doubles" ? "Doubles" : "Shift Wars"}</em></div></div>
+      {(doubles || shiftWars) && (
+        <div className="rd-modes">
+          <button type="button" className={mode === "singles" ? "on pink" : ""} onClick={() => setMode("singles")}>Singles</button>
+          {doubles && <button type="button" className={mode === "doubles" ? "on blue" : ""} onClick={() => setMode("doubles")}>Doubles</button>}
+          {shiftWars && <button type="button" className={mode === "shiftwars" ? "on green" : ""} onClick={() => setMode("shiftwars")}>Shift Wars</button>}
         </div>
-        <div className="min-w-0">
-          <div className="uppercase leading-tight truncate" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 13, letterSpacing: ".03em", color: isWinner ? "#4ade80" : isLoser ? "#ff7a9c" : "#fff" }}>{p.name}</div>
-          <div className="leading-tight" style={{ fontSize: 10, color: isWinner ? "#4ade80" : isLoser ? "#ff7a9c" : "#8b86a0", fontFamily: "Oswald, sans-serif", letterSpacing: ".06em" }}>
-            {isWinner ? "WINNER" : isLoser ? "LOSER" : isYou ? `YOU · ${p.elo}` : `${p.elo} ELO`}
-          </div>
-        </div>
-      </div>
-    </button>
-  );
-}
-
-function SinglesPlayerCard({ player: p, isYou, isWinner, isLoser, isOther, disabled, onClick }: {
-  player: any; isYou: boolean; isWinner: boolean; isLoser: boolean; isOther: boolean; disabled: boolean; onClick: () => void;
-}) {
-  const ref = useTilt<HTMLButtonElement>();
-  const derivedTier = p.elo >= 1400 ? "Diamond" : p.elo >= 1250 ? "Platinum" : p.elo >= 1100 ? "Gold" : p.elo >= 950 ? "Silver" : "Bronze";
-  const tier = (p as any).tier || derivedTier;
-  const tierColor = TIER_COLOR[tier] ?? "#94a3b8";
-  const winRate = (p.seasonGamesPlayed ?? 0) > 0
-    ? Math.round(((p.seasonWins ?? 0) / (p.seasonGamesPlayed ?? 1)) * 100) : 0;
-
-  const acc = isWinner ? "#22c55e" : isLoser ? "#ff005c" : tierColor;
-  const form: string[] = Array.isArray(p.recentForm) ? p.recentForm.slice(0, 5) : [];
-
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="sm-tilt relative overflow-hidden text-left transition-all duration-150 focus:outline-none"
-      style={{
-        borderRadius: 16,
-        border: "1px solid transparent",
-        background: `linear-gradient(160deg, ${acc}${isWinner || isLoser ? "30" : "14"}, rgba(20,17,30,.97) 55%, rgba(10,9,15,.98)) padding-box, linear-gradient(160deg, ${acc}${isWinner || isLoser ? "ee" : "77"}, rgba(255,255,255,.08) 45%, ${acc}44) border-box`,
-        boxShadow: `0 10px 22px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.07)${isWinner || isLoser ? `, 0 0 22px ${acc}44` : ""}`,
-        opacity: isOther ? 0.4 : 1,
-        transform: (isWinner || isLoser) ? "scale(1.02)" : undefined,
-      }}
-    >
-      <div className="absolute pointer-events-none" style={{ right: -40, top: -40, width: 120, height: 120, borderRadius: "50%", background: `radial-gradient(circle, ${acc}33, transparent 70%)` }} />
-
-      <div className="relative p-3">
-        <div className="flex items-center gap-2 mb-2.5">
-          <div className="shrink-0 rounded-full p-[2px] relative" style={{ background: `conic-gradient(from 200deg, ${acc}, #fff8, ${acc}, #0000 70%, ${acc})` }}>
-            {isYou && <span className="absolute z-10 text-[0.5rem] uppercase rounded px-1 whitespace-nowrap leading-tight" style={{ bottom: -5, left: "50%", transform: "translateX(-50%)", fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", color: "#1a1508", background: "linear-gradient(160deg, #ffe08a, #e8ab00)" }}>You</span>}
-            <div className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center" style={{ background: "radial-gradient(circle at 35% 30%, #2a2540, #0d0b14)" }}>
-              {p.avatarUpdatedAt
-                ? <img src={`/api/players/${p.playerId ?? p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" className="w-full h-full object-cover" loading="lazy" />
-                : <span style={{ fontFamily: "Oswald, sans-serif", fontSize: 16, color: "#fff" }}>{String(p.name).charAt(0).toUpperCase()}</span>}
-            </div>
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className={`uppercase leading-tight truncate ${isWinner || isLoser ? "" : "pm-chrome"}`}
-              style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: "1rem", letterSpacing: "0.03em", color: isWinner ? "#4ade80" : isLoser ? "#ff7a9c" : undefined }}>
-              {p.name}
-            </div>
-            <div className="flex items-center gap-1 mt-0.5">
-              {!isWinner && !isLoser && <span style={{ transform: "scale(.85)", transformOrigin: "left" }}><TierBadge tier={tier} /></span>}
-              {isWinner && <span className="pm-lab inline-flex items-center gap-1" style={{ color: "#4ade80", fontSize: 9 }}><Crown className="w-3 h-3" />Winner</span>}
-              {isLoser && <span className="pm-lab inline-flex items-center gap-1" style={{ color: "#ff7a9c", fontSize: 9 }}><Skull className="w-3 h-3" />Loser</span>}
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-1.5 mb-2">
-          <div className="rounded-lg px-2 py-1.5" style={{ background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.08)" }}>
-            <div className="tabular-nums leading-none" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 19, color: "#ff7aa6", textShadow: "0 0 10px rgba(255,92,147,.45)" }}>{p.points}</div>
-            <div className="pm-lab" style={{ fontSize: 8 }}>pts</div>
-          </div>
-          <div className="rounded-lg px-2 py-1.5" style={{ background: "rgba(255,255,255,.045)", border: "1px solid rgba(255,255,255,.08)" }}>
-            <div className="tabular-nums leading-none" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 19, color: "#9cc6ff", textShadow: "0 0 10px rgba(127,180,255,.45)" }}>{p.elo}</div>
-            <div className="pm-lab" style={{ fontSize: 8 }}>ELO</div>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between mb-1">
-          <span className="tabular-nums" style={{ fontFamily: "Oswald, sans-serif", fontSize: 12 }}>
-            <span style={{ color: "#4ade80" }}>{p.seasonWins ?? 0}W</span><span style={{ color: "#6b6680" }}> · </span><span style={{ color: "#ff7a9c" }}>{p.seasonLosses ?? 0}L</span>
-          </span>
-          <div className="flex gap-[3px]">
-            {form.map((r, i) => (
-              <span key={i} style={{ width: 7, height: 7, borderRadius: 2, background: r === "W" ? "#34d27b" : "#ff2f72", boxShadow: r === "W" ? "0 0 5px #34d27b" : "0 0 5px #ff2f72" }} />
-            ))}
-          </div>
-        </div>
-        <div className="h-1 rounded-full overflow-hidden" style={{ background: "rgba(255,255,255,0.07)" }}>
-          <div className="h-full rounded-full"
-            style={{
-              width: `${winRate}%`,
-              background: isWinner ? "#22c55e" : isLoser ? "#ff005c" : (winRate >= 60 ? "#22c55e" : winRate >= 40 ? "#7fb4ff" : "#ff005c"),
-              boxShadow: "0 0 8px currentColor",
-            }} />
-        </div>
-      </div>
-    </button>
+      )}
+      <h1 className="rd-h1">Who<br /><span>won?</span></h1>
+      <p className="rd-sub">{sub}</p>
+    </div>
   );
 }
 
 /** Results entered here carry no darts, so 180s, checkouts and averages are lost. Point people at the live scorer. */
-function ScorerNudge() {
+function ScorerNudge({ compact = false }: { compact?: boolean }) {
   const target = useFeature("league_target"), gaffer = useFeature("gaffer");
   const challenges = target || gaffer;
+  if (compact) return <Link href="/play" className="rd-nudge">Scored it live? <b>Use the scorer</b> next time so your 180s, checkouts and averages{challenges ? " (and challenges)" : ""} count too.</Link>;
   return (
     <Link href="/play" className="flex items-center gap-3 rounded-xl px-3.5 py-3"
       style={{ background: "rgba(34,197,94,0.07)", border: "1px solid rgba(34,197,94,0.28)" }}>
@@ -1306,6 +1209,21 @@ export default function SubmitMatch() {
     : 25;
 
   const bothSelected = winnerId > 0 && loserId > 0 && winnerId !== loserId;
+
+  // Result Desk: player grid folds away once both are picked; "Other game" shows a text box.
+  const [pickOpen, setPickOpen] = useState(false);
+  const [otherOpen, setOtherOpen] = useState(false);
+  const gameType = form.watch("gameType") ?? "";
+  const gauntletOn = useFeature("gauntlet");
+  const { data: gameCounts } = useQuery<Record<string, number>>({
+    queryKey: ["game-counts", currentPlayer?.playerId],
+    queryFn: () => apiFetchJson<Record<string, number>>(`/api/players/${currentPlayer!.playerId}/game-counts`).catch(() => ({})),
+    enabled: !!currentPlayer?.playerId, staleTime: 10 * 60 * 1000,
+  });
+  const deskPlayed: Record<string, number> = {};
+  for (const [raw, n] of Object.entries(gameCounts ?? {}) as [string, number][]) { const k = deskKey(raw); if (k) deskPlayed[k] = (deskPlayed[k] ?? 0) + n; }
+  const deskGames = DESK_GAMES.filter(g => g.value !== "Gauntlet" || gauntletOn)
+    .sort((a, b) => (deskPlayed[b.value] ?? 0) - (deskPlayed[a.value] ?? 0) || DESK_GAMES.indexOf(a) - DESK_GAMES.indexOf(b));
 
   function handleCardClick(playerId: number) {
     const currentWinner = Number(form.getValues("winnerId"));
@@ -1381,53 +1299,12 @@ export default function SubmitMatch() {
   return (
     <div className="max-w-2xl mx-auto space-y-5 pb-8">
       {receipt && <FinalWhistle receipt={receipt} onClose={() => setReceipt(null)} />}
-      <div className="relative overflow-hidden" style={{ borderRadius: 24, border: "1px solid rgba(255,210,74,.3)", background: "linear-gradient(160deg, rgba(255,210,74,.14) 0%, #14102a 45%, #06060b 100%)", boxShadow: "0 20px 50px rgba(0,0,0,.55)" }}>
-        <Glow x="88%" y="10%" color="#ffd24a" size={380} opacity={0.24} />
-        <Glow x="5%" y="95%" color="#ff005c" size={380} opacity={0.22} />
-        <DartboardBackdrop size={440} opacity={0.07} style={{ right: -170, top: -110, transform: "rotate(8deg)" }} />
-        <div className="relative p-5" style={{ zIndex: 1 }}>
-          <span className="pm-lab" style={{ color: "#ffd24a" }}>Result desk</span>
-          <h1 className="pm-title uppercase" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: "clamp(2.2rem, 10vw, 3.2rem)", letterSpacing: "0.03em", lineHeight: 0.98, marginTop: 6 }}>
-            Submit Match
-          </h1>
-          <p className="text-sm mt-2" style={{ color: "#a9a4bd" }}>
-            {mode === "singles" && teamMode
-              ? "Tap players to build each team — any size, even uneven (2v1, 3v2…). Tap again to remove."
-              : mode === "singles"
-              ? "Tap a player to pick winner, tap another to pick loser. Tap again to deselect."
-              : "Tap a team to pick winner, tap another to pick loser. Tap again to deselect."}
-          </p>
-        </div>
-      </div>
+      <DeskHeader mode={mode} setMode={setMode} doubles={doublesEventEnabled} shiftWars={shiftWarsEnabled}
+        sub={mode === "singles" && teamMode
+          ? "Tap players to build each team. Any size, even uneven (2v1, 3v2). Tap again to remove."
+          : mode === "singles" ? "Tap the winner first, then who they beat." : "Tap the winning team, then the team they beat."} />
 
-      <ScorerNudge />
-
-      {/* ── MODE TOGGLE ── */}
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${1 + (doublesEventEnabled ? 1 : 0) + (shiftWarsEnabled ? 1 : 0)}, minmax(0, 1fr))` }}>
-        <button
-          type="button"
-          onClick={() => setMode("singles")}
-          className={`sm-tab sm-tab-pink ${mode === "singles" ? "sm-tab-active" : ""}`}>
-          <span className="sm-tab-ic"><Swords className="w-3 h-3" /></span> Singles
-        </button>
-        {doublesEventEnabled && (
-          <button
-            type="button"
-            onClick={() => setMode("doubles")}
-            className={`sm-tab sm-tab-blue ${mode === "doubles" ? "sm-tab-active" : ""}`}>
-            <span className="sm-tab-ic"><Users className="w-3 h-3" /></span> Doubles Event
-          </button>
-        )}
-        {shiftWarsEnabled && (
-          <button
-            type="button"
-            onClick={() => setMode("shiftwars")}
-            className={`sm-tab sm-tab-green ${mode === "shiftwars" ? "sm-tab-active" : ""}`}>
-            <span className="sm-tab-ic"><Building2 className="w-3 h-3" /></span> Shift Wars
-          </button>
-        )}
-      </div>
-
+      {mode !== "singles" && <ScorerNudge />}
       {mode === "doubles" && <DoublesSubmitSection />}
       {mode === "shiftwars" && <ShiftWarsSubmitSection />}
 
@@ -1435,50 +1312,59 @@ export default function SubmitMatch() {
         <TeamModeSubmitSection onExit={() => setTeamMode(false)} />
       ) : (
       <>
-      {currentPlayer && <QuickRematch currentPlayerId={currentPlayer.playerId} onPick={(w, l) => { form.setValue("winnerId", w); form.setValue("loserId", l); }} />}
-
-      {/* ── TEAM MODE TOGGLE ── */}
-      <button
-        type="button"
-        onClick={() => setTeamMode(true)}
-        className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-black uppercase tracking-wide transition-all hover:opacity-90"
-        style={{
-          fontFamily: "Oswald, sans-serif",
-          background: "rgba(34,197,94,0.08)",
-          border: "1px dashed rgba(34,197,94,0.3)",
-          color: "#22c55e",
-        }}>
-        <Users className="w-4 h-4" /> Turn this into a Team Match (2v2, 3v3, or uneven…)
-      </button>
-
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 
-          <MatchupStrip
-            winner={winner ? { name: winner.name, sub: `${winner.points}pts · ${winner.elo} ELO` } : null}
-            loser={loser ? { name: loser.name, sub: `${loser.points}pts · ${loser.elo} ELO` } : null}
-          />
-
-          {bothSelected && <HeadToHeadPanel winnerId={Number(winnerId)} loserId={Number(loserId)} />}
-
-          {/* ── PLAYER GRID ── */}
-          <div>
-            {isLoadingPlayers ? (
-              <div className="flex justify-center py-10">
-                <div className="w-8 h-8 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: "#ff005c" }} />
-              </div>
-            ) : (
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
-                {pickOrder.map(p => (
-                  <SinglesPlayerChip key={p.id} player={p} isYou={!!currentPlayer && p.id === currentPlayer.playerId}
-                    isWinner={Number(winnerId) === p.id} isLoser={Number(loserId) === p.id}
-                    isOther={Number(winnerId) !== p.id && Number(loserId) !== p.id && bothSelected}
-                    disabled={submitMutation.isPending}
-                    onClick={() => handleCardClick(p.id)} />
-                ))}
+          {/* The result plate: winner v loser. Tap it to change the players once both are picked. */}
+          <div className={`rd-plate ${bothSelected ? "acts" : ""}`}>
+            <div className={`rd-side ${winner ? "" : "empty"}`}>
+              <div className="rd-tagw">WINNER</div>
+              <div className={`rd-ring ${winner ? "w" : "e"}`}>{winner ? (avatarSrc(winner) ? <img src={avatarSrc(winner)!} alt="" /> : winner.name[0]?.toUpperCase()) : "?"}</div>
+              <b>{winner?.name ?? "Tap below"}</b><small>{winner ? `${winner.points} pts${winner.id === currentPlayer?.playerId ? " · you" : ""}` : "Who won?"}</small>
+            </div>
+            <div className="rd-def"><span>DEF.</span></div>
+            <div className={`rd-side ${loser ? "" : "empty"}`}>
+              <div className="rd-tagl">LOSER</div>
+              <div className={`rd-ring ${loser ? "l" : "e"}`}>{loser ? (avatarSrc(loser) ? <img src={avatarSrc(loser)!} alt="" /> : loser.name[0]?.toUpperCase()) : "?"}</div>
+              <b>{loser?.name ?? (winner ? "Tap below" : "")}</b><small>{loser ? `${loser.points} pts${loser.id === currentPlayer?.playerId ? " · you" : ""}` : winner ? "Who did they beat?" : ""}</small>
+            </div>
+            {bothSelected && (
+              <div className="rd-plate-acts">
+                <button type="button" onClick={() => { form.setValue("winnerId", Number(loserId)); form.setValue("loserId", Number(winnerId)); }}>⇄ Swap</button>
+                <button type="button" onClick={() => setPickOpen(o => !o)}>{pickOpen ? "Done" : "Change"}</button>
               </div>
             )}
           </div>
+
+          {(!bothSelected || pickOpen) && (<>
+            {currentPlayer && !bothSelected && <QuickRematch currentPlayerId={currentPlayer.playerId} onPick={(w, l) => { form.setValue("winnerId", w); form.setValue("loserId", l); setPickOpen(false); }} />}
+            <div>
+              <div className="rd-lbl">Players<em>table order</em></div>
+              {isLoadingPlayers ? (
+                <div className="flex justify-center py-10">
+                  <div className="w-8 h-8 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: "#22c55e" }} />
+                </div>
+              ) : (
+                <div className="rd-grid">
+                  {pickOrder.map(p => {
+                    const isW = Number(winnerId) === p.id, isL = Number(loserId) === p.id;
+                    const src = avatarSrc(p as any);
+                    return (
+                      <button type="button" key={p.id} className={`rd-pl ${isW ? "w" : isL ? "l" : ""}`} disabled={submitMutation.isPending}
+                        onClick={() => { const wasBoth = bothSelected; handleCardClick(p.id); if (!wasBoth && Number(form.getValues("winnerId")) > 0 && Number(form.getValues("loserId")) > 0) setPickOpen(false); }}>
+                        {(isW || isL) && <span className="badge">{isW ? "WON" : "LOST"}</span>}
+                        <span className="a" style={{ ["--t" as string]: p.elo >= 1250 ? "#e4e9f5" : p.elo >= 1100 ? "#ffd24a" : p.elo >= 950 ? "#c0c8d8" : "#cd7f32" }}>{src ? <img src={src} alt="" /> : p.name[0]?.toUpperCase()}</span>
+                        <b>{p.name}</b><small>{p.points} pts{currentPlayer && p.id === currentPlayer.playerId ? " · you" : ""}</small>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {!bothSelected && (
+              <button type="button" className="rd-team" onClick={() => setTeamMode(true)}><Users className="w-4 h-4" /> Team match (2v2, 3v3, uneven)</button>
+            )}
+          </>)}
 
           {/* Validation errors */}
           {form.formState.errors.winnerId && (
@@ -1492,104 +1378,65 @@ export default function SubmitMatch() {
             </p>
           )}
 
-          {/* ── POINTS PREVIEW ── */}
-          {bothSelected && winnerPts !== null && loserPts !== null && (
-            <div className="pdc-card overflow-hidden" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-              <div className="px-4 py-2 border-b" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
-                <span className="text-xs font-black uppercase tracking-widest" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.3)", fontSize: "0.55rem" }}>
-                  Points Preview
-                </span>
+          {bothSelected && winnerPts !== null && loserPts !== null && (<>
+            {/* What the result does to both players' points */}
+            <div>
+              <div className="rd-swing">
+                <div><small>{winner?.name}</small><b className="rd-g">{winnerPts + stake}</b> <span>{winnerPts} → <span className="rd-g">+{stake}</span></span></div>
+                <div><small>{loser?.name}</small><b className="rd-r">{Math.max(0, loserPts - stake)}</b> <span>{loserPts - stake <= 0 ? <span className="rd-r">☠ eliminated</span> : <>{loserPts} → <span className="rd-r">−{stake}</span></>}</span></div>
               </div>
-              <div className="grid grid-cols-2 divide-x" style={{ borderColor: "rgba(255,255,255,0.06)" }}>
-                <div className="px-4 py-3">
-                  <div className="text-xs font-bold uppercase mb-1" style={{ fontFamily: "Oswald, sans-serif", color: "#22c55e", fontSize: "0.55rem" }}>
-                    {winner?.name}
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-sm" style={{ color: "rgba(255,255,255,0.35)" }}>{winnerPts}</span>
-                    <span style={{ color: "rgba(255,255,255,0.2)" }}>→</span>
-                    <span className="font-black text-xl" style={{ fontFamily: "Oswald, sans-serif", color: "#22c55e" }}>
-                      {stake > 0 ? winnerPts + stake : winnerPts}
-                    </span>
-                  </div>
-                  {stake > 0 && (
-                    <div className="text-xs font-bold mt-0.5" style={{ color: "#22c55e", fontFamily: "Oswald, sans-serif" }}>
-                      +{stake} pts
-                    </div>
-                  )}
-                </div>
-                <div className="px-4 py-3">
-                  <div className="text-xs font-bold uppercase mb-1" style={{ fontFamily: "Oswald, sans-serif", color: "#ff005c", fontSize: "0.55rem" }}>
-                    {loser?.name}
-                  </div>
-                  <div className="flex items-baseline gap-2">
-                    <span className="font-mono text-sm" style={{ color: "rgba(255,255,255,0.35)" }}>{loserPts}</span>
-                    <span style={{ color: "rgba(255,255,255,0.2)" }}>→</span>
-                    <span className="font-black text-xl" style={{ fontFamily: "Oswald, sans-serif", color: loserPts - stake <= 0 ? "#ff005c" : "rgba(255,0,92,0.7)" }}>
-                      {stake > 0 ? Math.max(0, loserPts - stake) : loserPts}
-                    </span>
-                  </div>
-                  {stake > 0 && (
-                    <div className="text-xs font-bold mt-0.5" style={{ fontFamily: "Oswald, sans-serif" }}>
-                      {loserPts - stake <= 0 ? (
-                        <span style={{ color: "#ff005c" }}>☠ ELIMINATED</span>
-                      ) : (
-                        <span style={{ color: "rgba(255,0,92,0.6)" }}>−{stake} pts</span>
-                      )}
-                    </div>
-                  )}
+              {maxStake === 0 && <div className="rd-warn"><AlertCircle className="w-3.5 h-3.5 shrink-0" /> One player is on 0 pts, so this match can't be played for points.</div>}
+            </div>
+
+            <HeadToHeadPanel winnerId={Number(winnerId)} loserId={Number(loserId)} />
+
+            {/* Stake */}
+            <div>
+              <div className="rd-lbl">Points on the line<em>max {maxStake}</em></div>
+              <div className="rd-stake">
+                <button type="button" className="btn" aria-label="Less" onClick={() => form.setValue("stake", Math.max(1, stake - 1))}>−</button>
+                <div className="v">{stake}</div>
+                <button type="button" className="btn" aria-label="More" onClick={() => form.setValue("stake", Math.min(Math.max(1, maxStake), stake + 1))}>+</button>
+                <div className="q">
+                  {[1, 3, 5, 10].filter(v => v <= maxStake).map(v => (
+                    <button type="button" key={v} className={stake === v ? "on" : ""} onClick={() => form.setValue("stake", v)}>{v}</button>
+                  ))}
                 </div>
               </div>
-              {maxStake === 0 && (
-                <div className="px-4 py-2 flex items-center gap-2 border-t" style={{ borderColor: "rgba(255,0,92,0.2)", background: "rgba(255,0,92,0.06)" }}>
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" style={{ color: "#ff005c" }} />
-                  <span className="text-xs" style={{ color: "#ff005c" }}>One player is at 0 pts — cannot play</span>
-                </div>
+              {stake > maxStake && maxStake > 0 && <p className="text-xs mt-1.5" style={{ color: "#ff7a9c" }}>Max stake for this match is {maxStake}.</p>}
+            </div>
+
+            {/* Game */}
+            <div>
+              <div className="rd-lbl">What did you play?<em>{Object.keys(deskPlayed).length ? "your usual first" : "tap one"}</em></div>
+              <div className="rd-games">
+                {deskGames.map(g => {
+                  const on = deskKey(gameType) === g.value;
+                  return (
+                    <button type="button" key={g.value} className={`rd-gm ${on ? "on" : ""}`} style={{ ["--c1" as string]: g.c1, ["--c2" as string]: g.c2 }}
+                      onClick={() => { form.setValue("gameType", on ? "" : g.value); setOtherOpen(false); }}>
+                      <span className={`n ${g.small ? "s" : ""}`}>{g.big.split("|").map((t, k) => <span key={k} style={{ display: "block" }}>{t}</span>)}</span>
+                      <span className="d">{deskPlayed[g.value] ? `Played ${deskPlayed[g.value]}` : "Not played yet"}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {(otherOpen || (!!gameType && !deskKey(gameType))) ? (
+                <input className="rd-input mt-2" autoFocus={otherOpen} placeholder="Type the game, e.g. Killer" value={gameType} onChange={e => form.setValue("gameType", e.target.value)} />
+              ) : (
+                <button type="button" className="rd-team mt-2" style={{ borderColor: "rgba(255,255,255,.18)", color: "#bdb7d2", height: 40 }} onClick={() => { setOtherOpen(true); form.setValue("gameType", ""); }}>+ Other game</button>
               )}
             </div>
-          )}
 
-          {/* ── STAKE ── */}
-          <FormField
-            control={form.control}
-            name="stake"
-            render={({ field }) => (
-              <FormItem>
-                <StakeCard value={Number(field.value) || 0} onChange={v => form.setValue("stake", v)} max={maxStake} bothSelected={bothSelected} presets={[1, 2, 3, 5, 10]} />
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+            <input className="rd-input" placeholder="Add a note (optional)" value={form.watch("notes") ?? ""} onChange={e => form.setValue("notes", e.target.value)} />
+            <ScorerNudge compact />
+          </>)}
 
-          {/* ── GAME TYPE ── */}
-          <FormField
-            control={form.control}
-            name="gameType"
-            render={({ field }) => (
-              <FormItem>
-                <GameTypeCard value={field.value ?? ""} onChange={v => form.setValue("gameType", v)} options={["501", "301", "Cricket", "Killer", "Around the World"]} theme="pink" />
-                <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>
-                  Used for format achievements and stats tracking
-                </p>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          {/* ── SUBMIT: sticks above the bottom bar once both players are picked, so there's no scrolling down to it ── */}
-          <div style={bothSelected ? { position: "sticky", bottom: "calc(env(safe-area-inset-bottom, 0px) + 78px)", zIndex: 15 } : undefined}>
-          {bothSelected && (
-            <div className="text-center text-[11px] mb-1.5 rounded-lg py-1" style={{ color: "#c9c4da", fontFamily: "Oswald, sans-serif", letterSpacing: ".08em", background: "rgba(10,8,20,.85)", backdropFilter: "blur(6px)" }}>
-              {(form.watch("gameType") || "No game type")} · stake {stake}
-            </div>
-          )}
-          <SubmitCTA
-            type="submit" theme="pink"
-            submitting={submitMutation.isPending} disabled={submitMutation.isPending || maxStake === 0}
-            ready={bothSelected} readyLabel={`Confirm: ${winner?.name} def. ${loser?.name}`}
-            idleLabel="Select winner & loser above"
-          />
-          </div>
+          <div className="rd-cta-space" />
+          <button type="submit" className={`rd-cta ${bothSelected && maxStake > 0 && stake <= maxStake ? "go" : ""}`}
+            disabled={!bothSelected || submitMutation.isPending || maxStake === 0 || stake > maxStake}>
+            {submitMutation.isPending ? "Saving…" : !winner ? "Tap the winner" : !loser ? "Pick who they beat" : <>✓ Confirm result</>}
+          </button>
 
         </form>
       </Form>
