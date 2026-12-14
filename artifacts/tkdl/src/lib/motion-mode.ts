@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 // Lite mode for older devices: stops looping and entrance animations (the biggest cost on slow tablets) and hides
 // the falling seasonal effects. Everything else on screen stays the same. Per device, stored in localStorage.
 //   "auto" (default): Lite only if the device asks for reduced motion or measures slow (checked at most every 14 days)
@@ -28,6 +29,7 @@ export function isLite(): boolean {
 
 export function applyMotionMode() {
   document.documentElement.classList.toggle("lite-motion", isLite());
+  window.dispatchEvent(new Event("tkdl-motion"));
 }
 
 export function setMotionMode(mode: MotionMode) {
@@ -56,4 +58,11 @@ export function scheduleMotionCheck() {
     };
     requestAnimationFrame(tick);
   }, 8000);
+}
+
+/** Live on/off state for switches (sidebar, Settings), kept in step across them. */
+export function useLiteMotion(): [boolean, () => void] {
+  const [lite, setLite] = useState(isLite());
+  useEffect(() => { const on = () => setLite(isLite()); window.addEventListener("tkdl-motion", on); return () => window.removeEventListener("tkdl-motion", on); }, []);
+  return [lite, () => setMotionMode(isLite() ? "full" : "lite")];
 }

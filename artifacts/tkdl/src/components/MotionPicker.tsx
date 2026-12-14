@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Gauge } from "lucide-react";
 import { getMotionMode, setMotionMode, getMotionCheck, isLite, type MotionMode } from "@/lib/motion-mode";
 
 // Account › Settings: effects for this device. Lite stops moving effects so older tablets stay quick.
 export function MotionPicker() {
   const [mode, setMode] = useState<MotionMode>(getMotionMode());
+  useEffect(() => { const on = () => setMode(getMotionMode()); window.addEventListener("tkdl-motion", on); return () => window.removeEventListener("tkdl-motion", on); }, []);
   const check = getMotionCheck();
   const pick = (m: MotionMode) => { setMotionMode(m); setMode(m); };
   const status = mode === "auto"
