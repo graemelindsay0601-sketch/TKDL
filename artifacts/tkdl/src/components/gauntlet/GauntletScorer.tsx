@@ -1,4 +1,4 @@
-// The Gauntlet: best of 3 games (501, Around the World, Cricket), one leg each, played on the real
+// The Gauntlet: best of 3 games (301 or 501, Around the World, Cricket), one leg each, played on the real
 // scorers. Rules are in lib/gauntlet.ts. Everything here is kept in snap state, so an interrupted
 // match comes back on the same game (501 and Cricket also come back mid-leg, like a normal match).
 import { useEffect } from "react";
@@ -8,8 +8,8 @@ import { X01Scorer, CricketScorer, SequenceScorer, type LiveScoreState } from "@
 import type { X01RecoveryState, CricketRecoveryState } from "@/lib/scorer-recovery";
 import type { PracticeStats } from "@/lib/stats-types";
 import {
-  newGauntlet, nextStep, pickGame, finishGame, gamesWon, gauntletDetail,
-  GAUNTLET_LABEL, GAUNTLET_BLURB, type GauntletGame, type GauntletState,
+  newGauntlet, nextStep, pickGame, chooseX01, finishGame, gamesWon, gauntletDetail, gameLabel,
+  GAUNTLET_LABEL, GAUNTLET_BLURB, type GauntletGame, type GauntletState, type X01Start,
 } from "@/lib/gauntlet";
 import "./gauntlet.css";
 
@@ -56,12 +56,12 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
       <div className="gx-screen">
         {header}
         <div className="gx-body">
-          {last && <p className="gx-kicker">Game {state.played.length} · {GAUNTLET_LABEL[last.game]}</p>}
+          {last && <p className="gx-kicker">Game {state.played.length} · {gameLabel(last.game, last.start)}</p>}
           {last && <h1 className="gx-title">{names[last.winner]} takes it</h1>}
           <div className="gx-board">
             {state.played.map((p, i) => {
               const Icon = ICON[p.game];
-              return <div key={i} className="gx-result"><Icon size={14} /><span>{GAUNTLET_LABEL[p.game]}</span><b>{names[p.winner]}</b></div>;
+              return <div key={i} className="gx-result"><Icon size={14} /><span>{gameLabel(p.game, p.start)}</span><b>{names[p.winner]}</b></div>;
             })}
           </div>
           {over ? (
@@ -73,9 +73,11 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
             </>
           ) : next?.kind === "pick" ? (
             <button className="gx-go" onClick={() => setInterlude(false)}>{names[next.picker]} picks game {next.gameNo + 1} <ArrowRight size={16} /></button>
+          ) : next?.kind === "choose" ? (
+            <button className="gx-go" onClick={() => setInterlude(false)}>Game 3: {names[next.chooser]} chooses 301 or 501 <ArrowRight size={16} /></button>
           ) : next?.kind === "play" ? (
             <button className="gx-go" onClick={() => setInterlude(false)}>
-              Game {next.gameNo + 1}: {GAUNTLET_LABEL[next.game]} · {names[next.thrower]} throws first <ArrowRight size={16} />
+              Game {next.gameNo + 1}: {gameLabel(next.game, state.x01Start)} · {names[next.thrower]} throws first <ArrowRight size={16} />
             </button>
           ) : null}
           <button className="gx-quit" onClick={onAbandon}>Abandon match</button>
@@ -96,6 +98,13 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
           <div className="gx-picks">
             {step.options.map(g => {
               const Icon = ICON[g];
+              if (g === "501") return (
+                <div key={g} className="gx-pick gx-pick-x01">
+                  <span className="gx-pick-ic"><Icon size={20} /></span>
+                  <span className="gx-pick-copy"><b>301 or 501</b><small>{GAUNTLET_BLURB[g]}</small></span>
+                  <span className="gx-x01-btns">{([301, 501] as X01Start[]).map(v => <button key={v} onClick={() => setState(s => pickGame(s, g, v))}>{v}</button>)}</span>
+                </div>
+              );
               return (
                 <button key={g} className="gx-pick" onClick={() => setState(s => pickGame(s, g))}>
                   <span className="gx-pick-ic"><Icon size={20} /></span>
@@ -112,11 +121,34 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
     );
   }
 
+  if (step.kind === "choose") {
+    return (
+      <div className="gx-screen">
+        {header}
+        <div className="gx-body">
+          <p className="gx-kicker">Game 3 of 3 · decider</p>
+          <h1 className="gx-title">{names[step.chooser]}, 301 or 501?</h1>
+          <p className="gx-sub">It's 1–1 and the X01 game is left. {names[step.chooser]} throws first, so chooses the start.</p>
+          <div className="gx-picks">
+            {([301, 501] as X01Start[]).map(v => (
+              <button key={v} className="gx-pick" onClick={() => setState(s => chooseX01(s, v))}>
+                <span className="gx-pick-ic"><Crosshair size={20} /></span>
+                <span className="gx-pick-copy"><b>{v}</b><small>One leg, double out.</small></span>
+                <ArrowRight size={16} />
+              </button>
+            ))}
+          </div>
+          <button className="gx-quit" onClick={onAbandon}>Abandon match</button>
+        </div>
+      </div>
+    );
+  }
+
   // A game is on.
   const { game, gameNo, thrower } = step;
-  const banner = <div className="gx-banner"><Flag size={11} /> The Gauntlet · Game {gameNo + 1} of 3 · {GAUNTLET_LABEL[game]} · {p1Name} {a}–{b} {p2Name}</div>;
+  const banner = <div className="gx-banner"><Flag size={11} /> The Gauntlet · Game {gameNo + 1} of 3 · {gameLabel(game, state.x01Start)} · {p1Name} {a}–{b} {p2Name}</div>;
   if (game === "501") {
-    return <X01Scorer key={`g${gameNo}`} p1Name={p1Name} p2Name={p2Name} config={{ startingScore: 501, doubleIn: false, doubleOut: true }} legs={1}
+    return <X01Scorer key={`g${gameNo}`} p1Name={p1Name} p2Name={p2Name} config={{ startingScore: state.x01Start ?? 501, doubleIn: false, doubleOut: true }} legs={1}
       firstThrower={thrower} onWin={w => gameDone(w)} onAbandon={onAbandon} onPracticeStats={s => setX01Stats(s)} onLiveState={onLiveState}
       newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor} initialRecovery={x01Rec ?? undefined} onRecoveryState={setX01Rec} topBanner={banner} />;
   }

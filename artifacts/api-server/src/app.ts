@@ -959,7 +959,7 @@ async function seedGameTypes() {
     // 3 Darts: the league's own quick game, one visit each, highest wins, level means throw again. It was only
     // ever typed into Submit Match by hand before; now the scorer can play it and it records like any result.
     { key: "three_darts",         name: "3 Darts",                   engine: "CountUp",            category: "competitive", description: "One visit of 3 darts each. Highest score wins; if it's level, both throw again.", config: JSON.stringify({ rounds: 1, rethrowOnTie: true }), enabled: true, sortOrder: 9 },
-    { key: "gauntlet",            name: "The Gauntlet",              engine: "Gauntlet",           category: "competitive", description: "Best of 3 games, one leg each of 501, Around the World and Cricket. The bull-up winner picks the first game and throws first, then the pick passes across. Game 3 is whatever's left.", config: JSON.stringify({ games: ["501", "atw", "cricket"] }), enabled: true, sortOrder: 70 },
+    { key: "gauntlet",            name: "The Gauntlet",              engine: "Gauntlet",           category: "competitive", description: "Best of 3 games, one leg each of 301 or 501, Around the World and Cricket (whoever picks the X01 game chooses 301 or 501). The bull-up winner picks the first game and throws first, then the pick passes across. Game 3 is whatever's left.", config: JSON.stringify({ games: ["501", "atw", "cricket"] }), enabled: true, sortOrder: 70 },
   ];
 
   // ── Team / Multi-player game types ──────────────────────────────────────────
@@ -1006,6 +1006,10 @@ async function seedGameTypes() {
   ];
 
   await db.insert(gameTypesTable).values([...defaults, ...extra, ...teamGames, ...partyBatch2, ...partyBatch3]).onConflictDoNothing();
+
+  // The Gauntlet's X01 game can now be 301 or 501: refresh the description once (only while it still says the old text).
+  await db.execute(sql`UPDATE game_types SET description = ${"Best of 3 games, one leg each of 301 or 501, Around the World and Cricket (whoever picks the X01 game chooses 301 or 501). The bull-up winner picks the first game and throws first, then the pick passes across. Game 3 is whatever's left."}
+    WHERE key = 'gauntlet' AND description LIKE 'Best of 3 games, one leg each of 501,%'`).catch(() => {});
 
   // ── One-time fixups for rows already seeded by an earlier boot ─────────────
   // onConflictDoNothing() above never touches a row that already exists, so a
