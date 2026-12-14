@@ -60,6 +60,16 @@ export function ModernCricket(p: ModernCricketProps) {
     return k >= 0 ? n + d.multiplier : n;
   }, 0);
 
+  // The bull has its own 25 and 50 buttons, so a 50 is one tap (no Double first).
+  const fireBull = (inner: boolean) => {
+    if (p.disabled) return;
+    p.onDart({ segment: 25, multiplier: inner ? 2 : 1, value: inner ? 50 : 25, label: inner ? "DB" : "Bull" });
+    setMult(1);
+  };
+  const hasBull = p.nums.includes(25);
+  const cols = p.nums.length > 7 ? 5 : 4;
+  const nextSpan = hasBull ? (cols - ((p.nums.length + 3) % cols)) || cols : undefined;
+
   const fire = (seg: number) => {
     if (p.disabled) return;
     if (seg === 25) {
@@ -158,6 +168,13 @@ export function ModernCricket(p: ModernCricketProps) {
         <div className="mc-pad">
           {p.nums.map((num, k) => {
             const isBull = num === 25;
+            if (isBull) return [false, true].map(inner => (
+              <button key={inner ? "b50" : "b25"} className={`bull${dead(k) ? " closed" : ""}`} disabled={p.disabled} onClick={() => fireBull(inner)}
+                aria-label={inner ? "Inner bull, 50, two marks" : "Outer bull, 25, one mark"}>
+                <span>{inner ? "50" : "25"}</span>
+                <small>{dead(k) ? "Closed" : inner ? "Bull ×2" : "Bull"}</small>
+              </button>
+            ));
             return (
               <button key={num} className={`${isBull ? "bull" : ""}${dead(k) ? " closed" : ""}`} disabled={p.disabled || (isBull && mult === 3)} onClick={() => fire(num)}>
                 <span>{isBull ? (mult === 2 ? "D-Bull" : "Bull") : num}</span>
@@ -166,9 +183,9 @@ export function ModernCricket(p: ModernCricketProps) {
             );
           })}
           <button className="miss" disabled={p.disabled} onClick={p.onMiss}>Miss</button>
-          {p.nums.length < 7 && <button className="miss" disabled={p.disabled} onClick={p.onMiss} aria-hidden="true" style={{ visibility: "hidden" }}>·</button>}
+          {!hasBull && p.nums.length < 7 && <button className="miss" disabled={p.disabled} onClick={p.onMiss} aria-hidden="true" style={{ visibility: "hidden" }}>·</button>}
           <button className="ghost" onClick={p.onUndo}>Undo</button>
-          <button className="next" disabled={p.disabled} onClick={p.onEndVisit}>{p.visitDarts.length === 0 ? "No score" : "Next player"}</button>
+          <button className="next" style={nextSpan ? { gridColumn: `span ${nextSpan}` } : undefined} disabled={p.disabled} onClick={p.onEndVisit}>{p.visitDarts.length === 0 ? "No score" : "Next player"}</button>
         </div>
         </div></div>
       </div>
