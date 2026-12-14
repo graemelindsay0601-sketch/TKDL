@@ -1,7 +1,7 @@
 import { groupCapable } from "@/lib/group-game-rules";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { WhoPlayed } from "@/components/WhoPlayed";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Fragment } from "react";
 import { createPortal } from "react-dom";
 import { useListPlayers, useSubmitMatch, getGetLeaderboardQueryKey, getGetStatsSummaryQueryKey, getGetRecentActivityQueryKey, getListMatchesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -1052,6 +1052,8 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   // match length and starting all go through the same code. Team formats use the full setup ("Other formats").
   const [wizStep, setWizStep] = useState<1 | 2 | 3>(1);
   const [wizAllGames, setWizAllGames] = useState(false);
+  const [teamClassic, setTeamClassic] = useState(false);
+  const [teamSide, setTeamSide] = useState<1 | 2>(1);
   const wizOn = format === "1v1" && !unevenActive && !matchdayDraft;
   const meIdStr = currentPlayer?.playerId ? String(currentPlayer.playerId) : "";
   const { data: gameCounts } = useQuery<Record<string, number>>({
@@ -1095,6 +1097,20 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const quickStakes = [1, 5, 10].filter(v => !maxStake || v <= maxStake);
   const [wizPickMe, setWizPickMe] = useState(false);
 
+  // Team setup in the same three steps (Doubles, Shift Wars, 2v2, 3v3, Free-for-all). Uneven, combined and 3-way
+  // matches, and anything loaded from Matchday Control, keep the full setup ("More options").
+  const teamWizOn = !teamClassic && !unevenActive && !matchdayDraft &&
+    (format === "doubles-event" || format === "shift-wars" || format === "2v2" || format === "3v3" || format === "killer-ffa");
+  const pickFormat = (f: Format) => { setTeamClassic(false); setWizStep(1); setTeamSide(1); setFormat(f); };
+  const fmtRow = (
+    <div className="msw-fmt">
+      <button type="button" className={format === "1v1" ? "on" : ""} onClick={() => pickFormat("1v1")}>1v1</button>
+      {doublesEventEnabled && <button type="button" className={format === "doubles-event" ? "on" : ""} onClick={() => pickFormat("doubles-event")}>Doubles</button>}
+      {shiftWarsEnabled && <button type="button" className={format === "shift-wars" ? "on" : ""} onClick={() => pickFormat("shift-wars")}>Shift Wars</button>}
+      <button type="button" className={format === "2v2" || format === "3v3" || format === "killer-ffa" ? "on" : ""} onClick={() => pickFormat("2v2")}>Teams</button>
+    </div>
+  );
+
   if (wizOn) {
     const oppList = [...players].filter(p => String(p.id) !== team1Ids[0])
       .sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || a.name.localeCompare(b.name));
@@ -1112,13 +1128,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
         </div>
 
         {wizStep === 1 && (<>
-          {/* One tap to the other formats; they open the full setup with that format picked. */}
-          <div className="msw-fmt">
-            <button type="button" className="on">1v1</button>
-            {doublesEventEnabled && <button type="button" onClick={() => setFormat("doubles-event")}>Doubles</button>}
-            {shiftWarsEnabled && <button type="button" onClick={() => setFormat("shift-wars")}>Shift Wars</button>}
-            <button type="button" onClick={() => setFormat("2v2")}>Teams</button>
-          </div>
+          {fmtRow}
           <div className="msw-big">Who's on<br /><span>the oche?</span></div>
           <div className="msw-face">
             <button type="button" className="msw-slot" onClick={() => setWizPickMe(true)}>
@@ -1244,6 +1254,231 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
           <button type="button" className="msw-other" onClick={() => setWizStep(2)}>{selectedGame?.name} · change game</button>
           <button type="button" className={`msw-cta ${canStart ? "go" : ""}`} disabled={!canStart} onClick={handleStart}>
             {canStart ? <>🎯 Game on</> : stakeErr ? "Check the stake" : "Pick a game"}
+          </button>
+        </>)}
+      </main>
+    );
+  }
+
+  if (teamWizOn) {
+    const official = format === "doubles-event" || format === "shift-wars";
+    const isFfa = format === "killer-ffa";
+    type TeamCard = { id: number; name: string; points: number; players: { id: number; name: string }[] };
+    const cards: TeamCard[] = format === "doubles-event"
+      ? activeDoublesTeams.map(t => ({ id: t.id, name: t.teamName, points: t.points, players: t.players }))
+      : format === "shift-wars" ? shiftWarsTeams.map(t => ({ id: t.id, name: t.name, points: t.points, players: t.players })) : [];
+    const aId = format === "doubles-event" ? doublesTeam1Id : shiftWarsTeam1Id;
+    const bId = format === "doubles-event" ? doublesTeam2Id : shiftWarsTeam2Id;
+    const setA = format === "doubles-event" ? setDoublesTeam1Id : setShiftWarsTeam1Id;
+    const setB = format === "doubles-event" ? setDoublesTeam2Id : setShiftWarsTeam2Id;
+    const cardA = cards.find(c => String(c.id) === aId) ?? null;
+    const cardB = cards.find(c => String(c.id) === bId) ?? null;
+    const tapCard = (id: string) => {
+      if (id === aId) setA(""); else if (id === bId) setB("");
+      else if (!aId) setA(id); else setB(id);
+    };
+    const togglePick = (teamId: number, pid: number) => {
+      const cur = picksOf(teamId);
+      setPicks(teamId)(cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid]);
+    };
+    const byId = (id: number) => players.find(p => p.id === id);
+    const face = (p?: { id: number; name: string } | null, key?: string | number) => {
+      const full = p ? byId(p.id) : undefined;
+      return <i key={key}>{full?.avatarUpdatedAt ? <img src={`/api/players/${full.id}/avatar-image?v=${encodeURIComponent(full.avatarUpdatedAt)}`} alt="" /> : (p?.name?.[0] ?? "?").toUpperCase()}</i>;
+    };
+    // 2v2 / 3v3: tap a player to put them on the side being filled; tap again to take them off.
+    const sideIds = (side: 1 | 2) => (side === 1 ? team1Ids : team2Ids).slice(0, teamSize);
+    const tapPlayer = (pid: string) => {
+      for (const side of [1, 2] as const) {
+        const idx = sideIds(side).indexOf(pid);
+        if (idx >= 0) { updateTeam(side, idx, ""); setTeamSide(side); return; }
+      }
+      const order: (1 | 2)[] = teamSide === 1 ? [1, 2] : [2, 1];
+      for (const side of order) {
+        const idx = sideIds(side).indexOf("");
+        if (idx >= 0) {
+          updateTeam(side, idx, pid);
+          const fullNow = sideIds(side).filter(Boolean).length + 1 >= teamSize;
+          if (fullNow && sideIds(side === 1 ? 2 : 1).includes("")) setTeamSide(side === 1 ? 2 : 1);
+          return;
+        }
+      }
+    };
+    // Free-for-all: 3 to 6 players, kept packed at the front of the list.
+    const ffaPicked = ffaIds.filter(Boolean);
+    const tapFfa = (pid: string) => {
+      const next = ffaPicked.includes(pid) ? ffaPicked.filter(x => x !== pid) : ffaPicked.length < 6 ? [...ffaPicked, pid] : ffaPicked;
+      setFfaIds([...next, "", "", "", "", "", ""].slice(0, 6));
+      setFfaCount(Math.max(3, next.length));
+    };
+    const step1Ready = official
+      ? !!cardA && !!cardB && picksOf(cardA.id).length > 0 && picksOf(cardB.id).length > 0
+      : isFfa ? ffaPicked.length >= 3 && ffaPicked.length === ffaCount
+      : team1Players.every(Boolean) && team2Players.every(Boolean);
+    const step1Label = official
+      ? (!cardA ? "Pick Team A" : !cardB ? "Pick Team B" : "Tick who's throwing")
+      : isFfa ? `Pick ${3 - ffaPicked.length} more`
+      : (() => { const m1 = team1Players.filter(p => !p).length, m2 = team2Players.filter(p => !p).length;
+          return m1 ? `Pick ${m1} more for Team A` : `Pick ${m2} more for Team B`; })();
+    const sideName = (ps: (Player | null)[]) => ps.filter((p): p is Player => !!p).map(p => p.name).join(" & ") || "…";
+    const title = official ? `${cardA?.name ?? "?"} v ${cardB?.name ?? "?"}` : isFfa ? `${ffaPicked.length} players` : "Team A v Team B";
+    // Games: team games for the size picked (Killer and group games for Free-for-all).
+    const teamGames = tabGames.filter(g => isFfa || (g.engine !== "MultiKiller"
+      && !(teamSize === 2 && /\(3v3\)|triples/i.test(g.name)) && !(teamSize === 3 && /\(2v2\)|doubles/i.test(g.name))));
+    const gameTitle = (g: GameTypeOption) => g.name.replace(/\s*\((2v2|3v3)\)/, "").replace(/\s*Doubles\s*[–-]\s*Straight Out/i, " Straight Out");
+    const close = () => { if (wizStep > 1) setWizStep(s => (s - 1) as 1 | 2 | 3); else window.history.length > 1 ? window.history.back() : window.location.assign("/"); };
+    const quick = [1, 5, 10].filter(v => !maxStake || v <= maxStake);
+    const colors = [["rgba(255,0,92,.35)", "rgba(255,0,92,.7)"], ["rgba(34,197,94,.3)", "rgba(34,197,94,.7)"], ["rgba(0,102,255,.35)", "rgba(0,102,255,.7)"],
+      ["rgba(255,210,74,.28)", "rgba(255,210,74,.7)"], ["rgba(168,85,247,.32)", "rgba(168,85,247,.7)"], ["rgba(34,211,238,.28)", "rgba(34,211,238,.7)"]];
+    return (
+      <main className="msw">
+        <div className="msw-bg" />
+        <div className="msw-hdr">
+          <button type="button" className="msw-x" onClick={close} aria-label={wizStep > 1 ? "Back" : "Close"}>{wizStep > 1 ? <ChevronRight className="w-4 h-4" style={{ transform: "rotate(180deg)" }} /> : "✕"}</button>
+          <div className="t">{wizStep === 1 ? `Match scorer · ${official ? (format === "doubles-event" ? "Doubles" : "Shift Wars") : isFfa ? "Free-for-all" : "Teams"}` : title}</div>
+          <div className="msw-steps">{[1, 2, 3].map(n => <i key={n} className={n === wizStep ? "on" : n < wizStep ? "done" : ""} />)}</div>
+        </div>
+
+        {wizStep === 1 && (<>
+          {fmtRow}
+          {!official && (
+            <div className="mtw-size">
+              {([["2v2", "2v2", "pairs"], ["3v3", "3v3", "triples"], ["killer-ffa", "Free-for-all", "3–6 players"]] as [Format, string, string][]).map(([f, l, sub]) => (
+                <button type="button" key={f} className={format === f ? "on" : ""} onClick={() => pickFormat(f)}>{l}<small>{sub}</small></button>
+              ))}
+            </div>
+          )}
+          <div className="msw-big">{official ? <>Which<br /><span>teams?</span></> : isFfa ? <>Who's<br /><span>playing?</span></> : <>Pick the<br /><span>teams</span></>}</div>
+          {official && <div className="msw-lead">Tap two teams, then tick who's throwing for each.</div>}
+
+          {official ? (<>
+            <div className="mtw-plate">
+              {([[cardA, "a", "TEAM A"], [cardB, "b", "TEAM B"]] as [TeamCard | null, string, string][]).map(([c, cls, k], i) => (
+                <Fragment key={cls}>
+                  {i === 1 && <div className="mtw-vs">VS</div>}
+                  <div className={`mtw-side ${cls}`}>
+                    <span className="k">{k}</span>
+                    <b>{c ? c.name.replace(/^Team\s+/i, "") : "Tap below"}</b>
+                    <small>{c ? `${c.points} pts` : ""}</small>
+                    <div className="mtw-faces">{c ? c.players.map(p => face(p, p.id)) : <i className="e">?</i>}</div>
+                    {c && <div className="mtw-who">{c.players.map(p => (
+                      <button type="button" key={p.id} className={picksOf(c.id).includes(p.id) ? "on" : ""} onClick={() => togglePick(c.id, p.id)}>{p.name}</button>
+                    ))}</div>}
+                  </div>
+                </Fragment>
+              ))}
+            </div>
+            {cardA && cardB && <div className="mtw-note">Tick everyone who throws in this match.</div>}
+            <div className="msw-lbl">{format === "doubles-event" ? "Pairings" : "Departments"}</div>
+            {cards.length === 0 && <div className="mtw-note">{(format === "doubles-event" ? doublesTeamsLoaded : shiftWarsTeamsLoaded) ? "No teams set up yet." : "Loading teams…"}</div>}
+            {cards.map((c, i) => {
+              const isA = String(c.id) === aId, isB = String(c.id) === bId;
+              return (
+                <button type="button" key={c.id} className={`mtw-tcard ${isA ? "a" : isB ? "b" : ""}`} style={{ ["--c" as string]: isA ? "#22c55e" : isB ? "#ff5c8a" : "#9cc6ff" }} onClick={() => tapCard(String(c.id))}>
+                  {(isA || isB) && <span className="tag">{isA ? "TEAM A" : "TEAM B"}</span>}
+                  <span className="pos">{i + 1}</span>
+                  <span className="m"><b>{c.name}</b><small>{c.players.map(p => p.name).join(" · ")}</small></span>
+                  <span className="p">{c.points}<small>PTS</small></span>
+                </button>
+              );
+            })}
+            <button type="button" className="msw-other" onClick={() => setTeamClassic(true)}>More options: uneven sides, combined teams, 3+ teams</button>
+          </>) : isFfa ? (<>
+            <div className="mtw-ffa">
+              {[...ffaPicked, ...Array(Math.max(0, 3 - ffaPicked.length)).fill("")].map((id, i) => {
+                const p = id ? byId(Number(id)) : undefined;
+                return <div key={i}>{p ? face(p) : <i className="e">?</i>}<span>{p?.name ?? ""}</span></div>;
+              })}
+            </div>
+            <div className="msw-lbl">Players<em>{ffaPicked.length}/6</em></div>
+            <div className="msw-grid">
+              {players.map(p => {
+                const on = ffaPicked.includes(String(p.id));
+                return (
+                  <button type="button" key={p.id} className={`msw-pl ${on ? "tf" : ""}`} onClick={() => tapFfa(String(p.id))}>
+                    {on && <span className="tb">IN</span>}
+                    <div className="a">{face(p)}</div><b>{p.name}</b><small>{p.points} pts</small>
+                  </button>
+                );
+              })}
+            </div>
+          </>) : (<>
+            <div className="mtw-plate">
+              {([[1, "a", "TEAM A", team1Players], [2, "b", "TEAM B", team2Players]] as [1 | 2, string, string, (Player | null)[]][]).map(([side, cls, k, ps], i) => (
+                <Fragment key={cls}>
+                  {i === 1 && <div className="mtw-vs">VS</div>}
+                  <button type="button" className={`mtw-side pick ${cls} ${teamSide === side ? "active" : ""}`} onClick={() => setTeamSide(side)}>
+                    <span className="k">{k}</span>
+                    <div className="mtw-faces">{ps.map((p, j) => p ? face(p, j) : <i key={j} className="e">?</i>)}</div>
+                    <b style={{ fontSize: 15 }}>{sideName(ps)}</b>
+                    <small>{ps.every(Boolean) ? "full" : teamSide === side ? "adding here" : `${ps.filter(p => !p).length} more`}</small>
+                  </button>
+                </Fragment>
+              ))}
+            </div>
+            <div className="mtw-note">Tap a team to fill it, then tap players. Tap a player again to take them off.</div>
+            <div className="msw-grid" style={{ marginTop: 12 }}>
+              {players.map(p => {
+                const inA = sideIds(1).includes(String(p.id)), inB = sideIds(2).includes(String(p.id));
+                return (
+                  <button type="button" key={p.id} className={`msw-pl ${inA ? "ta" : inB ? "tbb" : ""}`} onClick={() => tapPlayer(String(p.id))}>
+                    {(inA || inB) && <span className="tb">{inA ? "A" : "B"}</span>}
+                    <div className="a">{face(p)}</div><b>{p.name}</b><small>{p.points} pts</small>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" className="msw-other" onClick={() => setTeamClassic(true)}>More options: uneven sides (2v1, 3v2)</button>
+          </>)}
+          <button type="button" className="msw-cta" disabled={!step1Ready} onClick={() => setWizStep(2)}>
+            {step1Ready ? <>Next: the game <ChevronRight className="w-5 h-5" /></> : step1Label}
+          </button>
+        </>)}
+
+        {wizStep === 2 && (<>
+          <div className="msw-big">What are<br /><span>we playing?</span></div>
+          <div className="msw-lead">{isFfa ? `Games for ${ffaPicked.length} players` : "Team games"}</div>
+          <div className="msw-games mtw-games">
+            {teamGames.map((g, i) => {
+              const t = gameTitle(g); const [c1, c2] = colors[i % colors.length];
+              return (
+                <button type="button" key={g.key} className={`msw-g ${selectedGame?.key === g.key ? "on" : ""}`} style={{ ["--c1" as string]: c1, ["--c2" as string]: c2 }}
+                  onClick={() => { setGame(g); setGameListOpen(false); }}>
+                  <div className={`n ${t.length > 9 ? "xs" : t.length > 6 ? "sm" : ""}`}>{t}</div>
+                  <div className="s">{(g.description ?? "").split(/[.;]/)[0]}</div>
+                </button>
+              );
+            })}
+          </div>
+          {teamGames.length === 0 && <div className="mtw-note">No games for this line-up yet.</div>}
+          <button type="button" className="msw-cta" disabled={!selectedGame} onClick={() => setWizStep(3)}>
+            {selectedGame ? <>Next: the stakes <ChevronRight className="w-5 h-5" /></> : "Pick a game"}
+          </button>
+        </>)}
+
+        {wizStep === 3 && (<>
+          <div className="msw-big">Set the<br /><span>stakes</span></div>
+          <div className="msw-dial">
+            <div className="k">POINTS PER PLAYER</div>
+            <div className="row">
+              <button type="button" className="btn" onClick={() => setStake(v => String(Math.max(1, (Number(v) || 1) - 1)))} aria-label="Less">−</button>
+              <div className="val">{stake || 0}</div>
+              <button type="button" className="btn" onClick={() => setStake(v => String(Math.min(maxStake || 999, (Number(v) || 0) + 1)))} aria-label="More">+</button>
+            </div>
+            <div className="msw-quick">
+              {quick.map(v => <button type="button" key={v} className={stakeN === v ? "on" : ""} onClick={() => setStake(String(v))}>{v}</button>)}
+              {maxStake > 0 && <button type="button" className={stakeN === maxStake ? "on" : ""} onClick={() => setStake(String(maxStake))}>Max {maxStake}</button>}
+            </div>
+            <div className={`hint ${stakeErr ? "err" : ""}`}>{stakeErr || (totalWager ? `${effectivePot} pts change hands between the teams` : isFfa ? `Winner takes ${stakeN} from each player` : `${stakeN} pts per player, each way`)}</div>
+          </div>
+          {!isFfa && (
+            <button type="button" className="msw-tog" onClick={() => setBullUp(v => !v)}>
+              <span>Bull up<small>Closest to bull throws first</small></span><span className={`msw-sw ${bullUp ? "on" : ""}`} />
+            </button>
+          )}
+          <button type="button" className="msw-other" onClick={() => setWizStep(2)}>{selectedGame?.name} · change game</button>
+          <button type="button" className={`msw-cta ${canStart ? "go" : ""}`} disabled={!canStart} onClick={handleStart}>
+            {canStart ? <>🎯 Game on</> : stakeErr ? "Check the stake" : "Not ready yet"}
           </button>
         </>)}
       </main>
