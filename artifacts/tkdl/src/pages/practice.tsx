@@ -31,6 +31,8 @@ import { useWakeLock, useZoomLock, useExitGuard, readMatchSnapshot, writeMatchSn
 import { SnapStateProvider, type SnapValues } from "@/lib/snap-state";
 import { ResumeMatchCard } from "@/components/ResumeMatchCard";
 import "@/styles/practice-refresh.css";
+import "./play-wizard.css";
+import "@/styles/practice-wizard.css";
 import { PlayerPickButton } from "@/components/PlayerPicker";
 import { useFeature } from "@/lib/useFeature";
 
@@ -75,22 +77,16 @@ const SOLO_ENGINES = new Set(["X01", "Cricket", "Sequence", "CountUp", "HalveIt"
 // bit more detail plus a link into the existing RulesModal for the full
 // text. All three are separate hit targets (star/chevron stopPropagation
 // so they don't also select the game).
-function GameCard({ gt, selected, expanded, isFav, onSelect, onToggleExpand, onToggleFav, onRules }: {
-  gt: GameTypeOption; selected: boolean; expanded: boolean; isFav: boolean;
+function GameCard({ gt, selected, expanded, isFav, onSelect, onToggleExpand, onToggleFav, onRules, accent = "#00e5a0" }: {
+  accent?: string; gt: GameTypeOption; selected: boolean; expanded: boolean; isFav: boolean;
   onSelect: () => void; onToggleExpand: () => void; onToggleFav: () => void; onRules: () => void;
 }) {
   return (
-    <div id={`game-card-${gt.key}`} onClick={onSelect} className="pdc-card p-3 cursor-pointer transition-all relative overflow-hidden"
-      style={{
-        borderColor: selected ? "#a78bfa" : "rgba(255,255,255,0.07)",
-        background: selected ? "rgba(167,139,250,0.06)" : "rgba(255,255,255,0.02)",
-        boxShadow: selected ? "0 0 18px rgba(167,139,250,0.12)" : undefined,
-        gridColumn: expanded ? "1 / -1" : undefined,
-      }}>
-      {selected && <div className="absolute top-0 left-0 right-0 h-0.5" style={{ background: "#a78bfa" }} />}
+    <div id={`game-card-${gt.key}`} onClick={onSelect} className={`pw-game ${selected ? "on" : ""}`}
+      style={{ ["--gc" as string]: accent, gridColumn: expanded ? "1 / -1" : undefined }}>
       <div className="flex items-start justify-between gap-2">
         <div className="flex-1 min-w-0">
-          <div className="font-bold text-sm truncate" style={{ fontFamily: "Oswald, sans-serif", color: selected ? "#fff" : "rgba(255,255,255,0.75)", letterSpacing: "0.05em" }}>
+          <div className="font-bold text-sm truncate" style={{ fontFamily: "Oswald, sans-serif", color: "#fff", letterSpacing: "0.04em", fontSize: 17, textTransform: "uppercase" }}>
             {gt.name}
           </div>
           {!expanded && (
@@ -226,6 +222,11 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   const [expandedKey, setExpandedKey]   = useState<string | null>(null);
   const [favorites, setFavorites]       = useState<Set<string>>(new Set());
   const [showBackTop, setShowBackTop]   = useState(false);
+  // Three steps (Who, What, Ready), the same flow as the Match Scorer.
+  const [pStep, setPStep] = useState<1 | 2 | 3>(1);
+  // Real numbers for the setup screens: the player's practice totals and their last tries at the chosen game.
+  const [pStats, setPStats] = useState<{ total_sessions?: number; avg_three_dart?: string | number | null; best_session_avg?: string | number | null } | null>(null);
+  const [recent, setRecent] = useState<{ id: number; avg: string | number | null; won: boolean | null; created_at: string }[]>([]);
 
   useEffect(() => {
     try {
@@ -286,7 +287,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
     if (sh) { setMode("bot"); setBotMode("shadow"); setShadowEra("all"); setShadowId(sh); }
     if (!key) return;
     const gt = gameTypes.find(g => g.key === key);
-    if (gt) { setGame(gt); if (params.get("solo") === "1") setMode("solo"); }
+    if (gt) { setGame(gt); if (params.get("solo") === "1") setMode("solo"); setPStep(3); }
   }, [gameTypes, search, linkedFor]);
 
   useEffect(() => {
@@ -299,13 +300,24 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   }, [selectedGame]);
 
   const players = (playersData as Player[] | undefined)?.filter(p => p.isActive !== false) ?? [];
+  useEffect(() => {
+    setPStats(null);
+    if (!p1Id) return;
+    fetch(`/api/players/${p1Id}/practice-stats`).then(r => (r.ok ? r.json() : null)).then(setPStats).catch(() => {});
+  }, [p1Id]);
+  useEffect(() => {
+    setRecent([]);
+    if (!p1Id || !selectedGame?.key || pStep !== 3) return;
+    fetch(`/api/players/${p1Id}/practice-sessions?gameTypeKey=${encodeURIComponent(selectedGame.key)}`)
+      .then(r => (r.ok ? r.json() : [])).then(d => setRecent(Array.isArray(d) ? d.slice(0, 5) : [])).catch(() => {});
+  }, [p1Id, selectedGame?.key, pStep]);
 
   useEffect(() => {
     if (players.length === 0 || p1Id) return;
     const defaultId = currentPlayer ? players.find(p => p.id === currentPlayer.playerId)?.id : null;
+    // Shared device (nobody logged in): no one is picked until they tap.
     if (defaultId) setP1Id(String(defaultId));
-    else if (players[0]) setP1Id(String(players[0].id));
-  }, [players.length]);
+  }, [players.length, currentPlayer?.playerId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const p1      = players.find(p => p.id === Number(p1Id));
   const p2      = mode === "2p" ? (players.find(p => p.id === Number(p2Id)) ?? null) : null;
@@ -471,96 +483,75 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   return (
     <>
     <div className="practice-refresh max-w-5xl mx-auto space-y-6">
-      {/* Header */}
-      <PageHero kicker="Your next session" icon={<Dumbbell className="w-3.5 h-3.5" />} accent="#a78bfa" accent2="#ffd24a"
-        title={<>Make every visit <span style={{ WebkitTextFillColor: "#ffd24a", textShadow: "0 0 24px rgba(255,210,74,.5)" }}>count.</span></>}
-        sub="No stakes · no leaderboard · just reps. Choose who’s playing, pick a game, and get straight to the oche.">
-        <div className="grid grid-cols-3 gap-2 mt-4">
-          {[
-            { v: enabledGames.length || "—", l: "Games", c: "#c4b0ff" },
-            { v: 3, l: "Ways to play", c: "#ffd24a" },
-            { v: "0", l: "Pts at stake", c: "#4ade80" },
-          ].map(t => (
-            <div key={t.l} className="rounded-2xl px-1 py-2.5 text-center" style={{ background: "linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.015))", border: "1px solid rgba(255,255,255,.12)" }}>
-              <div className="tabular-nums leading-none" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: 24, color: t.c, textShadow: `0 0 14px ${t.c}77` }}>{t.v}</div>
-              <div className="pm-lab justify-center mt-1" style={{ fontSize: 8.5, letterSpacing: ".12em" }}>{t.l}</div>
-            </div>
-          ))}
-        </div>
-      </PageHero>
-
-      <DailyDrill />
-
-
-      {/* Coach drill deep-link banner */}
-      {coachDrill && !dismissedDrill && (
-        <div className="pdc-card p-4 relative" style={{ borderColor: "rgba(0,200,160,0.3)", background: "rgba(0,200,160,0.05)" }}>
-          <button onClick={() => setDismissedDrill(true)} className="absolute top-3 right-3 opacity-50 hover:opacity-100" style={{ color: "#00c8a0" }}>
-            <X className="w-4 h-4" />
-          </button>
-          <div className="flex items-center gap-2 mb-1.5 pr-6">
-            <Dumbbell className="w-4 h-4" style={{ color: "#00c8a0" }} />
-            <span className="text-xs font-bold uppercase tracking-widest" style={{ fontFamily: "Oswald, sans-serif", color: "#00c8a0" }}>
-              Coach Drill: {coachDrill.title}
-            </span>
-          </div>
-          {coachDrill.instructions && (
-            <p className="text-sm mb-1.5" style={{ color: "rgba(255,255,255,0.7)", lineHeight: 1.5 }}>{coachDrill.instructions}</p>
-          )}
-          <div className="flex items-center gap-4 text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
-            {coachDrill.target && (
-              <span className="flex items-center gap-1.5"><Target className="w-3 h-3" style={{ color: "#00c8a0" }} />{coachDrill.target}</span>
-            )}
-            {coachDrill.duration && (
-              <span className="flex items-center gap-1.5"><Clock className="w-3 h-3" />{coachDrill.duration}</span>
-            )}
-          </div>
-          <p className="text-xs mt-2" style={{ color: "rgba(255,255,255,0.3)" }}>
-            Set up a game below to run through it, then use "Log Completion" back on your Coach tab to track your progress.
-          </p>
-        </div>
-      )}
-
-      <EvidenceConfirm />
-      <EvidenceSummary />
-
-      {/* Mode toggle */}
-      <div className="practice-section-intro">
-        <span>01</span>
-        <div><small>SESSION TYPE</small><h2>Choose how you want to play</h2></div>
+      {/* Header: steps, like the Match Scorer */}
+      <div className="msw-hdr pw-hdr">
+        <button type="button" className="msw-x" aria-label={pStep > 1 ? "Back" : "Practice"} onClick={() => { if (pStep > 1) setPStep(st => (st - 1) as 1 | 2 | 3); }}>
+          {pStep > 1 ? <ChevronRight className="w-4 h-4" style={{ transform: "rotate(180deg)" }} /> : <Dumbbell className="w-4 h-4" />}
+        </button>
+        <div className="t">{pStep === 1 ? "Practice" : `${mode === "2p" ? `${p1?.name ?? "?"} v ${p2?.name ?? "?"}` : mode === "group" ? `${groupCount} players` : mode === "bot" ? `${p1?.name ?? "?"} v bot` : `${p1?.name ?? "?"} · solo`}${pStep === 3 && selectedGame ? ` · ${selectedGame.name}` : ""}`}</div>
+        <div className="msw-steps">{[1, 2, 3].map(n => <i key={n} className={n === pStep ? "on" : n < pStep ? "done" : ""} />)}</div>
       </div>
-      <div className="practice-mode-grid flex gap-2" role="group" aria-label="Choose who is playing">
-        {([
-          { v: "2p"   as const, l: "Two-player match", d: "Take turns on this device", icon: <Users className="w-4 h-4 shrink-0" /> },
-          { v: "bot"  as const, l: "Play against a bot", d: "Choose a level, pro or clone", icon: <Bot className="w-4 h-4 shrink-0" /> },
-          { v: "solo" as const, l: "Solo training", d: "No opponent; build your stats", icon: <User className="w-4 h-4 shrink-0" /> },
-          { v: "group" as const, l: "Group game", d: `${GROUP_MIN}–${GROUP_MAX} players on this device`, icon: <UsersRound className="w-4 h-4 shrink-0" /> },
-        ]).map(({ v, l, d, icon }) => (
-          <button key={v} onClick={() => setMode(v)}
-            className={`practice-mode-option flex-1 py-2.5 rounded-xl text-sm font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 ${mode === v ? "is-active" : ""}`}
-            style={{ fontFamily: "Oswald, sans-serif", cursor: "pointer" }}>
-            {icon}<span className="practice-mode-copy"><b>{l}</b><small>{d}</small></span>
-          </button>
+
+      {pStep === 1 && (<>
+      <div className="msw-fmt pw-fmt" role="group" aria-label="Choose who is playing">
+        {([["solo", "Solo"], ["2p", "2 players"], ["bot", "vs Bot"], ["group", "Group"]] as const).map(([v, l]) => (
+          <button key={v} type="button" className={mode === v ? "on" : ""} onClick={() => setMode(v)}>{l}</button>
         ))}
       </div>
+      <div className="msw-big">{mode === "2p" || mode === "group" ? <>Who's<br /><span>playing?</span></> : <>Who's<br /><span>practising?</span></>}</div>
 
-      {/* Player selection */}
-      <div className="practice-player-section">
-        <h2 className="text-sm font-bold uppercase tracking-widest mb-3" style={{ color: "rgba(255,255,255,0.4)", fontFamily: "Oswald, sans-serif" }}>
-          {mode === "2p" || mode === "group" ? "Choose players" : "Your player"}
-        </h2>
-        <div className={`grid gap-3 ${mode === "2p" ? "grid-cols-2" : ""}`}>
-          {([["p1", p1Id, p2Id], ...(mode === "2p" ? [["p2", p2Id, p1Id]] : [])] as [string, string, string][]).map(([which, val, other]) => (
-            <PlayerPickButton key={which} label={which === "p1" ? (mode === "2p" || mode === "group" ? "Player 1" : "Player") : "Player 2"}
-              accent={which === "p1" ? "#22c55e" : "#ee0a78"} players={players} value={val || null} exclude={[other].filter(Boolean)} meId={currentPlayer?.playerId ?? null}
-              onChange={p => {
-                const id = p ? String(p.id) : "";
-                if (which === "p1") { setP1Id(id); if (id && id === p2Id) setP2Id(""); setGroupIds(g => g.map(x => (x === id ? "" : x))); }
-                else { setP2Id(id); if (id && id === p1Id) setP1Id(""); }
-              }} />
-          ))}
-        </div>
-      </div>
+      {/* Players: tap to pick. Solo / vs Bot: one player. 2 players: tap two. Group: tap them in throwing order. */}
+      {(() => {
+        const picked: string[] = mode === "2p" ? [p1Id, p2Id] : mode === "group" ? [p1Id, ...groupIds.slice(1, groupCount)] : [p1Id];
+        const need = picked.length;
+        const tap = (id: string) => {
+          const at = picked.indexOf(id);
+          const next = [...picked];
+          if (at >= 0) next[at] = "";
+          else if (need === 1) next[0] = id;
+          else { const free = next.indexOf(""); next[free < 0 ? need - 1 : free] = id; }
+          if (mode === "2p") { setP1Id(next[0]); setP2Id(next[1]); }
+          else if (mode === "group") { setP1Id(next[0]); setGroupIds(g => g.map((x, k) => (k === 0 ? x : k < groupCount ? next[k] ?? "" : x))); }
+          else setP1Id(next[0]);
+        };
+        const av = (p: Player) => { const u = (p as Player & { avatarUpdatedAt?: string | null }).avatarUpdatedAt; return u ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(u)}`} alt="" /> : p.name[0]?.toUpperCase(); };
+        const colors = ["#00e5a0", "#ff005c", ...GROUP_COLORS.slice(2)];
+        const ringFor = (id: string, k: number) => {
+          const p = players.find(x => String(x.id) === id);
+          return (
+            <div key={k} className="pw-slot">
+              <div className={`msw-ring ${p ? "" : "empty"}`} style={p ? { borderColor: colors[k % colors.length], boxShadow: `0 0 0 6px ${colors[k % colors.length]}26, 0 0 24px ${colors[k % colors.length]}` } : undefined}>
+                {p ? av(p) : "?"}
+              </div>
+              <b>{p?.name ?? (need === 1 ? "Player" : `Player ${k + 1}`)}</b>
+              <small style={p ? { color: colors[k % colors.length] } : undefined}>{p ? (p.id === currentPlayer?.playerId ? "YOU" : `${p.points} PTS`) : "TAP BELOW"}</small>
+            </div>
+          );
+        };
+        return (<>
+          <div className={`pw-face n${Math.min(need, 4)}`}>{picked.slice(0, need > 4 ? 4 : need).map((id, k) => ringFor(id, k))}{need > 4 && <div className="pw-more">+{need - 4}</div>}</div>
+          {need === 1 && p1 && pStats && (
+            <div className="pw-stats">
+              <div><b>{pStats.total_sessions ?? 0}</b><small>Sessions</small></div>
+              <div><b>{pStats.avg_three_dart != null ? Number(pStats.avg_three_dart).toFixed(1) : "—"}</b><small>Average</small></div>
+              <div><b>{pStats.best_session_avg != null ? Number(pStats.best_session_avg).toFixed(1) : "—"}</b><small>Best avg</small></div>
+            </div>
+          )}
+          <div className="msw-lbl">{need === 1 ? (currentPlayer ? "Or practise as someone else" : "Tap who's practising") : `Tap ${need} players${mode === "group" ? " in throwing order" : ""}`}</div>
+          <div className="msw-grid">
+            {[...players].sort((a, b) => (b.id === currentPlayer?.playerId ? 1 : 0) - (a.id === currentPlayer?.playerId ? 1 : 0) || (b.points ?? 0) - (a.points ?? 0)).map(p => {
+              const at = picked.indexOf(String(p.id));
+              return (
+                <button type="button" key={p.id} className={`msw-pl ${at >= 0 ? "pw-on" : ""}`} style={at >= 0 ? { ["--pc" as string]: colors[at % colors.length] } : undefined} onClick={() => tap(String(p.id))}>
+                  {at >= 0 && need > 1 && <span className="tb">{at + 1}</span>}
+                  <div className="a">{av(p)}</div>
+                  <b>{p.name}</b><small>{p.id === currentPlayer?.playerId ? "you" : `${p.points} pts`}</small>
+                </button>
+              );
+            })}
+          </div>
+        </>);
+      })()}
 
       {/* Group game: how many and who (Player 1 is chosen above) */}
       {mode === "group" && (
@@ -580,16 +571,6 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                   }}>{n}</button>
               ))}
             </div>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {Array.from({ length: groupCount - 1 }, (_, k) => k + 1).map(i => {
-              const val = groupIds[i];
-              const taken = new Set([p1Id, ...groupIds.slice(1, groupCount).filter((_, k) => k + 1 !== i)].filter(Boolean));
-              return (
-                <PlayerPickButton key={i} label={`Player ${i + 1}`} accent={GROUP_COLORS[i % GROUP_COLORS.length]} players={players} value={val || null}
-                  exclude={[...taken]} meId={currentPlayer?.playerId ?? null} onChange={p => setGroupSlot(i, p ? String(p.id) : "")} />
-              );
-            })}
           </div>
           <p className="text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
             Group games so far: the X01 games, Cricket, Killer and the Around the World family. More are on the way; head-to-head games (Tennis, Battleship, Noughts &amp; Crosses…) stay two-player.
@@ -741,6 +722,51 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         </div>
       )}
 
+      <div className="pw-drill">
+      <DailyDrill />
+      </div>
+
+
+      {/* Coach drill deep-link banner */}
+      {coachDrill && !dismissedDrill && (
+        <div className="pdc-card p-4 relative" style={{ borderColor: "rgba(0,200,160,0.3)", background: "rgba(0,200,160,0.05)" }}>
+          <button onClick={() => setDismissedDrill(true)} className="absolute top-3 right-3 opacity-50 hover:opacity-100" style={{ color: "#00c8a0" }}>
+            <X className="w-4 h-4" />
+          </button>
+          <div className="flex items-center gap-2 mb-1.5 pr-6">
+            <Dumbbell className="w-4 h-4" style={{ color: "#00c8a0" }} />
+            <span className="text-xs font-bold uppercase tracking-widest" style={{ fontFamily: "Oswald, sans-serif", color: "#00c8a0" }}>
+              Coach Drill: {coachDrill.title}
+            </span>
+          </div>
+          {coachDrill.instructions && (
+            <p className="text-sm mb-1.5" style={{ color: "rgba(255,255,255,0.7)", lineHeight: 1.5 }}>{coachDrill.instructions}</p>
+          )}
+          <div className="flex items-center gap-4 text-xs" style={{ color: "rgba(255,255,255,0.4)" }}>
+            {coachDrill.target && (
+              <span className="flex items-center gap-1.5"><Target className="w-3 h-3" style={{ color: "#00c8a0" }} />{coachDrill.target}</span>
+            )}
+            {coachDrill.duration && (
+              <span className="flex items-center gap-1.5"><Clock className="w-3 h-3" />{coachDrill.duration}</span>
+            )}
+          </div>
+          <p className="text-xs mt-2" style={{ color: "rgba(255,255,255,0.3)" }}>
+            Set up a game below to run through it, then use "Log Completion" back on your Coach tab to track your progress.
+          </p>
+        </div>
+      )}
+
+      <EvidenceConfirm />
+      <EvidenceSummary />
+
+      <div className="msw-cta-space" />
+      <button type="button" className="msw-cta pw-cta" disabled={!((mode === "2p" ? (!!p1 && !!p2 && p1.id !== p2.id) : mode === "group" ? groupReady : !!p1) && botReady)} onClick={() => setPStep(2)}>
+        {(mode === "2p" ? (!!p1 && !!p2 && p1.id !== p2.id) : mode === "group" ? groupReady : !!p1) && botReady ? <>Next: pick a game <ChevronRight className="w-5 h-5" /></> : mode === "bot" && !botReady ? "Pick your opponent" : mode === "2p" ? "Tap two players" : mode === "group" ? `Tap ${groupCount} players` : "Tap who's practising"}
+      </button>
+      </>)}
+
+      {pStep === 2 && (<>
+      <div className="msw-big">What are<br /><span>we working on?</span></div>
       {/* Game type — search + category filter + collapsible sections,
          replacing the old fixed 4-tab switcher. See
          PRACTICE_REDESIGN_BUILD_PLAN.md Phase 1 for the reasoning: the old
@@ -749,23 +775,6 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
          a "scroll fest" with no way to jump around. This flattens all
          enabled games into one filterable, browsable list. */}
       <div className="practice-game-section">
-        <div className="practice-game-heading">
-          <div><span>02</span><div><small>GAME TYPE</small><h2>Pick a match, drill or party game</h2></div></div>
-          <p>Search the full catalogue or browse by the kind of game you want.</p>
-        </div>
-
-        {/* Custom / Handicap — lets Player 1 and Player 2 (or Player 1 vs a
-           bot) start on independently typed scores (e.g. 501 v 301). Pinned
-           above the browser, always visible regardless of search/filters. */}
-        <div className="mb-3">
-          <CustomHandicapCard
-            accent="#a78bfa"
-            selected={selectedGame?.key === CUSTOM_HANDICAP_KEY}
-            onSelect={gt => { setGame(gt); setExpandedKey(null); }}
-            onClear={() => setGame(g => (g?.key === CUSTOM_HANDICAP_KEY ? null : g))}
-          />
-        </div>
-
         {/* Sticky search + surprise-me + category quick-nav */}
         <div className="practice-game-tools sticky top-2 z-20 mb-3 rounded-xl p-2.5" style={{ background: "rgba(10,7,16,0.92)", border: "1px solid rgba(255,255,255,0.12)", backdropFilter: "blur(14px)" }}>
           <div className="flex gap-2 mb-2.5">
@@ -789,9 +798,9 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
               className="text-xs font-bold px-3 py-1.5 rounded-full transition-all"
               style={{
                 fontFamily: "Oswald, sans-serif", cursor: "pointer",
-                background: activeCat === "all" ? "rgba(167,139,250,0.18)" : "rgba(255,255,255,0.04)",
-                color: activeCat === "all" ? "#a78bfa" : "rgba(255,255,255,0.4)",
-                border: activeCat === "all" ? "1px solid rgba(167,139,250,0.4)" : "1px solid rgba(255,255,255,0.08)",
+                background: activeCat === "all" ? "rgba(0,229,160,0.16)" : "rgba(255,255,255,0.04)",
+                color: activeCat === "all" ? "#00e5a0" : "rgba(255,255,255,0.4)",
+                border: activeCat === "all" ? "1px solid rgba(0,229,160,0.45)" : "1px solid rgba(255,255,255,0.08)",
               }}>
               All <span style={{ opacity: 0.6 }}>{totalGames}</span>
             </button>
@@ -862,7 +871,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                         onSelect={() => setGame(gt)}
                         onToggleExpand={() => setExpandedKey(k => k === gt.key ? null : gt.key)}
                         onToggleFav={() => toggleFavorite(gt.key)}
-                        onRules={() => setRulesGame(gt)} />
+                        onRules={() => setRulesGame(gt)} accent={c} />
                     ))}
                   </div>
                 )}
@@ -870,17 +879,59 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
             );
           })
         )}
-        {selectedGame && (
-          <div className="mt-3 flex items-center gap-2 px-3 py-2 rounded-lg" style={{ background: "rgba(167,139,250,0.06)", border: "1px solid rgba(167,139,250,0.2)" }}>
-            <Zap className="w-3.5 h-3.5 shrink-0" style={{ color: "#a78bfa" }} />
-            <span className="text-xs font-bold" style={{ color: "#a78bfa", fontFamily: "Oswald, sans-serif" }}>{selectedGame.name}</span>
-            <button onClick={() => setRulesGame(selectedGame)} className="ml-auto" style={{ color: "rgba(255,255,255,0.3)", cursor: "pointer" }}>
-              <Info className="w-3.5 h-3.5" />
-            </button>
+        {/* Custom / Handicap — lets Player 1 and Player 2 (or Player 1 vs a
+           bot) start on independently typed scores (e.g. 501 v 301). Pinned
+           above the browser, always visible regardless of search/filters. */}
+        <div className="mt-4">
+          <CustomHandicapCard
+            accent="#00e5a0"
+            selected={selectedGame?.key === CUSTOM_HANDICAP_KEY}
+            onSelect={gt => { setGame(gt); setExpandedKey(null); }}
+            onClear={() => setGame(g => (g?.key === CUSTOM_HANDICAP_KEY ? null : g))}
+          />
+        </div>
+
+      </div>
+
+      <div className="msw-cta-space" />
+      <button type="button" className="msw-cta pw-cta" disabled={!selectedGame} onClick={() => setPStep(3)}>
+        {selectedGame ? <>Next: {selectedGame.name.length > 18 ? "set it up" : selectedGame.name} <ChevronRight className="w-5 h-5" /></> : "Pick a game"}
+      </button>
+      </>)}
+
+      {pStep === 3 && selectedGame && (<>
+      <div className="msw-big">Ready<br /><span>to throw?</span></div>
+      <div className="pw-target">
+        <div className="k">{(TABS.find(t => t.key === selectedGame.category)?.label ?? "Game").toUpperCase()}</div>
+        <b>{selectedGame.name}</b>
+        <p>{selectedGame.description}</p>
+        <button type="button" onClick={() => setRulesGame(selectedGame)}><Info className="w-3.5 h-3.5" /> Full rules</button>
+      </div>
+      {mode === "solo" && selectedGame.engine === "X01" && (formatMode !== "sets" && selectedLegs <= 1) && (
+        <div className="pw-note"><Ghost className="w-4 h-4" /> Ghost race on: you'll race your best leg of this game.</div>
+      )}
+      {recent.length > 0 && (() => {
+        const avgs = recent.map(r => (r.avg == null ? null : Number(r.avg))).filter((v): v is number => v != null && !isNaN(v));
+        const wins = recent.filter(r => r.won).length;
+        return (
+          <div className="pw-recent">
+            <div className="msw-lbl">{p1?.name ?? "Your"}'s last {recent.length === 1 ? "go" : `${recent.length} goes`} at this game</div>
+            <div className="pw-stats">
+              {avgs.length ? (<>
+                <div><b>{Math.max(...avgs).toFixed(1)}</b><small>Best avg</small></div>
+                <div><b>{avgs[0].toFixed(1)}</b><small>Last</small></div>
+                <div><b>{(avgs.reduce((x, y) => x + y, 0) / avgs.length).toFixed(1)}</b><small>Average</small></div>
+              </>) : (<>
+                <div><b>{recent.length}</b><small>Played</small></div>
+                <div><b>{wins}</b><small>Won</small></div>
+                <div><b>{new Date(recent[0].created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</b><small>Last</small></div>
+              </>)}
+            </div>
           </div>
-        )}
-        {selectedGame && gameLb.length > 0 && (
-          <div className="mt-2 rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.06)" }}>
+        );
+      })()}
+        {gameLb.length > 0 && (
+          <div className="pw-lb">
             <div className="px-3 py-1.5" style={{ background: "rgba(255,255,255,0.03)", borderBottom: "1px solid rgba(255,255,255,0.05)" }}>
               <span className="text-xs uppercase tracking-widest" style={{ color: "rgba(255,255,255,0.2)", fontFamily: "Oswald,sans-serif", fontSize: "0.6rem" }}>
                 TOP PLAYERS — {selectedGame.name.toUpperCase()}
@@ -903,8 +954,6 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
             ))}
           </div>
         )}
-      </div>
-
       {/* Format picker — only for X01 games */}
       {selectedGame && (selectedGame.key?.startsWith("x01") || selectedGame.key?.startsWith("501") || selectedGame.key?.startsWith("301")) && (
         <div className="practice-format-card">
@@ -918,9 +967,9 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                 className="flex-1 py-1.5 text-xs font-bold uppercase rounded-lg transition-all"
                 style={{
                   fontFamily: "Oswald, sans-serif", letterSpacing: "0.08em", cursor: "pointer",
-                  background: formatMode === key ? "rgba(167,139,250,0.15)" : "transparent",
-                  color: formatMode === key ? "#a78bfa" : "rgba(255,255,255,0.3)",
-                  border: formatMode === key ? "1px solid rgba(167,139,250,0.3)" : "1px solid transparent",
+                  background: formatMode === key ? "rgba(0,229,160,0.15)" : "transparent",
+                  color: formatMode === key ? "#00e5a0" : "rgba(255,255,255,0.3)",
+                  border: formatMode === key ? "1px solid rgba(0,229,160,0.3)" : "1px solid transparent",
                 }}>
                 {label}
               </button>
@@ -938,9 +987,9 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                     className="px-4 py-2 rounded-lg text-sm font-black uppercase transition-all"
                     style={{
                       fontFamily: "Oswald, sans-serif", cursor: "pointer",
-                      background: selectedLegs === n ? "rgba(167,139,250,0.2)" : "rgba(255,255,255,0.04)",
-                      color: selectedLegs === n ? "#a78bfa" : "rgba(255,255,255,0.4)",
-                      border: selectedLegs === n ? "1px solid rgba(167,139,250,0.4)" : "1px solid rgba(255,255,255,0.07)",
+                      background: selectedLegs === n ? "rgba(0,229,160,0.2)" : "rgba(255,255,255,0.04)",
+                      color: selectedLegs === n ? "#00e5a0" : "rgba(255,255,255,0.4)",
+                      border: selectedLegs === n ? "1px solid rgba(0,229,160,0.4)" : "1px solid rgba(255,255,255,0.07)",
                     }}>
                     {n === 1 ? "Single leg" : <>First to {(n + 1) / 2}<span className="block text-[10px] font-semibold normal-case opacity-70">best of {n}</span></>}
                   </button>
@@ -957,9 +1006,9 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                       className="w-10 h-10 rounded-lg text-sm font-black transition-all"
                       style={{
                         fontFamily: "Oswald, sans-serif", cursor: "pointer",
-                        background: selectedSets.sets === n ? "rgba(167,139,250,0.2)" : "rgba(255,255,255,0.04)",
-                        color: selectedSets.sets === n ? "#a78bfa" : "rgba(255,255,255,0.4)",
-                        border: selectedSets.sets === n ? "1px solid rgba(167,139,250,0.4)" : "1px solid rgba(255,255,255,0.07)",
+                        background: selectedSets.sets === n ? "rgba(0,229,160,0.2)" : "rgba(255,255,255,0.04)",
+                        color: selectedSets.sets === n ? "#00e5a0" : "rgba(255,255,255,0.4)",
+                        border: selectedSets.sets === n ? "1px solid rgba(0,229,160,0.4)" : "1px solid rgba(255,255,255,0.07)",
                       }}>
                       {n}
                     </button>
@@ -974,9 +1023,9 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                       className="w-10 h-10 rounded-lg text-sm font-black transition-all"
                       style={{
                         fontFamily: "Oswald, sans-serif", cursor: "pointer",
-                        background: selectedSets.legsPerSet === n ? "rgba(167,139,250,0.2)" : "rgba(255,255,255,0.04)",
-                        color: selectedSets.legsPerSet === n ? "#a78bfa" : "rgba(255,255,255,0.4)",
-                        border: selectedSets.legsPerSet === n ? "1px solid rgba(167,139,250,0.4)" : "1px solid rgba(255,255,255,0.07)",
+                        background: selectedSets.legsPerSet === n ? "rgba(0,229,160,0.2)" : "rgba(255,255,255,0.04)",
+                        color: selectedSets.legsPerSet === n ? "#00e5a0" : "rgba(255,255,255,0.4)",
+                        border: selectedSets.legsPerSet === n ? "1px solid rgba(0,229,160,0.4)" : "1px solid rgba(255,255,255,0.07)",
                       }}>
                       {n}
                     </button>
@@ -984,7 +1033,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                 </div>
               </div>
               <div className="col-span-2">
-                <div className="px-3 py-2 rounded-lg text-xs" style={{ background: "rgba(167,139,250,0.05)", border: "1px solid rgba(167,139,250,0.15)", color: "rgba(255,255,255,0.7)", fontFamily: "Oswald, sans-serif" }}>
+                <div className="px-3 py-2 rounded-lg text-xs" style={{ background: "rgba(0,229,160,0.05)", border: "1px solid rgba(0,229,160,0.15)", color: "rgba(255,255,255,0.7)", fontFamily: "Oswald, sans-serif" }}>
                   First to {selectedSets.sets} {selectedSets.sets === 1 ? "set" : "sets"} (best of {selectedSets.sets * 2 - 1}) · first to {selectedSets.legsPerSet} legs wins a set (best of {selectedSets.legsPerSet * 2 - 1})
                 </div>
               </div>
@@ -1028,38 +1077,16 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
           onStart(buildSetupData());
         }}
         disabled={!canStart}
-        className="practice-start-button w-full py-4 text-base font-black uppercase tracking-widest rounded-xl transition-all"
-        style={{
-          background: canStart ? "linear-gradient(135deg, #7c3aed, #a78bfa)" : "rgba(255,255,255,0.04)",
-          color: canStart ? "#fff" : "rgba(255,255,255,0.2)",
-          border: canStart ? "none" : "1px solid rgba(255,255,255,0.06)",
-          fontFamily: "Oswald, sans-serif", cursor: canStart ? "pointer" : "not-allowed",
-          boxShadow: canStart ? "0 8px 32px rgba(124,58,237,0.3)" : undefined,
-        }}>
+        className="msw-cta pw-cta pw-go">
         {canStart
           ? mode === "bot"
-            ? botMode === "level"
-              ? `Start vs Level ${selectedLevel} Bot`
-              : botMode === "shadow"
-              ? `Start vs Shadow ${players.find(p => p.id === selectedShadowId)?.name ?? "Clone"}`
-              : `Start vs ${selectedPersona?.name ?? "Bot"}`
-            : mode === "solo"
-            ? `Solo Practice — ${selectedGame?.name}`
-            : mode === "group"
-            ? `Start ${groupCount}-player ${selectedGame?.name}`
-            : `Start Practice — ${selectedGame?.name}`
-          : mode === "bot"
-            ? botMode === "level"
-              ? "Choose player, level & game"
-              : botMode === "shadow"
-              ? "Choose player, clone & game"
-              : "Choose player, opponent & game"
-            : mode === "solo"
-            ? "Choose player & game"
-            : "Choose players & game"}
+            ? `Play ${botMode === "level" ? `Level ${selectedLevel} bot` : botMode === "shadow" ? `Shadow ${players.find(p => p.id === selectedShadowId)?.name ?? ""}` : selectedPersona?.name ?? "bot"}`
+            : "Start practice"
+          : "Finish the setup"}
         {canStart && <ChevronRight className="inline ml-2 w-5 h-5" />}
       </button>
 
+      </>)}
       {rulesGame && <RulesModal game={rulesGame} onClose={() => setRulesGame(null)} />}
     </div>
     {showBackTop && (
