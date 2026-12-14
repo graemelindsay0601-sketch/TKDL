@@ -5343,7 +5343,7 @@ export function HalveItScorer({ p1Name, p2Name, gameKey, botConfig, onWin, onAba
 
 // ── Count Up Scorer ────────────────────────────────────────────────────────────
 export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon, onPracticeStats, newScoringUI, soloMode }: {
-  p1Name: string; p2Name: string; config: { target?: number; rounds?: number; bullsOnly?: boolean; accumulate?: boolean; noOuterBull?: boolean }; botConfig?: BotConfig;
+  p1Name: string; p2Name: string; config: { target?: number; rounds?: number; bullsOnly?: boolean; accumulate?: boolean; noOuterBull?: boolean; rethrowOnTie?: boolean }; botConfig?: BotConfig;
   onWin: (w: 0|1, d?: string) => void; onAbandon: () => void;
   onPracticeStats?: (s: PracticeStats) => void;
   newScoringUI?: boolean;
@@ -5352,7 +5352,9 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
 }) {
   const safeTimeout = useSafeTimeout();
   const target = config.target ?? 501;
-  const maxRounds = config.rounds ?? 0; // 0 = race to target
+  // rethrowOnTie (3 Darts): level after the set visits means both throw again until someone's ahead.
+  const [extraRounds, setExtraRounds] = useSnapState<number>("CountUpScorer.extraRounds", 0);
+  const maxRounds = (config.rounds ?? 0) > 0 ? (config.rounds ?? 0) + extraRounds : 0; // 0 = race to target
   const bullsOnly = config.bullsOnly ?? false;   // Bull Rush: count bull hits only
   const accumulate = config.accumulate ?? false; // Accumulator: each visit must beat previous or score halves
   const noOuterBull = config.noOuterBull ?? false; // No Black: outer bull (25) scores 0
@@ -5403,6 +5405,11 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
         if (maxRounds > 0 && nr[0] >= maxRounds && (soloMode || nr[1] >= maxRounds)) {
           safeTimeout(() => {
             setScores(sc => {
+              if (!soloMode && config.rethrowOnTie && sc[0] === sc[1]) {
+                // Level: one more visit each, sudden death.
+                setExtraRounds(e => e + 1);
+                return sc;
+              }
               onPracticeStats?.({ sessionData:{mode:"countup", p1Score:sc[0], p2Score:sc[1]} });
             onWin(soloMode ? 0 : sc[0] >= sc[1] ? 0 : 1, soloMode ? `${sc[0]} points in ${maxRounds} rounds` : `${sc[0]} vs ${sc[1]}`);
               return sc;
@@ -5441,8 +5448,8 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
   if (newScoringUI) {
     return (
       <ModernParty
-        heading={bullsOnly ? "Bull Rush" : accumulate ? "Accumulator" : noOuterBull ? "No Black" : maxRounds > 0 ? "High Score" : "Count Up"}
-        sub={bullsOnly ? `First to ${target} bulls` : maxRounds > 0 ? `${maxRounds} rounds` : accumulate ? "Beat your last visit" : `Race to ${target}`}
+        heading={config.rethrowOnTie ? "3 Darts" : bullsOnly ? "Bull Rush" : accumulate ? "Accumulator" : noOuterBull ? "No Black" : maxRounds > 0 ? "High Score" : "Count Up"}
+        sub={config.rethrowOnTie ? (extraRounds > 0 ? "Level! Sudden death, throw again" : "Highest visit wins") : bullsOnly ? `First to ${target} bulls` : maxRounds > 0 ? `${maxRounds} rounds` : accumulate ? "Beat your last visit" : `Race to ${target}`}
         rules={bullsOnly ? "Only bull hits count, inner or outer. First to the target wins." : accumulate ? "Each visit must score more than your previous one, or your total is halved." : noOuterBull ? "Count up to the target, but an outer bull (25) makes the whole visit score zero. The bullseye is fine." : "Score as many points as you can."}
         names={[p1Name, p2Name]} solo={soloMode} turn={turn}
         cards={[0, 1].map(i => ({ score: scores[i], unit: maxRounds === 0 && !accumulate ? `/${target}` : undefined, line: { label: "Last", value: lastVisit[i] }, stats: [{ label: maxRounds > 0 ? "Round" : "To go", value: maxRounds > 0 ? `${Math.min(rounds[i] + 1, maxRounds)}/${maxRounds}` : Math.max(0, target - scores[i]) }, { label: "Visits", value: rounds[i] }] })) as [any, any]}
@@ -5466,6 +5473,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
             {bullsOnly ? `Bull Rush — First to ${target} Bulls`
               : accumulate ? "Accumulator"
               : noOuterBull ? `No Black — Race to ${target}`
+              : config.rethrowOnTie ? (extraRounds > 0 ? "3 Darts — level, throw again" : "3 Darts — highest visit wins")
               : maxRounds > 0 ? `High Score — ${maxRounds} Rounds`
               : `Count Up — Race to ${target}`}
           </h2>

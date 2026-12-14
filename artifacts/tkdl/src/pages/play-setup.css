@@ -386,3 +386,12 @@
 /* Condensed game list: "New" badge and the show-all button. */
 .ms-live-new-badge{display:inline-block;margin-left:7px;padding:1px 6px;border-radius:999px;vertical-align:2px;font:700 .5rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800)}
 .ms-live-more-games{display:flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:11px;border-radius:12px;cursor:pointer;font:700 .66rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#ffd24a;border:1px dashed rgba(255,210,74,.35);background:rgba(255,210,74,.05)}
+
+/* The Start bar is pinned above the bottom bar now, so its waiting state needs a solid background. */
+.ms-start-pinned .ms-live-start-button:disabled {
+  background: linear-gradient(180deg, #2a2338, #15111e) !important;
+  border-color: rgba(255,255,255,.16) !important;
+  color: #cfcade !important;
+  box-shadow: 0 10px 30px rgba(0,0,0,.55) !important;
+  opacity: 1 !important;
+}

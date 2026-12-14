@@ -46,3 +46,8 @@
 .match-night__side.has-walkon { isolation: isolate; }
 .match-night__side.has-walkon > .wo-fx { z-index: -1; border-radius: inherit; }
 .wo-sheet > * { flex-shrink: 0; }
+
+/* Head-to-head walk-on: both cards line up (portrait, name, numbers) whether or not a player has a nickname
+   or tagline. Content starts at the top and the points/Elo boxes sit at the bottom of each card. */
+.match-night__sides:not(.match-night__sides--ffa) .match-night__side { justify-content: flex-start; }
+.match-night__sides:not(.match-night__sides--ffa) .match-night__numbers { margin-top: auto; padding-top: 14px; }

@@ -11,6 +11,7 @@ import { apiFetchJson } from "@/lib/api-fetch";
 import { useCosmeticsCatalog, glowRowStyle, leaderboardTagStyle, tagIcon, isExclusiveUnlock, PROFILE_ICON_MAP, type CosmeticDefinition } from "@/lib/cosmetics";
 import { GafferArmband } from "@/components/gaffer/Armband";
 import { WantedChip } from "@/components/community/WantedChip";
+import { useCurrentPlayer } from "@/context/auth";
 import { StandingsWhatIf } from "@/components/standings-what-if";
 
 type Mode = "season" | "doubles" | "shiftwars" | "career" | "achievements" | "bot" | "tour" | "master501" | "records";
@@ -255,7 +256,7 @@ function FormDots({ form }: { form?: ("W" | "L")[] }) {
   );
 }
 
-function SeasonRow({ entry, idx, maxElo, glow, icon, tag }: { entry: any; idx: number; maxElo: number; glow?: ReturnType<typeof glowRowStyle>; icon?: CosmeticDefinition; tag?: CosmeticDefinition }) {
+function SeasonRow({ entry, idx, maxElo, glow, icon, tag, isMe = false, gap }: { entry: any; idx: number; maxElo: number; glow?: ReturnType<typeof glowRowStyle>; icon?: CosmeticDefinition; tag?: CosmeticDefinition; isMe?: boolean; gap?: string | null }) {
   const isTop3 = idx < 3;
   const pColor = POS_COLORS[idx] ?? "rgba(255,255,255,0.4)";
   const tierColor = TIER_BORDER[entry.tier] ?? "rgba(255,255,255,0.12)";
@@ -264,11 +265,12 @@ function SeasonRow({ entry, idx, maxElo, glow, icon, tag }: { entry: any; idx: n
   // accent — glow is {} when nothing's equipped, which keeps this exactly
   // as it was.
   void tierColor;
+  const meStyle = isMe ? { background: "linear-gradient(90deg, rgba(255,0,92,.22), rgba(23,20,31,.95) 55%, rgba(12,10,18,.97))", border: "1px solid rgba(255,0,92,.7)", boxShadow: "0 8px 20px rgba(0,0,0,.35), 0 0 22px rgba(255,0,92,.3), inset 0 1px 0 rgba(255,255,255,.08)" } : {};
   const defaultStyle = { background: isTop3 ? `linear-gradient(90deg, ${pColor}26, rgba(23,20,31,.95) 50%, rgba(12,10,18,.97))` : "linear-gradient(90deg, rgba(255,255,255,.04), rgba(23,20,31,.95) 40%, rgba(12,10,18,.97))", border: `1px solid ${isTop3 ? pColor + "66" : "rgba(255,255,255,0.09)"}`, boxShadow: `0 8px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06)${isTop3 ? `, 0 0 18px ${pColor}22` : ""}` };
   return (
     <Link href={`/players/${entry.playerId}`} asChild>
       <div className="group flex items-center gap-3 rounded-2xl cursor-pointer transition-all duration-150 hover:-translate-y-0.5 fade-in-up pm-lbrow"
-        style={{ padding: "0.8rem 1.1rem", ...defaultStyle, ...glow, animationDelay: `${idx * 35}ms` }}>
+        style={{ padding: "0.75rem 0.9rem", ...defaultStyle, ...glow, ...meStyle, animationDelay: `${idx * 35}ms` }}>
         <Pos idx={idx} />
         <RankChange change={entry.positionChange} />
         <div className="flex-1 min-w-0 pr-2">
@@ -281,9 +283,17 @@ function SeasonRow({ entry, idx, maxElo, glow, icon, tag }: { entry: any; idx: n
             {streak >= 3 && <span className="flex items-center gap-0.5 text-xs font-bold shrink-0" style={{ color: "#ff005c" }}><Flame className="w-3 h-3 streak-fire" />{streak}W</span>}
           </div>
           {entry.title && <div className="text-xs truncate" style={{ color: "rgba(255,210,74,0.5)", fontStyle: "italic", lineHeight: 1.3 }}>{entry.title}</div>}
+          {/* On phones the numbers sit under the name (they were hidden on small screens before). */}
+          <div className="sm:hidden flex items-center gap-2 mt-1 text-[11px]" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".04em" }}>
+            <span style={{ color: TIER_BORDER[entry.tier] ?? "#a9a4bd", textTransform: "uppercase" }}>{entry.tier}</span>
+            <span style={{ color: "rgba(255,255,255,.2)" }}>·</span>
+            <span><span style={{ color: "#4ade80" }}>{entry.wins}</span><span style={{ color: "rgba(255,255,255,.3)" }}>–</span><span style={{ color: "#ff7aa6" }}>{entry.losses}</span></span>
+            <span style={{ color: "rgba(255,255,255,.2)" }}>·</span>
+            <span style={{ color: "#9cc6ff" }}>{entry.elo} ELO</span>
+          </div>
           <FormDots form={entry.form} />
+          {isMe && gap && <div className="text-[11px] mt-1" style={{ color: "#ffb3cb", fontFamily: "Oswald, sans-serif", letterSpacing: ".04em" }}>{gap}</div>}
         </div>
-        <TierDot tier={entry.tier} />
         <div className="hidden sm:flex shrink-0"><TierBadge tier={entry.tier} /></div>
         <div className="hidden sm:block font-mono text-sm text-center shrink-0" style={{ minWidth: "4rem" }}>
           <span style={{ color: "#22c55e" }}>{entry.wins}</span><span style={{ color: "rgba(255,255,255,0.18)" }}>-</span><span style={{ color: "#ff005c" }}>{entry.losses}</span>
@@ -508,6 +518,7 @@ function Spinner() {
 const VALID_MODES: Mode[] = ["season", "doubles", "shiftwars", "career", "achievements", "bot", "tour", "master501", "records"];
 
 export default function Standings() {
+  const me = useCurrentPlayer();
   const search = useSearch();
   // Deep-link support (e.g. a player's profile linking straight to their Shift Wars
   // or Doubles standing via /leaderboard?mode=shiftwars) — falls back to "season".
@@ -672,26 +683,20 @@ export default function Standings() {
       {/* Tabs — main league standings (Season/Doubles/Shift Wars) grouped first
           and visually separated from the more niche/nuanced modes below, rather
           than one long undifferentiated row of nine tabs. */}
-      <div className="space-y-2">
-        <div className="flex items-center gap-2 flex-wrap">
-          <Tab active={mode === "season"}   onClick={() => setMode("season")}   color="#ff005c"  icon={<Trophy className="w-3.5 h-3.5" />}>Season</Tab>
-          <Tab active={mode === "doubles"}  onClick={() => setMode("doubles")}  color="#0066ff"  icon={<Users className="w-3.5 h-3.5" />}>Doubles</Tab>
-          {shiftWarsEnabled && (
-            <Tab active={mode === "shiftwars"} onClick={() => setMode("shiftwars")} color="#22c55e"  icon={<Building2 className="w-3.5 h-3.5" />}>Shift Wars</Tab>
-          )}
-        </div>
-        <div className="flex items-center gap-2 flex-wrap pt-2" style={{ borderTop: "1px solid rgba(255,255,255,0.06)" }}>
-          <span className="text-[0.65rem] font-bold uppercase w-full sm:w-auto sm:mr-1"
-            style={{ fontFamily: "Oswald, sans-serif", letterSpacing: "0.1em", color: "rgba(255,255,255,0.25)" }}>
-            More
-          </span>
-          <Tab active={mode === "career"}       onClick={() => setMode("career")}       color="#0066ff"  icon={<Target className="w-3.5 h-3.5" />}>All Time</Tab>
-          <Tab active={mode === "achievements"} onClick={() => setMode("achievements")} color="#a855f7"  icon={<Medal className="w-3.5 h-3.5" />}>Achievements</Tab>
-          <Tab active={mode === "bot"}          onClick={() => setMode("bot")}          color="#00e5a0"  icon={<CircuitBoard className="w-3.5 h-3.5" />}>Shadow Bot</Tab>
-          <Tab active={mode === "tour"}         onClick={() => setMode("tour")}         color="#ffd24a"  icon={<Star className="w-3.5 h-3.5" />}>Tour</Tab>
-          <Tab active={mode === "master501"}   onClick={() => setMode("master501")}   color="#00c8a0"  icon={<Zap className="w-3.5 h-3.5" />}>Master-501</Tab>
-          <Tab active={mode === "records"}     onClick={() => setMode("records")}     color="#ff005c"  icon={<Flame className="w-3.5 h-3.5" />}>Records</Tab>
-        </div>
+      {/* All boards in one sideways strip: the league tables first, then the rest (was two rows with a "More" label). */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 [&>*]:shrink-0 [&>*]:whitespace-nowrap" style={{ scrollbarWidth: "none" }}>
+        <Tab active={mode === "season"}   onClick={() => setMode("season")}   color="#ff005c"  icon={<Trophy className="w-3.5 h-3.5" />}>Season</Tab>
+        <Tab active={mode === "doubles"}  onClick={() => setMode("doubles")}  color="#0066ff"  icon={<Users className="w-3.5 h-3.5" />}>Doubles</Tab>
+        {shiftWarsEnabled && (
+          <Tab active={mode === "shiftwars"} onClick={() => setMode("shiftwars")} color="#22c55e"  icon={<Building2 className="w-3.5 h-3.5" />}>Shift Wars</Tab>
+        )}
+        <span className="shrink-0 w-px h-6" style={{ background: "rgba(255,255,255,.12)" }} />
+        <Tab active={mode === "career"}       onClick={() => setMode("career")}       color="#0066ff"  icon={<Target className="w-3.5 h-3.5" />}>All Time</Tab>
+        <Tab active={mode === "records"}      onClick={() => setMode("records")}      color="#ff005c"  icon={<Flame className="w-3.5 h-3.5" />}>Records</Tab>
+        <Tab active={mode === "achievements"} onClick={() => setMode("achievements")} color="#a855f7"  icon={<Medal className="w-3.5 h-3.5" />}>Achievements</Tab>
+        <Tab active={mode === "master501"}    onClick={() => setMode("master501")}    color="#00c8a0"  icon={<Zap className="w-3.5 h-3.5" />}>Master-501</Tab>
+        <Tab active={mode === "bot"}          onClick={() => setMode("bot")}          color="#00e5a0"  icon={<CircuitBoard className="w-3.5 h-3.5" />}>Shadow Bot</Tab>
+        <Tab active={mode === "tour"}         onClick={() => setMode("tour")}         color="#ffd24a"  icon={<Star className="w-3.5 h-3.5" />}>Tour</Tab>
       </div>
 
       {/* Career sort pills */}
@@ -703,9 +708,6 @@ export default function Standings() {
         </div>
       )}
 
-      {!isLoading && (mode === "season" || mode === "doubles" || mode === "shiftwars") && (
-        <StandingsWhatIf key={mode} rows={whatIfRows} competition={mode === "season" ? "Singles" : mode === "doubles" ? "Doubles" : "Shift Wars"} accent={mode === "season" ? "#ff005c" : mode === "doubles" ? "#0066ff" : "#22c55e"} />
-      )}
 
       {/* Column headers */}
       {!isLoading && mode === "season" && (
@@ -764,7 +766,16 @@ export default function Standings() {
           {/* ── Season ── */}
           {mode === "season" && (
             <div className="space-y-1.5">
-              {active.map((entry, idx) => <SeasonRow key={entry.playerId} entry={entry} idx={idx} maxElo={maxElo} glow={glowFor(entry.equippedGlowId)} icon={cosmeticFor(entry.equippedProfileIconId)} tag={cosmeticFor(entry.equippedLeaderboardTagId)} />)}
+              {active.map((entry, idx) => {
+                const isMe = !!me && entry.playerId === me.playerId;
+                // "5 pts behind Graeme · 2 ahead of Robert" on your own row.
+                const above = active[idx - 1], below = active[idx + 1];
+                const gap = isMe ? [
+                  above ? (above.points === entry.points ? `level with ${above.playerName} on points` : `${above.points - entry.points} pts behind ${above.playerName}`) : "top of the table",
+                  below ? (below.points === entry.points ? `level with ${below.playerName}` : `${entry.points - below.points} ahead of ${below.playerName}`) : null,
+                ].filter(Boolean).join(" · ") : null;
+                return <SeasonRow key={entry.playerId} entry={entry} idx={idx} maxElo={maxElo} glow={glowFor(entry.equippedGlowId)} icon={cosmeticFor(entry.equippedProfileIconId)} tag={cosmeticFor(entry.equippedLeaderboardTagId)} isMe={isMe} gap={gap} />;
+              })}
               {active.length === 0 && <div className="pdc-card pm-empty px-6 py-16 text-center text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>No players yet.</div>}
               {eliminated.length > 0 && (
                 <div className="mt-5 space-y-1.5">
@@ -979,6 +990,11 @@ export default function Standings() {
             </div>
           )}
         </>
+      )}
+
+      {/* What-if lives under the table now, so the table is the first thing after the podium. */}
+      {!isLoading && (mode === "season" || mode === "doubles" || mode === "shiftwars") && (
+        <StandingsWhatIf key={mode} rows={whatIfRows} competition={mode === "season" ? "Singles" : mode === "doubles" ? "Doubles" : "Shift Wars"} accent={mode === "season" ? "#ff005c" : mode === "doubles" ? "#0066ff" : "#22c55e"} />
       )}
     </div>
   );
