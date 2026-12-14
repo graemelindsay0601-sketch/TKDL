@@ -92,3 +92,27 @@
 .rd-rm i { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 700 13px Oswald, sans-serif; font-style: normal; background: #1c1630; border: 1.5px solid #ffd24a; color: #ffd24a; }
 .rd-rm b { display: block; font: 700 13px Oswald, sans-serif; text-transform: uppercase; white-space: nowrap; }
 .rd-rm small { font-size: 10px; color: #9d97b3; }
+
+/* Team results (Doubles, Shift Wars) */
+.rd-plate.rdt-plate { height: auto; padding: 14px 0; }
+.rdt-faces { display: flex; justify-content: center; }
+.rdt-faces i { width: 46px; height: 46px; border-radius: 50%; margin: 0 -5px; display: flex; align-items: center; justify-content: center; font: 700 19px Oswald, sans-serif; font-style: normal;
+  background: radial-gradient(circle at 35% 30%, #3a3050, #0c0914); border: 2.5px solid var(--c); }
+.rdt-side.wn .rdt-faces i { --c: #ffd24a; box-shadow: 0 0 14px rgba(255,210,74,.5); } .rdt-side.ls .rdt-faces i { --c: #ff2d6a; }
+.rdt-faces i.e { border-style: dashed; --c: rgba(255,255,255,.25); color: #6d6785; box-shadow: none !important; }
+.rdt-who { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.rdt-who button { font: 600 10.5px Oswald, sans-serif; padding: 5px 8px; border-radius: 7px; border: 1px solid rgba(255,255,255,.16); color: #9d97b3; background: none; }
+.rdt-side.wn .rdt-who button.on { color: #1a1200; background: #ffd24a; border-color: #ffd24a; }
+.rdt-side.ls .rdt-who button.on { color: #fff; background: rgba(255,0,92,.3); border-color: #ff2d6a; }
+.rdt-card.w { box-shadow: 0 0 0 2px #ffd24a, 0 0 22px rgba(255,210,74,.4); } .rdt-card.w .tag { background: #ffd24a; color: #1a1200; }
+.rdt-card.l { box-shadow: 0 0 0 2px #ff2d6a, 0 0 22px rgba(255,0,92,.4); } .rdt-card.l .tag { background: #ff005c; color: #fff; }
+.rd-plate-acts.rdt-acts { position: static; transform: none; justify-content: center; margin-top: -8px; }
+.rdt-card { position: relative; width: 100%; margin-bottom: 8px; min-height: 72px; border-radius: 18px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; text-align: left; color: #fff;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--c) 20%, transparent), rgba(18,14,28,.92) 45%); border: 1px solid color-mix(in srgb, var(--c) 38%, transparent); }
+.rdt-card .pos { width: 26px; flex: none; font: 700 32px/1 Oswald, sans-serif; color: transparent; -webkit-text-stroke: 1.3px rgba(255,255,255,.5); }
+.rdt-card .m { flex: 1; min-width: 0; }
+.rdt-card .m b { display: block; font: 700 18px/1.05 Oswald, sans-serif; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdt-card .m small { display: block; margin-top: 3px; font-size: 11px; color: #a9a2c0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rdt-card .p { flex: none; font: 700 28px/1 Oswald, sans-serif; color: var(--c); text-align: right; }
+.rdt-card .p small { display: block; font: 600 8.5px Oswald, sans-serif; letter-spacing: .2em; color: #8e88a6; }
+.rdt-card .tag { position: absolute; right: 12px; top: -8px; font: 700 9px Oswald, sans-serif; letter-spacing: .18em; padding: 2px 7px; border-radius: 5px; }

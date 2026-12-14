@@ -376,23 +376,32 @@ export function Layout({ children }: { children: ReactNode }) {
   // established brand orange like every other section; it's not muted here
   // — Card Clash itself is on hold, but colouring its nav row the same way
   // as the rest isn't a change to the feature, just to this row's paint.
+  // Five groups (agreed 14 Dec): Play, League, Practice & Arcade, Tour, Records, plus Admin. Broadcast, the Poster
+  // Library and Card Clash are hidden from players; admins reach them from the Admin group.
+  const isAdmin = !!authUser?.isAdmin;
+  const showCommunity = communityEnabled || isAdmin;
   const NAV_SECTIONS: Array<{ key: string; label: string; items: NavItem[]; color: string; show: boolean }> = [
-    { key: "hub",          label: "Hub",          items: hubNav,               color: "#0066ff", show: true },
-    { key: "play",         label: "Play",         items: dynamicPlayNav,       color: "#ff005c", show: dynamicPlayNav.length > 0 },
-    { key: "league",       label: "League",       items: tournamentsOn ? [...leagueNav.slice(0, 3), { href: "/tournaments", label: "Tournaments", icon: Swords }, ...leagueNav.slice(3)] : leagueNav, color: "#38bdf8", show: true },
-    { key: "practice",     label: "Practice",     items: practiceNav,          color: "#00e5a0", show: true },
+    { key: "play", label: "Play", color: "#ff005c", show: true, items: [
+      ...hubNav, ...dynamicPlayNav, ...dynamicTkdlLiveNav, ...(showCommunity ? communityNav : []),
+    ] },
+    { key: "league", label: "League", color: "#38bdf8", show: true, items: [
+      ...leagueNav.filter(i => i.href !== "/broadcast" && i.href !== "/rules").slice(0, 3),
+      ...(tournamentsOn ? [{ href: "/tournaments", label: "Tournaments", icon: Swords }] : []),
+      ...leagueNav.filter(i => i.href === "/seasons"),
+      ...recordsNav.filter(i => i.href === "/rivalries" || i.href === "/h2h"),
+      ...leagueNav.filter(i => i.href === "/rules"),
+    ] },
+    { key: "practice", label: "Practice & Arcade", color: "#00e5a0", show: true, items: [
+      ...practiceNav, ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
+    ] },
     // Career (A6) is listed only when the tour_career_2 flag makes it available to this account.
-    { key: "tour",         label: "Tour Mode",    items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career"), color: "#6366f1", show: true },
-    { key: "records",      label: "Records",      items: recordsNav,           color: "#ffd24a", show: true },
-    { key: "master501",    label: "Master 501",   items: master501Nav,         color: "#00c8a0", show: true },
-    { key: "bot",          label: "Bot",          items: dynamicBotNav,        color: "#22d3ee", show: dynamicBotNav.length > 0 },
-    { key: "bossbattle",   label: "Boss Battle",  items: dynamicBossBattleNav, color: "#ef4444", show: dynamicBossBattleNav.length > 0 },
-    { key: "boardcurse",   label: "Board Curse",  items: dynamicBoardCurseNav, color: "#eab308", show: dynamicBoardCurseNav.length > 0 },
-    { key: "cardclash",    label: "Card Clash",   items: dynamicCardClashNav,  color: "#f97316", show: dynamicCardClashNav.length > 0 },
-    { key: "achievements", label: "Achievements", items: achievementsNav,      color: "#8b5cf6", show: true },
-    { key: "community",    label: "Off the Oche", items: communityNav,         color: "#22c55e", show: communityEnabled || !!authUser?.isAdmin },
-    { key: "tkdllive",     label: "TKDL LIVE",    items: dynamicTkdlLiveNav,   color: "#ffd24a", show: dynamicTkdlLiveNav.length > 0 },
-    { key: "admin",        label: "Admin",        items: configNav,            color: "#8a8a94", show: !!authUser?.isAdmin },
+    { key: "tour", label: "Tour", color: "#6366f1", show: true, items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career") },
+    { key: "records", label: "Records", color: "#ffd24a", show: true, items: [
+      ...achievementsNav, ...recordsNav.filter(i => i.href === "/records" || i.href === "/hall-of-fame" || i.href === "/hall-of-shame"),
+    ] },
+    { key: "admin", label: "Admin", color: "#8a8a94", show: isAdmin, items: [
+      ...configNav, ...leagueNav.filter(i => i.href === "/broadcast"), ...recordsNav.filter(i => i.href === "/posters"), ...dynamicCardClashNav,
+    ] },
   ];
 
   function NavLink({ item, color, sectionIndex, itemIndex }: { item: NavItem; color: string; sectionIndex: number; itemIndex: number }) {
