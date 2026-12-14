@@ -2,26 +2,21 @@ name: voice-lab
 on:
   push:
     branches: [voice-lab]
-    paths: ["voice-lab/gen_full.py", ".github/workflows/voice-lab.yml"]
+    paths: ["voice-lab/fix.py", ".github/workflows/voice-lab.yml"]
 permissions:
   contents: write
 jobs:
-  gen:
+  fix:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: sudo apt-get install -y -qq ffmpeg
-      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu chatterbox-tts
-      - run: python voice-lab/gen_full.py
-        env: { SHARD: "${{ matrix.shard }}", SHARDS: "12" }
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu chatterbox-tts openai-whisper
+      - run: python voice-lab/fix.py
       - run: |
           git config user.name "voice-lab"; git config user.email "voice-lab@users.noreply.github.com"
-          git checkout -b voice-pack-${{ matrix.shard }}
-          git add voice-lab/pack && git commit -m "voice pack part ${{ matrix.shard }}" && git push -f origin voice-pack-${{ matrix.shard }}
+          git checkout -b voice-pack-fixed
+          git add voice-lab/pack && git commit -m "voice pack checked and fixed" && git push -f origin voice-pack-fixed
