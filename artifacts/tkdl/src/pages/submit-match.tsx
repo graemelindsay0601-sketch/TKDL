@@ -833,49 +833,12 @@ function ShiftWarsSubmitSection() {
   return (
     <div className="space-y-5">
       {receipt && <FinalWhistle receipt={receipt} onClose={() => setReceipt(null)} />}
-      <MatchupStrip
-        winner={winner ? { name: winner.name, sub: `${winner.points}pts` } : null}
-        loser={loser ? { name: loser.name, sub: `${loser.points}pts` } : null}
-      />
-
-      {/* Team grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-        {teams.map((t: any) => (
-          <ShiftWarsTeamCard key={t.id} team={t} isWinner={winnerTeamId === t.id} isLoser={loserTeamId === t.id}
-            isOther={winnerTeamId !== t.id && loserTeamId !== t.id && bothSelected} disabled={submitting}
-            onClick={() => handleCardClick(t.id)} />
-        ))}
-      </div>
-
-      {bothSelected && winner && loser && (
-        <div className="pdc-card px-4 py-3 flex items-center justify-between" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-          <span className="text-xs" style={{ color: "rgba(255,255,255,0.35)" }}>
-            {winner.name} <span style={{ color: "#22c55e" }}>{winner.points} → {stakeN > 0 ? winner.points + stakeN : winner.points}</span>
-          </span>
-          <span className="text-xs text-right" style={{ color: "rgba(255,255,255,0.35)" }}>
-            {loser.name} <span style={{ color: "#ff005c" }}>{loser.points} → {stakeN > 0 ? Math.max(0, loser.points - stakeN) : loser.points}</span>
-          </span>
-        </div>
-      )}
-
-      {bothSelected && winner && loser && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <WhoPlayed label={`${winner.name} · won`} color="#22c55e" roster={(winner.players ?? []).filter((p: any) => p?.id != null)}
-            value={picks(winner.id)} onChange={ids => setWhoPlayed(prev => ({ ...prev, [winner.id]: ids }))} />
-          <WhoPlayed label={`${loser.name} · lost`} color="#ff005c" roster={(loser.players ?? []).filter((p: any) => p?.id != null)}
-            value={picks(loser.id)} onChange={ids => setWhoPlayed(prev => ({ ...prev, [loser.id]: ids }))} />
-        </div>
-      )}
-
-      <StakeCard value={stakeN} onChange={v => setStake(String(v))} max={maxStake} bothSelected={bothSelected} />
-      <GameTypeCard value={gameType} onChange={setGameType} options={["501", "301", "Cricket", "Killer"]} theme="green" />
-
-      <SubmitCTA
-        type="button" onClick={onSubmit} theme="green"
-        submitting={submitting} disabled={submitting || !picksReady || maxStake === 0}
-        ready={picksReady && !!winner && !!loser} readyLabel={`Confirm: ${winner?.name} def. ${loser?.name}`}
-        idleLabel={bothSelected ? "Pick who played for each team" : "Select winning & losing team above"}
-      />
+      <TeamResultDesk
+        teams={teams.map((t: any) => ({ id: t.id, name: t.name, points: t.points, players: (t.players ?? []).filter((p: any) => p?.id != null) }))}
+        winnerId={winnerTeamId} loserId={loserTeamId} onTeam={handleCardClick}
+        picks={picks} setPicks={(id, ids) => setWhoPlayed(prev => ({ ...prev, [id]: ids }))}
+        stake={stakeN} setStake={v => setStake(String(v))} maxStake={maxStake} gameType={gameType} setGameType={setGameType}
+        submitting={submitting} ready={picksReady && !!winner && !!loser} onSubmit={onSubmit} accent="#16a34a" kind="department" />
     </div>
   );
 }
@@ -911,6 +874,111 @@ function ShiftWarsTeamCard({ team: t, isWinner, isLoser, isOther, disabled, onCl
         </div>
       </div>
     </button>
+  );
+}
+
+
+// ── Result Desk for team results (Doubles Event, Shift Wars) ────────────────────
+type DeskTeam = { id: number; name: string; points: number; players: { id: number; name: string }[] };
+function TeamResultDesk({ teams, winnerId, loserId, onTeam, picks, setPicks, stake, setStake, maxStake, gameType, setGameType,
+  submitting, ready, onSubmit, accent, kind }: {
+  teams: DeskTeam[]; winnerId: number | null; loserId: number | null; onTeam: (id: number) => void;
+  picks: (id?: number) => number[]; setPicks: (id: number, ids: number[]) => void;
+  stake: number; setStake: (n: number) => void; maxStake: number; gameType: string; setGameType: (v: string) => void;
+  submitting: boolean; ready: boolean; onSubmit: () => void; accent: string; kind: "pairing" | "department";
+}) {
+  const winner = teams.find(t => t.id === winnerId) ?? null;
+  const loser = teams.find(t => t.id === loserId) ?? null;
+  const both = !!winner && !!loser && winner.id !== loser.id;
+  const [otherOpen, setOtherOpen] = useState(false);
+  const games = ["501", "Cricket", "301", "Killer"];
+  const gameColors: Record<string, [string, string]> = { "501": ["rgba(255,0,92,.35)", "rgba(255,0,92,.7)"], Cricket: ["rgba(34,197,94,.3)", "rgba(34,197,94,.7)"],
+    "301": ["rgba(0,102,255,.35)", "rgba(0,102,255,.7)"], Killer: ["rgba(255,210,74,.28)", "rgba(255,210,74,.7)"] };
+  const toggle = (team: DeskTeam, pid: number) => { const cur = picks(team.id); setPicks(team.id, cur.includes(pid) ? cur.filter(x => x !== pid) : [...cur, pid]); };
+  const side = (team: DeskTeam | null, w: boolean) => (
+    <div className={`rd-side rdt-side ${w ? "wn" : "ls"} ${team ? "" : "empty"}`}>
+      <div className={w ? "rd-tagw" : "rd-tagl"}>{w ? "WINNER" : "LOSER"}</div>
+      <div className="rdt-faces">{team ? team.players.map(p => <i key={p.id}>{p.name[0]?.toUpperCase()}</i>) : <i className="e">?</i>}</div>
+      <b>{team?.name ?? (w || winner ? "Tap below" : "")}</b>
+      <small>{team ? `${team.points} pts` : w ? "Who won?" : winner ? "Who did they beat?" : ""}</small>
+      {team && <div className="rdt-who">{team.players.map(p => (
+        <button type="button" key={p.id} className={picks(team.id).includes(p.id) ? "on" : ""} onClick={() => toggle(team, p.id)}>{p.name}</button>
+      ))}</div>}
+    </div>
+  );
+  const missingPicks = both && (picks(winner!.id).length === 0 || picks(loser!.id).length === 0);
+  return (
+    <div className="space-y-5">
+      <div className="rd-plate rdt-plate">{side(winner, true)}<div className="rd-def"><span>DEF.</span></div>{side(loser, false)}</div>
+      {both && <p className="rd-nudge" style={{ marginTop: -8 }}>Tick everyone who threw for each {kind}.</p>}
+
+      {!both && (
+        <div>
+          <div className="rd-lbl">{kind === "pairing" ? "Pairings" : "Departments"}<em>table order</em></div>
+          {teams.map((t, i) => {
+            const isW = t.id === winnerId, isL = t.id === loserId;
+            return (
+              <button type="button" key={t.id} className={`rdt-card ${isW ? "w" : isL ? "l" : ""}`} disabled={submitting}
+                style={{ ["--c" as string]: isW ? "#ffd24a" : isL ? "#ff5c8a" : "#9cc6ff" }} onClick={() => onTeam(t.id)}>
+                {(isW || isL) && <span className="tag">{isW ? "WON" : "LOST"}</span>}
+                <span className="pos">{i + 1}</span>
+                <span className="m"><b>{t.name}</b><small>{t.players.map(p => p.name).join(" · ")}</small></span>
+                <span className="p">{t.points}<small>PTS</small></span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {both && (<>
+        <div className="rd-plate-acts rdt-acts">
+          <button type="button" onClick={() => { onTeam(winner!.id); }}>Change teams</button>
+        </div>
+        <div className="rd-swing">
+          <div><small>{winner!.name}</small><b className="rd-g">{winner!.points + stake}</b> <span>{winner!.points} → <span className="rd-g">+{stake}</span></span></div>
+          <div><small>{loser!.name}</small><b className="rd-r">{Math.max(0, loser!.points - stake)}</b> <span>{loser!.points - stake <= 0 ? <span className="rd-r">☠ eliminated</span> : <>{loser!.points} → <span className="rd-r">−{stake}</span></>}</span></div>
+        </div>
+        {maxStake === 0 && <div className="rd-warn"><AlertCircle className="w-3.5 h-3.5 shrink-0" /> One team is on 0 pts, so this match can't be played for points.</div>}
+        <div>
+          <div className="rd-lbl">Points on the line<em>max {maxStake}</em></div>
+          <div className="rd-stake">
+            <button type="button" className="btn" aria-label="Less" onClick={() => setStake(Math.max(1, stake - 1))}>−</button>
+            <div className="v">{stake}</div>
+            <button type="button" className="btn" aria-label="More" onClick={() => setStake(Math.min(Math.max(1, maxStake), stake + 1))}>+</button>
+            <div className="q">{[1, 3, 5, 10].filter(v => v <= maxStake).map(v => <button type="button" key={v} className={stake === v ? "on" : ""} onClick={() => setStake(v)}>{v}</button>)}</div>
+          </div>
+        </div>
+        <div>
+          <div className="rd-lbl">What did you play?</div>
+          <div className="rd-games">
+            {games.map(g => {
+              const on = gameType === g;
+              return (
+                <button type="button" key={g} className={`rd-gm ${on ? "on" : ""}`} style={{ ["--c1" as string]: gameColors[g][0], ["--c2" as string]: gameColors[g][1] }}
+                  onClick={() => { setGameType(on ? "" : g); setOtherOpen(false); }}>
+                  <span className={`n ${g.length > 4 ? "s" : ""}`}>{g}</span>
+                </button>
+              );
+            })}
+            <button type="button" className={`rd-gm ${!!gameType && !games.includes(gameType) ? "on" : ""}`} style={{ ["--c1" as string]: "rgba(168,85,247,.32)", ["--c2" as string]: "rgba(168,85,247,.7)" }}
+              onClick={() => { setOtherOpen(true); if (games.includes(gameType)) setGameType(""); }}>
+              <span className="n s"><span style={{ display: "block" }}>Other</span><span style={{ display: "block" }}>game</span></span>
+              <span className="d">Type it in</span>
+            </button>
+          </div>
+          {(otherOpen || (!!gameType && !games.includes(gameType))) && (
+            <input className="rd-input mt-2" autoFocus={otherOpen} placeholder="Type the game, e.g. 701" value={gameType} onChange={e => setGameType(e.target.value)} />
+          )}
+        </div>
+      </>)}
+
+      <div className="rd-cta-space" />
+      <button type="button" className={`rd-cta ${ready && maxStake > 0 && stake <= maxStake ? "go" : ""}`}
+        style={ready && maxStake > 0 && stake <= maxStake ? { background: `linear-gradient(180deg, ${accent}, ${accent}cc)`, borderColor: accent, color: "#fff", boxShadow: `0 0 30px ${accent}88, 0 12px 26px rgba(0,0,0,.5)` } : undefined}
+        disabled={!ready || submitting || maxStake === 0 || stake > maxStake} onClick={onSubmit}>
+        {submitting ? "Saving…" : !winner ? `Tap the winning ${kind}` : !loser ? "Pick who they beat" : missingPicks ? "Tick who played" : <>✓ Confirm result</>}
+      </button>
+    </div>
   );
 }
 
@@ -1019,50 +1087,12 @@ function DoublesSubmitSection() {
   return (
     <div className="space-y-5">
       {receipt && <FinalWhistle receipt={receipt} onClose={() => setReceipt(null)} />}
-      <MatchupStrip
-        winner={winner ? { name: winner.teamName, sub: `${winner.points}pts · ${winner.elo} ELO` } : null}
-        loser={loser ? { name: loser.teamName, sub: `${loser.points}pts · ${loser.elo} ELO` } : null}
-      />
-
-      {/* Team grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {activeTeams.map((t: any) => (
-          <DoublesTeamCard key={t.id} team={t} isWinner={winnerTeamId === t.id} isLoser={loserTeamId === t.id}
-            isOther={winnerTeamId !== t.id && loserTeamId !== t.id && bothSelected} disabled={submitting}
-            onClick={() => handleCardClick(t.id)} />
-        ))}
-      </div>
-
-      {bothSelected && winner && loser && (
-        <div className="pdc-card px-4 py-3 flex items-center justify-between" style={{ borderColor: "rgba(255,255,255,0.08)" }}>
-          <span className="text-xs" style={{ color: "rgba(255,255,255,0.35)" }}>
-            {winner.teamName} <span style={{ color: "#22c55e" }}>{winner.points} → {stakeN > 0 ? winner.points + stakeN : winner.points}</span>
-          </span>
-          <span className="text-xs text-right" style={{ color: "rgba(255,255,255,0.35)" }}>
-            {loser.teamName} <span style={{ color: "#ff005c" }}>{loser.points} → {stakeN > 0 ? Math.max(0, loser.points - stakeN) : loser.points}</span>
-            {stakeN > 0 && loser.points - stakeN <= 0 && <span style={{ color: "#ff005c" }}> ☠</span>}
-          </span>
-        </div>
-      )}
-
-      {bothSelected && winner && loser && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <WhoPlayed label={`${winner.teamName} · won`} color="#22c55e" roster={(winner.players ?? []).filter((p: any) => p?.id != null)}
-            value={picks(winner.id)} onChange={ids => setWhoPlayed(prev => ({ ...prev, [winner.id]: ids }))} />
-          <WhoPlayed label={`${loser.teamName} · lost`} color="#ff005c" roster={(loser.players ?? []).filter((p: any) => p?.id != null)}
-            value={picks(loser.id)} onChange={ids => setWhoPlayed(prev => ({ ...prev, [loser.id]: ids }))} />
-        </div>
-      )}
-
-      <StakeCard value={stakeN} onChange={v => setStake(String(v))} max={maxStake} bothSelected={bothSelected} />
-      <GameTypeCard value={gameType} onChange={setGameType} options={["501", "301", "Cricket", "Killer"]} theme="blue" />
-
-      <SubmitCTA
-        type="button" onClick={onSubmit} theme="blue"
-        submitting={submitting} disabled={submitting || !picksReady || maxStake === 0}
-        ready={picksReady && !!winner && !!loser} readyLabel={`Confirm: ${winner?.teamName} def. ${loser?.teamName}`}
-        idleLabel={bothSelected ? "Pick who played for each team" : "Select winning & losing team above"}
-      />
+      <TeamResultDesk
+        teams={activeTeams.map((t: any) => ({ id: t.id, name: t.teamName, points: t.points, players: (t.players ?? []).filter((p: any) => p?.id != null) }))}
+        winnerId={winnerTeamId} loserId={loserTeamId} onTeam={handleCardClick}
+        picks={picks} setPicks={(id, ids) => setWhoPlayed(prev => ({ ...prev, [id]: ids }))}
+        stake={stakeN} setStake={v => setStake(String(v))} maxStake={maxStake} gameType={gameType} setGameType={setGameType}
+        submitting={submitting} ready={picksReady && !!winner && !!loser} onSubmit={onSubmit} accent="#0066ff" kind="pairing" />
     </div>
   );
 }
@@ -1304,7 +1334,7 @@ export default function SubmitMatch() {
           ? "Tap players to build each team. Any size, even uneven (2v1, 3v2). Tap again to remove."
           : mode === "singles" ? "Tap the winner first, then who they beat." : "Tap the winning team, then the team they beat."} />
 
-      {mode !== "singles" && <ScorerNudge />}
+      {mode !== "singles" && <ScorerNudge compact />}
       {mode === "doubles" && <DoublesSubmitSection />}
       {mode === "shiftwars" && <ShiftWarsSubmitSection />}
 
