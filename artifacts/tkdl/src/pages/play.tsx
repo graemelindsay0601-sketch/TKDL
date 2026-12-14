@@ -1050,10 +1050,9 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   // ── Three-step singles setup (Who / What / Stakes) ────────────────────────────
   // The default for singles. It drives the same state and handleStart as the full setup below, so stake checks,
   // match length and starting all go through the same code. Team formats use the full setup ("Other formats").
-  const [wizClassic, setWizClassic] = useState(false);
   const [wizStep, setWizStep] = useState<1 | 2 | 3>(1);
   const [wizAllGames, setWizAllGames] = useState(false);
-  const wizOn = !wizClassic && format === "1v1" && !unevenActive && !matchdayDraft;
+  const wizOn = format === "1v1" && !unevenActive && !matchdayDraft;
   const meIdStr = currentPlayer?.playerId ? String(currentPlayer.playerId) : "";
   const { data: gameCounts } = useQuery<Record<string, number>>({
     queryKey: ["game-counts", currentPlayer?.playerId],
@@ -1084,7 +1083,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const wizTitle = (g: GameTypeOption) => {
     const m = /^(\d{3,4})\b/.exec(g.name);
     if (m) return { big: m[1], sub: g.name.replace(/^\d{3,4}\s*[–-]?\s*/, "") || "Double out", cls: "" };
-    if (g.key === "gauntlet") return { big: "Gauntlet", sub: "Best of 3 games", cls: "" };
+    if (g.key === "gauntlet") return { big: "Gauntlet", sub: "Best of 3 games", cls: "sm" };
     if (g.key === "three_darts") return { big: "3 Darts", sub: "Highest visit wins", cls: "" };
     const short = g.name.replace(/^The /, "");
     return { big: short, sub: g.description?.split(/[.;]/)[0]?.slice(0, 28) ?? "", cls: short.length > 9 ? "xs" : short.length > 6 ? "sm" : "" };
@@ -1113,6 +1112,13 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
         </div>
 
         {wizStep === 1 && (<>
+          {/* One tap to the other formats; they open the full setup with that format picked. */}
+          <div className="msw-fmt">
+            <button type="button" className="on">1v1</button>
+            {doublesEventEnabled && <button type="button" onClick={() => setFormat("doubles-event")}>Doubles</button>}
+            {shiftWarsEnabled && <button type="button" onClick={() => setFormat("shift-wars")}>Shift Wars</button>}
+            <button type="button" onClick={() => setFormat("2v2")}>Teams</button>
+          </div>
           <div className="msw-big">Who's on<br /><span>the oche?</span></div>
           <div className="msw-face">
             <button type="button" className="msw-slot" onClick={() => setWizPickMe(true)}>
@@ -1142,7 +1148,6 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               </button>
             ))}
           </div>
-          <button type="button" className="msw-other" onClick={() => setWizClassic(true)}>Team games &amp; other formats</button>
           <PlayerPickSheet open={wizPickMe} title="Pick Player 1" players={players} value={team1Ids[0] || null} meId={currentPlayer?.playerId ?? null}
             exclude={[team2Ids[0]].filter(Boolean)} accent="#22c55e" clearable={false} onClose={() => setWizPickMe(false)}
             onPick={p => { if (p) updateTeam(1, 0, String(p.id)); }} />
