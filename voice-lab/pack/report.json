@@ -1,0 +1,1943 @@
+{
+ "best_of_11": {
+  "heard": "Best of 11 legs.",
+  "secs": 1.23,
+  "ok": true
+ },
+ "best_of_13": {
+  "heard": "Best of 13 legs.",
+  "secs": 1.36,
+  "ok": true
+ },
+ "best_of_3": {
+  "heard": "best of three legs.",
+  "secs": 1.14,
+  "ok": true
+ },
+ "best_of_5": {
+  "heard": "best of five legs",
+  "secs": 1.24,
+  "ok": true
+ },
+ "best_of_7": {
+  "heard": "best of seven legs.",
+  "secs": 1.32,
+  "ok": true
+ },
+ "best_of_9": {
+  "heard": "best of nine legs.",
+  "secs": 1.26,
+  "ok": true
+ },
+ "bull_25": {
+  "heard": "out a bull.",
+  "secs": 0.79,
+  "ok": true
+ },
+ "bull_50": {
+  "heard": "Bullseye.",
+  "secs": 0.69,
+  "ok": true
+ },
+ "bull_up": {
+  "heard": "closer to the ball throws first.",
+  "secs": 1.69,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "closest to the bull throws first.",
+  "secs_after": 1.67,
+  "seed": 11
+ },
+ "game_on": {
+  "heard": "on.",
+  "secs": 0.41,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "GAME ON!",
+  "secs_after": 0.76,
+  "seed": 11
+ },
+ "game_shot": {
+  "heard": "Game shot.",
+  "secs": 0.89,
+  "ok": true
+ },
+ "game_shot_first_leg": {
+  "heard": "gain shot and the first leg.",
+  "secs": 1.67,
+  "ok": true
+ },
+ "game_shot_leg": {
+  "heard": "Gangshot and the leg.",
+  "secs": 1.61,
+  "ok": true
+ },
+ "game_shot_match": {
+  "heard": "Game shot and the match.",
+  "secs": 2.01,
+  "ok": true
+ },
+ "game_shot_set": {
+  "heard": "game shot and the set.",
+  "secs": 1.64,
+  "ok": true
+ },
+ "last_leg": {
+  "heard": "Last leg. Game on.",
+  "secs": 1.79,
+  "ok": true
+ },
+ "leg_shot": {
+  "heard": "Leg shot.",
+  "secs": 0.75,
+  "ok": true
+ },
+ "name_aiden": {
+  "heard": "Aiden.",
+  "secs": 0.39,
+  "ok": true
+ },
+ "name_brodie": {
+  "heard": "Why Brody?",
+  "secs": 1.72,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "Brody.",
+  "secs_after": 0.52,
+  "seed": 11
+ },
+ "name_cameron": {
+  "heard": "or Cameron.",
+  "secs": 1.44,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "Cameron.",
+  "secs_after": 0.6,
+  "seed": 11
+ },
+ "name_cavan": {
+  "heard": "Kavan",
+  "secs": 0.78,
+  "ok": true
+ },
+ "name_graeme": {
+  "heard": "Graham.",
+  "secs": 0.54,
+  "ok": true
+ },
+ "name_jamie": {
+  "heard": "Jamie.",
+  "secs": 0.75,
+  "ok": true
+ },
+ "name_joanna": {
+  "heard": "Oh, Joanna.",
+  "secs": 2.02,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "Joanna.",
+  "secs_after": 0.59,
+  "seed": 11
+ },
+ "name_kyle": {
+  "heard": "Kyle.",
+  "secs": 0.56,
+  "ok": true
+ },
+ "name_richard": {
+  "heard": "Richard.",
+  "secs": 0.51,
+  "ok": true
+ },
+ "name_robert": {
+  "heard": "Robert",
+  "secs": 0.52,
+  "ok": true
+ },
+ "name_roddie": {
+  "heard": "Gordy",
+  "secs": 0.55,
+  "ok": true
+ },
+ "name_ronnie": {
+  "heard": "Ronnie.",
+  "secs": 0.56,
+  "ok": true
+ },
+ "name_ryan": {
+  "heard": "Ryan.",
+  "secs": 0.64,
+  "ok": true
+ },
+ "name_scott": {
+  "heard": "Scott.",
+  "secs": 0.47,
+  "ok": true
+ },
+ "name_sean": {
+  "heard": "Sean",
+  "secs": 0.72,
+  "ok": true
+ },
+ "nine_darter": {
+  "heard": "9.Finish",
+  "secs": 1.34,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "9 Dart Finish",
+  "secs_after": 1.51,
+  "seed": 11
+ },
+ "require_10": {
+  "heard": "You required 10.",
+  "secs": 1.41,
+  "ok": true
+ },
+ "require_100": {
+  "heard": "You require 100.",
+  "secs": 1.33,
+  "ok": true
+ },
+ "require_101": {
+  "heard": "You require 101.",
+  "secs": 1.41,
+  "ok": true
+ },
+ "require_102": {
+  "heard": "You require 102.",
+  "secs": 2.35,
+  "ok": true
+ },
+ "require_103": {
+  "heard": "You require, 103.",
+  "secs": 2.34,
+  "ok": true
+ },
+ "require_104": {
+  "heard": "You require 104.",
+  "secs": 1.99,
+  "ok": true
+ },
+ "require_105": {
+  "heard": "You require 105.",
+  "secs": 2.23,
+  "ok": true
+ },
+ "require_106": {
+  "heard": "You require 106.",
+  "secs": 2.45,
+  "ok": true
+ },
+ "require_107": {
+  "heard": "You require 107.",
+  "secs": 2.0,
+  "ok": true
+ },
+ "require_108": {
+  "heard": "You require 108.",
+  "secs": 2.05,
+  "ok": true
+ },
+ "require_109": {
+  "heard": "You require 109.",
+  "secs": 2.47,
+  "ok": true
+ },
+ "require_11": {
+  "heard": "You require 11.",
+  "secs": 1.17,
+  "ok": true
+ },
+ "require_110": {
+  "heard": "You require 110.",
+  "secs": 2.22,
+  "ok": true
+ },
+ "require_111": {
+  "heard": "You require 111.",
+  "secs": 2.65,
+  "ok": true
+ },
+ "require_112": {
+  "heard": "You require 112.",
+  "secs": 2.56,
+  "ok": true
+ },
+ "require_113": {
+  "heard": "You require 113.",
+  "secs": 2.51,
+  "ok": true
+ },
+ "require_114": {
+  "heard": "You require 114.",
+  "secs": 2.25,
+  "ok": true
+ },
+ "require_115": {
+  "heard": "You require 115.",
+  "secs": 2.56,
+  "ok": true
+ },
+ "require_116": {
+  "heard": "You require 116.",
+  "secs": 2.65,
+  "ok": true
+ },
+ "require_117": {
+  "heard": "You require 117.",
+  "secs": 2.55,
+  "ok": true
+ },
+ "require_118": {
+  "heard": "You require 118.",
+  "secs": 2.21,
+  "ok": true
+ },
+ "require_119": {
+  "heard": "You require 119.",
+  "secs": 2.65,
+  "ok": true
+ },
+ "require_12": {
+  "heard": "You require 12.",
+  "secs": 1.64,
+  "ok": true
+ },
+ "require_120": {
+  "heard": "You require 120.",
+  "secs": 2.2,
+  "ok": true
+ },
+ "require_121": {
+  "heard": "You require 121.",
+  "secs": 2.64,
+  "ok": true
+ },
+ "require_122": {
+  "heard": "You require 122.",
+  "secs": 2.49,
+  "ok": true
+ },
+ "require_123": {
+  "heard": "You require 123.",
+  "secs": 2.73,
+  "ok": true
+ },
+ "require_124": {
+  "heard": "You require 124.",
+  "secs": 2.2,
+  "ok": true
+ },
+ "require_125": {
+  "heard": "You require 125.",
+  "secs": 2.63,
+  "ok": true
+ },
+ "require_126": {
+  "heard": "You require 126.",
+  "secs": 2.78,
+  "ok": true
+ },
+ "require_127": {
+  "heard": "You require 127.",
+  "secs": 2.5,
+  "ok": true
+ },
+ "require_128": {
+  "heard": "You require 128.",
+  "secs": 2.48,
+  "ok": true
+ },
+ "require_129": {
+  "heard": "You require 129.",
+  "secs": 2.56,
+  "ok": true
+ },
+ "require_13": {
+  "heard": "You require 13.",
+  "secs": 1.42,
+  "ok": true
+ },
+ "require_130": {
+  "heard": "You require 130.",
+  "secs": 2.74,
+  "ok": true
+ },
+ "require_131": {
+  "heard": "You require 131.",
+  "secs": 2.74,
+  "ok": true
+ },
+ "require_132": {
+  "heard": "You require 132.",
+  "secs": 2.56,
+  "ok": true
+ },
+ "require_133": {
+  "heard": "You require 133.",
+  "secs": 2.26,
+  "ok": true
+ },
+ "require_134": {
+  "heard": "You require 134.",
+  "secs": 2.8,
+  "ok": true
+ },
+ "require_135": {
+  "heard": "You require 135.",
+  "secs": 2.63,
+  "ok": true
+ },
+ "require_136": {
+  "heard": "You require 136.",
+  "secs": 2.77,
+  "ok": true
+ },
+ "require_137": {
+  "heard": "You require 137.",
+  "secs": 2.55,
+  "ok": true
+ },
+ "require_138": {
+  "heard": "You require 138.",
+  "secs": 2.51,
+  "ok": true
+ },
+ "require_139": {
+  "heard": "You require 139.",
+  "secs": 2.7,
+  "ok": true
+ },
+ "require_14": {
+  "heard": "You require 14.",
+  "secs": 1.47,
+  "ok": true
+ },
+ "require_140": {
+  "heard": "You require 140.",
+  "secs": 1.81,
+  "ok": true
+ },
+ "require_141": {
+  "heard": "You require 141.",
+  "secs": 2.3,
+  "ok": true
+ },
+ "require_142": {
+  "heard": "You require 142.",
+  "secs": 2.61,
+  "ok": true
+ },
+ "require_143": {
+  "heard": "You require 143.",
+  "secs": 2.22,
+  "ok": true
+ },
+ "require_144": {
+  "heard": "You require 144.",
+  "secs": 2.33,
+  "ok": true
+ },
+ "require_145": {
+  "heard": "you require 145.",
+  "secs": 2.43,
+  "ok": true
+ },
+ "require_146": {
+  "heard": "You require 146.",
+  "secs": 2.75,
+  "ok": true
+ },
+ "require_147": {
+  "heard": "You require 147.",
+  "secs": 2.7,
+  "ok": true
+ },
+ "require_148": {
+  "heard": "You require 148.",
+  "secs": 2.59,
+  "ok": true
+ },
+ "require_149": {
+  "heard": "You require, 149.",
+  "secs": 2.65,
+  "ok": true
+ },
+ "require_15": {
+  "heard": "You require 15.",
+  "secs": 1.95,
+  "ok": true
+ },
+ "require_150": {
+  "heard": "You require 150.",
+  "secs": 2.21,
+  "ok": true
+ },
+ "require_151": {
+  "heard": "You require 151.",
+  "secs": 2.49,
+  "ok": true
+ },
+ "require_152": {
+  "heard": "You require 152.",
+  "secs": 2.55,
+  "ok": true
+ },
+ "require_153": {
+  "heard": "You require 153.",
+  "secs": 2.36,
+  "ok": true
+ },
+ "require_154": {
+  "heard": "You require 154.",
+  "secs": 2.52,
+  "ok": true
+ },
+ "require_155": {
+  "heard": "You require 155.",
+  "secs": 2.54,
+  "ok": true
+ },
+ "require_156": {
+  "heard": "You require 156.",
+  "secs": 2.67,
+  "ok": true
+ },
+ "require_157": {
+  "heard": "You require 157.",
+  "secs": 2.48,
+  "ok": true
+ },
+ "require_158": {
+  "heard": "You require 158.",
+  "secs": 2.48,
+  "ok": true
+ },
+ "require_16": {
+  "heard": "You require 16.",
+  "secs": 1.96,
+  "ok": true
+ },
+ "require_160": {
+  "heard": "You require 160.",
+  "secs": 2.35,
+  "ok": true
+ },
+ "require_161": {
+  "heard": "You require 161.",
+  "secs": 2.64,
+  "ok": true
+ },
+ "require_164": {
+  "heard": "You require 164.",
+  "secs": 2.58,
+  "ok": true
+ },
+ "require_167": {
+  "heard": "You require 167.",
+  "secs": 2.68,
+  "ok": true
+ },
+ "require_17": {
+  "heard": "You require, 17.",
+  "secs": 1.96,
+  "ok": true
+ },
+ "require_170": {
+  "heard": "You require 170.",
+  "secs": 2.34,
+  "ok": true
+ },
+ "require_18": {
+  "heard": "You require 18.",
+  "secs": 2.16,
+  "ok": true
+ },
+ "require_19": {
+  "heard": "You require 19.",
+  "secs": 1.96,
+  "ok": true
+ },
+ "require_2": {
+  "heard": "You're required too.",
+  "secs": 1.13,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "You required two.",
+  "secs_after": 1.48,
+  "seed": 23
+ },
+ "require_20": {
+  "heard": "You require 20.",
+  "secs": 1.5,
+  "ok": true
+ },
+ "require_21": {
+  "heard": "You require 21.",
+  "secs": 1.49,
+  "ok": true
+ },
+ "require_22": {
+  "heard": "You require, 22.",
+  "secs": 1.92,
+  "ok": true
+ },
+ "require_23": {
+  "heard": "You require 23.",
+  "secs": 2.0,
+  "ok": true
+ },
+ "require_24": {
+  "heard": "You require 24.",
+  "secs": 2.02,
+  "ok": true
+ },
+ "require_25": {
+  "heard": "You require 25.",
+  "secs": 1.79,
+  "ok": true
+ },
+ "require_26": {
+  "heard": "You require 26.",
+  "secs": 2.17,
+  "ok": true
+ },
+ "require_27": {
+  "heard": "You require 27.",
+  "secs": 1.99,
+  "ok": true
+ },
+ "require_28": {
+  "heard": "You require 28.",
+  "secs": 1.91,
+  "ok": true
+ },
+ "require_29": {
+  "heard": "You require 29.",
+  "secs": 1.51,
+  "ok": true
+ },
+ "require_3": {
+  "heard": "You require three.",
+  "secs": 1.81,
+  "ok": true
+ },
+ "require_30": {
+  "heard": "You require 30.",
+  "secs": 1.18,
+  "ok": true
+ },
+ "require_31": {
+  "heard": "You require 31.",
+  "secs": 1.47,
+  "ok": true
+ },
+ "require_32": {
+  "heard": "You require 32.",
+  "secs": 1.47,
+  "ok": true
+ },
+ "require_33": {
+  "heard": "You require 33.",
+  "secs": 1.7,
+  "ok": true
+ },
+ "require_34": {
+  "heard": "You require 34.",
+  "secs": 1.8,
+  "ok": true
+ },
+ "require_35": {
+  "heard": "You require 35.",
+  "secs": 1.96,
+  "ok": true
+ },
+ "require_36": {
+  "heard": "You require 36.",
+  "secs": 2.34,
+  "ok": true
+ },
+ "require_37": {
+  "heard": "You require 37.",
+  "secs": 2.15,
+  "ok": true
+ },
+ "require_38": {
+  "heard": "You require 38.",
+  "secs": 1.91,
+  "ok": true
+ },
+ "require_39": {
+  "heard": "You require 39.",
+  "secs": 1.95,
+  "ok": true
+ },
+ "require_4": {
+  "heard": "You require four.",
+  "secs": 1.62,
+  "ok": true
+ },
+ "require_40": {
+  "heard": "You require 40.",
+  "secs": 1.68,
+  "ok": true
+ },
+ "require_41": {
+  "heard": "You require 41.",
+  "secs": 1.4,
+  "ok": true
+ },
+ "require_42": {
+  "heard": "You require 42.",
+  "secs": 1.82,
+  "ok": true
+ },
+ "require_43": {
+  "heard": "You require 43.",
+  "secs": 1.52,
+  "ok": true
+ },
+ "require_44": {
+  "heard": "You require 44.",
+  "secs": 1.64,
+  "ok": true
+ },
+ "require_45": {
+  "heard": "You require 45.",
+  "secs": 2.1,
+  "ok": true
+ },
+ "require_46": {
+  "heard": "You require 46.",
+  "secs": 2.1,
+  "ok": true
+ },
+ "require_47": {
+  "heard": "You require 47.",
+  "secs": 1.84,
+  "ok": true
+ },
+ "require_48": {
+  "heard": "You require 48.",
+  "secs": 1.98,
+  "ok": true
+ },
+ "require_49": {
+  "heard": "You require 49.",
+  "secs": 1.73,
+  "ok": true
+ },
+ "require_5": {
+  "heard": "You require five.",
+  "secs": 2.16,
+  "ok": true
+ },
+ "require_50": {
+  "heard": "You require 50.",
+  "secs": 1.23,
+  "ok": true
+ },
+ "require_51": {
+  "heard": "You require 51.",
+  "secs": 1.33,
+  "ok": true
+ },
+ "require_52": {
+  "heard": "You require 52.",
+  "secs": 1.92,
+  "ok": true
+ },
+ "require_53": {
+  "heard": "You require 53.",
+  "secs": 1.6,
+  "ok": true
+ },
+ "require_54": {
+  "heard": "You require 54.",
+  "secs": 2.13,
+  "ok": true
+ },
+ "require_55": {
+  "heard": "You require 55.",
+  "secs": 2.1,
+  "ok": true
+ },
+ "require_56": {
+  "heard": "You require 56.",
+  "secs": 2.09,
+  "ok": true
+ },
+ "require_57": {
+  "heard": "You require 57.",
+  "secs": 2.15,
+  "ok": true
+ },
+ "require_58": {
+  "heard": "You require 58.",
+  "secs": 1.98,
+  "ok": true
+ },
+ "require_59": {
+  "heard": "You require 59.",
+  "secs": 1.4,
+  "ok": true
+ },
+ "require_6": {
+  "heard": "You require six.",
+  "secs": 1.7,
+  "ok": true
+ },
+ "require_60": {
+  "heard": "You require 60.",
+  "secs": 1.29,
+  "ok": true
+ },
+ "require_61": {
+  "heard": "You require 61.",
+  "secs": 1.44,
+  "ok": true
+ },
+ "require_62": {
+  "heard": "You require 62.",
+  "secs": 1.83,
+  "ok": true
+ },
+ "require_63": {
+  "heard": "You require 63.",
+  "secs": 1.51,
+  "ok": true
+ },
+ "require_64": {
+  "heard": "You require 64.",
+  "secs": 1.97,
+  "ok": true
+ },
+ "require_65": {
+  "heard": "You require 65.",
+  "secs": 2.02,
+  "ok": true
+ },
+ "require_66": {
+  "heard": "You require 66.",
+  "secs": 2.09,
+  "ok": true
+ },
+ "require_67": {
+  "heard": "You require 67.",
+  "secs": 1.95,
+  "ok": true
+ },
+ "require_68": {
+  "heard": "You require 68.",
+  "secs": 1.86,
+  "ok": true
+ },
+ "require_69": {
+  "heard": "You require 69.",
+  "secs": 1.95,
+  "ok": true
+ },
+ "require_7": {
+  "heard": "You require seven.",
+  "secs": 1.73,
+  "ok": true
+ },
+ "require_70": {
+  "heard": "You require 70.",
+  "secs": 1.08,
+  "ok": true
+ },
+ "require_71": {
+  "heard": "You require 71.",
+  "secs": 1.96,
+  "ok": true
+ },
+ "require_72": {
+  "heard": "You require 72.",
+  "secs": 1.98,
+  "ok": true
+ },
+ "require_73": {
+  "heard": "You require 73.",
+  "secs": 1.97,
+  "ok": true
+ },
+ "require_74": {
+  "heard": "You require 74.",
+  "secs": 2.07,
+  "ok": true
+ },
+ "require_75": {
+  "heard": "You require 75.",
+  "secs": 2.1,
+  "ok": true
+ },
+ "require_76": {
+  "heard": "You require 76.",
+  "secs": 2.15,
+  "ok": true
+ },
+ "require_77": {
+  "heard": "You require 77.",
+  "secs": 2.01,
+  "ok": true
+ },
+ "require_78": {
+  "heard": "You require 78.",
+  "secs": 1.91,
+  "ok": true
+ },
+ "require_79": {
+  "heard": "You require 79.",
+  "secs": 2.12,
+  "ok": true
+ },
+ "require_8": {
+  "heard": "You require eight.",
+  "secs": 1.27,
+  "ok": true
+ },
+ "require_80": {
+  "heard": "You require 80.",
+  "secs": 1.74,
+  "ok": true
+ },
+ "require_81": {
+  "heard": "You require 81.",
+  "secs": 1.95,
+  "ok": true
+ },
+ "require_82": {
+  "heard": "You require 82.",
+  "secs": 1.99,
+  "ok": true
+ },
+ "require_83": {
+  "heard": "You require 83.",
+  "secs": 1.81,
+  "ok": true
+ },
+ "require_84": {
+  "heard": "You require 84.",
+  "secs": 2.01,
+  "ok": true
+ },
+ "require_85": {
+  "heard": "You require 85.",
+  "secs": 2.0,
+  "ok": true
+ },
+ "require_86": {
+  "heard": "You require 86.",
+  "secs": 2.38,
+  "ok": true
+ },
+ "require_87": {
+  "heard": "You require 87.",
+  "secs": 1.74,
+  "ok": true
+ },
+ "require_88": {
+  "heard": "You require 88.",
+  "secs": 1.99,
+  "ok": true
+ },
+ "require_89": {
+  "heard": "You require 89.",
+  "secs": 2.11,
+  "ok": true
+ },
+ "require_9": {
+  "heard": "You require 9.",
+  "secs": 1.43,
+  "ok": true
+ },
+ "require_90": {
+  "heard": "You require 90.",
+  "secs": 1.29,
+  "ok": true
+ },
+ "require_91": {
+  "heard": "You require 91.",
+  "secs": 1.74,
+  "ok": true
+ },
+ "require_92": {
+  "heard": "You require 92.",
+  "secs": 1.99,
+  "ok": true
+ },
+ "require_93": {
+  "heard": "You require 93.",
+  "secs": 2.15,
+  "ok": true
+ },
+ "require_94": {
+  "heard": "You require 94.",
+  "secs": 1.41,
+  "ok": true
+ },
+ "require_95": {
+  "heard": "You require 95.",
+  "secs": 2.16,
+  "ok": true
+ },
+ "require_96": {
+  "heard": "You require 96.",
+  "secs": 2.24,
+  "ok": true
+ },
+ "require_97": {
+  "heard": "You require 97.",
+  "secs": 1.88,
+  "ok": true
+ },
+ "require_98": {
+  "heard": "You require 98.",
+  "secs": 1.98,
+  "ok": true
+ },
+ "require_99": {
+  "heard": "You require 99.",
+  "secs": 1.6,
+  "ok": true
+ },
+ "score_0": {
+  "heard": "No score.",
+  "secs": 0.67,
+  "ok": true
+ },
+ "score_1": {
+  "heard": "one.",
+  "secs": 0.73,
+  "ok": true
+ },
+ "score_10": {
+  "heard": "10.",
+  "secs": 0.41,
+  "ok": true
+ },
+ "score_100": {
+  "heard": "100",
+  "secs": 0.77,
+  "ok": true
+ },
+ "score_101": {
+  "heard": "101",
+  "secs": 0.91,
+  "ok": true
+ },
+ "score_102": {
+  "heard": "102",
+  "secs": 1.43,
+  "ok": true
+ },
+ "score_103": {
+  "heard": "103",
+  "secs": 1.39,
+  "ok": true
+ },
+ "score_104": {
+  "heard": "104",
+  "secs": 1.49,
+  "ok": true
+ },
+ "score_105": {
+  "heard": "105.",
+  "secs": 1.21,
+  "ok": true
+ },
+ "score_106": {
+  "heard": "106",
+  "secs": 1.53,
+  "ok": true
+ },
+ "score_107": {
+  "heard": "107.",
+  "secs": 1.18,
+  "ok": true
+ },
+ "score_108": {
+  "heard": "100 night",
+  "secs": 1.15,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "a hundred and eight.",
+  "secs_after": 0.83,
+  "seed": 11
+ },
+ "score_109": {
+  "heard": "109",
+  "secs": 1.23,
+  "ok": true
+ },
+ "score_11": {
+  "heard": "11.",
+  "secs": 0.47,
+  "ok": true
+ },
+ "score_110": {
+  "heard": "110",
+  "secs": 1.54,
+  "ok": true
+ },
+ "score_111": {
+  "heard": "111",
+  "secs": 1.09,
+  "ok": true
+ },
+ "score_112": {
+  "heard": "112.",
+  "secs": 1.73,
+  "ok": true
+ },
+ "score_113": {
+  "heard": "113",
+  "secs": 1.72,
+  "ok": true
+ },
+ "score_114": {
+  "heard": "114.",
+  "secs": 1.32,
+  "ok": true
+ },
+ "score_115": {
+  "heard": "115",
+  "secs": 1.42,
+  "ok": true
+ },
+ "score_116": {
+  "heard": "116.",
+  "secs": 1.5,
+  "ok": true
+ },
+ "score_117": {
+  "heard": "117.",
+  "secs": 1.26,
+  "ok": true
+ },
+ "score_118": {
+  "heard": "118",
+  "secs": 1.13,
+  "ok": true
+ },
+ "score_119": {
+  "heard": "119",
+  "secs": 1.42,
+  "ok": true
+ },
+ "score_12": {
+  "heard": "12. 12. 12.",
+  "secs": 2.34,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "12.",
+  "secs_after": 0.53,
+  "seed": 11
+ },
+ "score_120": {
+  "heard": "120.",
+  "secs": 1.44,
+  "ok": true
+ },
+ "score_121": {
+  "heard": "121.",
+  "secs": 1.61,
+  "ok": true
+ },
+ "score_122": {
+  "heard": "122.",
+  "secs": 1.76,
+  "ok": true
+ },
+ "score_123": {
+  "heard": "123.",
+  "secs": 1.56,
+  "ok": true
+ },
+ "score_124": {
+  "heard": "124.",
+  "secs": 1.85,
+  "ok": true
+ },
+ "score_125": {
+  "heard": "125.",
+  "secs": 1.91,
+  "ok": true
+ },
+ "score_126": {
+  "heard": "126.",
+  "secs": 1.86,
+  "ok": true
+ },
+ "score_127": {
+  "heard": "127.",
+  "secs": 1.84,
+  "ok": true
+ },
+ "score_128": {
+  "heard": "128.",
+  "secs": 1.45,
+  "ok": true
+ },
+ "score_129": {
+  "heard": "129.",
+  "secs": 1.93,
+  "ok": true
+ },
+ "score_13": {
+  "heard": "13.",
+  "secs": 0.63,
+  "ok": true
+ },
+ "score_130": {
+  "heard": "130",
+  "secs": 1.42,
+  "ok": true
+ },
+ "score_131": {
+  "heard": "131.",
+  "secs": 1.74,
+  "ok": true
+ },
+ "score_132": {
+  "heard": "132.",
+  "secs": 1.77,
+  "ok": true
+ },
+ "score_133": {
+  "heard": "133.",
+  "secs": 1.41,
+  "ok": true
+ },
+ "score_134": {
+  "heard": "134.",
+  "secs": 2.22,
+  "ok": true
+ },
+ "score_135": {
+  "heard": "135.",
+  "secs": 1.93,
+  "ok": true
+ },
+ "score_136": {
+  "heard": "136.",
+  "secs": 1.56,
+  "ok": true
+ },
+ "score_137": {
+  "heard": "137.",
+  "secs": 1.94,
+  "ok": true
+ },
+ "score_138": {
+  "heard": "138.",
+  "secs": 1.6,
+  "ok": true
+ },
+ "score_139": {
+  "heard": "139.",
+  "secs": 1.76,
+  "ok": true
+ },
+ "score_14": {
+  "heard": "14",
+  "secs": 0.77,
+  "ok": true
+ },
+ "score_140": {
+  "heard": "140.",
+  "secs": 1.47,
+  "ok": true
+ },
+ "score_141": {
+  "heard": "141.",
+  "secs": 1.87,
+  "ok": true
+ },
+ "score_142": {
+  "heard": "142.",
+  "secs": 1.92,
+  "ok": true
+ },
+ "score_143": {
+  "heard": "143.",
+  "secs": 1.97,
+  "ok": true
+ },
+ "score_144": {
+  "heard": "144.",
+  "secs": 2.01,
+  "ok": true
+ },
+ "score_145": {
+  "heard": "145.",
+  "secs": 1.97,
+  "ok": true
+ },
+ "score_146": {
+  "heard": "146",
+  "secs": 2.05,
+  "ok": true
+ },
+ "score_147": {
+  "heard": "147.",
+  "secs": 2.0,
+  "ok": true
+ },
+ "score_148": {
+  "heard": "148.",
+  "secs": 1.71,
+  "ok": true
+ },
+ "score_149": {
+  "heard": "149.",
+  "secs": 1.94,
+  "ok": true
+ },
+ "score_15": {
+  "heard": "15.",
+  "secs": 0.68,
+  "ok": true
+ },
+ "score_150": {
+  "heard": "150",
+  "secs": 1.42,
+  "ok": true
+ },
+ "score_151": {
+  "heard": "151.",
+  "secs": 1.74,
+  "ok": true
+ },
+ "score_152": {
+  "heard": "152.",
+  "secs": 1.76,
+  "ok": true
+ },
+ "score_153": {
+  "heard": "153.",
+  "secs": 1.79,
+  "ok": true
+ },
+ "score_154": {
+  "heard": "154.",
+  "secs": 1.89,
+  "ok": true
+ },
+ "score_155": {
+  "heard": "155.",
+  "secs": 1.9,
+  "ok": true
+ },
+ "score_156": {
+  "heard": "156",
+  "secs": 2.07,
+  "ok": true
+ },
+ "score_157": {
+  "heard": "157.",
+  "secs": 1.47,
+  "ok": true
+ },
+ "score_158": {
+  "heard": "158.",
+  "secs": 1.71,
+  "ok": true
+ },
+ "score_159": {
+  "heard": "159",
+  "secs": 1.97,
+  "ok": true
+ },
+ "score_16": {
+  "heard": "16",
+  "secs": 0.76,
+  "ok": true
+ },
+ "score_160": {
+  "heard": "160.",
+  "secs": 1.41,
+  "ok": true
+ },
+ "score_161": {
+  "heard": "161.",
+  "secs": 1.73,
+  "ok": true
+ },
+ "score_162": {
+  "heard": "162.",
+  "secs": 1.79,
+  "ok": true
+ },
+ "score_163": {
+  "heard": "163",
+  "secs": 1.81,
+  "ok": true
+ },
+ "score_164": {
+  "heard": "164.",
+  "secs": 1.5,
+  "ok": true
+ },
+ "score_165": {
+  "heard": "165.",
+  "secs": 2.09,
+  "ok": true
+ },
+ "score_166": {
+  "heard": "166.",
+  "secs": 1.48,
+  "ok": true
+ },
+ "score_167": {
+  "heard": "167.",
+  "secs": 1.45,
+  "ok": true
+ },
+ "score_168": {
+  "heard": "168.",
+  "secs": 1.63,
+  "ok": true
+ },
+ "score_169": {
+  "heard": "169.",
+  "secs": 1.88,
+  "ok": true
+ },
+ "score_17": {
+  "heard": "17",
+  "secs": 0.74,
+  "ok": true
+ },
+ "score_170": {
+  "heard": "170",
+  "secs": 1.39,
+  "ok": true
+ },
+ "score_171": {
+  "heard": "171.",
+  "secs": 2.0,
+  "ok": true
+ },
+ "score_172": {
+  "heard": "172.",
+  "secs": 1.88,
+  "ok": true
+ },
+ "score_173": {
+  "heard": "173.",
+  "secs": 1.57,
+  "ok": true
+ },
+ "score_174": {
+  "heard": "174.",
+  "secs": 2.17,
+  "ok": true
+ },
+ "score_175": {
+  "heard": "175.",
+  "secs": 2.28,
+  "ok": true
+ },
+ "score_176": {
+  "heard": "176.",
+  "secs": 1.59,
+  "ok": true
+ },
+ "score_177": {
+  "heard": "177.",
+  "secs": 1.47,
+  "ok": true
+ },
+ "score_178": {
+  "heard": "178.",
+  "secs": 1.5,
+  "ok": true
+ },
+ "score_179": {
+  "heard": "179",
+  "secs": 2.0,
+  "ok": true
+ },
+ "score_18": {
+  "heard": "18.",
+  "secs": 0.69,
+  "ok": true
+ },
+ "score_180": {
+  "heard": "180.",
+  "secs": 1.25,
+  "ok": true
+ },
+ "score_19": {
+  "heard": "19.",
+  "secs": 0.69,
+  "ok": true
+ },
+ "score_2": {
+  "heard": "too.",
+  "secs": 0.39,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "2.",
+  "secs_after": 0.51,
+  "seed": 11
+ },
+ "score_20": {
+  "heard": "20.",
+  "secs": 0.53,
+  "ok": true
+ },
+ "score_21": {
+  "heard": "21.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_22": {
+  "heard": "22.",
+  "secs": 0.59,
+  "ok": true
+ },
+ "score_23": {
+  "heard": "23.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_24": {
+  "heard": "24.",
+  "secs": 0.75,
+  "ok": true
+ },
+ "score_25": {
+  "heard": "25.",
+  "secs": 0.76,
+  "ok": true
+ },
+ "score_26": {
+  "heard": "26.",
+  "secs": 0.77,
+  "ok": true
+ },
+ "score_27": {
+  "heard": "27.",
+  "secs": 0.9,
+  "ok": true
+ },
+ "score_28": {
+  "heard": "28.",
+  "secs": 0.71,
+  "ok": true
+ },
+ "score_29": {
+  "heard": "20.",
+  "secs": 0.52,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "29.",
+  "secs_after": 0.96,
+  "seed": 11
+ },
+ "score_3": {
+  "heard": "3",
+  "secs": 0.74,
+  "ok": true
+ },
+ "score_30": {
+  "heard": "30.",
+  "secs": 0.45,
+  "ok": true
+ },
+ "score_31": {
+  "heard": "31.",
+  "secs": 0.81,
+  "ok": true
+ },
+ "score_32": {
+  "heard": "32.",
+  "secs": 0.96,
+  "ok": true
+ },
+ "score_33": {
+  "heard": "33.",
+  "secs": 0.82,
+  "ok": true
+ },
+ "score_34": {
+  "heard": "34",
+  "secs": 0.68,
+  "ok": true
+ },
+ "score_35": {
+  "heard": "35.",
+  "secs": 0.83,
+  "ok": true
+ },
+ "score_36": {
+  "heard": "36.",
+  "secs": 0.97,
+  "ok": true
+ },
+ "score_37": {
+  "heard": "37 30",
+  "secs": 2.09,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "37.",
+  "secs_after": 0.75,
+  "seed": 11
+ },
+ "score_38": {
+  "heard": "38.",
+  "secs": 0.81,
+  "ok": true
+ },
+ "score_39": {
+  "heard": "39.",
+  "secs": 1.02,
+  "ok": true
+ },
+ "score_4": {
+  "heard": "for.",
+  "secs": 0.54,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "4",
+  "secs_after": 0.56,
+  "seed": 11
+ },
+ "score_40": {
+  "heard": "40",
+  "secs": 0.73,
+  "ok": true
+ },
+ "score_41": {
+  "heard": "41.",
+  "secs": 0.74,
+  "ok": true
+ },
+ "score_42": {
+  "heard": "42",
+  "secs": 0.67,
+  "ok": true
+ },
+ "score_43": {
+  "heard": "43",
+  "secs": 0.98,
+  "ok": true
+ },
+ "score_44": {
+  "heard": "44",
+  "secs": 0.73,
+  "ok": true
+ },
+ "score_45": {
+  "heard": "45",
+  "secs": 0.85,
+  "ok": true
+ },
+ "score_46": {
+  "heard": "46.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_47": {
+  "heard": "47.",
+  "secs": 0.88,
+  "ok": true
+ },
+ "score_48": {
+  "heard": "48.",
+  "secs": 0.55,
+  "ok": true
+ },
+ "score_49": {
+  "heard": "49.",
+  "secs": 0.64,
+  "ok": true
+ },
+ "score_5": {
+  "heard": "5.",
+  "secs": 0.57,
+  "ok": true
+ },
+ "score_50": {
+  "heard": "50.",
+  "secs": 0.49,
+  "ok": true
+ },
+ "score_51": {
+  "heard": "Intervempti.",
+  "secs": 1.45,
+  "ok": false,
+  "fixed": true,
+  "heard_after": "51.",
+  "secs_after": 0.66,
+  "seed": 11
+ },
+ "score_52": {
+  "heard": "52",
+  "secs": 0.84,
+  "ok": true
+ },
+ "score_53": {
+  "heard": "53.",
+  "secs": 0.74,
+  "ok": true
+ },
+ "score_54": {
+  "heard": "54",
+  "secs": 0.78,
+  "ok": true
+ },
+ "score_55": {
+  "heard": "55.",
+  "secs": 0.83,
+  "ok": true
+ },
+ "score_56": {
+  "heard": "56.",
+  "secs": 0.87,
+  "ok": true
+ },
+ "score_57": {
+  "heard": "57.",
+  "secs": 0.98,
+  "ok": true
+ },
+ "score_58": {
+  "heard": "58",
+  "secs": 0.85,
+  "ok": true
+ },
+ "score_59": {
+  "heard": "59.",
+  "secs": 0.66,
+  "ok": true
+ },
+ "score_6": {
+  "heard": "Six.",
+  "secs": 0.59,
+  "ok": true
+ },
+ "score_60": {
+  "heard": "60.",
+  "secs": 0.57,
+  "ok": true
+ },
+ "score_61": {
+  "heard": "61.",
+  "secs": 0.79,
+  "ok": true
+ },
+ "score_62": {
+  "heard": "62.",
+  "secs": 0.87,
+  "ok": true
+ },
+ "score_63": {
+  "heard": "63.",
+  "secs": 0.89,
+  "ok": true
+ },
+ "score_64": {
+  "heard": "64. Cotton.",
+  "secs": 1.54,
+  "ok": true
+ },
+ "score_65": {
+  "heard": "65.",
+  "secs": 1.01,
+  "ok": true
+ },
+ "score_66": {
+  "heard": "66.",
+  "secs": 0.99,
+  "ok": true
+ },
+ "score_67": {
+  "heard": "67.",
+  "secs": 0.92,
+  "ok": true
+ },
+ "score_68": {
+  "heard": "68",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_69": {
+  "heard": "69.",
+  "secs": 0.98,
+  "ok": true
+ },
+ "score_7": {
+  "heard": "7.",
+  "secs": 0.44,
+  "ok": true
+ },
+ "score_70": {
+  "heard": "70.",
+  "secs": 0.57,
+  "ok": true
+ },
+ "score_71": {
+  "heard": "71.",
+  "secs": 0.9,
+  "ok": true
+ },
+ "score_72": {
+  "heard": "72.",
+  "secs": 0.89,
+  "ok": true
+ },
+ "score_73": {
+  "heard": "73.",
+  "secs": 0.88,
+  "ok": true
+ },
+ "score_74": {
+  "heard": "74.",
+  "secs": 0.95,
+  "ok": true
+ },
+ "score_75": {
+  "heard": "75",
+  "secs": 0.88,
+  "ok": true
+ },
+ "score_76": {
+  "heard": "76.",
+  "secs": 1.11,
+  "ok": true
+ },
+ "score_77": {
+  "heard": "77.",
+  "secs": 0.94,
+  "ok": true
+ },
+ "score_78": {
+  "heard": "78.",
+  "secs": 1.04,
+  "ok": true
+ },
+ "score_79": {
+  "heard": "79.",
+  "secs": 0.89,
+  "ok": true
+ },
+ "score_8": {
+  "heard": "8.",
+  "secs": 0.47,
+  "ok": true
+ },
+ "score_80": {
+  "heard": "80.",
+  "secs": 0.43,
+  "ok": true
+ },
+ "score_81": {
+  "heard": "81.",
+  "secs": 0.81,
+  "ok": true
+ },
+ "score_82": {
+  "heard": "82.",
+  "secs": 0.68,
+  "ok": true
+ },
+ "score_83": {
+  "heard": "83.",
+  "secs": 0.86,
+  "ok": true
+ },
+ "score_84": {
+  "heard": "84",
+  "secs": 0.71,
+  "ok": true
+ },
+ "score_85": {
+  "heard": "85.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_86": {
+  "heard": "86.",
+  "secs": 0.79,
+  "ok": true
+ },
+ "score_87": {
+  "heard": "87.",
+  "secs": 0.76,
+  "ok": true
+ },
+ "score_88": {
+  "heard": "88.",
+  "secs": 0.76,
+  "ok": true
+ },
+ "score_89": {
+  "heard": "89",
+  "secs": 0.72,
+  "ok": true
+ },
+ "score_9": {
+  "heard": "9",
+  "secs": 0.73,
+  "ok": true
+ },
+ "score_90": {
+  "heard": "90.",
+  "secs": 0.58,
+  "ok": true
+ },
+ "score_91": {
+  "heard": "91.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_92": {
+  "heard": "92.",
+  "secs": 0.83,
+  "ok": true
+ },
+ "score_93": {
+  "heard": "93.",
+  "secs": 0.74,
+  "ok": true
+ },
+ "score_94": {
+  "heard": "94.",
+  "secs": 0.92,
+  "ok": true
+ },
+ "score_95": {
+  "heard": "95.",
+  "secs": 0.93,
+  "ok": true
+ },
+ "score_96": {
+  "heard": "96.",
+  "secs": 0.97,
+  "ok": true
+ },
+ "score_97": {
+  "heard": "97.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "score_98": {
+  "heard": "98.",
+  "secs": 0.75,
+  "ok": true
+ },
+ "score_99": {
+  "heard": "99.",
+  "secs": 0.8,
+  "ok": true
+ },
+ "to_throw_first": {
+  "heard": "throw first. Game on.",
+  "secs": 2.57,
+  "ok": true
+ }
+}
