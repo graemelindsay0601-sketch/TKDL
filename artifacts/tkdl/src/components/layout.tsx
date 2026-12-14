@@ -1,12 +1,13 @@
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { useFeature } from "@/lib/useFeature";
 import { useLiteMotion } from "@/lib/motion-mode";
+import { isCallerOn, setCallerOn, stopCalls, call as callerCall } from "@/lib/caller-pack";
 import { Link, useLocation } from "wouter";
 import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { useQuery } from "@tanstack/react-query";
-import { Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
+import { Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-react";
 import { useAuth } from "@/context/auth";
@@ -278,6 +279,15 @@ export function Layout({ children }: { children: ReactNode }) {
   // Tournaments (admin preview behind tournament_creator until switched on for everyone).
   const tournamentsOn = useFeature("tournament_creator");
   const [liteOn, toggleLite] = useLiteMotion();
+  // Recorded caller switch (only while the "caller_voice" flag is on or in admin preview).
+  const callerAvailable = useFeature("caller_voice");
+  const [callerOn, setCallerOnState] = useState(() => isCallerOn());
+  useEffect(() => {
+    const sync = () => setCallerOnState(isCallerOn());
+    window.addEventListener("tkdl:caller-change", sync);
+    return () => window.removeEventListener("tkdl:caller-change", sync);
+  }, []);
+  const toggleCaller = () => { const on = !isCallerOn(); setCallerOn(on); if (on) callerCall(["game_on"]); else stopCalls(); };
   // Inside a Career save, Career has its own bottom bar; the league ticker and app nav would pull you out of it.
   const inCareerSave = /^\/career\/[^/]+/.test(location);
   const matchInProgressRoute = /^\/(play|practice|master501|card-clash|boss-battle|board-curse)(\/|$)/.test(location) || /^\/tour\/[^/]+/.test(location);
@@ -596,6 +606,21 @@ export function Layout({ children }: { children: ReactNode }) {
           </span>
         </>}
       </button>
+
+      {callerAvailable && (
+        <button type="button" onClick={toggleCaller} role="switch" aria-checked={callerOn}
+          className={`flex items-center gap-2 mx-2 my-1.5 px-3 py-2 rounded-xl transition-colors hover:bg-white/5 ${collapsed ? "justify-center px-2" : ""}`}
+          style={{ border: `1px solid ${callerOn ? "rgba(0,229,160,0.45)" : "rgba(255,255,255,0.08)"}`, background: callerOn ? "rgba(0,229,160,0.1)" : "rgba(255,255,255,0.02)", color: callerOn ? "#6ff5c8" : "rgba(255,255,255,0.55)" }}
+          title={callerOn ? "Caller on: scores are called out in the X01 scorer" : "Caller: have scores called out in the X01 scorer"} aria-label="Caller">
+          <Volume2 className="w-3.5 h-3.5 shrink-0" />
+          {!collapsed && <>
+            <span className="flex-1 text-left" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.68rem", letterSpacing: "0.08em", fontWeight: 700 }}>CALLER</span>
+            <span className="relative shrink-0" style={{ width: 30, height: 17, borderRadius: 9, background: callerOn ? "#00e5a0" : "rgba(255,255,255,0.18)" }}>
+              <span className="absolute" style={{ top: 2, left: callerOn ? 15 : 2, width: 13, height: 13, borderRadius: "50%", background: "#fff" }} />
+            </span>
+          </>}
+        </button>
+      )}
 
       {canOfferInstall && (
         <button onClick={() => void offerInstall()}
