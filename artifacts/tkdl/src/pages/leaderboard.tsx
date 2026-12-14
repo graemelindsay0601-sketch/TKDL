@@ -2,7 +2,6 @@ import { useGetLeaderboard } from "@workspace/api-client-react";
 import { Glow, DartboardBackdrop } from "@/components/premium/Premium";
 import { useQuery } from "@tanstack/react-query";
 import { TierBadge, TIER_COLORS as TIER_BORDER } from "@/components/tier-badge";
-import { RankChange } from "@/components/rank-change";
 import { Link, useSearch } from "wouter";
 import { Skull, Flame, Trophy, Target, CircuitBoard, Star, Medal, Zap, Users, Building2 } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -13,6 +12,7 @@ import { GafferArmband } from "@/components/gaffer/Armband";
 import { WantedChip } from "@/components/community/WantedChip";
 import { useCurrentPlayer } from "@/context/auth";
 import { StandingsWhatIf } from "@/components/standings-what-if";
+import { SeasonHero, SeasonTable } from "@/components/standings/SeasonBoard";
 
 type Mode = "season" | "doubles" | "shiftwars" | "career" | "achievements" | "bot" | "tour" | "master501" | "records";
 
@@ -24,16 +24,6 @@ const CAREER_SORTS = [
   { key: "points",  label: "Career Pts"  },
 ] as const;
 
-function TierDot({ tier }: { tier: string }) {
-  const color = TIER_BORDER[tier] ?? "rgba(255,255,255,0.2)";
-  return (
-    <div
-      className="sm:hidden w-2.5 h-2.5 rounded-full shrink-0"
-      title={tier}
-      style={{ background: color, boxShadow: `0 0 5px ${color}80`, flexShrink: 0 }}
-    />
-  );
-}
 const POS_COLORS = ["#ffd24a", "#c0c8d8", "#cd7f32"];
 const POS_MEDALS = ["🥇", "🥈", "🥉"];
 
@@ -246,68 +236,6 @@ function ShiftWarsRow({ team, idx }: { team: any; idx: number }) {
 }
 
 /** Last five league results this season, newest on the left. */
-function FormDots({ form }: { form?: ("W" | "L")[] }) {
-  if (!form?.length) return null;
-  return (
-    <div className="pm-form" aria-label={`Form: ${form.join(" ")}`}>
-      {form.map((r, i) => <span key={i} className={r === "W" ? "w" : "l"}>{r}</span>)}
-      {Array.from({ length: 5 - form.length }, (_, i) => <span key={`e${i}`} className="e" />)}
-    </div>
-  );
-}
-
-function SeasonRow({ entry, idx, maxElo, glow, icon, tag, isMe = false, gap }: { entry: any; idx: number; maxElo: number; glow?: ReturnType<typeof glowRowStyle>; icon?: CosmeticDefinition; tag?: CosmeticDefinition; isMe?: boolean; gap?: string | null }) {
-  const isTop3 = idx < 3;
-  const pColor = POS_COLORS[idx] ?? "rgba(255,255,255,0.4)";
-  const tierColor = TIER_BORDER[entry.tier] ?? "rgba(255,255,255,0.12)";
-  const streak = entry.currentStreak ?? 0;
-  // A purchased row-glow cosmetic overrides the default rank/tier-based
-  // accent — glow is {} when nothing's equipped, which keeps this exactly
-  // as it was.
-  void tierColor;
-  const meStyle = isMe ? { background: "linear-gradient(90deg, rgba(255,0,92,.22), rgba(23,20,31,.95) 55%, rgba(12,10,18,.97))", border: "1px solid rgba(255,0,92,.7)", boxShadow: "0 8px 20px rgba(0,0,0,.35), 0 0 22px rgba(255,0,92,.3), inset 0 1px 0 rgba(255,255,255,.08)" } : {};
-  const defaultStyle = { background: isTop3 ? `linear-gradient(90deg, ${pColor}26, rgba(23,20,31,.95) 50%, rgba(12,10,18,.97))` : "linear-gradient(90deg, rgba(255,255,255,.04), rgba(23,20,31,.95) 40%, rgba(12,10,18,.97))", border: `1px solid ${isTop3 ? pColor + "66" : "rgba(255,255,255,0.09)"}`, boxShadow: `0 8px 20px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06)${isTop3 ? `, 0 0 18px ${pColor}22` : ""}` };
-  return (
-    <Link href={`/players/${entry.playerId}`} asChild>
-      <div className="group flex items-center gap-3 rounded-2xl cursor-pointer transition-all duration-150 hover:-translate-y-0.5 fade-in-up pm-lbrow"
-        style={{ padding: "0.75rem 0.9rem", ...defaultStyle, ...glow, ...meStyle, animationDelay: `${idx * 35}ms` }}>
-        <Pos idx={idx} />
-        <RankChange change={entry.positionChange} />
-        <div className="flex-1 min-w-0 pr-2">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-black uppercase leading-tight" style={{ fontFamily: "Oswald, sans-serif", fontSize: idx === 0 ? "1.2rem" : "1rem", letterSpacing: "0.04em", color: idx === 0 ? "#fff" : "rgba(255,255,255,0.85)" }}>{entry.playerName}</span>
-            <GafferArmband playerId={entry.playerId} />
-            <WantedChip playerId={entry.playerId} />
-            <NameFlair icon={icon} tag={tag} />
-            {isTop3 && <span className="text-base leading-none">{POS_MEDALS[idx]}</span>}
-            {streak >= 3 && <span className="flex items-center gap-0.5 text-xs font-bold shrink-0" style={{ color: "#ff005c" }}><Flame className="w-3 h-3 streak-fire" />{streak}W</span>}
-          </div>
-          {entry.title && <div className="text-xs truncate" style={{ color: "rgba(255,210,74,0.5)", fontStyle: "italic", lineHeight: 1.3 }}>{entry.title}</div>}
-          {/* On phones the numbers sit under the name (they were hidden on small screens before). */}
-          <div className="sm:hidden flex items-center gap-2 mt-1 text-[11px]" style={{ fontFamily: "Oswald, sans-serif", letterSpacing: ".04em" }}>
-            <span style={{ color: TIER_BORDER[entry.tier] ?? "#a9a4bd", textTransform: "uppercase" }}>{entry.tier}</span>
-            <span style={{ color: "rgba(255,255,255,.2)" }}>·</span>
-            <span><span style={{ color: "#4ade80" }}>{entry.wins}</span><span style={{ color: "rgba(255,255,255,.3)" }}>–</span><span style={{ color: "#ff7aa6" }}>{entry.losses}</span></span>
-            <span style={{ color: "rgba(255,255,255,.2)" }}>·</span>
-            <span style={{ color: "#9cc6ff" }}>{entry.elo} ELO</span>
-          </div>
-          <FormDots form={entry.form} />
-          {isMe && gap && <div className="text-[11px] mt-1" style={{ color: "#ffb3cb", fontFamily: "Oswald, sans-serif", letterSpacing: ".04em" }}>{gap}</div>}
-        </div>
-        <div className="hidden sm:flex shrink-0"><TierBadge tier={entry.tier} /></div>
-        <div className="hidden sm:block font-mono text-sm text-center shrink-0" style={{ minWidth: "4rem" }}>
-          <span style={{ color: "#22c55e" }}>{entry.wins}</span><span style={{ color: "rgba(255,255,255,0.18)" }}>-</span><span style={{ color: "#ff005c" }}>{entry.losses}</span>
-        </div>
-        <div className="hidden sm:block shrink-0"><EloBar elo={entry.elo} maxElo={maxElo} /></div>
-        <div className="text-right shrink-0" style={{ minWidth: "3.5rem" }}>
-          <span className="tabular-nums leading-none" style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: idx === 0 ? "1.9rem" : "1.5rem", color: idx === 0 ? "#ffd24a" : "#ff7aa6", textShadow: idx === 0 ? "0 0 16px rgba(255,210,74,0.55)" : "0 0 12px rgba(255,92,147,.4)" }}>{entry.points}</span>
-          <span className="text-xs ml-0.5" style={{ color: "rgba(255,255,255,0.18)" }}>pts</span>
-        </div>
-      </div>
-    </Link>
-  );
-}
-
 function CareerRow({ entry, idx, maxElo, sortKey, glow, icon, tag }: { entry: any; idx: number; maxElo: number; sortKey: string; glow?: ReturnType<typeof glowRowStyle>; icon?: CosmeticDefinition; tag?: CosmeticDefinition }) {
   const isTop3 = idx < 3;
   const pColor = POS_COLORS[idx] ?? "rgba(255,255,255,0.4)";
@@ -640,7 +568,10 @@ export default function Standings() {
   return (
     <div className="space-y-5">
 
-      {/* Header */}
+      {/* Header: the season table has its own broadcast-style hero; the other boards keep this one. */}
+      {mode === "season" && !seasonLoading && !seasonError && active.length > 0 ? (
+        <SeasonHero rows={active as any} meId={me?.playerId ?? null} />
+      ) : (
       <div className="relative overflow-hidden" style={{ borderRadius: 24, border: "1px solid rgba(255,210,74,.3)", background: "linear-gradient(160deg, rgba(255,210,74,.16) 0%, #14102a 45%, #06060b 100%)", boxShadow: "0 20px 50px rgba(0,0,0,.55), 0 0 50px rgba(255,210,74,.08)" }}>
         <Glow x="85%" y="10%" color="#ffd24a" size={420} opacity={0.26} />
         <Glow x="8%" y="80%" color="#a855f7" size={420} opacity={0.26} />
@@ -651,34 +582,9 @@ export default function Standings() {
             {headings[mode]}
           </h1>
           <p className="text-sm mt-2 flex items-center gap-2" style={{ color: "#a9a4bd" }}>{subheads[mode]}</p>
-          {mode === "season" && active.length > 0 && (
-            <div className="flex gap-2 mt-3 flex-wrap">
-              <span className="pm-chip">{active.length} active</span>
-              {eliminated.length > 0 && <span className="pm-chip" style={{ color: "#ff9ab8", borderColor: "rgba(255,0,92,.45)" }}>☠ {eliminated.length} eliminated</span>}
-            </div>
-          )}
-          {mode === "season" && active.length >= 3 && (
-            <div className="grid grid-cols-3 gap-2 mt-5 items-end">
-              {[1, 0, 2].map(i => {
-                const e = active[i]; const c = POS_COLORS[i];
-                const h = i === 0 ? 132 : i === 1 ? 112 : 100;
-                return (
-                  <Link key={e.playerId} href={`/players/${e.playerId}`}>
-                    <div className="flex flex-col items-center text-center cursor-pointer">
-                      <div className="flex items-center justify-center" style={{ width: i === 0 ? 54 : 44, height: i === 0 ? 54 : 44, borderRadius: "50%", background: ["linear-gradient(180deg,#ffe58a,#d99a00)", "linear-gradient(180deg,#ffffff,#9aa6bd)", "linear-gradient(180deg,#f0b27a,#9c5a2a)"][i], color: "#141018", fontFamily: "Oswald, sans-serif", fontSize: i === 0 ? 22 : 18, boxShadow: `0 0 18px ${c}88`, marginBottom: 6 }}>{i + 1}</div>
-                      <div className="w-full truncate uppercase" style={{ fontFamily: "Oswald, sans-serif", fontSize: i === 0 ? 17 : 14, letterSpacing: "0.04em", color: "#fff" }}>{e.playerName}</div>
-                      <div className="w-full mt-1.5 flex flex-col items-center justify-start pt-2" style={{ height: h - 60, borderRadius: "12px 12px 4px 4px", background: `linear-gradient(180deg, ${c}55, ${c}12)`, border: `1px solid ${c}77`, boxShadow: `0 0 20px ${c}33, inset 0 1px 0 rgba(255,255,255,.25)` }}>
-                        <span style={{ fontFamily: "Oswald, sans-serif", fontWeight: 700, fontSize: i === 0 ? 26 : 21, color: "#fff", textShadow: `0 0 10px ${c}` }}>{e.points}</span>
-                        <span className="pm-lab" style={{ fontSize: 8.5, color: "#e4e0f0" }}>pts</span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
         </div>
       </div>
+      )}
 
       {/* Tabs — main league standings (Season/Doubles/Shift Wars) grouped first
           and visually separated from the more niche/nuanced modes below, rather
@@ -710,17 +616,6 @@ export default function Standings() {
 
 
       {/* Column headers */}
-      {!isLoading && mode === "season" && (
-        <div className="flex items-center gap-3 px-3 py-1.5 text-xs font-bold uppercase tracking-widest"
-          style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.18)", letterSpacing: "0.12em" }}>
-          <div className="w-8 text-center">#</div>
-          <div className="flex-1">Player</div>
-          <div className="hidden sm:block" style={{ minWidth: "3.5rem" }}>Tier</div>
-          <div className="hidden sm:block text-center" style={{ minWidth: "4rem" }}>W-L</div>
-          <div className="hidden sm:block" style={{ minWidth: "7rem" }}>ELO</div>
-          <div className="text-right" style={{ minWidth: "3.5rem" }}>Pts</div>
-        </div>
-      )}
       {!isLoading && mode === "career" && (
         <div className="flex items-center gap-3 px-3 py-1.5 text-xs font-bold uppercase tracking-widest"
           style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.18)", letterSpacing: "0.12em" }}>
@@ -766,16 +661,9 @@ export default function Standings() {
           {/* ── Season ── */}
           {mode === "season" && (
             <div className="space-y-1.5">
-              {active.map((entry, idx) => {
-                const isMe = !!me && entry.playerId === me.playerId;
-                // "5 pts behind Graeme · 2 ahead of Robert" on your own row.
-                const above = active[idx - 1], below = active[idx + 1];
-                const gap = isMe ? [
-                  above ? (above.points === entry.points ? `level with ${above.playerName} on points` : `${above.points - entry.points} pts behind ${above.playerName}`) : "top of the table",
-                  below ? (below.points === entry.points ? `level with ${below.playerName}` : `${entry.points - below.points} ahead of ${below.playerName}`) : null,
-                ].filter(Boolean).join(" · ") : null;
-                return <SeasonRow key={entry.playerId} entry={entry} idx={idx} maxElo={maxElo} glow={glowFor(entry.equippedGlowId)} icon={cosmeticFor(entry.equippedProfileIconId)} tag={cosmeticFor(entry.equippedLeaderboardTagId)} isMe={isMe} gap={gap} />;
-              })}
+              <SeasonTable rows={active as any} meId={me?.playerId ?? null}
+                glowFor={(e: any) => cosmeticFor(e.equippedGlowId)?.color ?? undefined}
+                flairFor={(e: any) => <NameFlair icon={cosmeticFor(e.equippedProfileIconId)} tag={cosmeticFor(e.equippedLeaderboardTagId)} />} />
               {active.length === 0 && <div className="pdc-card pm-empty px-6 py-16 text-center text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>No players yet.</div>}
               {eliminated.length > 0 && (
                 <div className="mt-5 space-y-1.5">
