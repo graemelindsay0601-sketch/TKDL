@@ -1,0 +1,65 @@
+/* Practice: the same three steps as the Match Scorer (Who, What, Ready), in Practice's green. */
+.practice-refresh { --pg: #00e5a0; --pg-rgb: 0, 229, 160; padding-bottom: 96px; }
+.practice-refresh .pw-hdr .t { color: #6ff5c8; }
+.practice-refresh .msw-steps i.on { background: var(--pg); box-shadow: 0 0 10px var(--pg); }
+.practice-refresh .msw-big span { color: var(--pg); text-shadow: 0 0 24px rgba(var(--pg-rgb), .55); }
+.practice-refresh .msw-fmt button.on { background: var(--pg); border-color: var(--pg); color: #00281b; box-shadow: 0 0 16px rgba(var(--pg-rgb), .5); }
+.practice-refresh .msw-lbl { margin: 18px 2px 8px; font: 600 10.5px Oswald, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: #8e88a6; }
+
+/* Who: big rings for the chosen players. */
+.pw-face { display: flex; justify-content: center; gap: 12px; margin-top: 18px; }
+.pw-slot { flex: 0 1 132px; min-width: 0; text-align: center; }
+.pw-slot b { display: block; margin-top: 9px; font: 700 19px Oswald, sans-serif; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-slot small { font: 600 10px Oswald, sans-serif; letter-spacing: .2em; color: #8e88a6; }
+.pw-face .msw-ring { border-color: var(--pg); box-shadow: 0 0 0 7px rgba(var(--pg-rgb), .14), 0 0 30px rgba(var(--pg-rgb), .5); }
+.pw-face .msw-ring.empty { border: 3px dashed rgba(var(--pg-rgb), .7); box-shadow: 0 0 30px rgba(var(--pg-rgb), .2); color: rgba(var(--pg-rgb), .85); font-size: 36px; }
+.pw-face.n1 .msw-ring { width: 120px; height: 120px; font-size: 50px; }
+.pw-face.n3 .msw-ring, .pw-face.n4 .msw-ring { width: 72px; height: 72px; font-size: 30px; }
+.pw-face.n3 .pw-slot b, .pw-face.n4 .pw-slot b { font-size: 14px; }
+.pw-more { align-self: center; font: 700 22px Oswald, sans-serif; color: var(--pg); }
+
+.pw-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+.pw-stats > div { border-radius: 14px; padding: 10px 6px; text-align: center; background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.015)); border: 1px solid rgba(255,255,255,.1); }
+.pw-stats b { display: block; font: 700 22px/1 Oswald, sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.pw-stats > div:first-child b { color: var(--pg); text-shadow: 0 0 14px rgba(var(--pg-rgb), .5); }
+.pw-stats small { display: block; margin-top: 5px; font: 600 9px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #8e88a6; }
+
+.practice-refresh .msw-pl.pw-on { border: 1.5px solid var(--pc); background: linear-gradient(160deg, color-mix(in srgb, var(--pc) 30%, transparent), rgba(20,16,30,.95)); box-shadow: 0 0 18px color-mix(in srgb, var(--pc) 45%, transparent); }
+.practice-refresh .msw-pl.pw-on .tb { background: var(--pc); color: #0a0712; }
+
+/* What: game list sits on the dark page, so give category chips and cards a touch of green when picked. */
+.practice-refresh .practice-game-section { margin-top: 8px; }
+
+/* Ready: the game card, options and the go button. */
+.pw-target { position: relative; margin-top: 16px; border-radius: 22px; padding: 16px; overflow: hidden;
+  background: radial-gradient(circle at 100% 0%, rgba(var(--pg-rgb), .28), transparent 60%), linear-gradient(160deg, #15241f, #0e0b16 70%);
+  border: 1px solid rgba(var(--pg-rgb), .4); box-shadow: 0 20px 40px rgba(0,0,0,.45); }
+.pw-target .k { font: 600 10px Oswald, sans-serif; letter-spacing: .22em; color: var(--pg); }
+.pw-target b { display: block; margin-top: 4px; font: 700 30px/1 Oswald, sans-serif; text-transform: uppercase; }
+.pw-target p { margin-top: 8px; font-size: 13px; line-height: 1.45; color: #c9c4d8; }
+.pw-target button { margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.05); font: 600 10.5px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #e6e2f0; }
+.pw-note { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; font-size: 12.5px; color: #d9d3ff;
+  background: rgba(167,139,250,.08); border: 1px solid rgba(167,139,250,.28); }
+.pw-recent { margin-top: 4px; }
+.practice-refresh .practice-format-card, .practice-refresh > button[class*="rounded-xl"] { margin-top: 12px; }
+
+.practice-refresh .msw-cta.pw-cta:not(:disabled) { background: linear-gradient(180deg, #5cffc9, #00b87f); color: #00281b; box-shadow: 0 0 30px rgba(var(--pg-rgb), .5), 0 10px 30px rgba(0,0,0,.6); }
+.practice-refresh .msw-cta.pw-go:not(:disabled) { font-size: 17px; letter-spacing: .1em; }
+.practice-refresh .msw-cta .w-5 { flex: none; }
+.practice-refresh .msw-cta.pw-go { white-space: nowrap; overflow: hidden; padding: 0 14px; }
+.msw-cta-space { height: 0; }
+.pw-drill { margin-top: 22px; }
+.practice-refresh .practice-game-tools { background: rgba(10,7,16,.94) !important; }
+.pw-game { position: relative; cursor: pointer; overflow: hidden; border-radius: 18px; padding: 14px 12px 14px 18px; min-height: 78px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--gc) 14%, rgba(255,255,255,.04)), rgba(16,12,24,.96) 70%);
+  border: 1px solid rgba(255,255,255,.09); transition: transform .12s, box-shadow .2s; }
+.pw-game::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: var(--gc); box-shadow: 0 0 10px var(--gc); }
+.pw-game:active { transform: scale(.985); }
+.pw-game.on { border: 1.5px solid #00e5a0; background: linear-gradient(160deg, rgba(0,229,160,.24), rgba(16,12,24,.96) 75%); box-shadow: 0 0 22px rgba(0,229,160,.35); }
+.pw-game.on::before { background: #00e5a0; box-shadow: 0 0 12px #00e5a0; }
+.pw-game .text-xs { color: rgba(255,255,255,.5) !important; }
+.pw-lb { margin-top: 12px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.01)); }
+.pw-lb > div:first-child span { color: #8e88a6 !important; font-size: 10px !important; letter-spacing: .2em; }
+.pw-lb .font-black { color: #00e5a0 !important; }
+.pw-lb > div:not(:first-child) { padding-top: 8px !important; padding-bottom: 8px !important; }
