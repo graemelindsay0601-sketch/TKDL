@@ -3542,7 +3542,8 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
       if (marksCapEffect && effectiveHitsAfterCap < effectiveHitsAfterLock) {
       }
 
-      setMarks(prev => {
+      { // Marks first, then points once. (Adding points inside the marks update ran it twice and doubled every scoring mark.)
+        const prev = marks;
         const nm: typeof marks = [[ ...prev[0] ] as any, [ ...prev[1] ] as any];
         const toClose = Math.max(0, (effectiveCanClose ? 3 : 2) - nm[turn][numIdx]);
         const absorbed = Math.min(effectiveHitsAfterCap, Math.max(0, toClose));
@@ -3656,8 +3657,8 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
             return ns;
           });
         }
-        return nm;
-      });
+        setMarks(nm);
+      }
       const lbl = effectiveDart.multiplier === 1 ? `${effectiveDart.segment}` : effectiveDart.multiplier === 2 ? `D${effectiveDart.segment}` : `T${effectiveDart.segment}`;
       setLastHit(lbl);
       
@@ -9855,7 +9856,8 @@ export function TeamCricketScorer({ teamNames, cutThroat = false, onWin, onAband
 
     if (numIdx >= 0) {
       const hits = dart.multiplier;
-      setMarks(prev => {
+      { // Marks first, then points once. (Adding points inside the marks update ran it twice and doubled every scoring mark.)
+        const prev = marks;
         const nm: typeof marks = [[...prev[0]] as any, [...prev[1]] as any];
         const toClose = Math.max(0, 3 - nm[capturedTeam][numIdx]);
         const extra = hits - Math.min(hits, toClose);
@@ -9872,8 +9874,8 @@ export function TeamCricketScorer({ teamNames, cutThroat = false, onWin, onAband
             });
           }
         }
-        return nm;
-      });
+        setMarks(nm);
+      }
       const lbl = dart.multiplier === 1 ? `${dart.segment}` : dart.multiplier === 2 ? `D${dart.segment}` : `T${dart.segment}`;
       setLastHit(lbl);
     } else {
@@ -9908,7 +9910,7 @@ export function TeamCricketScorer({ teamNames, cutThroat = false, onWin, onAband
         return m;
       });
     }, 50);
-  }, [visitDarts, teamTurn, cutThroat, teamNames, onWin, checkWin, playerIdx, turnOrder]);
+  }, [visitDarts, teamTurn, cutThroat, teamNames, onWin, checkWin, playerIdx, turnOrder, marks]);
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
   const handleUndo = () => { if (visitDarts.length > 0) setVisitDarts(p => p.slice(0, -1)); };
@@ -10260,7 +10262,8 @@ export function DoublesTeamCricketScorer({ team1, team2, cutThroat = false, incl
     const nv = [...visitDarts, dart];
     if (numIdx >= 0) {
       const hits = dart.multiplier;
-      setMarks(prev => {
+      { // Marks first, then points once. (Adding points inside the marks update ran it twice and doubled every scoring mark.)
+        const prev = marks;
         const nm: typeof marks = [[...prev[0]] as any, [...prev[1]] as any];
         const toClose = Math.max(0, 3 - nm[turn][numIdx]);
         const absorbed = Math.min(hits, toClose);
@@ -10278,8 +10281,8 @@ export function DoublesTeamCricketScorer({ team1, team2, cutThroat = false, incl
             });
           }
         }
-        return nm;
-      });
+        setMarks(nm);
+      }
       const lbl = dart.multiplier === 1 ? `${dart.segment}` : dart.multiplier === 2 ? `D${dart.segment}` : `T${dart.segment}`;
       setLastHit(lbl);
     } else {
@@ -10301,7 +10304,7 @@ export function DoublesTeamCricketScorer({ team1, team2, cutThroat = false, incl
         return m;
       });
     }, 50);
-  }, [visitDarts, turn, cutThroat, includesBull, numCount, onWin]);
+  }, [visitDarts, turn, cutThroat, includesBull, numCount, onWin, marks]);
 
   return (
     <ScorerLayout
