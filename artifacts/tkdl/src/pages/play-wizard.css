@@ -117,3 +117,5 @@
 /* Subtitle is one line only; two-line titles drop it so nothing overlaps. */
 .msw-g .s { right: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msw-g .n.xs + .s { display: none; }
+/* Five cards (Gauntlet switched off): the last one spans the row. */
+.msw-games > .msw-g:last-child:nth-child(odd) { grid-column: span 2; }

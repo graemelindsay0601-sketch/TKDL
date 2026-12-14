@@ -1072,11 +1072,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const wizPlayed: Record<string, number> = {};
   for (const [raw, nPlayed] of Object.entries(gameCounts ?? {}) as [string, number][]) { const k = wizKeyOf(raw); if (k) wizPlayed[k] = (wizPlayed[k] ?? 0) + nPlayed; }
   const wizGames = (() => {
-    // The core games always get a card; any spare slots go to the player's other most-played games.
+    // Only the six core games get a card (Gauntlet only once its switch is on); everything else is under "All games".
     const byPlays = (a: GameTypeOption, b: GameTypeOption) => (wizPlayed[b.key] ?? 0) - (wizPlayed[a.key] ?? 0);
     const core = WIZ_DEFAULT.map(k => gameTypes.find(g => g.key === k)).filter((g): g is GameTypeOption => !!g);
-    const extra = gameTypes.filter(g => !WIZ_DEFAULT.includes(g.key) && (wizPlayed[g.key] ?? 0) > 0 && g.category !== "team").sort(byPlays);
-    return [...core, ...extra.slice(0, Math.max(0, 6 - core.length))].sort((a, b) => byPlays(a, b) || WIZ_DEFAULT.indexOf(a.key) - WIZ_DEFAULT.indexOf(b.key));
+    return core.sort((a, b) => byPlays(a, b) || WIZ_DEFAULT.indexOf(a.key) - WIZ_DEFAULT.indexOf(b.key));
   })();
   const wizUsual = wizGames.find(g => (wizPlayed[g.key] ?? 0) > 0)?.key ?? null;
   const WIZ_COLOR: Record<string, [string, string]> = { X01: ["rgba(255,0,92,.35)", "rgba(255,0,92,.7)"], Cricket: ["rgba(34,197,94,.3)", "rgba(34,197,94,.7)"],
@@ -1085,6 +1084,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const wizTitle = (g: GameTypeOption) => {
     const m = /^(\d{3,4})\b/.exec(g.name);
     if (m) return { big: m[1], sub: g.name.replace(/^\d{3,4}\s*[–-]?\s*/, "") || "Double out", cls: "" };
+    if (g.key === "gauntlet") return { big: "Gauntlet", sub: "Best of 3 games", cls: "" };
     if (g.key === "three_darts") return { big: "3 Darts", sub: "Highest visit wins", cls: "" };
     const short = g.name.replace(/^The /, "");
     return { big: short, sub: g.description?.split(/[.;]/)[0]?.slice(0, 28) ?? "", cls: short.length > 9 ? "xs" : short.length > 6 ? "sm" : "" };
