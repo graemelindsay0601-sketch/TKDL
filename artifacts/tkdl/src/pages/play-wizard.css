@@ -119,3 +119,11 @@
 .msw-g .n.xs + .s { display: none; }
 /* Five cards (Gauntlet switched off): the last one spans the row. */
 .msw-games > .msw-g:last-child:nth-child(odd) { grid-column: span 2; }
+/* Single-line game titles never split mid-word; the longer ones use the smaller size. */
+.msw-g .n:not(.xs) { white-space: nowrap; }
+/* Format quick-switch on step 1 */
+.msw-fmt { display: flex; gap: 6px; margin-top: 6px; }
+.msw-fmt button { flex: 1; height: 38px; border-radius: 999px; border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.03);
+  font: 600 11.5px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #cfcade; white-space: nowrap; }
+.msw-fmt button.on { background: #ff005c; border-color: #ff005c; color: #fff; box-shadow: 0 0 16px rgba(255,0,92,.5); }
+.msw-fmt button:active { transform: scale(.97); }
