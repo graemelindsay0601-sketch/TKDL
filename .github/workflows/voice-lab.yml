@@ -2,7 +2,7 @@ name: voice-lab
 on:
   push:
     branches: [voice-lab]
-    paths: ["voice-lab/fix.py", ".github/workflows/voice-lab.yml"]
+    paths: ["voice-lab/energy.py"]
 permissions:
   contents: write
 jobs:
@@ -14,9 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: sudo apt-get install -y -qq ffmpeg
-      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu chatterbox-tts openai-whisper
-      - run: python voice-lab/fix.py
+      - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu chatterbox-tts
+      - run: python voice-lab/energy.py
       - run: |
           git config user.name "voice-lab"; git config user.email "voice-lab@users.noreply.github.com"
-          git checkout -b voice-pack-fixed
-          git add voice-lab/pack && git commit -m "voice pack checked and fixed" && git push -f origin voice-pack-fixed
+          git checkout -b voice-energy
+          git add voice-lab/energy && git commit -m "energy test" && git push -f origin voice-energy
