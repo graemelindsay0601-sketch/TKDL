@@ -170,7 +170,7 @@ export function evaluateLeague(ctx: LeagueContext): LeagueResult {
     if (t.wd === "Sat" || t.wd === "Sun") { const wk = weekKey(at), seen = weekendWins.get(wk) ?? new Set<string>(); seen.add(t.wd); weekendWins.set(wk, seen); if (seen.size === 2) earn("weekendWarrior", at); }
     const k = `${t.day}|${opp(m)}`; beatToday.set(k, (beatToday.get(k) ?? 0) + 1); if ((beatToday.get(k) ?? 0) >= 2) earn("doubleTake", at);
   });
-  // full house: played every other active player in a finished season
+  // full house: played everyone who played that (finished) season; players with no games that season do not count
   for (const [sid, list] of bySeason) { if (!finished(sid)) continue;
     const others = [...(ctx.participants.get(sid) ?? [])].filter(p => p !== me), met = new Set(list.map(opp));
     if (others.length >= 4 && others.every(p => met.has(p))) earn("fullHouse", list[list.length - 1].playedAt); }

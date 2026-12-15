@@ -37,7 +37,7 @@ export const REWARDS: Reward[] = [
   { cosmetic: { id: "tag-av2-untouchable", category: "LEADERBOARD_TAG", name: "UNTOUCHABLE", rarity: "LEGENDARY", color: "#6fe9ff", sortOrder: 100 },
     earnedBy: "Reach Diamond on Untouchable (never eliminated in 8 seasons in a row)", earned: trackAt("untouchable", 5) },
   { cosmetic: { id: "tag-av2-full-house", category: "LEADERBOARD_TAG", name: "FULL HOUSE", rarity: "LEGENDARY", color: "#ffd24a", sortOrder: 101 },
-    earnedBy: "Earn Full house (beat everyone in one season)", earned: feat("full-house") },
+    earnedBy: "Earn Full house (play everyone who played in one season)", earned: feat("full-house") },
   { cosmetic: { id: "banner-av2-hall-of-fame", category: "BANNER", name: "Hall of Fame", rarity: "LEGENDARY",
       gradient: "linear-gradient(120deg,rgba(255,210,74,0.32) 0%,rgba(13,31,69,0.95) 45%,rgba(255,210,74,0.18) 100%)", glow: "#ffd24a", sortOrder: 100 },
     earnedBy: "Get inducted into the Career Hall of Fame", earned: feat("hall-of-famer") },
