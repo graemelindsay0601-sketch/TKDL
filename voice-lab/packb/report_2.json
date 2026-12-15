@@ -1,0 +1,146 @@
+{
+ "best_of_3": {
+  "heard": "best of three legs.",
+  "secs": 1.48,
+  "ok": true,
+  "seed": 7
+ },
+ "name_brodie": {
+  "heard": "Brodie.",
+  "secs": 0.55,
+  "ok": true,
+  "seed": 7
+ },
+ "require_100": {
+  "heard": "You require 100.",
+  "secs": 2.17,
+  "ok": true,
+  "seed": 7
+ },
+ "require_115": {
+  "heard": "You require 115.",
+  "secs": 2.02,
+  "ok": true,
+  "seed": 7
+ },
+ "require_13": {
+  "heard": "You require 13.",
+  "secs": 1.4,
+  "ok": true,
+  "seed": 7
+ },
+ "require_144": {
+  "heard": "You require 144.",
+  "secs": 2.27,
+  "ok": true,
+  "seed": 7
+ },
+ "require_16": {
+  "heard": "You'll require 16.",
+  "secs": 1.43,
+  "ok": true,
+  "seed": 7
+ },
+ "require_26": {
+  "heard": "You'll require 26.",
+  "secs": 1.67,
+  "ok": true,
+  "seed": 7
+ },
+ "require_40": {
+  "heard": "You require 40.",
+  "secs": 1.27,
+  "ok": true,
+  "seed": 7
+ },
+ "require_55": {
+  "heard": "You require 55.",
+  "secs": 1.55,
+  "ok": true,
+  "seed": 7
+ },
+ "require_7": {
+  "heard": "You require seven.",
+  "secs": 1.24,
+  "ok": true,
+  "seed": 7
+ },
+ "require_84": {
+  "heard": "You require 84.",
+  "secs": 1.65,
+  "ok": true,
+  "seed": 7
+ },
+ "require_99": {
+  "heard": "You require 99.",
+  "secs": 1.55,
+  "ok": true,
+  "seed": 7
+ },
+ "score_111": {
+  "heard": "111",
+  "secs": 1.16,
+  "ok": true,
+  "seed": 7
+ },
+ "score_126": {
+  "heard": "126.",
+  "secs": 1.75,
+  "ok": true,
+  "seed": 7
+ },
+ "score_140": {
+  "heard": "140.",
+  "secs": 1.36,
+  "ok": true,
+  "seed": 7
+ },
+ "score_155": {
+  "heard": "155.",
+  "secs": 1.89,
+  "ok": true,
+  "seed": 7
+ },
+ "score_17": {
+  "heard": "by 17.",
+  "secs": 0.88,
+  "ok": true,
+  "seed": 7
+ },
+ "score_21": {
+  "heard": "21.",
+  "secs": 0.77,
+  "ok": true,
+  "seed": 7
+ },
+ "score_36": {
+  "heard": "36.",
+  "secs": 0.86,
+  "ok": true,
+  "seed": 7
+ },
+ "score_50": {
+  "heard": "50.",
+  "secs": 0.6,
+  "ok": true,
+  "seed": 7
+ },
+ "score_65": {
+  "heard": "65.",
+  "secs": 1.04,
+  "ok": true,
+  "seed": 7
+ },
+ "score_8": {
+  "heard": "8.",
+  "secs": 0.43,
+  "ok": true,
+  "seed": 123
+ },
+ "score_94": {
+  "heard": "94.",
+  "secs": 0.82,
+  "ok": true,
+  "seed": 7
+ }
+}
