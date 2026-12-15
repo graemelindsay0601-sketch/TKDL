@@ -1,6 +1,49 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
+import { useListPlayers } from "@workspace/api-client-react";
+
+type SweepSeason = { seasonId: number; start: string | null; end: string | null; counted: string[]; beaten: string[]; notBeaten: string[]; notPlayed: string[]; grandSlam: boolean; fullHouse: boolean };
+
+/** Grand Slam / Full house check: pick a player, see each finished season they played, who counted and who's missing. */
+function GrandSlamCheck() {
+  const { data } = useListPlayers();
+  const players = ((data ?? []) as { id: number; name: string }[]).slice().sort((a, b) => a.name.localeCompare(b.name));
+  const [pid, setPid] = useState("");
+  const [rows, setRows] = useState<SweepSeason[] | null>(null);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    setRows(null); setErr("");
+    if (!pid) return;
+    fetch(`/api/admin/achievements-v2/grand-slam?playerId=${pid}`, { credentials: "include" })
+      .then(r => (r.ok ? r.json() : Promise.reject(new Error("Couldn't load")))).then(d => setRows(d.seasons)).catch(e => setErr(String(e.message ?? e)));
+  }, [pid]);
+  const fmt = (d: string | null) => (d ? new Date(d).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "?");
+  return (
+    <div className="space-y-2 rounded-lg border border-white/10 p-3">
+      <h3 className="font-bold">Grand Slam check</h3>
+      <p className="text-sm text-white/60">Each finished season a player played 1v1 in. Only players with a 1v1 league match that season count; team matches don't.</p>
+      <select value={pid} onChange={e => setPid(e.target.value)} className="w-full rounded border bg-background p-2 text-sm" aria-label="Player">
+        <option value="">Pick a player…</option>
+        {players.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+      </select>
+      {err && <div className="text-sm text-red-400">{err}</div>}
+      {rows && rows.length === 0 && <div className="text-sm text-white/50">No finished seasons with 1v1 matches for this player.</div>}
+      {rows?.map(r => (
+        <div key={r.seasonId} className="rounded border border-white/10 p-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <b>{fmt(r.start)} – {fmt(r.end)}</b>
+            <span className="text-xs" style={{ color: r.grandSlam ? "#4ade80" : "rgba(255,255,255,.5)" }}>
+              {r.grandSlam ? "Grand Slam ✓" : `Beat ${r.beaten.length} of ${r.counted.length}`}{r.fullHouse && !r.grandSlam ? " · Full house ✓" : ""}
+            </span>
+          </div>
+          {r.notBeaten.length > 0 && <div className="text-white/60">Not beaten: <span className="text-white">{r.notBeaten.join(", ")}</span>{r.notPlayed.length > 0 && <> (never played: {r.notPlayed.join(", ")})</>}</div>}
+          <div className="text-xs text-white/40">Counted ({r.counted.length}): {r.counted.join(", ")}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 type Status = { enabled: boolean; launchedAt: string | null; welcomeCoins: number;
   lastSync: null | { error: string; at: string } | { mode: string; players: number; itemsWritten: number; unlocks: number; coinsPaid: number; welcomed: number; ms: number; at: string } };
@@ -59,6 +102,8 @@ export function AchievementsV2Admin() {
         {"error" in last ? <div className="text-red-400">Failed: {last.error}</div>
           : <div className="text-white/60">{last.mode === "history" ? "Launch (history credit)" : "Live"} · {last.players} players · {last.unlocks} new unlocks · {last.coinsPaid.toLocaleString("en-GB")} coins paid{last.welcomed ? ` · ${last.welcomed} welcome bonuses` : ""} · {last.ms} ms</div>}
       </div>}
+
+      <GrandSlamCheck />
 
       {status && !status.enabled && (
         <div className="space-y-2 rounded-lg border border-yellow-500/30 p-3">

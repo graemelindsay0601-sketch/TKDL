@@ -10,6 +10,8 @@ export type LeagueMatch = {
   winnerCheckoutAttempts: number | null; winnerCheckoutHits: number | null; loserCheckoutAttempts: number | null; loserCheckoutHits: number | null;
   /** A team-match row added for one non-captain player: it counts only for that player, so nobody else sees the match twice. */
   onlyFor?: number;
+  /** Any row of a team match (the captains' row too): the loader sets it when the match has team participants. */
+  team?: boolean;
 };
 export type LeagueSeason = { id: number; startDate: Date | null; endDate: Date | null; isActive: boolean; championId: number | null; leagueType?: string };
 export type LeagueStanding = { seasonId: number; playerId: number; position: number; wins: number; losses: number; points: number; isChampion: boolean };
@@ -33,6 +35,26 @@ export const londonParts = (d: Date) => { const p = Object.fromEntries(LONDON.fo
   return { y: Number(p.year), m: Number(p.month), d: Number(p.day), h: Number(p.hour), wd: String(p.weekday), day: `${p.year}-${p.month}-${p.day}` }; };
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 const weekKey = (d: Date) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return dayKey(x); };
+
+/** A 1v1 league match: not a teammate's copy of a team match, and not a team game type. */
+export const isOneVsOne = (m: LeagueMatch) => m.onlyFor === undefined && !m.team && !/^team_/i.test(m.gameType);
+
+/**
+ * Grand Slam / Full house for one player and one season: who counted (everyone with a 1v1 league match that season),
+ * who they played and who they beat. Players with no 1v1 games that season, including those who only played
+ * team matches, don't count.
+ */
+export function seasonSweep(matches: LeagueMatch[], seasonId: number, me: number) {
+  const ones = matches.filter(m => m.seasonId === seasonId && isOneVsOne(m));
+  const counted = new Set<number>(); for (const m of ones) { counted.add(m.winnerId); counted.add(m.loserId); }
+  counted.delete(me);
+  const mineS = ones.filter(m => m.winnerId === me || m.loserId === me);
+  const played = new Set(mineS.map(m => (m.winnerId === me ? m.loserId : m.winnerId)));
+  const beaten = new Set(mineS.filter(m => m.winnerId === me).map(m => m.loserId));
+  const others = [...counted];
+  return { others, played, beaten, notPlayed: others.filter(p => !played.has(p)), notBeaten: others.filter(p => !beaten.has(p)),
+    last: mineS.length ? mineS.reduce((a, b) => (b.playedAt > a.playedAt ? b : a)).playedAt : null };
+}
 
 export function evaluateLeague(ctx: LeagueContext): LeagueResult {
   const me = ctx.player.id;
@@ -133,8 +155,8 @@ export function evaluateLeague(ctx: LeagueContext): LeagueResult {
     if (s && !s.isActive) {
       if (list.length >= 10 && losses === 0) earn("unbeatenSeason", last);
       if (list.length >= 20 && st && st.points > 0) earn("survivor", last);
-      const others = [...(ctx.participants.get(sid) ?? [])].filter(p => p !== me);
-      if (others.length >= 4 && others.every(p => beaten.has(p))) earn("cleanSweep", last);
+      const sw = seasonSweep(ctx.matches, sid, me);
+      if (sw.others.length >= 4 && sw.notBeaten.length === 0 && sw.last) earn("cleanSweep", sw.last);
       if (s.startDate && s.endDate) {
         const weeks = new Set<string>(); for (let t = s.startDate.getTime(); t <= s.endDate.getTime(); t += 24 * 3600 * 1000) weeks.add(weekKey(new Date(t)));
         const played = new Set(list.map(m => weekKey(m.playedAt)));
@@ -171,9 +193,9 @@ export function evaluateLeague(ctx: LeagueContext): LeagueResult {
     const k = `${t.day}|${opp(m)}`; beatToday.set(k, (beatToday.get(k) ?? 0) + 1); if ((beatToday.get(k) ?? 0) >= 2) earn("doubleTake", at);
   });
   // full house: played everyone who played that (finished) season; players with no games that season do not count
-  for (const [sid, list] of bySeason) { if (!finished(sid)) continue;
-    const others = [...(ctx.participants.get(sid) ?? [])].filter(p => p !== me), met = new Set(list.map(opp));
-    if (others.length >= 4 && others.every(p => met.has(p))) earn("fullHouse", list[list.length - 1].playedAt); }
+  for (const [sid] of bySeason) { if (!finished(sid)) continue;
+    const sw = seasonSweep(ctx.matches, sid, me);
+    if (sw.others.length >= 4 && sw.notPlayed.length === 0 && sw.last) earn("fullHouse", sw.last); }
   // Seasons this player took part in. Early seasons were entered as final
   // tables only (no match rows), so a standings row with games played counts too.
   const singles = (s: LeagueSeason) => (s.leagueType ?? "singles") === "singles";
