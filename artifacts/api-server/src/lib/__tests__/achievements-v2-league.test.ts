@@ -146,3 +146,13 @@ test("Grand Slam and Full house only need the players who actually played that s
   assert.equal(r2.feats.cleanSweep, undefined, "player 7 played that season, so he must be beaten too");
   assert.equal(r2.feats.fullHouse, undefined);
 });
+
+test("Grand Slam: a player who only played team matches that season doesn't count", () => {
+  const ms = [2, 3, 4, 5, 6].map((p, i) => match(1, ME, p, day(i)));
+  // Player 8 only appears in a team match (a teammate's copy) and a team game type: neither is a 1v1.
+  const team = match(1, 2, 3, day(7), { gameType: "team_301_doubles" });
+  const mate = { ...match(1, 8, ME, day(7)), onlyFor: 8 };
+  const r = evaluateLeague(ctx([...ms, team, mate]));
+  assert.ok(r.feats.cleanSweep, "player 8 never played a 1v1 game, so he isn't needed");
+  assert.ok(r.feats.fullHouse);
+});

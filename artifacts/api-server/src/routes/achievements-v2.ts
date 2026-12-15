@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { db } from "@workspace/db";
 import { requireAdminSession } from "../middleware/requireAdminSession";
-import { allHistoryCredit, computeAll, reportHtml, winsCheck } from "../lib/achievements-v2/report.ts";
+import { allHistoryCredit, computeAll, reportHtml, winsCheck, loadLeague } from "../lib/achievements-v2/report.ts";
+import { seasonSweep } from "../lib/achievements-v2/league.ts";
 import { rewardCounts } from "../lib/achievements-v2/rewards.ts";
 import { settings, isEnabled, syncNow, lastSync } from "../lib/achievements-v2/live.ts";
 import { toView, storedStates, liveStates, currentSeasonId, recentUnlocks, unseenUnlocks, markSeen } from "../lib/achievements-v2/view.ts";
@@ -21,6 +22,27 @@ router.get("/admin/achievements-v2/report", requireAdminSession, async (req, res
   res.set("Cache-Control", "no-store");
   if (req.query.format === "json") { res.json({ reports, checks, rewards }); return; }
   res.type("html").send(reportHtml(reports, checks, rewards));
+});
+
+/**
+ * Grand Slam / Full house check for one player: every finished singles season they played 1v1 in, who counted
+ * (anyone with a 1v1 league match that season), and who they haven't played or beaten. Read only.
+ */
+router.get("/admin/achievements-v2/grand-slam", requireAdminSession, async (req, res) => {
+  const me = Number(req.query.playerId);
+  if (!Number.isInteger(me) || me <= 0) { res.status(400).json({ error: "playerId required" }); return; }
+  const data = await loadLeague(db as never);
+  const name = new Map(data.players.map(p => [p.id, p.name]));
+  const names = (ids: Iterable<number>) => [...ids].map(id => name.get(id) ?? `#${id}`).sort();
+  const seasons = data.seasons.filter(s => !s.isActive && (s.leagueType ?? "singles") === "singles")
+    .sort((a, b) => (b.startDate?.getTime() ?? b.id) - (a.startDate?.getTime() ?? a.id) || b.id - a.id)
+    .map(s => ({ s, sw: seasonSweep(data.matches, s.id, me) }))
+    .filter(({ sw }) => sw.played.size > 0)
+    .map(({ s, sw }) => ({ seasonId: s.id, start: s.startDate, end: s.endDate, counted: names(sw.others), beaten: names(sw.beaten),
+      notBeaten: names(sw.notBeaten), notPlayed: names(sw.notPlayed), grandSlam: sw.others.length >= 4 && sw.notBeaten.length === 0,
+      fullHouse: sw.others.length >= 4 && sw.notPlayed.length === 0 }));
+  res.set("Cache-Control", "no-store");
+  res.json({ playerId: me, name: name.get(me) ?? null, seasons });
 });
 
 /** The switch and its state. Turning it on runs the history credit in the background (no coins except the welcome bonus). */
