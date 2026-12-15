@@ -26,6 +26,7 @@ export const FEATURES = {
   MATCH_OF_THE_WEEK: "match_of_the_week",
   GAUNTLET: "gauntlet",
   AIM_RECORDING: "aim_recording",
+  CALLER_VOICE: "caller_voice",
   SHADOW_CRICKET: "shadow_cricket",
   M501_BOSSES: "m501_bosses",
   M501_CUP: "m501_cup",
@@ -166,6 +167,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Aim recording - Practice per-dart entry records what each dart was aimed at, with a 'Your aim' card on the player page (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.CALLER_VOICE,
+        enabled: false,
+        adminTestMode: true,
+        description: "Recorded caller - a real recorded voice calls scores, finishes and game shots in the X01 scorer; each player switches it on for their device (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SHADOW_MIRROR_SEASON,

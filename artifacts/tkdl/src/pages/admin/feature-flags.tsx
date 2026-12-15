@@ -6,6 +6,25 @@ import { Switch } from "@/components/ui/switch";
 import { CollapsibleAdminSection } from "./collapsible-section";
 import { applySettingsPatch, replaceAppSettings, type AppSettings } from "@/hooks/use-settings";
 import { CareerBetaReset } from "./career-beta-reset";
+import { useListPlayers } from "@workspace/api-client-react";
+import { nameClip } from "@/lib/caller-pack";
+
+/** Recorded Caller: which active players have no name call yet (the caller skips their name until one is made). */
+function CallerNamesCheck() {
+  const { data } = useListPlayers();
+  const players = ((data ?? []) as { id: number; name: string; isActive?: boolean }[]).filter(p => p.isActive !== false);
+  if (!players.length) return null;
+  const missing = players.filter(p => !nameClip(p.name));
+  return (
+    <div className="rounded-xl p-3 mt-3" style={{ background: "rgba(0,229,160,0.05)", border: "1px solid rgba(0,229,160,0.2)" }}>
+      <div className="text-xs font-bold uppercase tracking-wider" style={{ fontFamily: "Oswald, sans-serif", color: "#00e5a0" }}>Recorded Caller · player names</div>
+      <p className="text-xs mt-1" style={{ color: "rgba(255,255,255,0.55)" }}>
+        {missing.length === 0 ? "Every active player has a name call."
+          : <>No name call yet for <b style={{ color: "#fff" }}>{missing.map(p => p.name).join(", ")}</b>. The caller leaves the name out for them ("You require 40") until a clip is made. Ask Claude to make the missing names.</>}
+      </p>
+    </div>
+  );
+}
 
 // Friendly display names for the two-stage (admin-preview → live-for-everyone)
 // flags stored in featureFlagsTable, as opposed to the simple on/off flags
@@ -40,10 +59,11 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   match_of_the_week: "Match of the Week",
   h2h_depth: "Head-to-Head in Depth",
   aim_recording: "Dart Map Recording",
+  caller_voice: "Recorded Caller",
 };
 const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2",
   "gauntlet", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
-  "match_of_the_week", "h2h_depth", "aim_recording"];
+  "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice"];
 
 interface StagedFlag {
   featureName: string;
@@ -295,6 +315,7 @@ export function FeatureFlags() {
           </a>
         </div>
       </div>
+      <CallerNamesCheck />
     </CollapsibleAdminSection>
   );
 }

@@ -120,6 +120,8 @@ function uploadMatchLog(logger: MatchLogger, meta: { gameMode: "X01" | "CRICKET"
 
 import { useSafeTimeout } from "./use-safe-timeout";
 import { useSettings } from "@/hooks/use-settings";
+import { useFeature } from "@/lib/useFeature";
+import * as Caller from "./caller-pack";
 import { announceScore, announceBust, announceGameShot, isVoiceMuted, setVoiceMuted, getAvailableVoices, getSelectedVoiceURI, setSelectedVoiceURI, onVoicesChanged, speak } from "./voice-announcer";
 import {
   type CCEffect,
@@ -844,26 +846,52 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     setCallerVoiceURI(next);
     speak("G'day, this is your caller", { muted: false });
   };
+  // Recorded caller (admin preview flag "caller_voice"): real recorded calls instead of the
+  // browser's robot voice. Each player turns it on for their device; off until they do.
+  const callerPack = useFeature("caller_voice");
+  const [callerOn, setCallerOnState] = useState(() => Caller.isCallerOn());
+  useEffect(() => {
+    const sync = () => setCallerOnState(Caller.isCallerOn());
+    window.addEventListener("tkdl:caller-change", sync);
+    return () => window.removeEventListener("tkdl:caller-change", sync);
+  }, []);
+  const packOn = callerPack && callerOn;
+  const packOnRef = useRef(packOn); packOnRef.current = packOn;
+  const toggleCaller = () => { const on = !Caller.isCallerOn(); Caller.setCallerOn(on); if (!on) Caller.stopCalls(); };
+  const startCalled = useRef((initialRecovery?.history.length ?? 0) > 0);
+  useEffect(() => {
+    if (!packOn || startCalled.current) return;
+    startCalled.current = true;
+    Caller.warmUp([p1Name, p2Name]);
+    const first = turn === 0 ? p1Name : p2Name;
+    const nm = soloMode ? null : Caller.nameClip(first);
+    Caller.call(nm ? [nm, "to_throw_first"] : ["game_on"]);
+  }, [packOn]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const prevHistoryLen = useRef(initialRecovery?.history.length ?? 0);
   const prevLegWins = useRef<[number, number]>(initialRecovery?.legWins ?? [0, 0]);
   useEffect(() => {
-    if (!voiceEnabled) return;
     if (history.length > prevHistoryLen.current) {
       const last = history[history.length - 1];
-      announceScore(last.score, last.left, { muted: voiceMuted });
+      if (packOn) {
+        // The score, then the next player's finish if they're on one: "Sixty. … Graeme, you require forty."
+        const nextIdx: 0 | 1 = soloMode ? 0 : (last.turn === 0 ? 1 : 0);
+        const nextLeft = soloMode ? last.left : scores[nextIdx];
+        if (last.left !== 0) Caller.call([...Caller.visitKeys(last.score, last.left), ...Caller.requireKeys(nextIdx === 0 ? p1Name : p2Name, nextLeft)]);
+      } else if (voiceEnabled) announceScore(last.score, last.left, { muted: voiceMuted });
     }
     prevHistoryLen.current = history.length;
-  }, [voiceEnabled, voiceMuted, history]);
+  }, [voiceEnabled, voiceMuted, history, packOn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!voiceEnabled || !bust) return;
+    if (!voiceEnabled || !bust || packOn) return; // the recorded caller says "No score" from the visit itself
     announceBust({ muted: voiceMuted });
-  }, [voiceEnabled, voiceMuted, bust]);
+  }, [voiceEnabled, voiceMuted, bust, packOn]);
   useEffect(() => {
-    if (!voiceEnabled) return;
+    if (!voiceEnabled || packOn) return;
     const winnerIdx = legWins[0] > prevLegWins.current[0] ? 0 : legWins[1] > prevLegWins.current[1] ? 1 : null;
     if (winnerIdx !== null) announceGameShot(winnerIdx === 0 ? p1Name : p2Name, { muted: voiceMuted });
     prevLegWins.current = legWins;
-  }, [voiceEnabled, voiceMuted, legWins, p1Name, p2Name]);
+  }, [voiceEnabled, voiceMuted, legWins, p1Name, p2Name, packOn]);
 
   // Card Clash state (populated from sessionStorage by CardClashMatchScorer)
   const [p1Cards, setP1Cards]         = useSnapState<any[]>("X01Scorer.p1Cards", []);
@@ -989,6 +1017,12 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     botTimersRef.current.forEach(clearTimeout);
     botTimersRef.current = [];
     matchLoggerRef.current.log("leg_won", { winner: winnerIdx, finishingDarts: darts.map(d => d.label) });
+    if (packOnRef.current) {
+      // Recorded caller: "Game shot, and the leg / set / match", worked out before the counts move on.
+      const legsNow = legWins[winnerIdx] + 1;
+      const match = setsToWin > 0 ? (legsNow >= legsNeeded && setWins[winnerIdx] + 1 >= setsNeeded) : (legsNeeded <= 1 || legsNow >= legsNeeded);
+      Caller.call([match ? "game_shot_match" : setsToWin > 0 && legsNow >= legsNeeded ? "game_shot_set" : "game_shot_leg"]);
+    }
     setVisitDarts(darts);
     {
       const visits = historyRef.current.filter(h => (h.leg ?? legNo) === legNo)
@@ -1235,7 +1269,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   // close to tautologically true for any win and blind to a Chaos-mode
   // Perfect Game drawn mid-leg. Matches the deps CricketScorer's equivalent
   // resetForLeg already correctly includes for the same check.
-  }, [legs, legsNeeded, setsNeeded, setsToWin, legStarter, startingScores, doubleIn, onWin, onPracticeStats, setWins, isCardClash, scores, p1Cards, p2Cards, activeEffects, legInSet, firstThrower, soloMode, legNo]);
+  }, [legs, legsNeeded, setsNeeded, setsToWin, legStarter, startingScores, doubleIn, onWin, onPracticeStats, setWins, isCardClash, scores, p1Cards, p2Cards, activeEffects, legInSet, firstThrower, soloMode, legNo, legWins]);
 
   const handleDart = useCallback((dart: Dart) => {
     // Checkout Confidence grants one bonus 4th dart for the visit after a
@@ -2124,7 +2158,8 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     }) as [string | undefined, string | undefined];
     const menu: { label: string; onClick: () => void; danger?: boolean }[] = [];
     if (fsSupported) menu.push({ label: fs ? "Exit fullscreen" : "Fullscreen", onClick: toggleFs });
-    if (voiceEnabled) menu.push({ label: voiceMuted ? "Voice call-outs on" : "Voice call-outs off", onClick: toggleVoiceMuted });
+    if (callerPack) menu.push({ label: callerOn ? "Caller off" : "Caller on", onClick: toggleCaller });
+    else if (voiceEnabled) menu.push({ label: voiceMuted ? "Voice call-outs on" : "Voice call-outs off", onClick: toggleVoiceMuted });
     menu.push({ label: "Use classic scorer for this match", onClick: () => setMatchStyle("classic") });
     menu.push({ label: "Abandon match", danger: true, onClick: () => { if (window.confirm("Abandon this match?")) onAbandon(); } });
     const heading = setsToWin > 0
@@ -2290,7 +2325,15 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
           )}
         </div>
       )}
-      {voiceEnabled && (
+      {callerPack ? (
+        <div className="flex justify-end items-center gap-2">
+          <button onClick={toggleCaller} title={callerOn ? "Turn the caller off" : "Turn the caller on"}
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs"
+            style={{ background: callerOn ? "rgba(0,229,160,0.1)" : "rgba(255,255,255,0.03)", border: `1px solid ${callerOn ? "rgba(0,229,160,0.4)" : "rgba(255,255,255,0.08)"}`, color: callerOn ? "#00e5a0" : "rgba(255,255,255,0.4)", fontFamily: "Oswald, sans-serif" }}>
+            {callerOn ? "🔊 Caller on" : "🔇 Caller off"}
+          </button>
+        </div>
+      ) : voiceEnabled && (
         <div className="flex justify-end items-center gap-2">
           {callerVoices.length > 0 && (
             <select value={callerVoiceURI ?? ""} onChange={e => changeCallerVoice(e.target.value)}
