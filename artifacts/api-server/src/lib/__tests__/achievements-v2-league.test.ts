@@ -156,3 +156,11 @@ test("Grand Slam: a player who only played team matches that season doesn't coun
   assert.ok(r.feats.cleanSweep, "player 8 never played a 1v1 game, so he isn't needed");
   assert.ok(r.feats.fullHouse);
 });
+
+test("Grand Slam: a team match saved under any game type is still a team match", () => {
+  const ms = [2, 3, 4, 5, 6].map((p, i) => match(1, ME, p, day(i)));
+  // The captains' row of a team match saved as plain "501": the team flag, not the name, says it's a team game.
+  const captains = match(1, 9, ME, day(8), { team: true });
+  const r = evaluateLeague(ctx([...ms, captains]));
+  assert.ok(r.feats.cleanSweep, "player 9 only captained a team match");
+});

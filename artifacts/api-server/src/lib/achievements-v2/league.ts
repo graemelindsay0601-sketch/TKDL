@@ -10,6 +10,8 @@ export type LeagueMatch = {
   winnerCheckoutAttempts: number | null; winnerCheckoutHits: number | null; loserCheckoutAttempts: number | null; loserCheckoutHits: number | null;
   /** A team-match row added for one non-captain player: it counts only for that player, so nobody else sees the match twice. */
   onlyFor?: number;
+  /** Any row of a team match (the captains' row too): the loader sets it when the match has team participants. */
+  team?: boolean;
 };
 export type LeagueSeason = { id: number; startDate: Date | null; endDate: Date | null; isActive: boolean; championId: number | null; leagueType?: string };
 export type LeagueStanding = { seasonId: number; playerId: number; position: number; wins: number; losses: number; points: number; isChampion: boolean };
@@ -35,7 +37,7 @@ const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 const weekKey = (d: Date) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return dayKey(x); };
 
 /** A 1v1 league match: not a teammate's copy of a team match, and not a team game type. */
-export const isOneVsOne = (m: LeagueMatch) => m.onlyFor === undefined && !/^team_/.test(m.gameType);
+export const isOneVsOne = (m: LeagueMatch) => m.onlyFor === undefined && !m.team && !/^team_/i.test(m.gameType);
 
 /**
  * Grand Slam / Full house for one player and one season: who counted (everyone with a 1v1 league match that season),

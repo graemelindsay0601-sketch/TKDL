@@ -33,6 +33,9 @@ export async function loadLeague(db: Exec) {
   const byId = new Map(matches.map(m => [m.id, m]));
   let partRows: Record<string, unknown>[] = [];
   try { partRows = (await db.execute(sql`SELECT match_id, player_id, team FROM match_participants`)).rows; } catch { partRows = []; }
+  // Every row of a team match is marked, so Grand Slam / Full house (1v1 only) can leave team games out,
+  // whatever game type the team result was saved with.
+  for (const r of partRows) { const m = byId.get(num(r.match_id)); if (m) m.team = true; }
   for (const r of partRows) {
     const m = byId.get(num(r.match_id)), pid = num(r.player_id); if (!m || pid === m.winnerId || pid === m.loserId) continue;
     const blank = { winner180s: null, loser180s: null, winner140s: null, loser140s: null, winner170s: null, loser170s: null, winner100s: null, loser100s: null,
