@@ -130,3 +130,19 @@ test("Nov 2026 additions: format wins, darts, 170s, dates and three-peat", () =>
   assert.ok(r.feats.threePeat, "three straight wins over player 2"); assert.equal(r.feats.valentines, undefined, "lost on the 14th");
   assert.equal(r.seasons.get(1)?.seasonMatches, 4);
 });
+
+test("Grand Slam and Full house only need the players who actually played that season", () => {
+  // Players 2-6 all played in season 1 and I beat each of them. Player 7 is on the roster but played no
+  // games that season, so he isn't a match row and doesn't stand in the way.
+  const ms = [2, 3, 4, 5, 6].map((p, i) => match(1, ME, p, day(i)));
+  const c = ctx(ms);
+  assert.ok(!c.participants.get(1)!.has(7));
+  const r = evaluateLeague(c);
+  assert.ok(r.feats.cleanSweep, "Grand Slam without the player who never played");
+  assert.ok(r.feats.fullHouse, "Full house without the player who never played");
+  // But anyone who played even one game that season does count.
+  const withSeven = [...ms, match(1, 7, 2, day(6))];
+  const r2 = evaluateLeague(ctx(withSeven));
+  assert.equal(r2.feats.cleanSweep, undefined, "player 7 played that season, so he must be beaten too");
+  assert.equal(r2.feats.fullHouse, undefined);
+});
