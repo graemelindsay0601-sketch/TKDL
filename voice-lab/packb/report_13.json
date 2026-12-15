@@ -1,0 +1,140 @@
+{
+ "game_shot_match": {
+  "heard": "game shot and the match.",
+  "secs": 2.17,
+  "ok": true,
+  "seed": 7
+ },
+ "name_ryan": {
+  "heard": "Ryan.",
+  "secs": 0.55,
+  "ok": true,
+  "seed": 7
+ },
+ "require_110": {
+  "heard": "You require 110.",
+  "secs": 1.76,
+  "ok": true,
+  "seed": 7
+ },
+ "require_125": {
+  "heard": "You require 125.",
+  "secs": 2.26,
+  "ok": true,
+  "seed": 7
+ },
+ "require_14": {
+  "heard": "You'll require 14.",
+  "secs": 1.4,
+  "ok": true,
+  "seed": 7
+ },
+ "require_154": {
+  "heard": "You require 154.",
+  "secs": 2.2,
+  "ok": true,
+  "seed": 7
+ },
+ "require_21": {
+  "heard": "You require 21.",
+  "secs": 1.65,
+  "ok": true,
+  "seed": 7
+ },
+ "require_36": {
+  "heard": "You require 36.",
+  "secs": 1.64,
+  "ok": true,
+  "seed": 7
+ },
+ "require_50": {
+  "heard": "You require 50.",
+  "secs": 1.32,
+  "ok": true,
+  "seed": 7
+ },
+ "require_65": {
+  "heard": "You'll require 65.",
+  "secs": 1.49,
+  "ok": true,
+  "seed": 7
+ },
+ "require_8": {
+  "heard": "You require eight.",
+  "secs": 1.2,
+  "ok": true,
+  "seed": 7
+ },
+ "require_94": {
+  "heard": "You're required ninety-four.",
+  "secs": 1.42,
+  "ok": true,
+  "seed": 7
+ },
+ "score_107": {
+  "heard": "107",
+  "secs": 1.36,
+  "ok": true,
+  "seed": 7
+ },
+ "score_121": {
+  "heard": "121.",
+  "secs": 1.64,
+  "ok": true,
+  "seed": 7
+ },
+ "score_136": {
+  "heard": "136",
+  "secs": 1.78,
+  "ok": true,
+  "seed": 7
+ },
+ "score_150": {
+  "heard": "150.",
+  "secs": 1.32,
+  "ok": true,
+  "seed": 7
+ },
+ "score_165": {
+  "heard": "165.",
+  "secs": 1.67,
+  "ok": true,
+  "seed": 7
+ },
+ "score_18": {
+  "heard": "18",
+  "secs": 0.65,
+  "ok": true,
+  "seed": 23
+ },
+ "score_31": {
+  "heard": "31",
+  "secs": 0.82,
+  "ok": true,
+  "seed": 7
+ },
+ "score_46": {
+  "heard": "46.",
+  "secs": 1.05,
+  "ok": true,
+  "seed": 42
+ },
+ "score_60": {
+  "heard": "60.",
+  "secs": 0.6,
+  "ok": true,
+  "seed": 7
+ },
+ "score_75": {
+  "heard": "75.",
+  "secs": 1.1,
+  "ok": true,
+  "seed": 7
+ },
+ "score_9": {
+  "heard": "9",
+  "secs": 0.69,
+  "ok": true,
+  "seed": 11
+ }
+}
