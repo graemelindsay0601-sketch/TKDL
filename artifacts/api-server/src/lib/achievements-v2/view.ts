@@ -23,8 +23,15 @@ export type PlayerView = { score: number; areas: AreaView[]; nearly: (TrackView 
 
 const defs = new Map(CATALOGUE.map(d => [d.key, d]));
 
-/** One player's page from their states (any order, any areas); the current league season picks which season goals show. */
-export function toView(states: AchievementState[], currentSeasonId: number | null): PlayerView {
+/**
+ * One player's page from their states (any order, any areas). Season goals show this month's progress: the entry for
+ * any season that's running now. Singles, Doubles and Shift Wars each have their own season row for the same month,
+ * and League goals are kept against the Singles one while Teams goals use another, so matching on "any running
+ * season" finds the right one for every area. (It used to take only the newest running season, which was the
+ * Shift Wars one, so every League goal showed 0.)
+ */
+export function toView(states: AchievementState[], runningSeasonIds: number | null | number[]): PlayerView {
+  const running = new Set(Array.isArray(runningSeasonIds) ? runningSeasonIds : runningSeasonIds == null ? [] : [runningSeasonIds]);
   const areas: AreaView[] = AREA_ORDER.map(({ area, name }) => {
     const mine = new Map(states.filter(s => s.area === area).map(s => [s.key, s]));
     const tracks: TrackView[] = [], feats: FeatView[] = [], seasonGoals: SeasonView[] = [];
@@ -44,7 +51,7 @@ export function toView(states: AchievementState[], currentSeasonId: number | nul
           secret: !!d.secret, liveOnly: !!d.liveOnly, points: d.points, scorer: !!d.scorer, showpiece: !!d.showpiece, reward: d.secret && !earnedAt ? null : REWARD_FOR_FEAT[d.key] ?? null });
       } else {
         const per = s?.kind === "SEASON" ? s.perSeason : [];
-        const cur = per.find(p => p.seasonId === currentSeasonId);
+        const cur = per.filter(p => running.has(p.seasonId)).sort((a, b) => b.value - a.value)[0];
         seasonGoals.push({ key: d.key, title: d.title, goal: d.goal, targets: d.targets,
           value: cur?.value ?? 0, completed: cur?.completed ?? 0, seasonsCompleted: per.filter(p => p.completed > 0).length });
       }
@@ -89,9 +96,9 @@ export async function liveStates(db: Exec, playerId: number): Promise<Achievemen
   return Object.values(all).flatMap(list => list.find(p => p.playerId === playerId)?.states ?? []);
 }
 
-export async function currentSeasonId(db: Exec): Promise<number | null> {
-  const r = (await db.execute(sql`SELECT id FROM seasons WHERE is_active = true ORDER BY id DESC LIMIT 1`)).rows[0];
-  return r ? Number(r.id) : null;
+/** Every season running now (Singles, Doubles and Shift Wars each have one for the month). */
+export async function runningSeasonIds(db: Exec): Promise<number[]> {
+  return (await db.execute(sql`SELECT id FROM seasons WHERE is_active = true`)).rows.map(r => Number((r as { id: number }).id));
 }
 
 /** The latest unlocks for a player (newest first), for the page's "Recently earned" and later the result screen. */

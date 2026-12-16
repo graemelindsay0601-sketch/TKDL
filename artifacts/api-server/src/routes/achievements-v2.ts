@@ -5,7 +5,7 @@ import { allHistoryCredit, computeAll, reportHtml, winsCheck, loadLeague } from 
 import { seasonSweep } from "../lib/achievements-v2/league.ts";
 import { rewardCounts } from "../lib/achievements-v2/rewards.ts";
 import { settings, isEnabled, syncNow, lastSync } from "../lib/achievements-v2/live.ts";
-import { toView, storedStates, liveStates, currentSeasonId, recentUnlocks, unseenUnlocks, markSeen } from "../lib/achievements-v2/view.ts";
+import { toView, storedStates, liveStates, runningSeasonIds, recentUnlocks, unseenUnlocks, markSeen } from "../lib/achievements-v2/view.ts";
 import { resetClassicsFrozenCache } from "../lib/achievement-grant";
 import { ENABLED_KEY, LAUNCHED_KEY, WELCOME_COINS } from "../lib/achievements-v2/store.ts";
 
@@ -76,7 +76,7 @@ router.get("/achievements-v2/players/:id", async (req, res) => {
   const exec = db as never;
   const states = preview ? await liveStates(exec, playerId) : await storedStates(exec, playerId);
   res.set("Cache-Control", "no-store");
-  res.json({ enabled, preview, view: toView(states, await currentSeasonId(exec)), recent: preview ? [] : await recentUnlocks(exec, playerId) });
+  res.json({ enabled, preview, view: toView(states, await runningSeasonIds(exec)), recent: preview ? [] : await recentUnlocks(exec, playerId) });
 });
 /** Whether the new achievements are live (the app hides the page and shelf until they are). */
 router.get("/achievements-v2/status", async (req, res) => { res.set("Cache-Control", "no-store"); res.json({ enabled: await isEnabled(), admin: !!(req.session as { isAdmin?: boolean } | undefined)?.isAdmin }); });
