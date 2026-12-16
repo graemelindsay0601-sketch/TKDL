@@ -7,6 +7,8 @@ import { z } from "zod";
 import { applyEloChange, calcEloChange, calcTier, ELO_FLOOR } from "../lib/elo";
 import { validateStake, applyWager, combinedPot, validateCombinedStake, applyCombinedWager, splitProportional, multiMatchPot, validateMultiStake, applyMultiWager } from "../lib/wager";
 import { matchSubmitRateLimit } from "../middleware/writeRateLimit";
+import { requireAdminSession } from "../middleware/requireAdminSession";
+import { logAdminAction } from "../lib/adminAudit";
 import { sendDoublesMatchResultNotification, sendMatchResultBroadcast, sendRankChangeNotifications } from "../services/notificationService";
 import { createAutoPost } from "../lib/communityNotify";
 import { checkDoublesAchievements } from "../lib/doubles-achievements";
@@ -141,6 +143,60 @@ router.get("/doubles/chemistry", async (_req, res): Promise<void> => {
 });
 
 // ── Team standings for a season ─────────────────────────────────────────────────
+
+/**
+ * Admin: swap one player on a Doubles team this month for someone else (e.g. a player drops out and another
+ * steps in). The team keeps its points, Elo and results; matches already played keep who actually played.
+ * The team's name follows the new line-up when it was the usual "A & B" name.
+ */
+const SwapBody = z.object({ outPlayerId: z.number().int().positive(), inPlayerId: z.number().int().positive() });
+router.post("/admin/doubles/teams/:teamId/swap", requireAdminSession, async (req, res): Promise<void> => {
+  const teamId = Number(req.params.teamId);
+  const body = SwapBody.safeParse(req.body);
+  if (!Number.isInteger(teamId) || !body.success) { res.status(400).json({ error: "Pick who comes off and who goes on" }); return; }
+  const { outPlayerId, inPlayerId } = body.data;
+  try {
+    const result = await db.transaction(async tx => {
+      const [t] = (await tx.execute(sql`SELECT dt.id, dt.season_id, dt.team_name, dt.player1_id, dt.player2_id, dt.player3_id FROM doubles_teams dt
+        JOIN seasons s ON s.id = dt.season_id AND s.is_active = true AND s.league_type = 'doubles' WHERE dt.id = ${teamId} FOR UPDATE`)).rows as
+        { id: number; season_id: number; team_name: string; player1_id: number; player2_id: number; player3_id: number | null }[];
+      if (!t) throw new Error("That team isn't in this month's Doubles");
+      const slots = [t.player1_id, t.player2_id, t.player3_id].map(v => (v == null ? null : Number(v)));
+      const at = slots.indexOf(outPlayerId);
+      if (at < 0) throw new Error("That player isn't on this team");
+      // Already on another team this month? Move them across, as long as that team keeps two players
+      // (a team of three becomes a pair; a pair can't lose one).
+      const [from] = (await tx.execute(sql`SELECT id, team_name, player1_id, player2_id, player3_id FROM doubles_teams WHERE season_id = ${t.season_id}
+        AND ${inPlayerId} IN (player1_id, player2_id, COALESCE(player3_id, 0)) FOR UPDATE`)).rows as
+        { id: number; team_name: string; player1_id: number; player2_id: number; player3_id: number | null }[];
+      let movedFrom: string | null = null;
+      if (from) {
+        if (Number(from.id) === teamId) throw new Error("They're already on this team");
+        if (from.player3_id == null) throw new Error(`They're one of only two on ${from.team_name}, so moving them would leave that team short`);
+        const rest = [from.player1_id, from.player2_id, from.player3_id].map(Number).filter(x => x !== inPlayerId);
+        const restNames = ((await tx.execute(sql`SELECT id, name FROM players WHERE id IN (${sql.join([from.player1_id, from.player2_id, from.player3_id].map(x => sql`${Number(x)}`), sql`, `)})`)).rows as { id: number; name: string }[]);
+        const nm = new Map(restNames.map(r => [Number(r.id), r.name]));
+        const fromAuto = [from.player1_id, from.player2_id, from.player3_id].map(x => nm.get(Number(x))).join(" & ");
+        const fromName = from.team_name === fromAuto ? rest.map(x => nm.get(x)).join(" & ") : from.team_name;
+        await tx.execute(sql`UPDATE doubles_teams SET player1_id = ${rest[0]}, player2_id = ${rest[1]}, player3_id = NULL, team_name = ${fromName} WHERE id = ${from.id}`);
+        movedFrom = fromName;
+      }
+      const names = new Map(((await tx.execute(sql`SELECT id, name FROM players WHERE id IN (${sql.join([...slots.filter((x): x is number => x != null), inPlayerId].map(x => sql`${x}`), sql`, `)})`)).rows as { id: number; name: string }[])
+        .map(r => [Number(r.id), r.name]));
+      if (!names.has(inPlayerId)) throw new Error("Player not found");
+      const col = at === 0 ? sql`player1_id` : at === 1 ? sql`player2_id` : sql`player3_id`;
+      const oldAuto = slots.filter((x): x is number => x != null).map(x => names.get(x)).join(" & ");
+      const nextSlots = slots.map((x, i) => (i === at ? inPlayerId : x));
+      const newName = t.team_name === oldAuto ? nextSlots.filter((x): x is number => x != null).map(x => names.get(x)).join(" & ") : t.team_name;
+      await tx.execute(sql`UPDATE doubles_teams SET ${col} = ${inPlayerId}, team_name = ${newName} WHERE id = ${teamId}`);
+      return { teamName: newName, out: names.get(outPlayerId) ?? "", in: names.get(inPlayerId) ?? "", movedFrom };
+    });
+    void logAdminAction(req, "doubles.team_swap", "doubles_team", teamId, result);
+    res.json({ ok: true, ...result });
+  } catch (e) {
+    res.status(400).json({ error: e instanceof Error ? e.message : "Couldn't swap them" });
+  }
+});
 
 router.get("/seasons/:id/doubles/teams", async (req, res): Promise<void> => {
   const params = GetSeasonParams.safeParse(req.params);
