@@ -91,3 +91,13 @@
 .sv2-tt { display: flex; align-items: center; gap: 5px; }
 .sv2-tt > * { flex: none; }
 .sv2-tt > span:last-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Late joiners: name tag and the title race strip. */
+.sv2-late { display: inline-flex; align-items: center; margin-left: 6px; padding: 2px 7px; border-radius: 999px; font: 700 9px/1.2 Oswald, sans-serif; letter-spacing: .14em;
+  color: #1a1206; background: linear-gradient(180deg, #ffe08a, #f5b82e); box-shadow: 0 0 10px rgba(245,184,46,.45); vertical-align: middle; white-space: nowrap; }
+.sv2-race { margin-top: 10px; padding: 10px 12px; border-radius: 14px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px;
+  background: linear-gradient(160deg, rgba(245,184,46,.14), rgba(20,14,6,.6)); border: 1px solid rgba(245,184,46,.35); font-size: 13px; }
+.sv2-race > b { width: 100%; font: 700 10px Oswald, sans-serif; letter-spacing: .22em; color: #ffd24a; }
+.sv2-race em { font-style: normal; font: 700 11px Oswald, sans-serif; color: #ffd24a; }
+.sv2-race strong { font: 700 15px Oswald, sans-serif; color: #fff; }
+.sv2-race small { width: 100%; color: rgba(255,255,255,.55); font-size: 11px; }

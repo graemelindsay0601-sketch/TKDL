@@ -13,7 +13,31 @@ import "./standings-v2.css";
 export type SeasonEntry = {
   playerId: number; playerName: string; points: number; elo: number; wins: number; losses: number;
   tier: string; title?: string | null; form?: ("W" | "L")[]; positionChange?: number; currentStreak?: number;
+  /** Joined mid-month (admin): can't win the title; games against them are left out of the title race. */
+  lateJoiner?: boolean;
+  /** Only while a late joiner is in the season: points for the title race (null for late joiners). */
+  titlePoints?: number | null;
 };
+
+/** "LATE JOINER" tag next to a name. */
+export function LateTag({ on }: { on?: boolean }) {
+  return on ? <span className="sv2-late" title="Joined mid-month: can't win the title, and games against them don't count in the title race">LATE JOINER</span> : null;
+}
+
+/** While a late joiner is in the season: the title race on title points (games against late joiners left out). */
+export function TitleRace({ rows }: { rows: SeasonEntry[] }) {
+  if (!rows.some(r => r.titlePoints !== undefined)) return null;
+  const race = rows.filter(r => typeof r.titlePoints === "number").map(r => ({ r, t: r.titlePoints as number }))
+    .sort((a, b) => b.t - a.t || b.r.elo - a.r.elo).slice(0, 3);
+  if (!race.length) return null;
+  return (
+    <div className="sv2-race">
+      <b>TITLE RACE</b>
+      {race.map(({ r, t }, i) => <span key={r.playerId}><em>{i + 1}</em> {r.playerName} <strong>{t}</strong></span>)}
+      <small>Late joiners can't win the title, and points won or lost against them don't count here.</small>
+    </div>
+  );
+}
 
 /** Points below this put a player in the Danger Zone. */
 export const DANGER_POINTS = 10;
@@ -80,7 +104,7 @@ export function SeasonHero({ rows, meId, seasonName }: { rows: SeasonEntry[]; me
           <Avatar entry={lead} src={avatars.get(lead.playerId)} />
           <div className="info">
             <div className="k">Leads the league</div>
-            <div className="nm"><span className="t">{lead.playerName}</span>{lead.playerId === meId && <span className="sv2-you">YOU</span>}</div>
+            <div className="nm"><span className="t">{lead.playerName}</span>{lead.playerId === meId && <span className="sv2-you">YOU</span>}<LateTag on={lead.lateJoiner} /></div>
             <div className="tt">{titleLine(lead)}</div>
             <Form form={lead.form} />
             <div className="chips"><span className="sv2-chip">{lead.wins}–{lead.losses}</span><span className="sv2-chip">{lead.elo} ELO</span></div>
@@ -95,12 +119,14 @@ export function SeasonHero({ rows, meId, seasonName }: { rows: SeasonEntry[]; me
               <div className="p">{i + 2}</div>
               <Avatar entry={e} src={avatars.get(e.playerId)} />
               <div className="n">{e.playerName}</div>
+              {e.lateJoiner && <div style={{ marginTop: 2 }}><LateTag on /></div>}
               <div className="w">{e.wins}–{e.losses} · {e.elo}</div>
               <div className="v">{e.points}</div>
             </Link>
           ))}
         </div>
       )}
+      <TitleRace rows={rows} />
       {meIdx > 0 && meIdx < 3 && <div className="sv2-gap" style={{ marginTop: 8, marginBottom: 0 }}>{gapLine(rows, meIdx)}</div>}
     </div>
   );
@@ -160,6 +186,7 @@ export function SeasonTable({ rows, meId, glowFor, flairFor }: {
                 <div className="sv2-nm">
                   <span className="t">{e.playerName}</span>
                   {isMe && <span className="sv2-you">YOU</span>}
+                  <LateTag on={e.lateJoiner} />
                   <Move change={e.positionChange} />
                   {streak >= 3 && <span className="sv2-fire"><Flame className="w-3 h-3" />{streak}</span>}
                 </div>

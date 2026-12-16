@@ -44,6 +44,8 @@ import { OperationsDashboard } from "./operations-dashboard";
 import { BroadcastHealth } from "./broadcast-health";
 import { ArcadeBalance } from "./arcade-balance";
 import { AchievementsV2Admin } from "./achievements-v2-admin";
+import { LateJoinersAdmin } from "./late-joiners";
+import { useFeature } from "@/lib/useFeature";
 import { ShadowTestingGrounds } from "./shadow-testing-grounds";
 
 const AdminCardClashPanel = lazy(() => import("@/components/admin-card-clash-panel"));
@@ -122,6 +124,7 @@ export default function Admin() {
 }
 
 function AdminContent({ onLock }: { onLock: () => void }) {
+  const lateJoinersOn = useFeature("late_joiners");
   const { data: players, isLoading: isLoadingPlayers } = useListPlayers();
   const { data: currentSeason } = useGetCurrentSeason();
   const { data: matches, isLoading: isLoadingMatches } = useListMatches({ limit: 200, seasonId: currentSeason?.id });
@@ -346,6 +349,12 @@ function AdminContent({ onLock }: { onLock: () => void }) {
       <div id="user-accounts" className="scroll-mt-24"><UserAccountsManager players={players} /></div>
 
       <div className="adm-group"><Trophy className="w-4 h-4" /><span>League operations</span></div>
+
+      {lateJoinersOn && (
+        <CollapsibleAdminSection sectionId="late-joiners" title="Late joiners" icon={Users} accent="#ffd24a" borderColor="rgba(255,210,74,0.2)" background="rgba(255,210,74,0.025)">
+          <LateJoinersAdmin />
+        </CollapsibleAdminSection>
+      )}
 
       <CollapsibleAdminSection sectionId="league-week" title="Weekly round-up & pairings" icon={Users} accent="#3ee0b4" borderColor="rgba(62,224,180,0.2)" background="rgba(62,224,180,0.025)">
         <LeagueWeek />

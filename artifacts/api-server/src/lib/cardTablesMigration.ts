@@ -536,6 +536,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Late joiners: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.LATE_JOINERS}, false, true, ${"Late joiners - let a player into Singles mid-month on points you choose (and onto a Doubles / Shift Wars team); they get a Late joiner badge and their games are left out of the title race"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Recorded caller: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
