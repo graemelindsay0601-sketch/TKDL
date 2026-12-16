@@ -40,6 +40,8 @@ import { SeasonRecapModal } from "@/components/SeasonRecapCard";
 import { DartsLocker } from "@/components/DartsLocker";
 import { readableGameType } from "@/lib/darts-rules";
 import { BOSSES } from "@/lib/boss-battles-data";
+import { useIsLateJoiner } from "@/lib/late-joiners";
+import { LateTag } from "@/components/standings/SeasonBoard";
 
 // Renders a GitHub-style contribution calendar: 7 rows (Sun–Sat) x up to 53
 // columns covering the trailing 365 days, padded at the front so the grid
@@ -666,7 +668,7 @@ export default function PlayerDetail() {
                   ...(isEliminated ? {} : nameStyleCSS(equippedNameStyle)) }}>
                 {player.name}
               </h1>
-              <div className="mt-1.5 empty:hidden flex gap-1.5"><GafferArmband playerId={playerId} size="lg" /><WantedChip playerId={playerId} size="lg" /></div>
+              <div className="mt-1.5 empty:hidden flex gap-1.5"><GafferArmband playerId={playerId} size="lg" /><WantedChip playerId={playerId} size="lg" /><LateJoinerTag playerId={playerId} /></div>
               {(player as any).tagline && (
                 <div className="mt-1" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.85rem",
                   letterSpacing: "0.06em", fontStyle: "italic", opacity: 0.9,
@@ -2307,4 +2309,9 @@ export default function PlayerDetail() {
     )}
     </>
   );
+}
+
+/** "LATE JOINER" tag on the profile while they're a late joiner this month. */
+function LateJoinerTag({ playerId }: { playerId: number }) {
+  return <LateTag on={useIsLateJoiner(playerId)} />;
 }

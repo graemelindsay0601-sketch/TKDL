@@ -1,3 +1,4 @@
+import { titleAdjustments } from "./late-joiners";
 import cron from "node-cron";
 import { randomUUID } from "node:crypto";
 import { db } from "@workspace/db";
@@ -127,7 +128,13 @@ async function performSeasonResetLocked(
         UNION SELECT loser_id FROM matches WHERE season_id = ${currentSeason.id} OR (${currentSeason.startDate}::date IS NOT NULL AND played_at >= ${currentSeason.startDate}::date)
       ) x WHERE pid IS NOT NULL`)).rows as { pid: number }[];
     const sorted = finalStandingsOrder(players, new Set(playedRows.map(r => Number(r.pid))));
-    const contenders = sorted.filter(p => p.status === "ACTIVE");
+    // Late joiners (lib/late-joiners.ts) can't be champion, and points anyone won or lost against them
+    // don't count in the title race: contenders are judged on those "title points".
+    const { late, adj } = await titleAdjustments(currentSeason.id).catch(() => ({ late: new Set<number>(), adj: new Map<number, number>() }));
+    const contenders = sorted
+      .filter(p => !late.has(p.id))
+      .map(p => ({ ...p, points: p.points - (adj.get(p.id) ?? 0) }))
+      .filter(p => p.status === "ACTIVE" || (adj.has(p.id) && p.points > 0));
 
     // currentSeason.championId is only ever set here by the playoff-match
     // admin flow (POST/PATCH /api/seasons/:id/playoff) resolving an earlier

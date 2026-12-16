@@ -1,3 +1,4 @@
+import { activeSinglesSeasonId, titleAdjustments } from "../lib/late-joiners";
 import { Router } from "express";
 import { eq } from "drizzle-orm";
 import { db, playersTable } from "@workspace/db";
@@ -47,6 +48,11 @@ router.get("/leaderboard", async (_req, res): Promise<void> => {
     }
   } catch { /* form is a nice-to-have; the table still loads without it */ }
 
+  // Late joiners this season: badge, and "title points" (games against late joiners left out) for everyone else.
+  let late = new Set<number>(), adj = new Map<number, number>();
+  try { const sid = await activeSinglesSeasonId(); if (sid) ({ late, adj } = await titleAdjustments(sid)); } catch { /* the table still loads without it */ }
+  const anyLate = late.size > 0;
+
   const leaderboard = sorted.map((p, i) => {
     const rank = i + 1;
     const isChampion = (titleCounts.get(p.id) ?? 0) > 0;
@@ -76,6 +82,9 @@ router.get("/leaderboard", async (_req, res): Promise<void> => {
       equippedGlowId: p.equippedGlowId,
       equippedProfileIconId: p.equippedProfileIconId,
       equippedLeaderboardTagId: p.equippedLeaderboardTagId,
+      lateJoiner:    late.has(p.id),
+      // Only sent while a late joiner is in the season: null for late joiners (they can't win the title).
+      titlePoints:   anyLate ? (late.has(p.id) ? null : p.points - (adj.get(p.id) ?? 0)) : undefined,
     };
   });
 
