@@ -167,6 +167,8 @@ export function DoublesSeasonManager() {
         )}
       </div>
 
+      {teams.length > 0 && <DoublesSwap teams={teams} onDone={load} />}
+
       <TeamMatchCorrection league="doubles" onCorrected={load} />
 
       {/* Reset season */}
@@ -226,6 +228,52 @@ export function DoublesSeasonManager() {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Swap one player on a team for someone else this month. The team keeps its points and results. */
+function DoublesSwap({ teams, onDone }: { teams: any[]; onDone: () => void }) {
+  const { toast } = useToast();
+  const [all, setAll] = useState<{ id: number; name: string; isActive?: boolean }[]>([]);
+  const [out, setOut] = useState("");
+  const [inn, setInn] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { apiFetchJson<any[]>("/api/players").then(p => setAll(Array.isArray(p) ? p : [])).catch(() => {}); }, []);
+  const onTeam = new Map<number, any>();
+  for (const t of teams) for (const p of (t.players ?? [])) if (p?.id) onTeam.set(Number(p.id), t);
+  const [teamId, outId] = out.split(":").map(Number);
+  const team = teams.find(t => t.id === teamId);
+  const free = all.filter(p => !onTeam.has(Number(p.id))).sort((a, b) => a.name.localeCompare(b.name));
+  const go = async () => {
+    const inP = free.find(p => String(p.id) === inn);
+    const outP = team?.players?.find((p: any) => Number(p.id) === outId);
+    if (!team || !outP || !inP) return;
+    if (!window.confirm(`${inP.name} replaces ${outP.name} on ${team.teamName}. The team keeps its points and results. Go ahead?`)) return;
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/admin/doubles/teams/${team.id}/swap`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ outPlayerId: outId, inPlayerId: Number(inn) }) });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error ?? "Couldn't swap them");
+      toast({ title: "Doubles team updated", description: `${d.in} in for ${d.out} · ${d.teamName}` });
+      setOut(""); setInn(""); onDone();
+    } catch (e) { toast({ title: "Swap", description: e instanceof Error ? e.message : "Please try again", variant: "destructive" }); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="rounded-lg p-3 space-y-2" style={{ background: "rgba(0,102,255,0.04)", border: "1px solid rgba(0,102,255,0.2)" }}>
+      <div className="text-xs font-bold uppercase tracking-wider" style={{ fontFamily: "Oswald, sans-serif", color: "#5b9dff" }}>Swap a player</div>
+      <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>Someone drops out? Put another player in their place for the rest of the month. The team keeps its points and results.</p>
+      <select aria-label="Who comes off" value={out} onChange={e => setOut(e.target.value)} className="w-full rounded border bg-background p-2 text-sm">
+        <option value="">Who comes off…</option>
+        {teams.map(t => (t.players ?? []).filter((p: any) => p?.id).map((p: any) => <option key={`${t.id}:${p.id}`} value={`${t.id}:${p.id}`}>{p.name} ({t.teamName})</option>))}
+      </select>
+      <select aria-label="Who goes on" value={inn} onChange={e => setInn(e.target.value)} className="w-full rounded border bg-background p-2 text-sm" disabled={!team}>
+        <option value="">Who goes on…</option>
+        {free.map(p => <option key={p.id} value={p.id}>{p.name}{p.isActive === false ? " (not active)" : ""}</option>)}
+      </select>
+      <Button size="sm" disabled={busy || !team || !inn} onClick={go}>{busy ? "Swapping…" : "Swap"}</Button>
     </div>
   );
 }
