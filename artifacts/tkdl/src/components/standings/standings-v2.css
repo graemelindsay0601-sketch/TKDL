@@ -101,3 +101,10 @@
 .sv2-race em { font-style: normal; font: 700 11px Oswald, sans-serif; color: #ffd24a; }
 .sv2-race strong { font: 700 15px Oswald, sans-serif; color: #fff; }
 .sv2-race small { width: 100%; color: rgba(255,255,255,.55); font-size: 11px; }
+.sv2-tnote { display: block; margin-top: 3px; font: 700 8.5px/1.1 Oswald, sans-serif; letter-spacing: .12em; color: #ffd24a; white-space: nowrap; }
+.sv2-tnote.no { color: rgba(255,255,255,.55); }
+.sv2-tnote.mini { position: absolute; right: 12px; bottom: 48px; text-align: right; }
+.sv2-mini-tag { position: absolute; left: 44px; top: 20px; }
+.sv2-mini-tag .sv2-late { margin-left: 0; }
+.sv2-tnote.slab { text-align: right; }
+.sv2-dim { opacity: .45; text-decoration: line-through; text-decoration-thickness: 2px; }

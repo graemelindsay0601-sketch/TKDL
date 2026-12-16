@@ -24,6 +24,13 @@ export function LateTag({ on }: { on?: boolean }) {
   return on ? <span className="sv2-late" title="Joined mid-month: can't win the title, and games against them don't count in the title race">LATE JOINER</span> : null;
 }
 
+/** Under a player's points while a late joiner is in: what counts for the title, if it differs. */
+function TitleNote({ e, cls }: { e: SeasonEntry; cls?: string }) {
+  if (e.lateJoiner) return <span className={`sv2-tnote no ${cls ?? ""}`}>NOT IN TITLE RACE</span>;
+  if (typeof e.titlePoints !== "number" || e.titlePoints === e.points) return null;
+  return <span className={`sv2-tnote ${cls ?? ""}`}>{e.titlePoints} FOR TITLE</span>;
+}
+
 /** While a late joiner is in the season: the title race on title points (games against late joiners left out). */
 export function TitleRace({ rows }: { rows: SeasonEntry[] }) {
   if (!rows.some(r => r.titlePoints !== undefined)) return null;
@@ -109,7 +116,7 @@ export function SeasonHero({ rows, meId, seasonName }: { rows: SeasonEntry[]; me
             <Form form={lead.form} />
             <div className="chips"><span className="sv2-chip">{lead.wins}–{lead.losses}</span><span className="sv2-chip">{lead.elo} ELO</span></div>
           </div>
-          <div className="pts"><b>{lead.points}</b><span>PTS{second ? ` · ${lead.points - second.points === 0 ? "LEVEL" : `${lead.points - second.points} CLEAR`}` : ""}</span></div>
+          <div className="pts"><b className={lead.lateJoiner ? "sv2-dim" : ""}>{lead.points}</b><span>PTS{second ? ` · ${lead.points - second.points === 0 ? "LEVEL" : `${lead.points - second.points} CLEAR`}` : ""}</span><TitleNote e={lead} /></div>
         </Link>
       )}
       {(second || third) && (
@@ -119,9 +126,10 @@ export function SeasonHero({ rows, meId, seasonName }: { rows: SeasonEntry[]; me
               <div className="p">{i + 2}</div>
               <Avatar entry={e} src={avatars.get(e.playerId)} />
               <div className="n">{e.playerName}</div>
-              {e.lateJoiner && <div style={{ marginTop: 2 }}><LateTag on /></div>}
+              {e.lateJoiner && <div className="sv2-mini-tag"><LateTag on /></div>}
               <div className="w">{e.wins}–{e.losses} · {e.elo}</div>
-              <div className="v">{e.points}</div>
+              <div className={`v ${e.lateJoiner ? "sv2-dim" : ""}`}>{e.points}</div>
+              <TitleNote e={e} cls="mini" />
             </Link>
           ))}
         </div>
@@ -193,7 +201,7 @@ export function SeasonTable({ rows, meId, glowFor, flairFor }: {
                 <div className="sv2-tt"><GafferArmband playerId={e.playerId} /><WantedChip playerId={e.playerId} />{flairFor?.(e)}<span>{titleLine(e)}</span></div>
                 <div className="sv2-chips"><span>{e.wins}–{e.losses}</span><span>{e.elo} ELO</span><Form form={e.form} /></div>
               </div>
-              <div className="sv2-pts"><b>{e.points}</b><small>PTS</small></div>
+              <div className="sv2-pts"><b className={e.lateJoiner ? "sv2-dim" : ""}>{e.points}</b><small>PTS</small><TitleNote e={e} cls="slab" /></div>
               <div className="sv2-bar"><i style={{ width: `${Math.max(3, Math.min(100, (e.points / leadPts) * 100))}%` }} /></div>
             </Link>
             {isMe && <div className="sv2-gap">{gapLine(rows, idx)}</div>}
