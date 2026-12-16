@@ -9,7 +9,41 @@ import "./inspect.css";
 const Viewer3D = lazy(() => import("./Viewer3D"));
 export type InspectItem = { kind: "track"; t: TrackView } | { kind: "feat"; f: FeatView };
 
-export function InspectSheet({ item, onClose }: { item: InspectItem; onClose: () => void }) {
+/** Grand Slam and Full house: who's left this month, so a player can see exactly what's needed. */
+const SWEEP_KEYS = new Set(["clean-sweep", "full-house"]);
+type Sweep = { season: { start: string | null; end: string | null } | null; counted: number; beaten: string[]; played: string[]; notBeaten: string[]; notPlayed: string[] };
+
+function SweepProgress({ playerId, featKey }: { playerId: number; featKey: string }) {
+  const [d, setD] = useState<Sweep | null>(null);
+  const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/achievements-v2/players/${playerId}/sweep`).then(r => (r.ok ? r.json() : Promise.reject())).then(x => { if (live) setD(x); }).catch(() => { if (live) setErr(true); });
+    return () => { live = false; };
+  }, [playerId]);
+  if (err) return null;
+  if (!d) return <div className="av2-sweep wait">Checking this month…</div>;
+  if (!d.season) return null;
+  const slam = featKey === "clean-sweep";
+  const done = slam ? d.beaten.length : d.played.length, left = slam ? d.notBeaten : d.notPlayed;
+  const month = d.season.start ? format(new Date(d.season.start), "MMMM") : "This month";
+  return (
+    <div className="av2-sweep">
+      <div className="hd"><b>{month} so far</b><span>{slam ? "Beaten" : "Played"} {done} of {d.counted}</span></div>
+      <div className="av2-bar"><i style={{ width: `${d.counted ? Math.round((done / d.counted) * 100) : 0}%` }} /></div>
+      {d.counted === 0 ? <p className="note">Nobody has played a 1v1 league game this month yet.</p>
+        : left.length === 0 ? <p className="note ok">{d.counted >= 4 ? (slam ? "Everyone beaten so far. Keep it that way to the end of the month." : "Everyone played so far. Keep it that way to the end of the month.") : `Done for now, but at least 4 other players need to have played this month.`}</p>
+        : <>
+            <div className="lbl">{slam ? "Still to beat" : "Still to play"}</div>
+            <div className="chips">{left.map(n => <span key={n} className={slam && d.notPlayed.includes(n) ? "np" : ""}>{n}</span>)}</div>
+            {slam && d.notPlayed.length > 0 && <p className="note">Faded: not played yet this month.</p>}
+          </>}
+      <p className="note">Only players with a 1v1 league game this month count, so the list grows if someone new plays. It's judged when the month ends.</p>
+    </div>
+  );
+}
+
+export function InspectSheet({ item, onClose, playerId }: { item: InspectItem; onClose: () => void; playerId?: number | null }) {
   const track = item.kind === "track" ? item.t : null, feat = item.kind === "feat" ? item.f : null;
   // each metal the track has, with the level that first reaches it
   const metals = useMemo(() => {
@@ -58,6 +92,7 @@ export function InspectSheet({ item, onClose }: { item: InspectItem; onClose: ()
             <p className="goal">{feat.goal}</p>
             <p className="now">{feat.earnedAt ? `Earned ${format(new Date(feat.earnedAt), "d MMMM yyyy")}` : `${feat.points} points when you earn it`}</p>
             {feat.reward && <p className="rw">{feat.earnedAt ? "Unlocked" : "Unlocks"}: {feat.reward}</p>}
+            {playerId && SWEEP_KEYS.has(feat.key) && <SweepProgress playerId={playerId} featKey={feat.key} />}
           </>}
         </div>
       </div>

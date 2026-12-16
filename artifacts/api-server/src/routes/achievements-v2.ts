@@ -45,6 +45,24 @@ router.get("/admin/achievements-v2/grand-slam", requireAdminSession, async (req,
   res.json({ playerId: me, name: name.get(me) ?? null, seasons });
 });
 
+/**
+ * Grand Slam / Full house progress this month for one player: who counts so far (anyone with a 1v1 league
+ * match in the running Singles season), who they've beaten and played, and who's left. Public, read only.
+ */
+router.get("/achievements-v2/players/:id/sweep", async (req, res) => {
+  const me = Number(req.params.id);
+  if (!Number.isInteger(me) || me <= 0) { res.status(400).json({ error: "Bad player" }); return; }
+  const data = await loadLeague(db as never);
+  const season = data.seasons.filter(s => s.isActive && (s.leagueType ?? "singles") === "singles").sort((a, b) => b.id - a.id)[0];
+  res.set("Cache-Control", "no-store");
+  if (!season) { res.json({ season: null }); return; }
+  const sw = seasonSweep(data.matches, season.id, me);
+  const name = new Map(data.players.map(p => [p.id, p.name]));
+  const names = (ids: Iterable<number>) => [...ids].map(id => name.get(id) ?? `#${id}`).sort((a, b) => a.localeCompare(b));
+  res.json({ season: { id: season.id, start: season.startDate, end: season.endDate },
+    counted: sw.others.length, beaten: names(sw.beaten), played: names(sw.played), notBeaten: names(sw.notBeaten), notPlayed: names(sw.notPlayed) });
+});
+
 /** The switch and its state. Turning it on runs the history credit in the background (no coins except the welcome bonus). */
 router.get("/admin/achievements-v2/status", requireAdminSession, async (_req, res) => {
   res.set("Cache-Control", "no-store");
