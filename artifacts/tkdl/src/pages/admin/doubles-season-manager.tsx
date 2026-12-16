@@ -244,19 +244,22 @@ function DoublesSwap({ teams, onDone }: { teams: any[]; onDone: () => void }) {
   for (const t of teams) for (const p of (t.players ?? [])) if (p?.id) onTeam.set(Number(p.id), t);
   const [teamId, outId] = out.split(":").map(Number);
   const team = teams.find(t => t.id === teamId);
-  const free = all.filter(p => !onTeam.has(Number(p.id))).sort((a, b) => a.name.localeCompare(b.name));
+  // Anyone not on a team, plus anyone on another team of three (they move across and that team becomes a pair).
+  const free = all.filter(p => { const t = onTeam.get(Number(p.id)); return !t || (t.id !== teamId && (t.players ?? []).length >= 3); })
+    .sort((a, b) => a.name.localeCompare(b.name));
   const go = async () => {
     const inP = free.find(p => String(p.id) === inn);
     const outP = team?.players?.find((p: any) => Number(p.id) === outId);
     if (!team || !outP || !inP) return;
-    if (!window.confirm(`${inP.name} replaces ${outP.name} on ${team.teamName}. The team keeps its points and results. Go ahead?`)) return;
+    const from = onTeam.get(Number(inP.id));
+    if (!window.confirm(`${inP.name} replaces ${outP.name} on ${team.teamName}.${from ? ` ${inP.name} leaves ${from.teamName}, which becomes a pair.` : ""} Both teams keep their points and results. Go ahead?`)) return;
     setBusy(true);
     try {
       const r = await fetch(`/api/admin/doubles/teams/${team.id}/swap`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" },
         body: JSON.stringify({ outPlayerId: outId, inPlayerId: Number(inn) }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error ?? "Couldn't swap them");
-      toast({ title: "Doubles team updated", description: `${d.in} in for ${d.out} · ${d.teamName}` });
+      toast({ title: "Doubles team updated", description: `${d.in} in for ${d.out} · ${d.teamName}${d.movedFrom ? ` · ${d.movedFrom} is now a pair` : ""}` });
       setOut(""); setInn(""); onDone();
     } catch (e) { toast({ title: "Swap", description: e instanceof Error ? e.message : "Please try again", variant: "destructive" }); }
     finally { setBusy(false); }
@@ -264,14 +267,15 @@ function DoublesSwap({ teams, onDone }: { teams: any[]; onDone: () => void }) {
   return (
     <div className="rounded-lg p-3 space-y-2" style={{ background: "rgba(0,102,255,0.04)", border: "1px solid rgba(0,102,255,0.2)" }}>
       <div className="text-xs font-bold uppercase tracking-wider" style={{ fontFamily: "Oswald, sans-serif", color: "#5b9dff" }}>Swap a player</div>
-      <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>Someone drops out? Put another player in their place for the rest of the month. The team keeps its points and results.</p>
+      <p className="text-xs" style={{ color: "rgba(255,255,255,0.5)" }}>Someone drops out? Put another player in their place for the rest of the month. A player from a team of three can move across (that team becomes a pair). Teams keep their points and results.</p>
       <select aria-label="Who comes off" value={out} onChange={e => setOut(e.target.value)} className="w-full rounded border bg-background p-2 text-sm">
         <option value="">Who comes off…</option>
         {teams.map(t => (t.players ?? []).filter((p: any) => p?.id).map((p: any) => <option key={`${t.id}:${p.id}`} value={`${t.id}:${p.id}`}>{p.name} ({t.teamName})</option>))}
       </select>
       <select aria-label="Who goes on" value={inn} onChange={e => setInn(e.target.value)} className="w-full rounded border bg-background p-2 text-sm" disabled={!team}>
         <option value="">Who goes on…</option>
-        {free.map(p => <option key={p.id} value={p.id}>{p.name}{p.isActive === false ? " (not active)" : ""}</option>)}
+        {free.map(p => { const from = onTeam.get(Number(p.id));
+          return <option key={p.id} value={p.id}>{p.name}{from ? ` (moves from ${from.teamName})` : p.isActive === false ? " (not active)" : ""}</option>; })}
       </select>
       <Button size="sm" disabled={busy || !team || !inn} onClick={go}>{busy ? "Swapping…" : "Swap"}</Button>
     </div>
