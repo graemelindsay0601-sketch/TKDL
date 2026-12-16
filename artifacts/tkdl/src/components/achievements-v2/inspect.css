@@ -27,3 +27,16 @@
 .av2-inspect .av2-bar { height: 6px; border-radius: 9px; background: rgba(255,255,255,.08); overflow: hidden; }
 .av2-inspect .av2-bar i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg,#a855f7,#ffd24a); }
 .av2-tap { cursor: pointer; }
+
+/* Grand Slam / Full house: who's left this month */
+.av2-sweep { margin-top: 12px; padding: 12px; border-radius: 14px; background: rgba(255,210,74,.06); border: 1px solid rgba(255,210,74,.25); text-align: left; }
+.av2-sweep.wait { color: rgba(255,255,255,.5); font-size: 13px; }
+.av2-sweep .hd { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.av2-sweep .hd b { font: 700 12px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #ffd24a; }
+.av2-sweep .hd span { font: 700 14px Oswald, sans-serif; color: #fff; }
+.av2-sweep .lbl { margin: 10px 0 6px; font: 600 10px Oswald, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.av2-sweep .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.av2-sweep .chips span { padding: 4px 10px; border-radius: 999px; font: 700 12px Oswald, sans-serif; letter-spacing: .04em; color: #fff; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.18); }
+.av2-sweep .chips span.np { opacity: .55; border-style: dashed; }
+.av2-sweep .note { margin-top: 8px; font-size: 11.5px; color: rgba(255,255,255,.5); }
+.av2-sweep .note.ok { color: #8ff0a0; font-size: 12.5px; }

@@ -200,7 +200,7 @@ export default function AchievementsV2Page() {
         <h2 className="feats">Feats <small>{feats.filter(f => f.earnedAt).length} / {feats.length}</small></h2>
         <div className="av2-feats">{feats.map(f => <FeatTile key={f.key} f={f} onOpen={() => setInspect({ kind: "feat", f })} />)}</div>
       </section>
-      {inspect && <InspectSheet item={inspect} onClose={() => setInspect(null)} />}
+      {inspect && <InspectSheet item={inspect} playerId={playerId} onClose={() => setInspect(null)} />}
     </div>
   );
 }

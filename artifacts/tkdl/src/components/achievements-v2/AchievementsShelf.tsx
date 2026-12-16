@@ -44,7 +44,7 @@ export function AchievementsShelf({ playerId }: { playerId: number }) {
         </div>
       )}
       <Link href={`/achievements?player=${playerId}`} className="inline-block mt-2 text-xs font-bold uppercase" style={{ color: "#ffd24a", fontFamily: "Oswald, sans-serif" }}>See the full cabinet →</Link>
-      {inspect && <InspectSheet item={inspect} onClose={() => setInspect(null)} />}
+      {inspect && <InspectSheet item={inspect} playerId={playerId} onClose={() => setInspect(null)} />}
     </div>
   );
 }
