@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,8 +20,8 @@ jobs:
       - run: sudo apt-get install -y -qq ffmpeg
       - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu chatterbox-tts openai-whisper
       - run: python voice-lab/gen_cricket.py
-        env: { SHARD: "${{ matrix.shard }}", SHARDS: "4" }
+        env: { SHARD: "${{ matrix.shard }}", SHARDS: "1" }
       - run: |
           git config user.name "voice-lab"; git config user.email "voice-lab@users.noreply.github.com"
-          git checkout -b voice-packc-${{ matrix.shard }}
-          git add voice-lab/packc && git commit -m "pack C part ${{ matrix.shard }}" && git push -f origin voice-packc-${{ matrix.shard }}
+          git checkout -b voice-packd-${{ matrix.shard }}
+          git add voice-lab/packc && git commit -m "pack C part ${{ matrix.shard }}" && git push -f origin voice-packd-${{ matrix.shard }}

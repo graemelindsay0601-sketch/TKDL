@@ -3,16 +3,7 @@
 import os, re, json, subprocess, torch, torchaudio as ta, whisper
 from chatterbox.tts import ChatterboxTTS
 ONES = "zero one two three four five six seven eight nine".split()
-lines = {}
-for n, w in enumerate(ONES):
-    if n == 0: continue
-    lines[f"marks_{n}"] = ("One mark!" if n == 1 else f"{w.capitalize()} marks!")
-for t, w in [(15, "Fifteens"), (16, "Sixteens"), (17, "Seventeens"), (18, "Eighteens"), (19, "Nineteens"), (20, "Twenties")]:
-    lines[f"closed_{t}"] = f"{w} closed!"
-lines["closed_bull"] = "Bull closed!"
-lines["white_horse"] = "White horse!"
-lines["round_the_board"] = "Round the board!"
-lines["bullseye_finish"] = "Bullseye to finish!"
+lines = {"closed_bull": "Bullseye closed!"}  # redo: "Bull closed!" came out as "Full. Closed."
 shard, shards = int(os.environ.get("SHARD", "0")), int(os.environ.get("SHARDS", "1"))
 keys = sorted(lines)[shard::shards]
 asr = whisper.load_model("small.en")
@@ -49,7 +40,7 @@ m = ChatterboxTTS.from_pretrained(device="cpu")
 os.makedirs("voice-lab/packc", exist_ok=True)
 report = {}
 for key in keys:
-    for seed in (7, 11, 23, 42, 99, 123):
+    for seed in (5, 7, 11, 13, 23, 31, 42, 77, 99, 123):
         torch.manual_seed(seed)
         wav = m.generate(lines[key], audio_prompt_path="voice-lab/ref_lively.wav", exaggeration=1.0, cfg_weight=0.3)
         ta.save("/tmp/x.wav", wav, m.sr)
