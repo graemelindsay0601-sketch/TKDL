@@ -1,0 +1,32 @@
+{
+ "closed_16": {
+  "heard": "16s closed.",
+  "secs": 1.23,
+  "ok": true,
+  "seed": 7
+ },
+ "closed_20": {
+  "heard": "20s closed.",
+  "secs": 1.1,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_3": {
+  "heard": "three marks.",
+  "secs": 1.47,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_7": {
+  "heard": "Seven marks.",
+  "secs": 1.35,
+  "ok": true,
+  "seed": 7
+ },
+ "white_horse": {
+  "heard": "White horse.",
+  "secs": 1.16,
+  "ok": true,
+  "seed": 7
+ }
+}
