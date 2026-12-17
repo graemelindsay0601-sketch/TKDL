@@ -4,7 +4,7 @@
  */
 import { GroupX01Scorer, GroupCricketScorer, GroupSequenceScorer, GroupRoundsScorer } from "@/lib/group-game-scorers";
 import { x01RulesFrom, cricketRulesFrom, roundGameFor } from "@/lib/group-game-rules";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSnapState } from "@/lib/snap-state";
 import { resolveBullUp, botBullThrow, type BullThrow, type BullUpState } from "@/lib/darts-rules";
 import type { Dart } from "@/lib/dartboard";
@@ -31,6 +31,8 @@ import { RulesModal } from "@/components/rules-modal";
 import { ArrowRight, Check, Crosshair, Radio, RotateCcw } from "lucide-react";
 import "./bull-up.css";
 import { GauntletScorer } from "./gauntlet/GauntletScorer";
+import { useFeature } from "@/lib/useFeature";
+import * as Caller from "@/lib/caller-pack";
 export type { PracticeStats };
 
 export type GameTypeOption = {
@@ -260,6 +262,11 @@ export function GameScorer({
    *  would push the keypad off screen). Used by Career for the match title and messages. */
   topBanner?: ReactNode;
 }) {
+  // Recorded caller (flag "caller_voice" + the player's CALLER switch): 1v1 X01 and Cricket call every visit
+  // themselves; every other game gets "Game on" at the start and "Game shot" (or "Round the board!") at the end.
+  const callerPack = useFeature("caller_voice");
+  const packOn = callerPack && Caller.isCallerOn();
+  const selfCalls = !teamNames && !(playerNames && playerNames.length > 2) && (gameType.engine === "X01" || gameType.engine === "Cricket");
   // X01 and Cricket take the starter directly (bot stays player 2); other engines
   // still swap names, which is only correct between two humans, so with a bot
   // they skip the bull-up rather than hand the bot's start to the human.
@@ -268,6 +275,12 @@ export function GameScorer({
   const swapless = gameType.engine === "X01" || gameType.engine === "Cricket" || gauntlet;
   const isBullUpApplicable = (!!bullUp || gauntlet) && !soloMode && firstThrower === undefined && (swapless || !botConfig);
   const [starterIdx, setStarterIdx] = useSnapState<0 | 1 | null>("GameScorer.starterIdx", () => initialRecovery?.starterIdx ?? firstThrower ?? (isBullUpApplicable ? null : 0));
+  const gameOnCalled = useRef(!!initialRecovery);
+  useEffect(() => {
+    if (starterIdx === null || selfCalls || !packOn || gameOnCalled.current) return;
+    gameOnCalled.current = true;
+    Caller.call(["game_on"]);
+  }, [starterIdx, selfCalls, packOn]);
   // Admin-preview-only redesign of the 8 party game scoring screens — see
   // useNewScoringUI() and /admin's Feature Flags panel ("New Scoring UI").
   // Everything else (X01, Cricket, Killer, every non-party engine) ignores
@@ -324,7 +337,11 @@ export function GameScorer({
       ? starterIdx === 1 ? [teamNames[1], teamNames[0]] : teamNames
       : undefined;
     const cfg = safeParse(gameType.config);
-    const win = (idx: number, detail?: string, throwerStats?: Record<string, TeamThrowerStats>) => wrappedOnWin({ winnerIdx: idx, detail, ...(throwerStats ? { throwerStats } : {}) });
+    const win = (idx: number, detail?: string, throwerStats?: Record<string, TeamThrowerStats>) => {
+      // Recorded caller for every game that doesn't call itself (1v1 X01 and Cricket do their own).
+      if (packOn && !selfCalls) Caller.call([/around|clock|atw|world/i.test(gameType.key) ? "round_the_board" : "game_shot_match"]);
+      wrappedOnWin({ winnerIdx: idx, detail, ...(throwerStats ? { throwerStats } : {}) });
+    };
     const live = onLiveState ? reportLiveState : undefined;
 
   // ── Team engines (variable-length, 2v2 / 3v3 / Uneven Teams) ─────────────────

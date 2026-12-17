@@ -27,3 +27,16 @@ test("visit calls: the score, nothing on a checkout", () => {
   assert.deepEqual(visitKeys(180, 321), ["score_180"]);
   assert.deepEqual(visitKeys(40, 0), []);
 });
+
+import { cricketVisitKeys } from "../caller-pack.ts";
+const N = [20, 19, 18, 17, 16, 15, 25];
+const d = (segment: number, multiplier: number) => ({ segment, multiplier });
+
+test("cricket: marks, white horse, closed", () => {
+  const z = [0, 0, 0, 0, 0, 0, 0];
+  assert.deepEqual(cricketVisitKeys([d(20, 3), d(20, 1), d(5, 1)], N, z, [4, 0, 0, 0, 0, 0, 0]), ["marks_4", "closed_20"]);
+  assert.deepEqual(cricketVisitKeys([d(20, 3), d(19, 3), d(18, 3)], N, z, [3, 3, 3, 0, 0, 0, 0]), ["white_horse", "closed_20"]);
+  assert.deepEqual(cricketVisitKeys([d(20, 3), d(20, 3), d(20, 3)], N, [3, 0, 0, 0, 0, 0, 0], [12, 0, 0, 0, 0, 0, 0]), ["marks_9"], "already closed: no closed call");
+  assert.deepEqual(cricketVisitKeys([d(25, 2), d(25, 1), d(3, 1)], N, z, [0, 0, 0, 0, 0, 0, 3]), ["marks_3", "closed_bull"]);
+  assert.deepEqual(cricketVisitKeys([d(1, 1), d(2, 1), d(0, 1)], N, z, z), []);
+});

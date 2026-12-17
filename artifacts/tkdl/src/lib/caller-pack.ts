@@ -112,3 +112,18 @@ export function requireKeys(name: string | null | undefined, remaining: number):
   const n = nameClip(name);
   return n ? [n, `require_${remaining}`] : [`require_${remaining}`];
 }
+
+/** Cricket: what the caller says after a visit. "White horse!" for three different trebles, else "N marks!",
+ *  then "Twenties closed!" for the highest number this visit shut (the bull counts as 25). */
+export function cricketVisitKeys(darts: { segment: number; multiplier: number }[], nums: number[], before: number[], after: number[]): string[] {
+  const inPlay = new Set(nums);
+  const marks = darts.reduce((n, d) => n + (inPlay.has(d.segment) ? d.multiplier : 0), 0);
+  const trebles = darts.filter(d => d.multiplier === 3 && inPlay.has(d.segment) && d.segment !== 25);
+  const whiteHorse = darts.length === 3 && trebles.length === 3 && new Set(trebles.map(d => d.segment)).size === 3;
+  const out: string[] = [];
+  if (whiteHorse) out.push("white_horse");
+  else if (marks > 0) out.push(`marks_${Math.min(9, marks)}`);
+  const shut = nums.map((n, i) => ({ n, i })).find(({ i }) => (before[i] ?? 0) < 3 && (after[i] ?? 0) >= 3);
+  if (shut && (shut.n === 25 || (shut.n >= 15 && shut.n <= 20))) out.push(shut.n === 25 ? "closed_bull" : `closed_${shut.n}`);
+  return out;
+}

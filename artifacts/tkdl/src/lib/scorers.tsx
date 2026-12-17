@@ -3258,6 +3258,41 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
   // board actually resets.
   const legWinPendingRef = useRef(false);
 
+  // ── Recorded caller (flag "caller_voice", each player's CALLER switch) ──
+  // At the end of each visit: "Five marks!" (or "White horse!" for three different trebles), then
+  // "Twenties closed!" when a number shuts. Game on at the start; Game shot from handleLegWin.
+  const cricketCallerPack = useFeature("caller_voice");
+  const [cricketCallerOn, setCricketCallerOn] = useState(() => Caller.isCallerOn());
+  useEffect(() => {
+    const sync = () => setCricketCallerOn(Caller.isCallerOn());
+    window.addEventListener("tkdl:caller-change", sync);
+    return () => window.removeEventListener("tkdl:caller-change", sync);
+  }, []);
+  const cricketPackOn = cricketCallerPack && cricketCallerOn;
+  const cricketPackOnRef = useRef(cricketPackOn); cricketPackOnRef.current = cricketPackOn;
+  const cricketStartCalled = useRef(!!initialRecovery);
+  useEffect(() => {
+    if (!cricketPackOn || cricketStartCalled.current) return;
+    cricketStartCalled.current = true;
+    const nm = soloMode ? null : Caller.nameClip(turn === 0 ? p1Name : p2Name);
+    Caller.call(nm ? [nm, "to_throw_first"] : ["game_on"]);
+  }, [cricketPackOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The visit in progress (who, darts, marks before it), so it can be called once the turn moves on.
+  const cricketVisitRef = useRef<{ player: 0 | 1; darts: Dart[]; before: number[] } | null>(null);
+  useEffect(() => { // an undo inside the visit takes its dart back out
+    const v = cricketVisitRef.current;
+    if (v && visitDarts.length > 0 && visitDarts.length < v.darts.length) v.darts = v.darts.slice(0, visitDarts.length);
+  }, [visitDarts]);
+  const cricketPrevTurn = useRef(turn);
+  useEffect(() => {
+    if (cricketPrevTurn.current === turn) return;
+    cricketPrevTurn.current = turn;
+    const v = cricketVisitRef.current; cricketVisitRef.current = null;
+    if (!v || !cricketPackOnRef.current || legWinPendingRef.current) return;
+    const after = marks[v.player];
+    Caller.call(Caller.cricketVisitKeys(v.darts, NUMS, v.before, after));
+  }, [turn]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const resetForLeg = useCallback((delay: number, newLegState: [number,number]) => {
     safeTimeout(() => {
       legWinPendingRef.current = false;
@@ -3322,6 +3357,12 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
   }, [legStarter, legWins, isCardClash, scores, p1Cards, p2Cards, onLegStart, soloMode]);
 
   const handleLegWin = useCallback((winnerIdx: 0|1) => {
+    if (cricketPackOnRef.current) {
+      const legsNow = legWins[winnerIdx] + 1;
+      const single = setsToWin <= 0 && (!legs || legs <= 1);
+      const match = single || (setsToWin > 0 ? (legsNow >= legsNeeded && setWins[winnerIdx] + 1 >= setsNeeded) : legsNow >= legsNeeded);
+      Caller.call([match ? "game_shot_match" : setsToWin > 0 && legsNow >= legsNeeded ? "game_shot_set" : "game_shot_leg"]);
+    }
     // Single-leg match (default / Bo1) — no format selected, behave exactly as before
     if (setsToWin <= 0 && (!legs || legs <= 1)) {
       if (isCardClash) uploadMatchLog(matchLoggerRef.current, { gameMode: "CRICKET", isChaosMode, isChaosLabMode });
@@ -3373,6 +3414,9 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
 
   const handleDart = useCallback((dart: Dart) => {
     if (visitDarts.length >= 3) return;
+    // Recorded caller: keep this visit's darts as they're thrown (the visit's state clears on the 3rd dart).
+    if (visitDarts.length === 0) cricketVisitRef.current = { player: turn, darts: [], before: marks[turn].slice() };
+    cricketVisitRef.current?.darts.push(dart);
 
     matchLoggerRef.current.log("dart_thrown", { player: turn, segment: dart.segment, multiplier: dart.multiplier, value: dart.value, label: dart.label });
 
@@ -5410,6 +5454,8 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
   const [halvMsg, setHalvMsg]       = useState("");
   const names = [p1Name, p2Name];
   const seats = soloMode ? [0] : [0, 1];
+  // Recorded caller: each visit's score ("One hundred and forty!"); GameScorer adds Game on / Game shot.
+  const countUpCaller = useFeature("caller_voice");
 
   const handleDart = (dart: Dart) => {
     if (visitDarts.length >= 3) return;
@@ -5422,6 +5468,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
       // bullseye (50) is unaffected, only the wider outer ring is "black."
       const cum = bullsOnly ? bullHits
         : nv.reduce((s,d) => s + (noOuterBull && d.segment === 25 && d.multiplier === 1 ? 0 : d.value), 0);
+      if (countUpCaller && !bullsOnly && Caller.isCallerOn()) Caller.call([`score_${Math.max(0, Math.min(180, cum))}`]);
 
       setScores(prev => {
         const ns: [number,number] = [...prev] as [number,number];
