@@ -28,6 +28,7 @@ export const FEATURES = {
   AIM_RECORDING: "aim_recording",
   CALLER_VOICE: "caller_voice",
   LATE_JOINERS: "late_joiners",
+  ONLINE_PLAY: "online_play",
   SHADOW_CRICKET: "shadow_cricket",
   M501_BOSSES: "m501_bosses",
   M501_CUP: "m501_cup",
