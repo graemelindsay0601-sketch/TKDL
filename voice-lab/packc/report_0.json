@@ -1,0 +1,32 @@
+{
+ "bullseye_finish": {
+  "heard": "Bullseye to finish.",
+  "secs": 1.63,
+  "ok": true,
+  "seed": 7
+ },
+ "closed_18": {
+  "heard": "Eighteen's closed.",
+  "secs": 1.44,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_1": {
+  "heard": "One mark.",
+  "secs": 0.93,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_5": {
+  "heard": "five marks",
+  "secs": 1.05,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_9": {
+  "heard": "9 marks.",
+  "secs": 1.14,
+  "ok": true,
+  "seed": 11
+ }
+}
