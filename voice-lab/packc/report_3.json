@@ -1,0 +1,26 @@
+{
+ "closed_17": {
+  "heard": "Seventeen's closed.",
+  "secs": 1.28,
+  "ok": true,
+  "seed": 7
+ },
+ "closed_bull": {
+  "heard": "Full. Closed.",
+  "secs": 1.22,
+  "ok": false,
+  "seed": 123
+ },
+ "marks_4": {
+  "heard": "four marks.",
+  "secs": 1.04,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_8": {
+  "heard": "8 marks.",
+  "secs": 1.18,
+  "ok": true,
+  "seed": 7
+ }
+}
