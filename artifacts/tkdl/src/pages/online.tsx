@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
+import { Camera, CameraOff, Smartphone, Share2, Flashlight, SwitchCamera } from "lucide-react";
 import * as Caller from "@/lib/caller-pack";
 import { BoardCams, newCid, openCamera, type Client } from "@/lib/online-rtc";
 import { useFeature } from "@/lib/useFeature";
@@ -261,19 +262,23 @@ function OnlineMatch({ id }: { id: number }) {
         <div className={`ol-live ${oppHere ? "" : "off"}`}><i />{oppHere ? `${opp.name.toUpperCase()} HERE` : `${opp.name.toUpperCase()} AWAY`}</div>
       </div>
 
-      <BoardView remote={remote} local={local} oppName={opp.name} oppCam={clients.some(c => c.playerId === opp.id && c.camOn)} small={myTurn} linkState={linkState} />
-      <div className="ol-cam">
-        <span>Your board camera</span>
-        {(["off", "phone", "other"] as const).map(k => (
-          <button key={k} type="button" className={camMode === k ? "on" : ""} onClick={() => void setCamera(k)}>{k === "off" ? "Off" : k === "phone" ? "This phone" : "Another device"}</button>
+      <BoardView remote={remote} local={local} oppName={opp.name} oppLeft={m.state.remaining[other]} oppLegs={m.state.legsWon[other]}
+        oppCam={clients.some(c => c.playerId === opp.id && c.camOn)} oppThrowing={m.status === "live" && m.state.turn === other} small={myTurn} linkState={linkState} />
+      <div className="ol-camseg" role="group" aria-label="Your board camera">
+        {([["off", "Off", CameraOff], ["phone", "This phone", Camera], ["other", "2nd device", Smartphone]] as const).map(([k, t, Icon]) => (
+          <button key={k} type="button" className={camMode === k ? "on" : ""} onClick={() => void setCamera(k)}><Icon size={15} />{t}</button>
         ))}
       </div>
       {camMode === "other" && (
         <div className="ol-camkey">
-          {camKey ? <>On the other phone or tablet open <b>{window.location.host}/online/cam</b> and enter <em>{camKey}</em>
-            <button type="button" onClick={() => { const url = `${window.location.origin}/online/cam/${camKey}`; if (navigator.share) void navigator.share({ title: "TKDL camera", url }).catch(() => {}); else void navigator.clipboard?.writeText(url); }}>SHARE LINK</button>
-            <small>{clients.some(c => c.playerId === meId && c.role === "camera") ? "● Camera connected" : "Waiting for the camera to connect…"}</small></>
-            : "Making a camera code…"}
+          <div className="l">
+            <small>Camera code</small>
+            <em>{camKey ?? "······"}</em>
+            <p>{clients.some(c => c.playerId === meId && c.role === "camera")
+              ? <><i className="ok" />Camera connected</>
+              : <>Open <b>{window.location.host}/online/cam</b> on your other phone or tablet</>}</p>
+          </div>
+          <button type="button" disabled={!camKey} onClick={() => { const url = `${window.location.origin}/online/cam/${camKey}`; if (navigator.share) void navigator.share({ title: "TKDL board camera", url }).catch(() => {}); else void navigator.clipboard?.writeText(url); }}><Share2 size={16} />Share</button>
         </div>
       )}
 
@@ -357,18 +362,32 @@ function OnlineMatch({ id }: { id: number }) {
   );
 }
 
-/** The other player's board, big, with your own camera small in the corner. */
-function BoardView({ remote, local, oppName, oppCam, small, linkState }: { remote: MediaStream | null; local: MediaStream | null; oppName: string; oppCam: boolean; small: boolean; linkState: string }) {
+/** The other player's board, big, styled like a TV feed, with your own camera small in the corner. */
+function BoardView({ remote, local, oppName, oppLeft, oppLegs, oppCam, oppThrowing, small, linkState }: {
+  remote: MediaStream | null; local: MediaStream | null; oppName: string; oppLeft: number; oppLegs: number;
+  oppCam: boolean; oppThrowing: boolean; small: boolean; linkState: string;
+}) {
   const rv = useRef<HTMLVideoElement>(null), lv = useRef<HTMLVideoElement>(null);
   useEffect(() => { if (rv.current) rv.current.srcObject = remote; }, [remote]);
   useEffect(() => { if (lv.current) lv.current.srcObject = local; }, [local]);
+  const msg = oppCam ? (linkState === "failed" ? `Couldn't reach ${oppName}'s camera` : `Connecting to ${oppName}'s camera…`) : `${oppName}'s camera is off`;
   return (
-    <div className={`ol-video ${small ? "small" : ""}`}>
-      {remote ? <video ref={rv} autoPlay playsInline muted /> : (
-        <div className="ol-novid">{oppCam ? (linkState === "failed" ? `Couldn't connect to ${oppName}'s camera` : `Connecting to ${oppName}'s camera…`) : `${oppName}'s camera is off`}</div>
-      )}
-      <div className="ol-vtag"><i className={remote ? "on" : ""} />{oppName.toUpperCase()}'S BOARD</div>
-      {local && <div className="ol-pip"><video ref={lv} autoPlay playsInline muted /><span>YOU</span></div>}
+    <div className={`ol-video ${small ? "small" : ""} ${oppThrowing ? "throwing" : ""}`}>
+      <div className="in">
+        {remote ? <video ref={rv} autoPlay playsInline muted /> : (
+          <div className="ol-novid">
+            <svg viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="46" /><circle cx="50" cy="50" r="30" /><circle cx="50" cy="50" r="6" /><path d="M50 4v92M4 50h92M17 17l66 66M83 17 17 83" /></svg>
+            <span>{msg}</span>
+          </div>
+        )}
+        <div className="ol-vshade" />
+        {remote && <div className="ol-vlive"><i />LIVE</div>}
+        <div className="ol-plate">
+          <div className="n">{oppName}{oppThrowing && <em>THROWING</em>}</div>
+          <div className="s"><small>LEGS</small>{oppLegs}<b>{oppLeft}</b></div>
+        </div>
+        {local && <div className="ol-pip"><video ref={lv} autoPlay playsInline muted /><span>YOU</span></div>}
+      </div>
     </div>
   );
 }
@@ -433,15 +452,23 @@ function OnlineCamera({ initialKey }: { initialKey: string }) {
   return (
     <div className="ol-camfull">
       <video ref={v} autoPlay playsInline muted />
-      <div className="ol-camframe" />
-      <div className="ol-camtop"><i className={viewers ? "on" : ""} />{info.player?.toUpperCase()}'S BOARD CAMERA</div>
+      <svg className="ol-camguide" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden>
+        <defs><mask id="olhole"><rect width="100" height="100" fill="#fff" /><circle cx="50" cy="44" r="34" fill="#000" /></mask></defs>
+        <rect width="100" height="100" fill="rgba(6,4,12,.55)" mask="url(#olhole)" />
+        <circle cx="50" cy="44" r="34" className="ring" />
+      </svg>
+      <div className="ol-camtop">
+        <div className="brand">TKDL<span>BOARD CAM</span></div>
+        <div className={`pill ${viewers ? "on" : ""}`}><i />{viewers ? "LIVE" : "WAITING"}</div>
+      </div>
       <div className="ol-cambot">
+        <small>{info.player}'s board</small>
         <b>{viewers ? `${info.opponent} can see your board` : `Waiting for ${info.opponent}…`}</b>
-        <p>Prop it so the whole board fits in the box. Keep scoring on your other device.</p>
-        {err && <p style={{ color: "#ff8fab" }}>{err}</p>}
+        <p>Line the board up inside the circle. Keep scoring on your other device.</p>
+        {err && <p className="err">{err}</p>}
         <div className="row">
-          <button type="button" onClick={() => setFacing(f => (f === "environment" ? "user" : "environment"))}>FLIP CAMERA</button>
-          <button type="button" onClick={() => void torch()}>TORCH</button>
+          <button type="button" onClick={() => setFacing(f => (f === "environment" ? "user" : "environment"))}><SwitchCamera size={16} />Flip</button>
+          <button type="button" onClick={() => void torch()}><Flashlight size={16} />Torch</button>
         </div>
       </div>
     </div>
