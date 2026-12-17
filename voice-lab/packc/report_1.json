@@ -1,0 +1,32 @@
+{
+ "closed_15": {
+  "heard": "15's closed.",
+  "secs": 1.27,
+  "ok": true,
+  "seed": 7
+ },
+ "closed_19": {
+  "heard": "Nineteen's closed.",
+  "secs": 1.25,
+  "ok": true,
+  "seed": 7
+ },
+ "marks_2": {
+  "heard": "2 marks.",
+  "secs": 0.84,
+  "ok": true,
+  "seed": 11
+ },
+ "marks_6": {
+  "heard": "six marks",
+  "secs": 1.15,
+  "ok": true,
+  "seed": 7
+ },
+ "round_the_board": {
+  "heard": "Round the board.",
+  "secs": 0.9,
+  "ok": true,
+  "seed": 7
+ }
+}
