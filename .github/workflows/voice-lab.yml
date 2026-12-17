@@ -2,7 +2,7 @@ name: voice-lab
 on:
   push:
     branches: [voice-lab]
-    paths: ["voice-lab/gen_b.py"]
+    paths: ["voice-lab/gen_cricket.py"]
 permissions:
   contents: write
 jobs:
@@ -12,16 +12,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: sudo apt-get install -y -qq ffmpeg
       - run: pip install --extra-index-url https://download.pytorch.org/whl/cpu chatterbox-tts openai-whisper
-      - run: python voice-lab/gen_b.py
-        env: { SHARD: "${{ matrix.shard }}", SHARDS: "16" }
+      - run: python voice-lab/gen_cricket.py
+        env: { SHARD: "${{ matrix.shard }}", SHARDS: "4" }
       - run: |
           git config user.name "voice-lab"; git config user.email "voice-lab@users.noreply.github.com"
-          git checkout -b voice-packb-${{ matrix.shard }}
-          git add voice-lab/packb && git commit -m "pack B part ${{ matrix.shard }}" && git push -f origin voice-packb-${{ matrix.shard }}
+          git checkout -b voice-packc-${{ matrix.shard }}
+          git add voice-lab/packc && git commit -m "pack C part ${{ matrix.shard }}" && git push -f origin voice-packc-${{ matrix.shard }}
