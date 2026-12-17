@@ -30,6 +30,8 @@ export interface NotificationPayload {
     | "callout"
     // Someone played your Shadow Bot (beat it, or it held them off).
     | "shadow_duel"
+    // Online match: someone challenged you to play from your own device.
+    | "online_challenge"
     // Someone's shadow challenged you (Haunt a friend).
     | "shadow_haunt"
     // Interview Desk (test/preview — see routes/interview-desk.ts's header).

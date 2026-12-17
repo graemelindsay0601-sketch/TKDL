@@ -34,6 +34,7 @@ const BossBattle = lazyWithRetry(() => import("@/pages/boss-battle"), "boss-batt
 const BossBestiary = lazyWithRetry(() => import("@/pages/boss-bestiary"), "boss-bestiary");
 const BoardCurse = lazyWithRetry(() => import("@/pages/board-curse"), "board-curse");
 const Practice = lazyWithRetry(() => import("@/pages/practice"), "practice");
+const Online = lazyWithRetry(() => import("@/pages/online"), "online");
 const ShadowBot = lazyWithRetry(() => import("@/pages/shadow-bot"), "shadow-bot");
 const ShadowBotDetail = lazyWithRetry(() => import("@/pages/shadow-bot-detail"), "shadow-bot-detail");
 const ShadowLeague = lazyWithRetry(() => import("@/pages/shadow-league"), "shadow-league");
@@ -119,6 +120,12 @@ function AppRoutes() {
       <Route path="/tournaments/:id/play/:fixtureId">
         <Suspense fallback={null}><TournamentMatch /></Suspense>
       </Route>
+      <Route path="/online/cam/:key">
+        <Suspense fallback={null}><Online /></Suspense>
+      </Route>
+      <Route path="/online/cam">
+        <Suspense fallback={null}><Online /></Suspense>
+      </Route>
       <Route path="/kiosk">
         <Suspense fallback={null}><Kiosk /></Suspense>
       </Route>
@@ -195,6 +202,12 @@ function AppRoutes() {
             </Route>
             <Route path="/practice">
               <RoutePage><Practice /></RoutePage>
+            </Route>
+            <Route path="/online/:id">
+              <RoutePage><Online /></RoutePage>
+            </Route>
+            <Route path="/online">
+              <RoutePage><Online /></RoutePage>
             </Route>
             <Route path="/shadow-bot/:playerId">
               <RoutePage><ShadowBotDetail /></RoutePage>

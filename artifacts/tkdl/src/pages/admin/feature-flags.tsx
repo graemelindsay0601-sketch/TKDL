@@ -61,10 +61,11 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   aim_recording: "Dart Map Recording",
   caller_voice: "Recorded Caller",
   late_joiners: "Late Joiners",
+  online_play: "Online Play (with board camera)",
 };
 const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2",
   "gauntlet", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
-  "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice", "late_joiners"];
+  "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice", "late_joiners", "online_play"];
 
 interface StagedFlag {
   featureName: string;

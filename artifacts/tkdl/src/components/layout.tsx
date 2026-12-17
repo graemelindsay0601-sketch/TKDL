@@ -2,12 +2,13 @@ import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { useFeature } from "@/lib/useFeature";
 import { useLiteMotion } from "@/lib/motion-mode";
 import { isCallerOn, setCallerOn, stopCalls, call as callerCall } from "@/lib/caller-pack";
+import { useOnlineAllowed } from "@/lib/online-access";
 import { Link, useLocation } from "wouter";
 import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { useQuery } from "@tanstack/react-query";
-import { Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
+import { Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-react";
 import { useAuth } from "@/context/auth";
@@ -281,6 +282,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const [liteOn, toggleLite] = useLiteMotion();
   // Recorded caller switch (only while the "caller_voice" flag is on or in admin preview).
   const callerAvailable = useFeature("caller_voice");
+  const onlineAllowed = useOnlineAllowed();
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -370,9 +372,10 @@ export function Layout({ children }: { children: ReactNode }) {
   const [tooltip, setTooltip] = useState<{ label: string; x: number; y: number } | null>(null);
 
   type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }> };
-  const dynamicPlayNav: NavItem[] = liveScorer
-    ? [...playNav, { href: "/play", label: "Match Scorer", icon: Swords }]
-    : playNav;
+  const dynamicPlayNav: NavItem[] = [
+    ...(liveScorer ? [...playNav, { href: "/play", label: "Match Scorer", icon: Swords }] : playNav),
+    ...(onlineAllowed ? [{ href: "/online", label: "Play Online", icon: Globe }] : []),
+  ];
   const dynamicBotNav: NavItem[] = botNav;
   const dynamicCardClashNav: NavItem[] = cardClashEnabled ? cardClashNav : [];
   const dynamicBossBattleNav: NavItem[] = bossBattleEnabled ? bossBattleNav : [];

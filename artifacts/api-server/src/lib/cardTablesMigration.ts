@@ -536,6 +536,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Online play: admin preview first (plus testers the admin picks), same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.ONLINE_PLAY}, false, true, ${"Online play - two players on their own devices: live 501/301, each scores their own visits, board camera between the two devices"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Late joiners: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
