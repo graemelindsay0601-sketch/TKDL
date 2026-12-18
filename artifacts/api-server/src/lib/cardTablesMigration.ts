@@ -543,6 +543,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Showdown: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SHOWDOWN}, false, true, ${"Showdown - two captains drawn each month pick teams over a week (the rest shared out fairly); games between the teams count for the team, separate from league points"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     // Late joiners: admin preview first, same insert-only pattern.
     await db.execute(sql`
       INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
