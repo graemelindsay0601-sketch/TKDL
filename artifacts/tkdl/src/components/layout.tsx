@@ -283,6 +283,7 @@ export function Layout({ children }: { children: ReactNode }) {
   // Recorded caller switch (only while the "caller_voice" flag is on or in admin preview).
   const callerAvailable = useFeature("caller_voice");
   const onlineAllowed = useOnlineAllowed();
+  const showdownOn = useFeature("showdown");
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -375,6 +376,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const dynamicPlayNav: NavItem[] = [
     ...(liveScorer ? [...playNav, { href: "/play", label: "Match Scorer", icon: Swords }] : playNav),
     ...(onlineAllowed ? [{ href: "/online", label: "Play Online", icon: Globe }] : []),
+    ...(showdownOn ? [{ href: "/showdown", label: "Showdown", icon: Swords }] : []),
   ];
   const dynamicBotNav: NavItem[] = botNav;
   const dynamicCardClashNav: NavItem[] = cardClashEnabled ? cardClashNav : [];

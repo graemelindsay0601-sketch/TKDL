@@ -30,6 +30,8 @@ import { useCurrentPlayer } from "@/context/auth";
 import { apiFetchJson } from "@/lib/api-fetch";
 import { FinalWhistle, type FinalWhistleReceipt } from "@/components/final-whistle";
 import "./submit-v2.css";
+import "@/styles/showdown.css";
+import { useShowdownTeams } from "@/pages/showdown";
 
 const TIER_COLOR: Record<string, string> = {
   Diamond:  "#38bdf8",
@@ -1153,16 +1155,107 @@ const deskKey = (v: string) => {
 const avatarSrc = (p?: { id: number; avatarUpdatedAt?: string | null } | null) =>
   p?.avatarUpdatedAt ? `/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}` : null;
 
-function DeskHeader({ mode, setMode, doubles, shiftWars, sub }: { mode: "singles" | "doubles" | "shiftwars"; setMode: (m: "singles" | "doubles" | "shiftwars") => void; doubles: boolean; shiftWars: boolean; sub: string }) {
+type DeskMode = "singles" | "doubles" | "shiftwars" | "showdown";
+/** Showdown: one player from each team, who won, and the game. Separate from league points. */
+function ShowdownSubmitSection({ pair, sd, games }: { pair: string | null; sd: ReturnType<typeof useShowdownTeams>; games: typeof DESK_GAMES }) {
+  const { toast } = useToast();
+  const [init, setInit] = useState(() => (pair ?? "").split("-").map(Number).filter(n => n > 0));
+  const [selA, setSelA] = useState<number | null>(null);
+  const [selB, setSelB] = useState<number | null>(null);
+  const [winner, setWinner] = useState<number | null>(null);
+  const [gameType, setGameType] = useState("");
+  const [busy, setBusy] = useState(false);
+  const d = sd.data;
+  useEffect(() => {
+    if (!d?.teams || !init.length) return;
+    for (const id of init) { const t = sd.teamOf.get(id); if (t === "a") setSelA(id); if (t === "b") setSelB(id); }
+    setInit([]); // only the first time, from the Showdown page's Result button
+  }, [d, init, sd.teamOf]);
+  if (!d?.teams || !d.captains) return <div className="pdc-card px-6 py-12 text-center text-sm" style={{ color: "rgba(255,255,255,.4)" }}>Loading the Showdown teams…</div>;
+  const key = (x: number, y: number) => (x < y ? `${x}-${y}` : `${y}-${x}`);
+  const played = new Set(d.played ?? []);
+  const done = (a: number | null, b: number | null) => a != null && b != null && played.has(key(a, b));
+  const name = (id: number | null) => [...d.teams!.a, ...d.teams!.b].find(p => p.id === id)?.name ?? "";
+  const ready = selA != null && selB != null && winner != null && !!gameType && !done(selA, selB);
+  const submit = async () => {
+    if (!ready) return;
+    setBusy(true);
+    try {
+      const r = await fetch("/api/showdown/games", { method: "POST", credentials: "include", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ winnerId: winner, loserId: winner === selA ? selB : selA, gameType }) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error((body as { error?: string }).error ?? "Couldn't save it");
+      const sc = (body as { showdown: { score: { a: number; b: number } } }).showdown.score;
+      toast({ title: "Showdown game saved ✓", description: `${name(winner)} wins it for Team ${d.captains![sd.teamOf.get(winner!)!].name.split(" ")[0]}. It's ${sc.a}–${sc.b}.` });
+      setSelA(null); setSelB(null); setWinner(null); setGameType("");
+      void sd.reload();
+    } catch (e) { toast({ title: "Couldn't save", description: (e as Error).message, variant: "destructive" }); }
+    setBusy(false);
+  };
+  const col = (t: "a" | "b") => (
+    <div className={`sd-col ${t}`}>
+      <div className="sd-kick" style={{ fontSize: 9, padding: "4px 2px", color: t === "a" ? "#ff7aa8" : "#7fd6ff" }}>Team {d.captains![t].name.split(" ")[0]}</div>
+      {d.teams![t].map(p => {
+        const sel = (t === "a" ? selA : selB) === p.id;
+        const other = t === "a" ? selB : selA;
+        const gone = other != null && done(p.id, other);
+        return (
+          <button key={p.id} type="button" className="sd-p" disabled={gone}
+            style={{ width: "100%", background: sel ? (t === "a" ? "rgba(255,0,92,.18)" : "rgba(0,180,255,.16)") : "none", border: 0, borderRadius: 10, color: "#fff", opacity: gone ? 0.35 : 1, textAlign: "left" }}
+            onClick={() => { (t === "a" ? setSelA : setSelB)(sel ? null : p.id); setWinner(null); }}>
+            <div className="av">{p.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()}</div>
+            <div className="n">{p.name}<small>{gone ? "ALREADY PLAYED" : `${p.w} W · ${p.l} L`}</small></div>
+          </button>
+        );
+      })}
+    </div>
+  );
+  return (
+    <div className="space-y-5 sd">
+      <div className="sd-ros">{col("a")}{col("b")}</div>
+      {selA != null && selB != null && (done(selA, selB) ? (
+        <p className="sd-note">{name(selA)} and {name(selB)} have already played their Showdown game this month.</p>
+      ) : (
+        <div>
+          <div className="rd-lbl">Who won?</div>
+          <div className="sd-sub-pick">
+            {[selA, selB].map((id, i) => (
+              <button key={id} type="button" className={`sd-pc ${winner === id ? "sel" : ""}`} style={i === 1 && winner === id ? { borderColor: "#00b4ff", background: "rgba(0,180,255,.14)", boxShadow: "0 0 16px rgba(0,180,255,.3)" } : undefined}
+                onClick={() => setWinner(id)}><b style={{ fontSize: 16 }}>{name(id)}</b><small>{winner === id ? "WINNER" : "TAP IF THEY WON"}</small></button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div>
+        <div className="rd-lbl">What did you play?<em>you two choose</em></div>
+        <div className="rd-games">
+          {games.map(g => {
+            const on = gameType === g.value;
+            return (
+              <button type="button" key={g.value} className={`rd-gm ${on ? "on" : ""}`} style={{ ["--c1" as string]: g.c1, ["--c2" as string]: g.c2 }} onClick={() => setGameType(on ? "" : g.value)}>
+                <span className={`n ${g.small ? "s" : ""}`}>{g.big.split("|").map((t, k) => <span key={k} style={{ display: "block" }}>{t}</span>)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <input className="rd-input mt-2" placeholder="Or type the game, e.g. Killer" value={games.some(g => g.value === gameType) ? "" : gameType} onChange={e => setGameType(e.target.value)} />
+      </div>
+      <SubmitCTA ready={ready} submitting={busy} disabled={!ready || busy} onClick={submit} readyLabel="Save Showdown game" idleLabel="Pick the winner and the game" />
+    </div>
+  );
+}
+
+function DeskHeader({ mode, setMode, doubles, shiftWars, showdown, sub }: { mode: DeskMode; setMode: (m: DeskMode) => void; doubles: boolean; shiftWars: boolean; showdown: boolean; sub: string }) {
   const month = new Date().toLocaleString("en-GB", { month: "long" });
   return (
     <div className="space-y-3">
-      <div className="rd-strap"><div className="l"><b />RESULT DESK</div><div className="r">{month}<em>{mode === "singles" ? "Singles" : mode === "doubles" ? "Doubles" : "Shift Wars"}</em></div></div>
-      {(doubles || shiftWars) && (
+      <div className="rd-strap"><div className="l"><b />RESULT DESK</div><div className="r">{month}<em>{mode === "singles" ? "Singles" : mode === "doubles" ? "Doubles" : mode === "showdown" ? "Showdown" : "Shift Wars"}</em></div></div>
+      {(doubles || shiftWars || showdown) && (
         <div className="rd-modes">
           <button type="button" className={mode === "singles" ? "on pink" : ""} onClick={() => setMode("singles")}>Singles</button>
           {doubles && <button type="button" className={mode === "doubles" ? "on blue" : ""} onClick={() => setMode("doubles")}>Doubles</button>}
           {shiftWars && <button type="button" className={mode === "shiftwars" ? "on green" : ""} onClick={() => setMode("shiftwars")}>Shift Wars</button>}
+          {showdown && <button type="button" className={mode === "showdown" ? "on sdm" : ""} onClick={() => setMode("showdown")}>Showdown</button>}
         </div>
       )}
       <h1 className="rd-h1">Who<br /><span>won?</span></h1>
@@ -1192,8 +1285,11 @@ export default function SubmitMatch() {
   const { data: appSettings } = useSettings();
   const doublesEventEnabled = appSettings?.doubles_event_enabled ?? true;
   const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
-  const [mode, setModeState] = useState<"singles" | "doubles" | "shiftwars">("singles");
-  const setMode = (m: "singles" | "doubles" | "shiftwars") => setModeState(
+  const showdownPair = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("showdown") : null;
+  const showdown = useShowdownTeams();
+  const showdownLive = !!showdown.data?.live;
+  const [mode, setModeState] = useState<DeskMode>(showdownPair ? "showdown" : "singles");
+  const setMode = (m: DeskMode) => setModeState(
     m === "doubles" && !doublesEventEnabled ? "singles" :
     m === "shiftwars" && !shiftWarsEnabled ? "singles" : m
   );
@@ -1212,7 +1308,8 @@ export default function SubmitMatch() {
   useEffect(() => {
     if (mode === "doubles" && !doublesEventEnabled) setModeState("singles");
     if (mode === "shiftwars" && !shiftWarsEnabled) setModeState("singles");
-  }, [doublesEventEnabled, shiftWarsEnabled, mode]);
+    if (mode === "showdown" && showdown.data && !showdownLive) setModeState("singles");
+  }, [doublesEventEnabled, shiftWarsEnabled, mode, showdown.data, showdownLive]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -1329,14 +1426,17 @@ export default function SubmitMatch() {
   return (
     <div className="max-w-2xl mx-auto space-y-5 pb-8">
       {receipt && <FinalWhistle receipt={receipt} onClose={() => setReceipt(null)} />}
-      <DeskHeader mode={mode} setMode={setMode} doubles={doublesEventEnabled} shiftWars={shiftWarsEnabled}
+      <DeskHeader mode={mode} setMode={setMode} doubles={doublesEventEnabled} shiftWars={shiftWarsEnabled} showdown={showdownLive}
         sub={mode === "singles" && teamMode
           ? "Tap players to build each team. Any size, even uneven (2v1, 3v2). Tap again to remove."
-          : mode === "singles" ? "Tap the winner first, then who they beat." : "Tap the winning team, then the team they beat."} />
+          : mode === "singles" ? "Tap the winner first, then who they beat."
+          : mode === "showdown" ? "Pick one player from each team, then who won. Doesn't touch league points."
+          : "Tap the winning team, then the team they beat."} />
 
       {mode !== "singles" && <ScorerNudge compact />}
       {mode === "doubles" && <DoublesSubmitSection />}
       {mode === "shiftwars" && <ShiftWarsSubmitSection />}
+      {mode === "showdown" && <ShowdownSubmitSection pair={showdownPair} sd={showdown} games={DESK_GAMES} />}
 
       {mode === "singles" && (teamMode ? (
         <TeamModeSubmitSection onExit={() => setTeamMode(false)} />

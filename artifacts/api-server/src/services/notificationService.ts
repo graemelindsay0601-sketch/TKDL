@@ -32,6 +32,8 @@ export interface NotificationPayload {
     | "shadow_duel"
     // Online match: someone challenged you to play from your own device.
     | "online_challenge"
+    // Showdown (monthly picked teams): you're a captain, your pick, teams are set.
+    | "showdown"
     // Someone's shadow challenged you (Haunt a friend).
     | "shadow_haunt"
     // Interview Desk (test/preview — see routes/interview-desk.ts's header).
