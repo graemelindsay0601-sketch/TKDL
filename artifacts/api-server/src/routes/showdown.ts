@@ -11,6 +11,7 @@ import { logAdminAction } from "../lib/adminAudit";
 import { logger } from "../lib/logger";
 import { balanceTeams, snakeTeam } from "../lib/skill-rank";
 import { hiddenSkill } from "../lib/skill-rank-db";
+import { scheduleSync } from "../lib/achievements-v2/live";
 
 /**
  * Showdown: a separate monthly team competition.
@@ -129,12 +130,15 @@ async function allocateRest(s: SRow, by: "deadline" | "admin" | "all-picked"): P
 async function tick(): Promise<SRow | null> {
   await ensureTables();
   const month = londonMonth();
+  let settled = false;
   for (const old of await rows<SRow>(sql`SELECT * FROM showdowns WHERE month < ${month} AND status <> 'finished'`)) {
     if (old.status === "picking") await allocateRest(old, "deadline");
     const s = await score(old.id);
     const winner: Team | "tie" = s.a === s.b ? "tie" : s.a > s.b ? "a" : "b";
     await db.execute(sql`UPDATE showdowns SET status = 'finished', winner = ${winner}, finished_at = now() WHERE id = ${old.id}`);
+    settled = true;
   }
+  if (settled) scheduleSync(); // Showdown achievements for last month
   let s = await current();
   if (!s && (await autoStart())) {
     try { s = await startShowdown(await activePlayers()); } catch (err) { if (!String(err).includes("duplicate")) logger.warn({ err }, "showdown auto-start skipped"); s = await current(); }
@@ -274,6 +278,28 @@ router.get("/showdown/history", async (req, res) => {
   await ensureTables();
   const list = await rows<SRow>(sql`SELECT * FROM showdowns WHERE status = 'finished' ORDER BY month DESC LIMIT 24`);
   res.json({ showdowns: await Promise.all(list.map(async s => { const v = await view(s, null); return { month: v.month, monthName: v.monthName, captains: v.captains, score: v.score, winner: v.winner, teams: v.teams }; })) });
+});
+
+/** A player's Showdown record for their profile: titles (badges), captaincy, games. */
+router.get("/showdown/players/:id", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  if (!(await enabledFor(req))) { res.json({ enabled: false }); return; }
+  await ensureTables();
+  const id = Number(req.params.id);
+  const mine = await rows<SRow & { team: Team; how: string; pick_no: number | null }>(sql`SELECT s.*, m.team, m.how, m.pick_no FROM showdown_members m JOIN showdowns s ON s.id = m.showdown_id WHERE m.player_id = ${id} ORDER BY s.month DESC`);
+  const g = await rows<{ w: number; l: number }>(sql`SELECT COUNT(*) FILTER (WHERE winner_id = ${id})::int w, COUNT(*) FILTER (WHERE loser_id = ${id})::int l FROM showdown_games`);
+  const titles = [];
+  for (const s of mine.filter(m => m.status === "finished" && m.winner === m.team)) {
+    const sc = await score(s.id);
+    const other: Team = s.team === "a" ? "b" : "a";
+    const n = await names([Number(s.captain_a), Number(s.captain_b)]);
+    titles.push({ month: s.month, monthName: monthName(s.month), captain: s.how === "captain", for: sc[s.team], against: sc[other],
+      opponent: `Team ${(n.get(Number(other === "a" ? s.captain_a : s.captain_b)) ?? "?").split(" ")[0]}` });
+  }
+  const finished = mine.filter(m => m.status === "finished");
+  res.json({ enabled: true, played: mine.length, titles, wins: Number(g[0]?.w ?? 0), losses: Number(g[0]?.l ?? 0),
+    captained: mine.filter(m => m.how === "captain").length, captainWins: finished.filter(m => m.how === "captain" && m.winner === m.team).length,
+    current: mine.find(m => m.status !== "finished") ? { team: mine.find(m => m.status !== "finished")!.team } : null });
 });
 
 // ── Admin ────────────────────────────────────────────────────────────────

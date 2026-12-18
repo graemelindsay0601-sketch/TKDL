@@ -3,7 +3,7 @@ import { evaluateCareer } from "../achievements-v2/career.ts";
 import assert from "node:assert/strict";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
-import { evaluateDoubles, evaluateShiftWars, evaluatePractice, evaluateMaster501, evaluateModes, shadowLevel } from "../achievements-v2/areas.ts";
+import { evaluateDoubles, evaluateShiftWars, evaluatePractice, evaluateMaster501, evaluateModes, evaluateShowdown, shadowLevel } from "../achievements-v2/areas.ts";
 import { evaluate, catalogueFor } from "../achievements-v2/evaluate.ts";
 import { CATALOGUE } from "../achievements-v2/catalogue.ts";
 import { allHistoryCredit, reportHtml, seasonFinder } from "../achievements-v2/report.ts";
@@ -17,6 +17,7 @@ test("every catalogue key is unique and every non-league metric is produced by a
     ...Object.keys(evaluateShiftWars({ departmentId: 1, results: [], championMonths: [], seasonsOnRota: 0 }, () => 1).metrics),
     ...Object.keys(evaluatePractice([], () => 1).metrics), ...Object.keys(evaluateMaster501([]).metrics), ...Object.keys(evaluateModes([], [], [], new Date()).metrics),
     ...Object.keys(evaluateCareer({ saves: [], matches: [], results: [], cards: [], bestRank: null, inducted: [] }).metrics),
+    ...Object.keys(evaluateShowdown([]).metrics),
   ]);
   for (const d of CATALOGUE.filter(d => d.kind === "TRACK" && d.area !== "LEAGUE")) assert.ok(produced.has(d.metric), `${d.key} uses ${d.metric}`);
 });

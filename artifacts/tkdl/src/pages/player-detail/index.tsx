@@ -1,3 +1,4 @@
+import { ShowdownShelf, useShowdownRecord } from "@/components/showdown-shelf";
 import { MatchLink } from "@/components/MatchLink";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { GafferArmband } from "@/components/gaffer/Armband";
@@ -112,6 +113,7 @@ export default function PlayerDetail() {
   const playerId = Number(params.id);
   const { user } = useAuth();
   const scoutingOn = useFeature("scouting_reports");
+  const showdownRec = useShowdownRecord(playerId);
 
   const { data: stats, isLoading } = useGetPlayerStats(playerId, {
     query: { staleTime: 5 * 60 * 1000, queryKey: getGetPlayerStatsQueryKey(playerId) },
@@ -762,6 +764,7 @@ export default function PlayerDetail() {
       </>)}
       {tab === "trophies" && (<>
       <HonoursCabinet playerId={playerId} />
+      <ShowdownShelf playerId={playerId} />
       <TournamentTrophies playerId={playerId} />
       <Master501Shelf playerId={playerId} />
       <BossShelf playerId={playerId} />
@@ -795,6 +798,11 @@ export default function PlayerDetail() {
           <ModeTile href="/leaderboard?mode=shiftwars" icon={<Building2 className="w-3.5 h-3.5" />} accent="#22c55e" label="Shift Wars">
             {shiftWarsTeam ? `${shiftWarsTeam.wins}-${shiftWarsTeam.losses} · ${shiftWarsTeam.points}pts` : "Unassigned"}
           </ModeTile>
+          {showdownRec?.enabled && (
+            <ModeTile href="/showdown" icon={<Swords className="w-3.5 h-3.5" />} accent="#ff005c" label="Showdown">
+              {showdownRec.played ? `${showdownRec.wins ?? 0}-${showdownRec.losses ?? 0} · ${showdownRec.titles?.length ?? 0} won` : "Not in one yet"}
+            </ModeTile>
+          )}
           <ModeTile href="/boss-battle" icon={<Skull className="w-3.5 h-3.5" />} accent="#ef4444" label="Boss Battle">
             {bossBattle ? (() => {
               const medals = BOSSES.reduce((total, boss) => {

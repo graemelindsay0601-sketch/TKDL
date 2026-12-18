@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { CATALOGUE, type Metal } from "./catalogue.ts";
 import { evaluate, catalogueFor, type AchievementState } from "./evaluate.ts";
-import { evaluateDoubles, evaluateShiftWars, evaluatePractice, evaluateMaster501, evaluateModes, type DoublesTeam, type DoublesResult, type ShiftResult } from "./areas.ts";
+import { evaluateDoubles, evaluateShiftWars, evaluatePractice, evaluateMaster501, evaluateModes, evaluateShowdown, type DoublesTeam, type DoublesResult, type ShiftResult, type ShowdownMonth } from "./areas.ts";
 import type { Area } from "./catalogue.ts";
 import type { AreaFacts } from "./evaluate.ts";
 import { evaluateCareer, type CareerData } from "./career.ts";
@@ -159,6 +159,37 @@ function shiftFirsts(data: AreaData, seasonOf: (d: Date) => number | null) {
   return firsts;
 }
 export type AreaData = Awaited<ReturnType<typeof loadAreas>>;
+
+/** Every player's Showdown months (empty when Showdown has never been used). */
+async function loadShowdown(q: (s: ReturnType<typeof sql>) => Promise<Record<string, unknown>[]>): Promise<Map<number, ShowdownMonth[]>> {
+  const out = new Map<number, ShowdownMonth[]>();
+  let sds: Record<string, unknown>[], mem: Record<string, unknown>[], games: Record<string, unknown>[];
+  try {
+    sds = await q(sql`SELECT id, status, winner, captain_a, captain_b, finished_at FROM showdowns`);
+    mem = await q(sql`SELECT showdown_id, player_id, team, pick_no FROM showdown_members`);
+    games = await q(sql`SELECT showdown_id, winner_id, loser_id, played_at FROM showdown_games`);
+  } catch { return out; }
+  for (const s of sds) {
+    const id = num(s.id);
+    const ms = mem.filter(m => num(m.showdown_id) === id), gs = games.filter(g => num(g.showdown_id) === id);
+    const picks = ms.map(m => opt(m.pick_no)).filter((n): n is number => n != null);
+    const lastPickNo = picks.length ? Math.max(...picks) : null;
+    const wins = (pid: number) => gs.filter(g => num(g.winner_id) === pid).length;
+    for (const m of ms) {
+      const pid = num(m.player_id), team = String(m.team) as "a" | "b";
+      const mine = gs.filter(g => num(g.winner_id) === pid || num(g.loser_id) === pid);
+      out.set(pid, [...(out.get(pid) ?? []), {
+        finished: s.status === "finished", finishedAt: date(s.finished_at), team, teamWon: s.winner === team,
+        captain: num(team === "a" ? s.captain_a : s.captain_b) === pid, pickNo: opt(m.pick_no), lastPickNo,
+        myWins: wins(pid), myLosses: mine.length - wins(pid),
+        teamBestWins: Math.max(0, ...ms.filter(x => String(x.team) === team).map(x => wins(num(x.player_id)))),
+        opponents: ms.filter(x => String(x.team) !== team).length,
+        lastGameAt: mine.length ? new Date(Math.max(...mine.map(g => ts(g.played_at).getTime()))) : null,
+      }]);
+    }
+  }
+  return out;
+}
 /** Every row the non-league evaluators need, for every player (an admin report; these tables are small). */
 export async function loadAreas(db: Exec) {
   const q = async (s: ReturnType<typeof sql>) => (await db.execute(s)).rows;
@@ -219,7 +250,7 @@ export async function loadAreas(db: Exec) {
   const bcBest = group((await q(sql`SELECT * FROM board_curse_best`)).map(r => ({ playerId: num(r.player_id), bestVisits: opt(r.best_visits), bestStreak: opt(r.best_streak) })), r => r.playerId);
   const bosses = group((await q(sql`SELECT * FROM boss_battle_stats`)).map(r => ({ playerId: num(r.player_id), bossId: String(r.boss_id), attempts: num(r.attempts), wins: num(r.wins),
     cleanSweep: r.clean_sweep === true, highestAscension: num(r.highest_ascension) })), r => r.playerId);
-  return { seasons, finished, players, teams, doubles, shift, history, practice, m501, bcRecords, bcBest, bosses };
+  return { seasons, finished, players, teams, doubles, shift, history, practice, m501, bcRecords, bcBest, bosses, showdown: await loadShowdown(q) };
 }
 
 /** Every player's Career evidence, across all their saves (only the human's own rows). Empty when Career isn't set up. */
@@ -275,7 +306,9 @@ export function areaFacts(data: AreaData, playerId: number, now = new Date()): P
     championMonths: deptHistory.filter(h => h.is_champion === true).map(h => ({ seasonId: num(h.season_id), at: ts(h.recorded_at) })),
     seasonsOnRota: new Set(deptHistory.map(h => num(h.season_id))).size, seasonWeeks: seasonWeeks(data.seasons) }, seasonOf);
   if (dept !== null) for (const [sid, first] of shiftFirsts(data, seasonOf)) if (first.teams.has(dept) && !shiftFacts.feats.clockingIn) { shiftFacts.feats.clockingIn = first.at; void sid; }
-  if ((doubles.metrics.teamMatches ?? 0) > 0 || (shiftFacts.metrics.deptMatches ?? 0) > 0) out.TEAMS = mergeFacts(doubles, shiftFacts);
+  const showdownFacts = evaluateShowdown(data.showdown.get(playerId) ?? []);
+  if ((doubles.metrics.teamMatches ?? 0) > 0 || (shiftFacts.metrics.deptMatches ?? 0) > 0 || (showdownFacts.metrics.showdownGames ?? 0) > 0 || Object.keys(showdownFacts.feats).length)
+    out.TEAMS = mergeFacts(mergeFacts(doubles, shiftFacts), showdownFacts);
   const practice = data.practice.get(playerId);
   if (practice?.length) out.PRACTICE = evaluatePractice(practice, seasonOf, seasonDays(data.seasons));
   const runs = data.m501.get(playerId);
