@@ -171,6 +171,13 @@ export const TEAMS_CATALOGUE: AchievementDef[] = [
   feat("TEAMS", "friday-feeling", "Friday feeling", "Your department wins a Shift Wars match on a Friday", "fridayFeeling", 20),
   feat("TEAMS", "full-rota", "Full rota", "Your department plays in every week of a Shift Wars season", "fullRota", 40),
   feat("TEAMS", "weekend-shift", "Weekend shift", "Your department wins a Shift Wars match on a weekend", "weekendShift", 20),
+  // Showdown (monthly picked teams)
+  track("TEAMS", "showdown-wins", "Showdown wins", "Win {n} Showdown games", "showdownWins", [1, 5, 10, 20, 35]),
+  track("TEAMS", "showdowns-won", "Showdowns won", "Be on the winning team in {n} Showdowns", "showdownTitles", [1, 2, 3, 5, 8]),
+  feat("TEAMS", "skipper", "Skipper", "Captain your team to a Showdown win", "skipper", 60),
+  feat("TEAMS", "number-one-pick", "Number One Pick", "Be the first player picked and win the Showdown", "numberOnePick", 40),
+  feat("TEAMS", "last-pick-hero", "Last Pick Hero", "Be the last player picked, then finish with the most wins on your team", "lastPickHero", 50),
+  feat("TEAMS", "clean-sheet", "Clean Sheet", "Win every one of your Showdown match-ups in a month", "cleanSheet", 100, { showpiece: true }),
   season("TEAMS", "season-dept-matches", "Department season goal", "Play {n} matches for your department this season", "monthMatches", [5]),
   season("TEAMS", "season-rota-regular", "Rota regular", "Play in {n} different weeks this season", "monthWeeks", [3]),
 ];

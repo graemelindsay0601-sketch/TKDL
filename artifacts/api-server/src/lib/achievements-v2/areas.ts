@@ -87,6 +87,29 @@ export function evaluateShiftWars(ctx: ShiftContext, seasonOf: (d: Date) => numb
   return { metrics: { deptWins: list.filter(r => r.won).length, deptMatches: list.length, deptsBeaten: beaten.size, seasonsOnRota: ctx.seasonsOnRota }, feats, seasons };
 }
 
+// ---------------------------------------------------------------- Showdown
+/** One finished (or running) Showdown from one player's side. */
+export type ShowdownMonth = { finished: boolean; finishedAt: Date | null; team: "a" | "b"; teamWon: boolean; captain: boolean;
+  pickNo: number | null; lastPickNo: number | null; myWins: number; myLosses: number; teamBestWins: number; opponents: number; lastGameAt: Date | null };
+
+/** Showdown games count as soon as they're played; the team feats only once the month is settled. */
+export function evaluateShowdown(months: ShowdownMonth[]): AreaFacts {
+  const feats: Record<string, Date | null> = {}, earn = earner(feats);
+  let wins = 0, titles = 0;
+  for (const m of months) {
+    wins += m.myWins;
+    if (!m.finished || !m.finishedAt) continue;
+    if (m.teamWon) {
+      titles++;
+      if (m.captain) earn("skipper", m.finishedAt);
+      if (m.pickNo === 1) earn("numberOnePick", m.finishedAt);
+    }
+    if (m.pickNo != null && m.pickNo === m.lastPickNo && m.myWins > 0 && m.myWins >= m.teamBestWins) earn("lastPickHero", m.finishedAt);
+    if (m.opponents > 0 && m.myWins === m.opponents && m.myLosses === 0) earn("cleanSheet", m.lastGameAt ?? m.finishedAt);
+  }
+  return { metrics: { showdownWins: wins, showdownTitles: titles, showdownGames: months.reduce((n, m) => n + m.myWins + m.myLosses, 0) }, feats, seasons: new Map() };
+}
+
 // ---------------------------------------------------------------- Practice and Shadow Bot
 export type PracticeSession = { gameTypeKey: string; darts: number; score: number; s180: number; checkoutAttempts: number; checkoutHits: number; won: boolean | null; createdAt: Date };
 /** The Shadow Bot's level from practice averages (same thresholds as shadow-bot-achievements.ts botLevelIndex). */
