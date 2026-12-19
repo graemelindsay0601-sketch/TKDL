@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
-import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
+import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, setsLabel, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
 import { LiveTie } from "@/features/tournaments/LiveTie";
 import "./tournaments.css";
 
@@ -179,7 +179,8 @@ function NightList({ f, d }: { f: Fixture; d: TournamentDetail }) {
         <div key={`${n.kind}${n.number}`} className={n.winner === f.sideA ? "a" : "b"}>
           <small>{n.kind === "decider" ? "Decider" : `Night ${n.number}`}</small>
           <b>{nameOf(d, n.winner)}</b>
-          <span>{n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : "won"}{n.bestOf && n.kind !== "decider" ? ` · ${lengthLabel(n.bestOf)}` : ""}</span>
+          <span>{n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : "won"}{n.setsBestOf ? " sets" : ""}{n.bestOf && n.kind !== "decider" && !n.setsBestOf ? ` · ${lengthLabel(n.bestOf)}` : ""}</span>
+          {n.setsBestOf && <em className="g">{setsLabel(n.setsBestOf, n.legsPerSet ?? 5)}</em>}
           {n.gameName && <em className="g">{n.gameName}</em>}
         </div>
       ))}

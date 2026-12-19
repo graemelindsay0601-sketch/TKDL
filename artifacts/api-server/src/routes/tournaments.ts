@@ -51,7 +51,7 @@ router.get("/tournaments/:id", handle(async req => ({ ...(await getTournament(St
 router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit, handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail, stats: b.stats, bestOf: b.bestOf, key: b.key, source: "scorer", gameKey: b.gameKey ?? null });
+    detail: b.detail, stats: b.stats, bestOf: b.bestOf, key: b.key, source: "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
 
 /** Tournament trophies for a profile. Empty (not an error) while tournaments are switched off for this viewer. */
@@ -90,7 +90,7 @@ router.post("/admin/tournaments/:id/start", handle(async req => { await startTou
 router.post("/admin/tournaments/:id/fixtures/:fixtureId/result", handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null });
+    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
 /** Change the game (fixed, or Players' choice) even while the tournament is running. */
 router.put("/admin/tournaments/:id/game", handle(async req => { await setTournamentGame(String(req.params.id), String(req.body?.gameTypeKey ?? "")); }));

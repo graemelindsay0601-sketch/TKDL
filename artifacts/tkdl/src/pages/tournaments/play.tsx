@@ -11,17 +11,21 @@ import type { LiveScoreState } from "@/lib/scorers";
 import { useFeature } from "@/lib/useFeature";
 import { SnapStateProvider } from "@/lib/snap-state";
 import type { ScorerRecoveryState } from "@/lib/scorer-recovery";
-import { api, legsFromDetail, lengthLabel, newKey, nightLabel, roundName } from "@/features/tournaments/api";
+import { api, legsFromDetail, lengthLabel, newKey, nightLabel, roundName, setsLabel } from "@/features/tournaments/api";
 import "./tournaments.css";
 
 type Saved = {
   key: string; snap: Record<string, unknown> | null; recovery: ScorerRecoveryState | null; result?: { winnerIdx: 0 | 1; detail?: string };
   /** Which night this is for ("night-2", "decider-1"), and its length (best of). */
   stage?: string; bestOf?: number;
+  /** Sets play for this night: best of N sets, best of M legs a set. */
+  sets?: number; legsPerSet?: number;
   /** Players' choice tournaments: the game the two players agreed for this night (and which night that was). */
   gameKey?: string; gameFor?: string;
 };
 const FIRST_TO = [1, 2, 3, 4, 5, 6, 7];
+/** Sets play: first to 1–5 sets, first to 1–5 legs a set. */
+const SETS_TO = [1, 2, 3, 4, 5];
 /** Shown first on the "what are you playing" screen; the rest sit under More games. */
 const POPULAR = ["501 – Double Out", "Cricket", "301 – Double Out", "The Gauntlet", "501 – Straight Out", "Cut-Throat Cricket"];
 const store = (fixtureId: string) => `tkdl.tournament.match.${fixtureId}`;
@@ -55,6 +59,9 @@ export default function TournamentMatch() {
   const gameType = games.data?.find(g => g.key === chosenKey);
   const isDecider = f?.tie?.next === "decider";
   const [picking, setPicking] = useState<number | null>(null);
+  const [unit, setUnit] = useState<"legs" | "sets">("legs");
+  const [setsPick, setSetsPick] = useState(3);
+  const [legsSetPick, setLegsSetPick] = useState(3);
   const savedLabel = useRef<string | null>(null);
 
   // Spectator mode (behind tournament_live): while the scorer is up, send the normal live heartbeat
@@ -104,7 +111,8 @@ export default function TournamentMatch() {
     try {
       const legs = legsFromDetail(r.detail, r.winnerIdx);
       await api.result(id, fixtureId, { winner: r.winnerIdx === 0 ? "a" : "b", ...legs, detail: r.detail, bestOf: saved.current.bestOf, key: saved.current.key,
-        ...(choice ? { gameKey: saved.current.gameKey ?? null } : {}) });
+        ...(choice ? { gameKey: saved.current.gameKey ?? null } : {}),
+        ...(saved.current.sets ? { setsBestOf: saved.current.sets, legsPerSet: saved.current.legsPerSet ?? 5 } : {}) });
       clear(fixtureId); setState("saved");
       void qc.invalidateQueries({ queryKey: ["tournament", id] }); void qc.invalidateQueries({ queryKey: ["tournaments"] });
       setTimeout(() => go(`/tournaments/${id}`), 1400);
@@ -162,36 +170,69 @@ export default function TournamentMatch() {
   );
 
   const x01 = gameType.engine === "X01";
-  const chooseLength = x01 && f.stage === "knockout" && !isDecider;
+  // Legs and sets work on 501/301-type games and Cricket.
+  const lengthy = x01 || gameType.engine === "Cricket";
+  const chooseLength = lengthy && f.stage === "knockout" && !isDecider;
   if (state === "playing" && saved.current.stage !== stage) {
-    if (chooseLength && picking == null && !saved.current.bestOf) {
+    if (chooseLength && picking == null && !saved.current.bestOf && !saved.current.sets) {
       const usual = d.tournament.settings.legs ?? 1;
-      return (
-        <div className="tn-saving"><div style={{ width: "min(420px, 100%)" }}>
+      const head = (
+        <>
           <div className="tn-match-banner" style={{ marginBottom: 14 }}><Swords size={11} /> {d.tournament.name} · {label}</div>
           <h2>{nameA} v {nameB}</h2>
-          <p className="tn-note" style={{ margin: "6px 0 14px" }}>{night ? `${night}. ` : ""}{choice ? `${gameType.name}. ` : ""}How long tonight?</p>
-          <div className="tn-length">
-            {FIRST_TO.map(n => (
-              <button key={n} type="button" className={`tn-btn${n * 2 - 1 === usual ? "" : " ghost"}`} onClick={() => setPicking(n * 2 - 1)}>
-                {n === 1 ? "1 leg" : `First to ${n}`}
-              </button>
-            ))}
+          <p className="tn-note" style={{ margin: "6px 0 12px" }}>{night ? `${night}. ` : ""}{choice ? `${gameType.name}. ` : ""}How long tonight?</p>
+          <div className="tn-seg" style={{ marginBottom: 12 }}>
+            <button type="button" className={unit === "legs" ? "on" : ""} onClick={() => setUnit("legs")}>Legs</button>
+            <button type="button" className={unit === "sets" ? "on" : ""} onClick={() => setUnit("sets")}>Sets</button>
           </div>
+        </>
+      );
+      return (
+        <div className="tn-saving"><div style={{ width: "min(420px, 100%)" }}>
+          {head}
+          {unit === "legs" ? (
+            <div className="tn-length">
+              {FIRST_TO.map(n => (
+                <button key={n} type="button" className={`tn-btn${n * 2 - 1 === usual ? "" : " ghost"}`} onClick={() => setPicking(n * 2 - 1)}>
+                  {n === 1 ? "1 leg" : `First to ${n}`}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="tn-note" style={{ textAlign: "left", marginBottom: 6 }}>Sets</div>
+              <div className="tn-length five">
+                {SETS_TO.map(n => <button key={n} type="button" className={`tn-btn${setsPick === n ? "" : " ghost"}`} onClick={() => setSetsPick(n)}>{n === 1 ? "1 set" : `First to ${n}`}</button>)}
+              </div>
+              <div className="tn-note" style={{ textAlign: "left", margin: "12px 0 6px" }}>Legs in each set</div>
+              <div className="tn-length five">
+                {SETS_TO.map(n => <button key={n} type="button" className={`tn-btn${legsSetPick === n ? "" : " ghost"}`} onClick={() => setLegsSetPick(n)}>{n === 1 ? "1 leg" : `First to ${n}`}</button>)}
+              </div>
+              <button type="button" className="tn-btn" style={{ marginTop: 16, width: "100%" }} onClick={() => {
+                saved.current = { ...saved.current, stage, bestOf: undefined, sets: setsPick * 2 - 1, legsPerSet: legsSetPick * 2 - 1 };
+                save(fixtureId, saved.current); setPicking(-1);
+              }}>Play {setsLabel(setsPick * 2 - 1, legsSetPick * 2 - 1).toLowerCase()}</button>
+            </>
+          )}
           <button className="tn-btn ghost small" style={{ marginTop: 14 }} onClick={() => go(`/tournaments/${id}`)}>Back</button>
         </div></div>
       );
     }
-    saved.current = { ...saved.current, stage, bestOf: !x01 ? undefined : isDecider ? 1 : chooseLength ? picking ?? saved.current.bestOf : d.tournament.settings.legs ?? 1 };
+    if (!saved.current.sets || saved.current.stage !== stage) {
+      saved.current = { ...saved.current, stage, sets: undefined, legsPerSet: undefined,
+        bestOf: !lengthy ? undefined : isDecider ? 1 : chooseLength ? (picking && picking > 0 ? picking : saved.current.bestOf) : x01 ? d.tournament.settings.legs ?? 1 : undefined };
+    }
     save(fixtureId, saved.current);
   }
   const bestOf = saved.current.bestOf;
-  const banner = <div className="tn-match-banner"><Swords size={11} /> {d.tournament.name} · {label}{night ? ` · ${night}` : ""}{choice ? ` · ${gameType.name}` : ""}{x01 && bestOf ? ` · ${lengthLabel(bestOf)}` : ""}</div>;
+  const sets = saved.current.sets, legsPerSet = saved.current.legsPerSet ?? 5;
+  const banner = <div className="tn-match-banner"><Swords size={11} /> {d.tournament.name} · {label}{night ? ` · ${night}` : ""}{choice ? ` · ${gameType.name}` : ""}{sets ? ` · ${setsLabel(sets, legsPerSet)}` : lengthy && bestOf ? ` · ${lengthLabel(bestOf)}` : ""}</div>;
   return (
     <SnapStateProvider initial={saved.current.snap as never} onChange={(v: unknown) => { saved.current = { ...saved.current, snap: v as Record<string, unknown> }; save(fixtureId, saved.current); }}>
       <GameScorer
         p1Name={nameA} p2Name={nameB} gameType={gameType}
-        legs={x01 ? bestOf ?? 1 : undefined}
+        legs={lengthy && !sets ? bestOf ?? 1 : undefined}
+        setsToWin={sets ?? 0} legsToWinSet={sets ? legsPerSet : undefined}
         bullUp={d.tournament.settings.bullUp !== false}
         topBanner={banner}
         initialRecovery={saved.current.recovery}

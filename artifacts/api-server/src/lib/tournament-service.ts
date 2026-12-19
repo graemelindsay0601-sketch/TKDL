@@ -255,6 +255,8 @@ export type ResultInput = {
   key: string;
   /** Players' choice: the game the two players picked for this match or night. */
   gameKey?: string | null;
+  /** Sets play: best of N sets, best of M legs a set (legsA / legsB are then sets won). */
+  setsBestOf?: number | null; legsPerSet?: number | null;
   source: "scorer" | "admin";
 };
 
@@ -267,6 +269,10 @@ export async function recordResult(tournamentId: string, input: ResultInput): Pr
   if (Number.isNaN(legsA) || Number.isNaN(legsB)) throw new TournamentError(400, "Legs must be whole numbers");
   if (legsA != null && legsB != null && (input.winner === "a" ? legsA <= legsB : legsB <= legsA)) throw new TournamentError(400, "The winner must have won more legs");
   const gameKey = input.gameKey ? String(input.gameKey).slice(0, 60) : null;
+  const oddUpTo9 = (n: unknown) => n == null ? null : Number.isInteger(Number(n)) && Number(n) >= 1 && Number(n) <= 9 && Number(n) % 2 === 1 ? Number(n) : NaN;
+  const setsBestOf = oddUpTo9(input.setsBestOf), legsPerSet = oddUpTo9(input.legsPerSet);
+  if (Number.isNaN(setsBestOf) || Number.isNaN(legsPerSet)) throw new TournamentError(400, "Sets must be first to 1–5 sets, 1–5 legs a set");
+  input = { ...input, setsBestOf, legsPerSet: setsBestOf ? (legsPerSet ?? 5) : null };
   if (gameKey && !(await choiceGames()).some(g => g.key === gameKey)) throw new TournamentError(400, "That game can't be used in a tournament");
   return db.transaction(async tx => {
     const t = (await tx.execute(sql`SELECT * FROM tournaments WHERE id = ${tournamentId} FOR UPDATE`)).rows[0] as Row | undefined;
@@ -283,6 +289,7 @@ export async function recordResult(tournamentId: string, input: ResultInput): Pr
     const detail = input.detail ? String(input.detail).slice(0, 300) : null;
     await tx.execute(sql`UPDATE tournament_fixtures SET winner_entry_id = ${winnerId}, status = 'completed', legs_a = ${legsA}, legs_b = ${legsB},
         result_detail = ${detail}, result_stats = ${input.stats ? JSON.stringify(input.stats).slice(0, 20000) : null}::jsonb, result_source = ${input.source}, game_key = ${input.gameKey ?? null},
+        sets_best_of = ${input.setsBestOf ?? null}, legs_per_set = ${input.legsPerSet ?? null},
         advancement_key = ${input.key}, played_at = NOW(), result_linked_at = NOW(), updated_at = NOW() WHERE id = ${f.id}`);
     if (f.stage === "knockout") await advanceWinner(tx, tournamentId, Number(f.fixture_number));
     else await seedKnockoutFromGroups(tx, t);
@@ -308,9 +315,9 @@ async function recordNight(tx: Tx, t: Row, f: Row, input: ResultInput, legsA: nu
   if (!before.next) throw new TournamentError(409, "This tie is already decided");
   const kind = before.next, number = kind === "decider" ? 1 : before.nextNight;
   const winnerId = input.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id;
-  await tx.execute(sql`INSERT INTO tournament_nights (tournament_id, fixture_id, night_number, kind, winner_entry_id, legs_a, legs_b, best_of, detail, stats, source, idem_key, game_key)
-    VALUES (${t.id}, ${f.id}, ${number}, ${kind}, ${winnerId}, ${legsA}, ${legsB}, ${kind === "decider" ? 1 : bestOf},
-      ${input.detail ? String(input.detail).slice(0, 300) : null}, ${input.stats ? JSON.stringify(input.stats).slice(0, 20000) : null}::jsonb, ${input.source}, ${input.key}, ${input.gameKey ?? null})`);
+  await tx.execute(sql`INSERT INTO tournament_nights (tournament_id, fixture_id, night_number, kind, winner_entry_id, legs_a, legs_b, best_of, detail, stats, source, idem_key, game_key, sets_best_of, legs_per_set)
+    VALUES (${t.id}, ${f.id}, ${number}, ${kind}, ${winnerId}, ${legsA}, ${legsB}, ${kind === "decider" || input.setsBestOf ? (kind === "decider" ? 1 : null) : bestOf},
+      ${input.detail ? String(input.detail).slice(0, 300) : null}, ${input.stats ? JSON.stringify(input.stats).slice(0, 20000) : null}::jsonb, ${input.source}, ${input.key}, ${input.gameKey ?? null}, ${kind === "decider" ? null : input.setsBestOf ?? null}, ${kind === "decider" ? null : input.legsPerSet ?? null})`);
   const after = tieState(Number(f.nights), nightResults(f, await nightsOf(tx, String(f.id))));
   if (after.winner) {
     const detail = after.nightsA === after.nightsB ? `${after.nightsA}–${after.nightsB} on nights, won the deciding leg` : `Won ${Math.max(after.nightsA, after.nightsB)}–${Math.min(after.nightsA, after.nightsB)} on nights`;
@@ -448,7 +455,8 @@ export async function getTournament(tournamentId: string, isAdmin: boolean) {
     const st = tieState(Number(f.nights ?? 1), nightResults(f, rows));
     return { next: f.status === "ready" ? st.next : null, nextNight: st.nextNight,
       played: rows.map(n => ({ kind: n.kind, number: Number(n.night_number), winner: String(n.winner_entry_id), legsA: n.legs_a, legsB: n.legs_b, bestOf: n.best_of, source: n.source, playedAt: n.played_at,
-        gameKey: n.game_key ?? null, gameName: n.game_key ? gameName(String(n.game_key)) : null })) };
+        gameKey: n.game_key ?? null, gameName: n.game_key ? gameName(String(n.game_key)) : null,
+        setsBestOf: n.sets_best_of ?? null, legsPerSet: n.legs_per_set ?? null })) };
   };
   return {
     tournament: present(t),
@@ -458,7 +466,8 @@ export async function getTournament(tournamentId: string, isAdmin: boolean) {
       sideA: f.side_a_entry_id ? String(f.side_a_entry_id) : null, sideB: f.side_b_entry_id ? String(f.side_b_entry_id) : null,
       winner: f.winner_entry_id ? String(f.winner_entry_id) : null, status: f.status, legsA: f.legs_a, legsB: f.legs_b,
       detail: f.result_detail, source: f.result_source, nights: Number(f.nights ?? 1),
-      gameKey: f.game_key ?? null, gameName: f.game_key ? gameName(String(f.game_key)) : null, ...(Number(f.nights ?? 1) > 1 ? { tie: nightsFor(f) } : {}), playedAt: f.played_at, next: f.next_fixture_number == null ? null : { number: Number(f.next_fixture_number), slot: f.next_slot },
+      gameKey: f.game_key ?? null, gameName: f.game_key ? gameName(String(f.game_key)) : null,
+      setsBestOf: f.sets_best_of ?? null, legsPerSet: f.legs_per_set ?? null, ...(Number(f.nights ?? 1) > 1 ? { tie: nightsFor(f) } : {}), playedAt: f.played_at, next: f.next_fixture_number == null ? null : { number: Number(f.next_fixture_number), slot: f.next_slot },
     })),
     groups: tables.map(t => ({ key: t.key, standings: t.standings })),
     /** Players' choice: the games the two players can pick from. */
