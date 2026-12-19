@@ -6,7 +6,9 @@ export type Settings = {
   groups?: number; qualifiersPerGroup?: number; legs?: number; bullUp?: boolean; seeding?: "elo" | "random" | "manual";
   nightsPerTie?: number; finalNights?: number; pairing?: "seeded" | "own"; trophyName?: string;
 };
-export type Night = { kind: "night" | "decider"; number: number; winner: string; legsA: number | null; legsB: number | null; bestOf: number | null; source: string; playedAt: string; gameKey?: string | null; gameName?: string | null };
+export type Night = { kind: "night" | "decider"; number: number; winner: string; legsA: number | null; legsB: number | null; bestOf: number | null; source: string; playedAt: string; gameKey?: string | null; gameName?: string | null;
+  /** Sets play: legsA / legsB are sets won. */
+  setsBestOf?: number | null; legsPerSet?: number | null };
 export type Tournament = {
   id: string; name: string; description: string; format: Format; lifecycle: "draft" | "in_progress" | "completed" | "cancelled";
   gameTypeKey: string; gameName: string; engine: string | null; settings: Settings; championEntryId: string | null;
@@ -21,6 +23,7 @@ export type Fixture = {
   legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | null; playedAt: string | null;
   next: { number: number; slot: "a" | "b" } | null;
   gameKey?: string | null; gameName?: string | null;
+  setsBestOf?: number | null; legsPerSet?: number | null;
   /** Nights in this tie (1 = a single match). */
   nights: number;
   /** Ties over several nights: what's next and the nights played so far. legsA/legsB then count nights won. */
@@ -52,7 +55,7 @@ export const api = {
   remove: (id: string) => req("DELETE", `/api/admin/tournaments/${id}`),
   trophies: (playerId: number) => req<{ trophies: Trophy[] }>("GET", `/api/players/${playerId}/tournament-trophies`),
   setGame: (id: string, gameTypeKey: string) => req("PUT", `/api/admin/tournaments/${id}/game`, { gameTypeKey }),
-  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string; gameKey?: string | null }) =>
+  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string; gameKey?: string | null; setsBestOf?: number; legsPerSet?: number }) =>
     req("POST", `/api/tournaments/${id}/fixtures/${fixtureId}/result`, body),
   adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null }) =>
     req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/result`, body),
@@ -81,6 +84,12 @@ export function roundName(round: number, totalRounds: number): string {
 }
 
 /** "3–1 legs", "2–1 in games · …" or nothing (one leg): legs for side a and b. */
+/** "First to 3 sets · 3 legs a set" (both given as best of). */
+export function setsLabel(setsBestOf: number, legsPerSet: number): string {
+  const s = Math.ceil(setsBestOf / 2), l = Math.ceil(legsPerSet / 2);
+  return `${s === 1 ? "1 set" : `First to ${s} sets`} · ${l === 1 ? "1 leg" : `${l} legs`} a set`;
+}
+
 export function legsFromDetail(detail: string | undefined, winnerIdx: 0 | 1): { legsA: number; legsB: number } {
   const m = detail ? /^(\d+)\s*[–-]\s*(\d+)/.exec(detail) : null;
   const w = m ? Number(m[1]) : 1, l = m ? Number(m[2]) : 0;

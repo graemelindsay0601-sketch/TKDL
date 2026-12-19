@@ -135,3 +135,5 @@
 .tn-gamepick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .tn-gamepick .tn-btn { justify-content: center; }
 .tn-nights>div .g{grid-column:2 / -1;margin-top:-2px;font-style:normal;font:600 .7rem Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffd24a}
+.tn-length.five{grid-template-columns:repeat(5,1fr)}
+.tn-length.five .tn-btn{padding-left:4px;padding-right:4px;font-size:.72rem}

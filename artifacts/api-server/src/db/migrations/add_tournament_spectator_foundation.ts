@@ -173,3 +173,9 @@ export async function addTournamentGamePerNight() {
   await db.execute(sql`ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS game_key TEXT`);
   await db.execute(sql`ALTER TABLE tournament_nights ADD COLUMN IF NOT EXISTS game_key TEXT`);
 }
+
+/** Sets play: a night (or single match) can be first to N sets, M legs a set. legs_a / legs_b then hold sets won. */
+export async function addTournamentSets() {
+  await db.execute(sql`ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS sets_best_of INTEGER, ADD COLUMN IF NOT EXISTS legs_per_set INTEGER`);
+  await db.execute(sql`ALTER TABLE tournament_nights ADD COLUMN IF NOT EXISTS sets_best_of INTEGER, ADD COLUMN IF NOT EXISTS legs_per_set INTEGER`);
+}
