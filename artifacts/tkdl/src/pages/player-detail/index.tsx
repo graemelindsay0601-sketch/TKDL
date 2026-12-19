@@ -1,3 +1,4 @@
+import { PlayOnlineCard } from "@/components/play-online-card";
 import { ShowdownShelf, useShowdownRecord } from "@/components/showdown-shelf";
 import { MatchLink } from "@/components/MatchLink";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
@@ -745,6 +746,7 @@ export default function PlayerDetail() {
       <WrappedLauncher playerId={player.id} own={isOwnProfile} name={player.name} />
       {extras.data && <Showcase playerId={player.id} items={extras.data.showcase as any} own={isOwnProfile} onChanged={extras.reload} />}
       <RivalStrip playerId={player.id} />
+      {!isOwnProfile && <PlayOnlineCard opp={player.id} oppName={player.name} title={`Challenge ${player.name} online`} />}
       <ProfileLevel playerId={player.id} own={isOwnProfile} data={level} />
       <SeasonAwardsShelf playerId={player.id} />
       <PlayerCard playerId={player.id} tier={tier} elo={player.elo} title={identity.title ?? null}

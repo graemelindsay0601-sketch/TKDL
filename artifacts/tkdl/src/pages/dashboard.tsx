@@ -1,3 +1,4 @@
+import { JoinGameCard } from "@/components/play-online-card";
 import { MatchLink } from "@/components/MatchLink";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { Chapter, PmCard, Glow, DartboardBackdrop, Tile, TileGrid, Dots } from "@/components/premium/Premium";
@@ -812,6 +813,7 @@ export default function Dashboard() {
       {/* Events and challenges: these cards only show when something's on. */}
       <WantedBoard me={currentPlayer?.playerId ?? null} />
       <LeagueTargetCard />
+      <JoinGameCard />
       <GafferCard />
       {appSettings?.boss_battle_enabled && <RaidHubCard />}
       <MatchSpotlight />

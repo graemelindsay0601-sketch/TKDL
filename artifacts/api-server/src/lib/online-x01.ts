@@ -5,7 +5,9 @@
  * update. Seats: 0 = the player who sent the challenge, 1 = the opponent.
  */
 
-export type OnlineSettings = { start: 301 | 501; legs: number; doubleOut: boolean };
+export type OnlineSettings = { start: 301 | 501; legs: number; doubleOut: boolean;
+  /** League match: at the end both players confirm and it's submitted as a normal league match. */
+  league?: boolean; stake?: number };
 export type OnlineVisit = { leg: number; seat: 0 | 1; score: number; left: number; bust: boolean; checkout: boolean; darts?: number; at: string };
 export type OnlineState = {
   leg: number;                 // 1-based
@@ -32,19 +34,21 @@ export function newState(s: OnlineSettings, firstSeat: 0 | 1 = 0): OnlineState {
 export type VisitError = "not_your_turn" | "finished" | "bad_score" | "bad_checkout";
 
 /** Apply a visit from `seat`. Returns the new state, or why it was refused. Busts go in as 0 (they still count as a visit). */
-export function applyVisit(st: OnlineState, s: OnlineSettings, seat: 0 | 1, score: number, opts: { darts?: number; now?: string } = {}): OnlineState | VisitError {
+export function applyVisit(st: OnlineState, s: OnlineSettings, seat: 0 | 1, score: number, opts: { darts?: number; now?: string; bust?: boolean } = {}): OnlineState | VisitError {
   if (st.winner !== null) return "finished";
   if (st.turn !== seat) return "not_your_turn";
   if (!Number.isInteger(score) || score < 0 || score > 180 || IMPOSSIBLE.has(score)) return "bad_score";
   const before = st.remaining[seat];
   const left = before - score;
   const at = opts.now ?? new Date().toISOString();
-  const bust = left < 0 || (s.doubleOut && left === 1);
+  // opts.bust: the scorer knows it was a bust even when the total looks fine (e.g. reached 0 on a single).
+  const bust = !!opts.bust || left < 0 || (s.doubleOut && left === 1);
   const checkout = !bust && left === 0;
   if (checkout && s.doubleOut && (score > 170 || BOGEY.has(score))) return "bad_checkout";
   const next: OnlineState = structuredClone(st);
   next.query = null;
-  next.visits.push({ leg: st.leg, seat, score: bust ? 0 : score, left: bust ? before : left, bust, checkout, darts: checkout ? opts.darts : undefined, at });
+  const darts = Math.max(1, Math.min(3, Math.round(opts.darts ?? 3)));
+  next.visits.push({ leg: st.leg, seat, score: bust ? 0 : score, left: bust ? before : left, bust, checkout, darts, at });
   if (bust) { next.turn = (seat === 0 ? 1 : 0); return next; }
   next.remaining[seat] = left;
   if (!checkout) { next.turn = (seat === 0 ? 1 : 0); return next; }
@@ -65,7 +69,7 @@ export function undoLast(st: OnlineState, s: OnlineSettings, seat: 0 | 1): Onlin
   // Rebuild from the start: simplest way to be sure legs, starters and remaining all come back right.
   let rebuilt = newState(s, st.visits.length ? firstStarter(st) : 0);
   for (const v of st.visits.slice(0, -1)) {
-    const r = applyVisit(rebuilt, s, v.seat, v.bust ? bustScore(rebuilt, s, v.seat) : v.score, { darts: v.darts, now: v.at });
+    const r = applyVisit(rebuilt, s, v.seat, v.bust ? bustScore(rebuilt, s, v.seat) : v.score, { darts: v.darts, now: v.at, bust: v.bust });
     if (typeof r === "string") return "nothing_to_undo";
     rebuilt = r;
   }
@@ -86,9 +90,30 @@ function bustScore(st: OnlineState, s: OnlineSettings, seat: 0 | 1): number {
   return 180;
 }
 
-/** Three-dart average for a seat over the whole match. */
+/** Three-dart average for a seat over the whole match (by darts thrown; older visits count as 3). */
 export function average(st: OnlineState, seat: 0 | 1): number {
   const mine = st.visits.filter(v => v.seat === seat);
-  if (!mine.length) return 0;
-  return Math.round((mine.reduce((a, v) => a + v.score, 0) / mine.length) * 10) / 10;
+  const darts = mine.reduce((a, v) => a + (v.darts ?? 3), 0);
+  if (!darts) return 0;
+  return Math.round((mine.reduce((a, v) => a + v.score, 0) / darts) * 3 * 10) / 10;
+}
+
+/** Match stats in the shape league submissions use (same thresholds as the in-person scorer). */
+export function matchStats(st: OnlineState, seat: 0 | 1, s: OnlineSettings) {
+  const mine = st.visits.filter(v => v.seat === seat);
+  // A checkout attempt: a visit started on a finish you can actually check out (≤170, not a bogey number).
+  let attempts = 0;
+  for (const v of mine) {
+    const before = v.bust ? v.left : v.left + v.score;
+    if (before <= 170 && !(s.doubleOut && BOGEY.has(before)) && before > (s.doubleOut ? 1 : 0)) attempts++;
+  }
+  return {
+    darts: mine.reduce((a, v) => a + (v.darts ?? 3), 0),
+    s100: mine.filter(v => v.score >= 100).length,
+    s140: mine.filter(v => v.score >= 140).length,
+    s170: mine.filter(v => v.score >= 170).length,
+    s180: mine.filter(v => v.score === 180).length,
+    coAttempts: attempts,
+    coHits: mine.filter(v => v.checkout).length,
+  };
 }
