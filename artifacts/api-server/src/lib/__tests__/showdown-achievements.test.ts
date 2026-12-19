@@ -23,9 +23,10 @@ test("Last Pick Hero: picked last and top of your team for wins (win or lose the
   assert.equal(evaluateShowdown([{ ...base, pickNo: null, myWins: 4, teamBestWins: 4 }]).feats.lastPickHero, undefined, "shared-out players weren't picked");
 });
 
-test("Clean Sheet needs a win over every player on the other team", () => {
-  assert.ok(evaluateShowdown([{ ...base, myWins: 5, myLosses: 0, opponents: 5 }]).feats.cleanSheet);
-  assert.equal(evaluateShowdown([{ ...base, myWins: 4, myLosses: 0, opponents: 5 }]).feats.cleanSheet, undefined);
+test("Clean Sheet needs a win over every player on the other team and no losses", () => {
+  assert.ok(evaluateShowdown([{ ...base, myWins: 7, myLosses: 0, opponents: 5, beaten: 5 }]).feats.cleanSheet);
+  assert.equal(evaluateShowdown([{ ...base, myWins: 7, myLosses: 0, opponents: 5, beaten: 4 }]).feats.cleanSheet, undefined, "beat the same players twice");
+  assert.equal(evaluateShowdown([{ ...base, myWins: 6, myLosses: 1, opponents: 5, beaten: 5 }]).feats.cleanSheet, undefined);
 });
 
 test("nothing team-based until the month is settled, but game wins count straight away", () => {

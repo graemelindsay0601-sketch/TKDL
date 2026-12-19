@@ -21,8 +21,9 @@ import { scheduleSync } from "../lib/achievements-v2/live";
  * - When the week is up, anyone still unpicked is shared out automatically using the hidden skill
  *   ranking (lib/skill-rank.ts) so neither team is stacked.
  * - All month, a game between two players on opposite teams is a Showdown game: the two players pick
- *   the game, the winner wins a point for their team. Each pairing counts once a month. Nothing here
- *   touches league points. Most wins at month end takes it (a tie is shared).
+ *   the game, the winner wins a point for their team. Anyone can play anyone on the other team, as
+ *   often as they like: every game counts. Nothing here touches league points. Straight wins and
+ *   losses; most wins at month end takes it (a tie is shared).
  */
 const router: IRouter = Router();
 type Team = "a" | "b";
@@ -58,7 +59,9 @@ async function ensureTables() {
   await db.execute(sql`CREATE TABLE IF NOT EXISTS showdown_games (
     id serial PRIMARY KEY, showdown_id integer NOT NULL REFERENCES showdowns(id) ON DELETE CASCADE,
     winner_id integer NOT NULL, loser_id integer NOT NULL, game_type text NOT NULL, pair_key text NOT NULL,
-    played_at timestamptz NOT NULL DEFAULT now(), submitted_by integer, UNIQUE (showdown_id, pair_key))`);
+    played_at timestamptz NOT NULL DEFAULT now(), submitted_by integer)`);
+  // Pairings used to count once a month; now every game counts.
+  await db.execute(sql`ALTER TABLE showdown_games DROP CONSTRAINT IF EXISTS showdown_games_showdown_id_pair_key_key`);
   ready = true;
 }
 
@@ -171,10 +174,6 @@ async function view(s: SRow, viewer: number | null) {
   const team = (t: Team) => mem.filter(m => m.team === t).map(m => ({ id: Number(m.player_id), name: n.get(Number(m.player_id)) ?? "?", how: m.how, pickNo: m.pick_no, ...rec(Number(m.player_id)) }));
   const A = team("a"), B = team("b");
   const sc = await score(s.id);
-  const played = new Set(games.map(g => g.pair_key));
-  const allPairs = A.flatMap(x => B.map(y => ({ a: x, b: y, key: pairKey(x.id, y.id) })));
-  const toPlay = allPairs.filter(p => !played.has(p.key));
-  const mine = viewer ? toPlay.filter(p => p.a.id === viewer || p.b.id === viewer) : [];
   const inTeam = new Set(mem.map(m => Number(m.player_id)));
   const np = nextPick(s, mem);
   const turnCaptain = Number(np.team === "a" ? s.captain_a : s.captain_b);
@@ -187,9 +186,7 @@ async function view(s: SRow, viewer: number | null) {
     available: s.status === "picking" ? pool.filter(id => !inTeam.has(id)).map(id => ({ id, name: n.get(id) ?? "?" })).sort((x, y) => x.name.localeCompare(y.name)) : [],
     teams: { a: A, b: B },
     score: sc,
-    matchups: { total: allPairs.length, played: allPairs.length - toPlay.length },
-    toPlay: (mine.length ? mine : toPlay).slice(0, 12).map(p => ({ a: { id: p.a.id, name: p.a.name }, b: { id: p.b.id, name: p.b.name } })),
-    toPlayMine: mine.length > 0,
+    gamesPlayed: games.length,
     games: games.slice(0, 30).map(g => ({ id: g.id, winnerId: Number(g.winner_id), loserId: Number(g.loser_id), winner: n.get(Number(g.winner_id)) ?? "?", loser: n.get(Number(g.loser_id)) ?? "?",
       gameType: g.game_type, playedAt: g.played_at, team: mem.find(m => Number(m.player_id) === Number(g.winner_id))?.team ?? null })),
     myTeam,
@@ -257,9 +254,8 @@ router.post("/showdown/games", async (req, res) => {
   const tw = mem.find(m => Number(m.player_id) === b.data.winnerId)?.team, tl = mem.find(m => Number(m.player_id) === b.data.loserId)?.team;
   if (!tw || !tl) { res.status(409).json({ error: "Both players need to be in this month's Showdown" }); return; }
   if (tw === tl) { res.status(409).json({ error: "They're on the same team, so it isn't a Showdown game" }); return; }
-  const ins = await rows<GRow>(sql`INSERT INTO showdown_games (showdown_id, winner_id, loser_id, game_type, pair_key, submitted_by)
-    VALUES (${s.id}, ${b.data.winnerId}, ${b.data.loserId}, ${b.data.gameType}, ${pairKey(b.data.winnerId, b.data.loserId)}, ${who}) ON CONFLICT (showdown_id, pair_key) DO NOTHING RETURNING *`);
-  if (!ins.length) { res.status(409).json({ error: "These two have already played their Showdown game this month" }); return; }
+  await db.execute(sql`INSERT INTO showdown_games (showdown_id, winner_id, loser_id, game_type, pair_key, submitted_by)
+    VALUES (${s.id}, ${b.data.winnerId}, ${b.data.loserId}, ${b.data.gameType}, ${pairKey(b.data.winnerId, b.data.loserId)}, ${who})`);
   res.json({ ok: true, showdown: await view(s, who) });
 });
 
@@ -270,7 +266,7 @@ router.get("/showdown/matchup", async (req, res) => {
   const s = await tick();
   if (!s || s.status !== "live") { res.json({ live: false }); return; }
   const v = await view(s, me(req));
-  res.json({ live: true, teams: v.teams, captains: v.captains, played: v.games.map(g => pairKey(g.winnerId, g.loserId)) });
+  res.json({ live: true, teams: v.teams, captains: v.captains });
 });
 
 router.get("/showdown/history", async (req, res) => {

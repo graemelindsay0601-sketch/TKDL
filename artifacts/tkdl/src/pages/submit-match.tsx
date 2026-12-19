@@ -1172,11 +1172,8 @@ function ShowdownSubmitSection({ pair, sd, games }: { pair: string | null; sd: R
     setInit([]); // only the first time, from the Showdown page's Result button
   }, [d, init, sd.teamOf]);
   if (!d?.teams || !d.captains) return <div className="pdc-card px-6 py-12 text-center text-sm" style={{ color: "rgba(255,255,255,.4)" }}>Loading the Showdown teams…</div>;
-  const key = (x: number, y: number) => (x < y ? `${x}-${y}` : `${y}-${x}`);
-  const played = new Set(d.played ?? []);
-  const done = (a: number | null, b: number | null) => a != null && b != null && played.has(key(a, b));
   const name = (id: number | null) => [...d.teams!.a, ...d.teams!.b].find(p => p.id === id)?.name ?? "";
-  const ready = selA != null && selB != null && winner != null && !!gameType && !done(selA, selB);
+  const ready = selA != null && selB != null && winner != null && !!gameType;
   const submit = async () => {
     if (!ready) return;
     setBusy(true);
@@ -1197,14 +1194,12 @@ function ShowdownSubmitSection({ pair, sd, games }: { pair: string | null; sd: R
       <div className="sd-kick" style={{ fontSize: 9, padding: "4px 2px", color: t === "a" ? "#ff7aa8" : "#7fd6ff" }}>Team {d.captains![t].name.split(" ")[0]}</div>
       {d.teams![t].map(p => {
         const sel = (t === "a" ? selA : selB) === p.id;
-        const other = t === "a" ? selB : selA;
-        const gone = other != null && done(p.id, other);
         return (
-          <button key={p.id} type="button" className="sd-p" disabled={gone}
-            style={{ width: "100%", background: sel ? (t === "a" ? "rgba(255,0,92,.18)" : "rgba(0,180,255,.16)") : "none", border: 0, borderRadius: 10, color: "#fff", opacity: gone ? 0.35 : 1, textAlign: "left" }}
+          <button key={p.id} type="button" className="sd-p"
+            style={{ width: "100%", background: sel ? (t === "a" ? "rgba(255,0,92,.18)" : "rgba(0,180,255,.16)") : "none", border: 0, borderRadius: 10, color: "#fff", textAlign: "left" }}
             onClick={() => { (t === "a" ? setSelA : setSelB)(sel ? null : p.id); setWinner(null); }}>
             <div className="av">{p.name.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase()}</div>
-            <div className="n">{p.name}<small>{gone ? "ALREADY PLAYED" : `${p.w} W · ${p.l} L`}</small></div>
+            <div className="n">{p.name}<small>{`${p.w} W · ${p.l} L`}</small></div>
           </button>
         );
       })}
@@ -1213,9 +1208,7 @@ function ShowdownSubmitSection({ pair, sd, games }: { pair: string | null; sd: R
   return (
     <div className="space-y-5 sd">
       <div className="sd-ros">{col("a")}{col("b")}</div>
-      {selA != null && selB != null && (done(selA, selB) ? (
-        <p className="sd-note">{name(selA)} and {name(selB)} have already played their Showdown game this month.</p>
-      ) : (
+      {selA != null && selB != null && (
         <div>
           <div className="rd-lbl">Who won?</div>
           <div className="sd-sub-pick">
@@ -1225,7 +1218,7 @@ function ShowdownSubmitSection({ pair, sd, games }: { pair: string | null; sd: R
             ))}
           </div>
         </div>
-      ))}
+      )}
       <div>
         <div className="rd-lbl">What did you play?<em>you two choose</em></div>
         <div className="rd-games">

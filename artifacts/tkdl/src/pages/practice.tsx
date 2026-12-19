@@ -1,3 +1,4 @@
+import { PracticeBoardCam } from "@/components/practice-board-cam";
 import { PageHero } from "@/components/premium/Premium";
 import { DailyDrill } from "@/components/DailyDrill";
 import { GhostBanner, type GhostLeg } from "@/components/GhostRace";
@@ -1403,6 +1404,7 @@ export default function Practice() {
           topBanner={ghost ? <GhostBanner ghost={ghost} start={x01Cfg.startingScore ?? 501} doubleOut={x01Cfg.doubleOut !== false} myValues={myDarts.values} myMults={myDarts.mults} /> : undefined}
         />
         </SnapStateProvider>
+        <PracticeBoardCam />
       </div>,
       document.body
     );

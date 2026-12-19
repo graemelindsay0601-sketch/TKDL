@@ -297,6 +297,65 @@ router.post("/online/matches/:id/signal", async (req, res) => {
   res.json({ ok: true });
 });
 
+// ── Practice board camera ───────────────────────────────────────────────
+// A second phone pointed at the board, shown on the device you're practising on. No login needed on
+// either device (shared-device Practice keeps working): the practice screen holds a secret token, the
+// camera phone a 6-character key. Rooms live in memory only and expire after 12 hours; video goes
+// phone to phone as in online matches.
+type CamRoom = { id: number; token: string; key: string; at: number };
+const camRooms = new Map<number, CamRoom>();
+let nextRoom = 1;
+const roomFor = (id: number, auth: string) => {
+  const r = camRooms.get(id);
+  if (!r || Date.now() - r.at > 12 * 3600_000) return null;
+  return auth === r.token ? { r, role: "player" as const } : auth === r.key ? { r, role: "camera" as const } : null;
+};
+const tidyRooms = () => { for (const [id, r] of camRooms) if (Date.now() - r.at > 12 * 3600_000) camRooms.delete(id); };
+
+router.get("/practice-cam/allowed", async (req, res) => { res.set("Cache-Control", "no-store"); res.json({ allowed: await allowed(req) }); });
+
+router.post("/practice-cam", async (req, res) => {
+  if (!(await allowed(req))) { res.status(403).json({ error: "The board camera isn't switched on yet" }); return; }
+  tidyRooms();
+  const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const pick = (n: number) => Array.from({ length: n }, () => A[Math.floor(Math.random() * A.length)]).join("");
+  let key = pick(6);
+  while ([...camRooms.values()].some(r => r.key === key)) key = pick(6);
+  const room: CamRoom = { id: -(nextRoom++), token: pick(24), key, at: Date.now() };
+  camRooms.set(room.id, room);
+  res.json({ room: room.id, token: room.token, key: room.key });
+});
+
+/** Camera phone: which practice screen this key belongs to. */
+router.get("/practice-cam/key/:key", (req, res) => {
+  const key = String(req.params.key).toUpperCase();
+  const r = [...camRooms.values()].find(x => x.key === key && Date.now() - x.at < 12 * 3600_000);
+  if (!r) { res.status(404).json({ error: "No practice screen with that camera code" }); return; }
+  res.json({ room: r.id, key: r.key, practice: true });
+});
+
+router.get("/practice-cam/:room/stream", (req, res) => {
+  const w = roomFor(Number(req.params.room), String(req.query.auth ?? ""));
+  if (!w) { res.status(404).end(); return; }
+  const cid = String(req.query.cid ?? "").slice(0, 40) || Math.random().toString(36).slice(2);
+  res.set({ "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+  res.flushHeaders?.();
+  const l: Listener = { res, playerId: 0, cid, role: w.role, camOn: w.role === "camera" };
+  const set = listeners.get(w.r.id) ?? new Set(); set.add(l); listeners.set(w.r.id, set);
+  presence(w.r.id);
+  const ping = setInterval(() => { try { res.write(": ping\n\n"); (res as unknown as { flush?: () => void }).flush?.(); } catch { /* closed */ } }, 25000);
+  req.on("close", () => { clearInterval(ping); set.delete(l); if (!set.size) listeners.delete(w.r.id); else presence(w.r.id); });
+});
+
+router.post("/practice-cam/:room/signal", (req, res) => {
+  const body = req.body as { auth?: string; from?: string; to?: string; data?: unknown };
+  const w = roomFor(Number(req.params.room), String(body?.auth ?? ""));
+  if (!w) { res.status(404).end(); return; }
+  if (JSON.stringify(body?.data ?? null).length > 20000 || !body?.to) { res.status(400).end(); return; }
+  broadcast(w.r.id, "signal", { from: body.from, data: body.data ?? null }, undefined, body.to);
+  res.json({ ok: true });
+});
+
 /** Admin: who can try online play before it's switched on for everyone. */
 router.get("/admin/online/testers", requireAdminSession, async (_req, res) => { res.json({ testers: await testers() }); });
 router.put("/admin/online/testers", requireAdminSession, async (req, res) => {

@@ -77,7 +77,7 @@ export function ShowdownAdmin() {
           <h3 className="font-bold">{s.monthName}: Team {s.captains.a.name} v Team {s.captains.b.name}</h3>
           <p className="text-xs text-white/60">
             {s.status === "picking" ? `Picking: ${s.teams.a.length + s.teams.b.length} placed, ${s.available.length} left. Next: ${s.turn?.captainName} (pick ${s.turn?.pickNo}). Closes ${new Date(s.pickDeadline).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}.`
-              : s.status === "live" ? `Live: ${s.score.a}–${s.score.b}, ${s.matchups.played} of ${s.matchups.total} match-ups played.` : "Finished."}
+              : s.status === "live" ? `Live: ${s.score.a}–${s.score.b}, ${s.gamesPlayed} games played.` : "Finished."}
           </p>
           {s.status === "picking" && (
             <div className="flex flex-wrap gap-2">

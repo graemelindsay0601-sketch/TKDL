@@ -3,6 +3,7 @@
  * Handles creating, sending, and tracking notifications
  */
 
+import { rankChangeText } from "./rank-change-text";
 import { db } from "@workspace/db";
 import { sql, eq, and } from "drizzle-orm";
 import { logger } from "../lib/logger";
@@ -880,20 +881,24 @@ export async function sendMatchResultBroadcast(
 /**
  * Send rank change notifications to affected players
  */
+/**
+ * Send rank change notifications. table: for team events, whose rank it is and which table
+ * ("Your department" / "Shift Wars"); singles leaves it out ("You climbed to #3").
+ */
 export async function sendRankChangeNotifications(
-  affectedPlayers: Array<{ id: number; name: string; newRank: number; oldRank: number }>
+  affectedPlayers: Array<{ id: number; name: string; newRank: number; oldRank: number }>,
+  table?: { who: string; where: string },
 ): Promise<void> {
   try {
     for (const player of affectedPlayers) {
       const rankChange = player.oldRank - player.newRank; // positive = moved up, negative = moved down
+      const text = rankChangeText(player.oldRank, player.newRank, table);
 
       await createNotification({
         playerId: player.id,
         type: "rank_change",
-        title: rankChange > 0 ? `🎉 Rank Up!` : `📍 Rank Changed`,
-        body: rankChange > 0
-          ? `You moved up to #${player.newRank}`
-          : `You dropped to #${player.newRank}`,
+        title: text.title,
+        body: text.body,
         data: {
           newRank: player.newRank,
           oldRank: player.oldRank,

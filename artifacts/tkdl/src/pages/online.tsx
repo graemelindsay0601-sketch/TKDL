@@ -4,7 +4,8 @@ import { useListPlayers } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Smartphone, Share2, Flashlight, SwitchCamera } from "lucide-react";
 import * as Caller from "@/lib/caller-pack";
-import { BoardCams, newCid, openCamera, type Client } from "@/lib/online-rtc";
+import { BoardCams, BoardFramer, newCid, openCamera, type Client } from "@/lib/online-rtc";
+import { BoardVideo } from "@/components/board-video";
 import { useFeature } from "@/lib/useFeature";
 import "./play-wizard.css";
 import "@/styles/online.css";
@@ -165,6 +166,10 @@ function OnlineMatch({ id }: { id: number }) {
   const [camMode, setCamMode] = useState<"off" | "phone" | "other">("off");
   const [camKey, setCamKey] = useState<string | null>(null);
   const [linkState, setLinkState] = useState("");
+  const phoneFramer = useRef<BoardFramer | null>(null);
+  const phoneRaw = useRef<MediaStream | null>(null);
+  const [phoneZoom, setPhoneZoom] = useState(1);
+  useEffect(() => () => { phoneFramer.current?.stop(); phoneRaw.current?.getTracks().forEach(t => t.stop()); }, []);
   const [entry, setEntry] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -202,9 +207,18 @@ function OnlineMatch({ id }: { id: number }) {
   useEffect(() => { camsRef.current?.setClients(clients); }, [clients]);
   const setCamera = async (mode: "off" | "phone" | "other") => {
     if (mode === "phone") {
-      try { const st = await openCamera(); setLocal(st); camsRef.current?.setLocal(st); }
+      try {
+        const st = await openCamera();
+        const fr = new BoardFramer(st);
+        try { const saved = JSON.parse(localStorage.getItem("tkdl:boardcam-frame") ?? "null"); if (saved) { fr.cx = saved.cx; fr.cy = saved.cy; fr.setZoom(saved.zoom); } } catch { /* first time */ }
+        phoneFramer.current?.stop(); phoneFramer.current = fr; phoneRaw.current = st; setPhoneZoom(fr.zoom);
+        setLocal(fr.output); camsRef.current?.setLocal(fr.output);
+      }
       catch { toast({ title: "Camera", description: "Couldn't open the camera. Check the browser has permission to use it.", variant: "destructive" }); return; }
-    } else { local?.getTracks().forEach(t => t.stop()); setLocal(null); camsRef.current?.setLocal(null); }
+    } else {
+      phoneFramer.current?.stop(); phoneFramer.current = null; phoneRaw.current?.getTracks().forEach(t => t.stop()); phoneRaw.current = null;
+      setLocal(null); camsRef.current?.setLocal(null);
+    }
     if (mode === "other" && !camKey) api<{ key: string }>(`/api/online/matches/${id}/camera-key`, {}).then(d => setCamKey(d.key)).catch(() => {});
     setCamMode(mode);
     void fetch(`/api/online/matches/${id}/client`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ cid, camOn: mode === "phone" }) });
@@ -269,6 +283,14 @@ function OnlineMatch({ id }: { id: number }) {
           <button key={k} type="button" className={camMode === k ? "on" : ""} onClick={() => void setCamera(k)}><Icon size={15} />{t}</button>
         ))}
       </div>
+      {camMode === "phone" && (
+        <div className="ol-zoom inline">
+          <span>YOUR ZOOM</span>
+          <input type="range" min={1} max={4} step={0.05} value={phoneZoom} aria-label="Zoom your camera"
+            onChange={e => { const f = phoneFramer.current; if (!f) return; f.setZoom(Number(e.target.value)); setPhoneZoom(f.zoom); try { localStorage.setItem("tkdl:boardcam-frame", JSON.stringify({ zoom: f.zoom, cx: f.cx, cy: f.cy })); } catch { /* private mode */ } }} />
+          <b>{phoneZoom.toFixed(1)}×</b>
+        </div>
+      )}
       {camMode === "other" && (
         <div className="ol-camkey">
           <div className="l">
@@ -367,27 +389,32 @@ function BoardView({ remote, local, oppName, oppLeft, oppLegs, oppCam, oppThrowi
   remote: MediaStream | null; local: MediaStream | null; oppName: string; oppLeft: number; oppLegs: number;
   oppCam: boolean; oppThrowing: boolean; small: boolean; linkState: string;
 }) {
-  const rv = useRef<HTMLVideoElement>(null), lv = useRef<HTMLVideoElement>(null);
-  useEffect(() => { if (rv.current) rv.current.srcObject = remote; }, [remote]);
-  useEffect(() => { if (lv.current) lv.current.srcObject = local; }, [local]);
+  // Callback ref: the corner preview can appear after our camera starts (when their video arrives).
+  const lv = (el: HTMLVideoElement | null) => { if (el && el.srcObject !== local) el.srcObject = local; };
   const msg = oppCam ? (linkState === "failed" ? `Couldn't reach ${oppName}'s camera` : `Connecting to ${oppName}'s camera…`) : `${oppName}'s camera is off`;
+  const overlays = (
+    <>
+      <div className="ol-vshade" />
+      {remote && <div className="ol-vlive"><i />LIVE</div>}
+      {remote && <div className="ol-vexp">TAP TO ZOOM</div>}
+      <div className="ol-plate">
+        <div className="n">{oppName}{oppThrowing && <em>THROWING</em>}</div>
+        <div className="s"><small>LEGS</small>{oppLegs}<b>{oppLeft}</b></div>
+      </div>
+      {local && <div className="ol-pip" onClick={e => e.stopPropagation()}><video ref={lv} autoPlay playsInline muted /><span>YOU</span></div>}
+    </>
+  );
   return (
     <div className={`ol-video ${small ? "small" : ""} ${oppThrowing ? "throwing" : ""}`}>
-      <div className="in">
-        {remote ? <video ref={rv} autoPlay playsInline muted /> : (
+      {remote ? <BoardVideo stream={remote} title={`${oppName}'s board`} className="in">{overlays}</BoardVideo> : (
+        <div className="in">
           <div className="ol-novid">
             <svg viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="46" /><circle cx="50" cy="50" r="30" /><circle cx="50" cy="50" r="6" /><path d="M50 4v92M4 50h92M17 17l66 66M83 17 17 83" /></svg>
             <span>{msg}</span>
           </div>
-        )}
-        <div className="ol-vshade" />
-        {remote && <div className="ol-vlive"><i />LIVE</div>}
-        <div className="ol-plate">
-          <div className="n">{oppName}{oppThrowing && <em>THROWING</em>}</div>
-          <div className="s"><small>LEGS</small>{oppLegs}<b>{oppLeft}</b></div>
+          {overlays}
         </div>
-        {local && <div className="ol-pip"><video ref={lv} autoPlay playsInline muted /><span>YOU</span></div>}
-      </div>
+      )}
     </div>
   );
 }
@@ -395,41 +422,75 @@ function BoardView({ remote, local, oppName, oppLeft, oppLegs, oppCam, oppThrowi
 /** A phone or tablet used only as a player's board camera: enter the code, point it at the board. */
 function OnlineCamera({ initialKey }: { initialKey: string }) {
   const [key, setKey] = useState(initialKey.toUpperCase());
-  const [info, setInfo] = useState<{ matchId: number; key: string; seat: number; playerId: number; player: string; opponent: string } | null>(null);
+  // Online match camera, or (practice) a camera for your own practice screen.
+  const [info, setInfo] = useState<{ matchId: number; key: string; seat: number; playerId: number; player: string; opponent: string; practice?: boolean } | null>(null);
   const [err, setErr] = useState("");
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [facing, setFacing] = useState<"environment" | "user">("environment");
   const [viewers, setViewers] = useState(0);
-  const v = useRef<HTMLVideoElement>(null);
+  const frameBox = useRef<HTMLDivElement>(null);
+  const [framer, setFramer] = useState<BoardFramer | null>(null);
+  const [zoom, setZoomUi] = useState(1);
   const cid = useRef(newCid()).current;
 
   const find = async (k: string) => {
     setErr("");
-    try { setInfo(await api(`/api/online/cam/${encodeURIComponent(k)}`)); } catch (e) { setErr((e as Error).message); }
+    try { setInfo(await api(`/api/online/cam/${encodeURIComponent(k)}`)); return; } catch { /* maybe a practice code */ }
+    try {
+      const p = await api<{ room: number; key: string }>(`/api/practice-cam/key/${encodeURIComponent(k)}`);
+      setInfo({ matchId: p.room, key: p.key, seat: 0, playerId: 0, player: "Your", opponent: "your practice screen", practice: true });
+    } catch { setErr("No match or practice screen with that camera code. Check the code and try again."); }
   };
   useEffect(() => { if (initialKey) void find(initialKey); }, [initialKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (v.current) v.current.srcObject = stream; }, [stream]);
+  // Show the framed picture (exactly what's sent) in the preview box.
+  useEffect(() => {
+    const box = frameBox.current;
+    if (!box || !framer) return;
+    box.prepend(framer.canvas);
+    return () => { framer.canvas.remove(); };
+  }, [framer, info]);
 
   useEffect(() => {
     if (!info) return;
     let cams: BoardCams | null = null; let es: EventSource | null = null; let st: MediaStream | null = null; let dead = false;
+    let framerRef: BoardFramer | null = null;
     (async () => {
       try { st = await openCamera(facing); } catch { setErr("Couldn't open the camera. Allow camera access for this site and try again."); return; }
       if (dead) { st.getTracks().forEach(t => t.stop()); return; }
       setStream(st);
-      cams = new BoardCams(cid, info.playerId, (to, data) => { void fetch(`/api/online/matches/${info.matchId}/signal`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: info.key, from: cid, to, data }) }); });
-      es = new EventSource(`/api/online/matches/${info.matchId}/stream?cid=${cid}&role=camera&key=${info.key}`);
+      const fr = new BoardFramer(st);
+      try { const saved = JSON.parse(localStorage.getItem("tkdl:boardcam-frame") ?? "null"); if (saved) { fr.cx = saved.cx; fr.cy = saved.cy; fr.setZoom(saved.zoom); setZoomUi(fr.zoom); } } catch { /* first time */ }
+      framerRef = fr; setFramer(fr);
+      const base = info.practice ? `/api/practice-cam/${info.matchId}` : `/api/online/matches/${info.matchId}`;
+      cams = new BoardCams(cid, info.playerId, (to, data) => { void fetch(`${base}/signal`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: info.key, auth: info.key, from: cid, to, data }) }); },
+        { toAnyViewer: !!info.practice });
+      es = new EventSource(info.practice ? `${base}/stream?cid=${cid}&auth=${info.key}` : `${base}/stream?cid=${cid}&role=camera&key=${info.key}`);
       es.addEventListener("presence", e => {
         const d = JSON.parse((e as MessageEvent).data) as { clients: Client[] };
         // BoardCams sends to the other player's scoring screens only.
-        setViewers(d.clients.filter(c => c.role === "player" && c.playerId !== info.playerId).length);
+        setViewers(d.clients.filter(c => c.role === "player" && (info.practice || c.playerId !== info.playerId)).length);
         cams?.setClients(d.clients.filter(c => c.cid !== cid));
       });
       es.addEventListener("signal", e => { const d = JSON.parse((e as MessageEvent).data); void cams?.handle(d.from, d.data); });
-      cams.setLocal(st);
+      cams.setLocal(fr.output);
     })();
-    return () => { dead = true; es?.close(); cams?.stop(); st?.getTracks().forEach(t => t.stop()); setStream(null); };
+    return () => { dead = true; es?.close(); cams?.stop(); framerRef?.stop(); st?.getTracks().forEach(t => t.stop()); setStream(null); setFramer(null); };
   }, [info, facing, cid]);
+
+  const saveFrame = (f: BoardFramer) => { try { localStorage.setItem("tkdl:boardcam-frame", JSON.stringify({ zoom: f.zoom, cx: f.cx, cy: f.cy })); } catch { /* private mode */ } };
+  const setZoom = (z: number) => { if (!framer) return; framer.setZoom(z); setZoomUi(framer.zoom); saveFrame(framer); };
+  // One finger drags the picture, two fingers pinch to zoom.
+  const pts = useRef(new Map<number, { x: number; y: number }>());
+  const pinch = useRef<{ d: number; z: number } | null>(null);
+  const onDown = (e: React.PointerEvent) => { (e.target as Element).setPointerCapture?.(e.pointerId); pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (pts.current.size === 2) { const [a, b] = [...pts.current.values()]; pinch.current = { d: Math.hypot(a.x - b.x, a.y - b.y), z: framer?.zoom ?? 1 }; } };
+  const onMove = (e: React.PointerEvent) => {
+    const prev = pts.current.get(e.pointerId); if (!prev || !framer) return;
+    pts.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const box = frameBox.current!.getBoundingClientRect();
+    if (pts.current.size === 2 && pinch.current) { const [a, b] = [...pts.current.values()]; setZoom(pinch.current.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.current.d)); }
+    else if (pts.current.size === 1) { framer.pan((e.clientX - prev.x) / box.width, (e.clientY - prev.y) / box.height); saveFrame(framer); }
+  };
+  const onUp = (e: React.PointerEvent) => { pts.current.delete(e.pointerId); if (pts.current.size < 2) pinch.current = null; };
 
   const torch = async () => {
     const t = stream?.getVideoTracks()[0];
@@ -441,7 +502,7 @@ function OnlineCamera({ initialKey }: { initialKey: string }) {
   if (!info) return (
     <div className="msw ol"><div className="msw-bg" />
       <div className="msw-big">Board<br /><span>camera</span></div>
-      <p className="msw-lead">Use this phone or tablet as your board camera. Enter the camera code from your match screen.</p>
+      <p className="msw-lead">Use this phone or tablet as your board camera. Enter the camera code from your match or practice screen.</p>
       <div className="ol-code-in" style={{ marginTop: 16 }}>
         <input value={key} onChange={e => setKey(e.target.value.toUpperCase().slice(0, 6))} placeholder="ABC123" aria-label="Camera code" />
         <button type="button" disabled={key.length !== 6} onClick={() => find(key)}>GO</button>
@@ -451,21 +512,25 @@ function OnlineCamera({ initialKey }: { initialKey: string }) {
   );
   return (
     <div className="ol-camfull">
-      <video ref={v} autoPlay playsInline muted />
-      <svg className="ol-camguide" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden>
-        <defs><mask id="olhole"><rect width="100" height="100" fill="#fff" /><circle cx="50" cy="44" r="34" fill="#000" /></mask></defs>
-        <rect width="100" height="100" fill="rgba(6,4,12,.55)" mask="url(#olhole)" />
-        <circle cx="50" cy="44" r="34" className="ring" />
-      </svg>
+      <div className="ol-frame" ref={frameBox} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+        <svg className="ol-camguide" viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="44" className="ring" /><path d="M50 2v8M50 90v8M2 50h8M90 50h8" className="tick" /></svg>
+        {!framer && <div className="ol-novid"><span>Starting camera…</span></div>}
+      </div>
       <div className="ol-camtop">
         <div className="brand">TKDL<span>BOARD CAM</span></div>
         <div className={`pill ${viewers ? "on" : ""}`}><i />{viewers ? "LIVE" : "WAITING"}</div>
       </div>
       <div className="ol-cambot">
-        <small>{info.player}'s board</small>
-        <b>{viewers ? `${info.opponent} can see your board` : `Waiting for ${info.opponent}…`}</b>
-        <p>Line the board up inside the circle. Keep scoring on your other device.</p>
+        <small>{info.practice ? "Practice board camera" : `${info.player}'s board`}</small>
+        <b>{info.practice ? (viewers ? "Showing on your practice screen" : "Waiting for your practice screen…") : viewers ? `${info.opponent} can see your board` : `Waiting for ${info.opponent}…`}</b>
+        <p>Pinch or use the slider to zoom, drag to move, until the board fills the circle. This square is exactly what they see.</p>
         {err && <p className="err">{err}</p>}
+        <div className="ol-zoom">
+          <span>ZOOM</span>
+          <input type="range" min={1} max={4} step={0.05} value={zoom} onChange={e => setZoom(Number(e.target.value))} aria-label="Zoom" />
+          <b>{zoom.toFixed(1)}×</b>
+          <button type="button" onClick={() => { framer?.reset(); setZoomUi(1); if (framer) saveFrame(framer); }}>Reset</button>
+        </div>
         <div className="row">
           <button type="button" onClick={() => setFacing(f => (f === "environment" ? "user" : "environment"))}><SwitchCamera size={16} />Flip</button>
           <button type="button" onClick={() => void torch()}><Flashlight size={16} />Torch</button>

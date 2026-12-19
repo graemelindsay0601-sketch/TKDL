@@ -63,9 +63,11 @@
 /* Board cameras */
 .ol-video { position: relative; margin-top: 10px; padding: 1.5px; border-radius: 22px; background: linear-gradient(135deg, rgba(255,255,255,.16), rgba(255,255,255,.04)); transition: box-shadow .3s; }
 .ol-video.throwing { background: linear-gradient(135deg, #ff005c, #7a2cff 55%, #00b4ff); box-shadow: 0 0 22px rgba(255,0,92,.28); }
-.ol-video .in { position: relative; height: 250px; border-radius: 20.5px; overflow: hidden; background: #0b0812; transition: height .3s; }
-.ol-video.small .in { height: 190px; }
-.ol-video video { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ol-video .in { position: relative; aspect-ratio: 1 / 1; border-radius: 20.5px; overflow: hidden; background: #0b0812; }
+.ol-video.small .in { aspect-ratio: 4 / 3; }
+.ol-video video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ol-vexp { position: absolute; right: 10px; top: 10px; padding: 4px 8px; border-radius: 7px; background: rgba(0,0,0,.55); font: 700 9px Oswald, sans-serif; letter-spacing: .16em; color: #e6dcf5; pointer-events: none; }
+.bv { cursor: zoom-in; }
 .ol-vshade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(6,4,12,.35), transparent 28%, transparent 55%, rgba(6,4,12,.85)); }
 .ol-novid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
   background: radial-gradient(circle at 50% 40%, rgba(122,44,255,.16), transparent 62%), #0b0812; }
@@ -96,9 +98,31 @@
 .ol-camkey > button { display: flex; align-items: center; gap: 6px; padding: 11px 14px; border-radius: 12px; border: 0; background: linear-gradient(135deg, #ff005c, #c4007a); color: #fff; font: 700 12px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; box-shadow: 0 0 16px rgba(255,0,92,.35); }
 .ol-camkey > button:disabled { opacity: .4; }
 .ol-camfull { position: fixed; inset: 0; z-index: 2000; background: #06040c; color: #fff; }
-.ol-camfull > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ol-camfull:has(.ol-frame) { display: flex; flex-direction: column; align-items: center; padding-top: calc(env(safe-area-inset-top) + 58px); overflow-y: auto; }
+.ol-camfull:has(.ol-frame) .ol-cambot { position: relative; left: auto; right: auto; bottom: auto; width: calc(100% - 24px); margin: 12px 0 calc(env(safe-area-inset-bottom) + 14px); }
+.ol-frame { position: relative; flex: none; width: min(100vw, 60vh); aspect-ratio: 1 / 1; overflow: hidden; background: #000; touch-action: none; border-bottom: 2px solid #ff005c; }
+.ol-frame canvas { width: 100%; height: 100%; display: block; }
 .ol-camguide { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.ol-camguide .ring { fill: none; stroke: #ff005c; stroke-width: .5; stroke-dasharray: 2 1.4; filter: drop-shadow(0 0 1.2px #ff005c); }
+.ol-camguide .ring { fill: none; stroke: #ff005c; stroke-width: .45; stroke-dasharray: 2 1.4; filter: drop-shadow(0 0 1.2px #ff005c); }
+.ol-camguide .tick { stroke: rgba(255,255,255,.6); stroke-width: .5; }
+.ol-zoom { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.ol-zoom span { font: 600 10px Oswald, sans-serif; letter-spacing: .18em; color: #9d97b3; }
+.ol-zoom input { flex: 1; accent-color: #ff005c; }
+.ol-zoom b { font: 700 15px Oswald, sans-serif; min-width: 38px; text-align: right; }
+.ol-zoom button { padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(255,255,255,.16); background: none; color: #fff; font: 700 10px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.ol-zoom.inline { margin-top: 8px; padding: 8px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+
+/* Full-screen board (tap a board camera) */
+.bv-full { position: fixed; inset: 0; z-index: 20000; background: #000; display: flex; flex-direction: column; color: #fff; }
+.bv-full-top { display: flex; align-items: center; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 10px) 14px 10px; }
+.bv-full-top b { font: 700 15px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.bv-full-top button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: rgba(255,255,255,.12); color: #fff; display: flex; align-items: center; justify-content: center; }
+.bv-full-box { flex: 1; overflow: hidden; touch-action: none; display: flex; align-items: center; justify-content: center; }
+.bv-full-box video { width: 100%; max-height: 100%; aspect-ratio: 1 / 1; object-fit: contain; transform-origin: center; }
+.bv-full-bot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; padding: 12px 14px calc(env(safe-area-inset-bottom) + 14px); }
+.bv-full-bot button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; font: 700 22px Oswald, sans-serif; }
+.bv-full-bot span { font: 700 18px Oswald, sans-serif; min-width: 44px; text-align: center; }
+.bv-full-bot em { width: 100%; text-align: center; font-style: normal; font-size: 11.5px; color: #8e88a6; }
 .ol-camtop { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 14px; display: flex; align-items: center; justify-content: space-between; }
 .ol-camtop .brand { font: 700 20px Oswald, sans-serif; letter-spacing: .22em; }
 .ol-camtop .brand span { margin-left: 10px; font-size: 10px; letter-spacing: .24em; color: #ff5c93; }
@@ -113,3 +137,23 @@
 .ol-cambot p.err { color: #ff8fab; }
 .ol-cambot .row { display: flex; gap: 8px; margin-top: 12px; }
 .ol-cambot .row button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.05); color: #fff; font: 700 12px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+
+/* Practice board camera (floats over any practice game) */
+.pbc-fab { position: fixed; z-index: 10001; right: 12px; top: calc(env(safe-area-inset-top) + 64px); display: flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 999px;
+  border: 1px solid rgba(255,0,92,.55); background: rgba(14,10,22,.85); color: #fff; font: 700 11px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; backdrop-filter: blur(8px); box-shadow: 0 0 14px rgba(255,0,92,.25); }
+.pbc-sheet { position: fixed; z-index: 10002; left: 12px; right: 12px; top: calc(env(safe-area-inset-top) + 60px); padding: 16px; border-radius: 20px; background: rgba(14,10,22,.96); border: 1px solid rgba(255,255,255,.12); box-shadow: 0 20px 50px rgba(0,0,0,.6); color: #fff; }
+.pbc-sheet > small { font: 600 9px Oswald, sans-serif; letter-spacing: .22em; color: #ff5c93; text-transform: uppercase; }
+.pbc-sheet > b { display: block; margin-top: 2px; font: 700 20px Oswald, sans-serif; text-transform: uppercase; }
+.pbc-sheet > p { margin-top: 4px; font-size: 12.5px; color: #bdb6cf; line-height: 1.45; }
+.pbc-sheet > p strong { color: #fff; font-weight: 600; }
+.pbc-x { position: absolute; right: 10px; top: 10px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255,255,255,.08); color: #fff; display: flex; align-items: center; justify-content: center; }
+.pbc-pip { position: fixed; z-index: 10001; right: 10px; top: calc(env(safe-area-inset-top) + 60px); width: 44vw; max-width: 220px; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; padding: 0;
+  background: #000; border: 1.5px solid #ff005c; box-shadow: 0 0 18px rgba(255,0,92,.35), 0 10px 30px rgba(0,0,0,.6); transition: width .25s, height .25s; }
+.pbc-pip.big { width: min(94vw, 460px); max-width: none; }
+.pbc-pip .bv { width: 100%; height: 100%; }
+.pbc-pip video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pbc-pip .ol-vlive { left: 6px; top: 6px; padding: 3px 7px; font-size: 8px; }
+.pbc-btns { position: absolute; right: 5px; top: 5px; display: flex; gap: 4px; }
+.pbc-btns button { width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
+.pbc-pip.left:not(.big) { right: auto; left: 10px; }
+.pbc-pip.big { left: 50%; right: auto; transform: translateX(-50%); }

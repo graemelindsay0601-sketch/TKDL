@@ -90,7 +90,9 @@ export function evaluateShiftWars(ctx: ShiftContext, seasonOf: (d: Date) => numb
 // ---------------------------------------------------------------- Showdown
 /** One finished (or running) Showdown from one player's side. */
 export type ShowdownMonth = { finished: boolean; finishedAt: Date | null; team: "a" | "b"; teamWon: boolean; captain: boolean;
-  pickNo: number | null; lastPickNo: number | null; myWins: number; myLosses: number; teamBestWins: number; opponents: number; lastGameAt: Date | null };
+  pickNo: number | null; lastPickNo: number | null; myWins: number; myLosses: number; teamBestWins: number; opponents: number;
+  /** How many different players on the other team you beat. */
+  beaten?: number; lastGameAt: Date | null };
 
 /** Showdown games count as soon as they're played; the team feats only once the month is settled. */
 export function evaluateShowdown(months: ShowdownMonth[]): AreaFacts {
@@ -105,7 +107,7 @@ export function evaluateShowdown(months: ShowdownMonth[]): AreaFacts {
       if (m.pickNo === 1) earn("numberOnePick", m.finishedAt);
     }
     if (m.pickNo != null && m.pickNo === m.lastPickNo && m.myWins > 0 && m.myWins >= m.teamBestWins) earn("lastPickHero", m.finishedAt);
-    if (m.opponents > 0 && m.myWins === m.opponents && m.myLosses === 0) earn("cleanSheet", m.lastGameAt ?? m.finishedAt);
+    if (m.opponents > 0 && (m.beaten ?? m.myWins) >= m.opponents && m.myLosses === 0) earn("cleanSheet", m.lastGameAt ?? m.finishedAt);
   }
   return { metrics: { showdownWins: wins, showdownTitles: titles, showdownGames: months.reduce((n, m) => n + m.myWins + m.myLosses, 0) }, feats, seasons: new Map() };
 }
