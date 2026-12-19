@@ -167,3 +167,9 @@ export async function addTournamentNights() {
     )
   `);
 }
+
+/** Players' choice tournaments: which game each match / night was played as (agreed by the two players). */
+export async function addTournamentGamePerNight() {
+  await db.execute(sql`ALTER TABLE tournament_fixtures ADD COLUMN IF NOT EXISTS game_key TEXT`);
+  await db.execute(sql`ALTER TABLE tournament_nights ADD COLUMN IF NOT EXISTS game_key TEXT`);
+}

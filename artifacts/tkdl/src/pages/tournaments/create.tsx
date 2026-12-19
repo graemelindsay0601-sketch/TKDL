@@ -6,7 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowLeft, ArrowUp, Swords } from "lucide-react";
 import { PageHero, PmCard } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
-import { api, type Format } from "@/features/tournaments/api";
+import { api, PLAYERS_CHOICE, type Format } from "@/features/tournaments/api";
 import "./tournaments.css";
 
 type Player = { id: number; name: string; elo: number; status?: string; isActive?: boolean };
@@ -97,8 +97,10 @@ export default function CreateTournament() {
           </label>
           <label className="tn-field"><span>Game</span>
             <select className="tn-select" value={gameKey} onChange={e => setGameKey(e.target.value)}>
+              <option value={PLAYERS_CHOICE}>Players' choice: they pick the game each night</option>
               {eligible.map(f => <option key={f.key} value={f.key}>{f.name}</option>)}
             </select>
+            {gameKey === PLAYERS_CHOICE && <small className="tn-note">Before each match or night the two players agree what to play: 501 one night, Cricket the next. Each night's game shows on the bracket.</small>}
           </label>
           <div className="tn-field"><span>Format</span>
             <div className="tn-seg">
@@ -133,8 +135,8 @@ export default function CreateTournament() {
             </label>
           </div>
           {(nightsPerTie > 1 || finalNights > 1) && <p className="tn-note" style={{ marginTop: -6 }}>Whoever wins more nights goes through. If it's level after the last night, one deciding leg settles it.</p>}
-          {game?.engine === "X01" && (
-            <label className="tn-field"><span>Usual length of a night</span>
+          {(game?.engine === "X01" || gameKey === PLAYERS_CHOICE) && (
+            <label className="tn-field"><span>{gameKey === PLAYERS_CHOICE ? "Usual length of an X01 night" : "Usual length of a night"}</span>
               <select className="tn-select" value={legs} onChange={e => setLegs(Number(e.target.value))}>
                 {FIRST_TO.map(f => <option key={f} value={f * 2 - 1}>{f === 1 ? "1 leg" : `First to ${f} legs`}</option>)}
               </select>

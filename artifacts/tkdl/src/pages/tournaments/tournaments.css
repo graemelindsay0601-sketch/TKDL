@@ -132,3 +132,6 @@
 .tn-live-tie b{font:700 20px Oswald,sans-serif}
 .tn-live-tie small{color:#a9a4bd;font-size:11px}
 @keyframes tn-live-pulse{0%,100%{opacity:1}50%{opacity:.35}}
+.tn-gamepick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.tn-gamepick .tn-btn { justify-content: center; }
+.tn-nights>div .g{grid-column:2 / -1;margin-top:-2px;font-style:normal;font:600 .7rem Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffd24a}
