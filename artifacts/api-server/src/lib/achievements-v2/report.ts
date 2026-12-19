@@ -184,6 +184,7 @@ async function loadShowdown(q: (s: ReturnType<typeof sql>) => Promise<Record<str
         myWins: wins(pid), myLosses: mine.length - wins(pid),
         teamBestWins: Math.max(0, ...ms.filter(x => String(x.team) === team).map(x => wins(num(x.player_id)))),
         opponents: ms.filter(x => String(x.team) !== team).length,
+        beaten: new Set(mine.filter(g => num(g.winner_id) === pid).map(g => num(g.loser_id))).size,
         lastGameAt: mine.length ? new Date(Math.max(...mine.map(g => ts(g.played_at).getTime()))) : null,
       }]);
     }

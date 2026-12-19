@@ -18,7 +18,7 @@ export type Showdown = {
   captains: Record<Team, P>; firstPick: Team; pickDeadline: string;
   turn: { pickNo: number; team: Team; captainId: number; captainName: string } | null;
   available: P[]; teams: Record<Team, Member[]>; score: Record<Team, number>;
-  matchups: { total: number; played: number }; toPlay: { a: P; b: P }[]; toPlayMine: boolean;
+  gamesPlayed: number;
   games: { id: number; winnerId: number; loserId: number; winner: string; loser: string; gameType: string; playedAt: string; team: Team | null }[];
   myTeam: Team | null; canPick: boolean;
 };
@@ -80,8 +80,8 @@ function Rules({ s }: { s?: Showdown }) {
       <div><i>1</i>Two captains are drawn at random each month. Last month's captains sit the draw out.</div>
       <div><i>2</i>Captains pick in snake order ({f}, {o}, {o}, {f}, {f}…) on their own phones, any time during the pick week.</div>
       <div><i>3</i>Anyone not picked when the week is up is shared out so the teams come out even.</div>
-      <div><i>4</i>All month, a game against someone on the other team is a Showdown game. You two pick the game. Win it, your team gets the win.</div>
-      <div><i>5</i>Each pairing counts once a month. It never touches league points. Most wins at the end of the month takes it.</div>
+      <div><i>4</i>All month, play anyone on the other team, as often as you like. You two pick the game. Every win counts for your team.</div>
+      <div><i>5</i>Straight wins and losses, nothing to do with league points. Most wins at the end of the month takes it.</div>
     </div>
   );
 }
@@ -202,20 +202,10 @@ function Month({ s }: { s: Showdown }) {
           <div className="tm b"><small>TEAM</small><b>{s.captains.b.name.split(" ")[0]}</b><strong>{s.score.b}</strong></div>
         </div>
         <div className="bar"><i className="a" style={{ width: `${pa}%` }} /><i className="b" style={{ width: `${100 - pa}%` }} /></div>
-        <div className="meta"><span>{s.matchups.played} of {s.matchups.total} match-ups played</span><span>{done ? "Finished" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}</span></div>
+        <div className="meta"><span>{s.gamesPlayed} game{s.gamesPlayed === 1 ? "" : "s"} played</span><span>{done ? "Finished" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}</span></div>
       </div></div>
-      {!done && s.toPlay.length > 0 && (
-        <>
-          <div className="sd-sec">{s.toPlayMine ? "Your games to play" : "Still to play"} <em>{s.matchups.total - s.matchups.played}</em></div>
-          <div className="sd-todo">
-            {s.toPlay.slice(0, 6).map(m => (
-              <div key={`${m.a.id}-${m.b.id}`} className="sd-td">
-                <div className="x"><span className="ca">{m.a.name}</span><span className="v">V</span><span className="cb">{m.b.name}</span></div>
-                <button type="button" onClick={() => nav(`/submit?showdown=${m.a.id}-${m.b.id}`)}>Result</button>
-              </div>
-            ))}
-          </div>
-        </>
+      {!done && s.myTeam && (
+        <button type="button" className="sd-cta" onClick={() => nav("/submit?showdown=open")}>Add a Showdown result</button>
       )}
       <div className="sd-sec">Teams</div>
       <TeamCols s={s} record />
@@ -238,7 +228,7 @@ function LastResult({ s }: { s: Showdown }) {
 
 /** For Submit: this month's Showdown teams (if one is live). */
 export function useShowdownTeams() {
-  const [d, setD] = useState<{ live: boolean; teams?: Record<Team, Member[]>; captains?: Record<Team, P>; played?: string[] } | null>(null);
+  const [d, setD] = useState<{ live: boolean; teams?: Record<Team, Member[]>; captains?: Record<Team, P> } | null>(null);
   const reload = useCallback(() => api<typeof d>("/api/showdown/matchup").then(setD).catch(() => setD({ live: false })), []);
   useEffect(() => { void reload(); }, [reload]);
   const teamOf = useMemo(() => {

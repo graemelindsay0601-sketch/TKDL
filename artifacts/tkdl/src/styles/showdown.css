@@ -110,3 +110,18 @@
 .sd-stat strong { display: block; font: 700 26px Oswald, sans-serif; color: #fff; }
 .sd-stat strong span { font-size: 15px; color: #8e88a6; }
 .sd-stat small { font: 600 9px Oswald, sans-serif; letter-spacing: .16em; color: #8e88a6; text-transform: uppercase; }
+
+/* Standings → Showdown table */
+.sd-table { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.sd-table .hd, .sd-table .row { display: grid; grid-template-columns: 30px 1fr 64px 56px; align-items: center; gap: 8px; padding: 0 12px; }
+.sd-table .hd { font: 700 10px Oswald, sans-serif; letter-spacing: .14em; color: rgba(255,255,255,.25); text-transform: uppercase; }
+.sd-table .hd span:nth-child(n+3), .sd-table .row span:nth-child(n+3) { text-align: right; }
+.sd-table .row { height: 50px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.07); color: #fff; text-decoration: none; }
+.sd-table .row.a { border-left: 3px solid #ff005c; } .sd-table .row.b { border-left: 3px solid #00b4ff; }
+.sd-table .rk { font: 700 16px Oswald, sans-serif; color: #a9a2bd; text-align: center; }
+.sd-table .nm { display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 15px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-table .nm i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.sd-table .row.a .nm i { background: #ff005c; } .sd-table .row.b .nm i { background: #00b4ff; }
+.sd-table .nm em { font-style: normal; font: 700 8px Oswald, sans-serif; padding: 1px 4px; border-radius: 3px; background: #ffd24a; color: #1a1300; }
+.sd-table .wl { font: 700 17px Oswald, sans-serif; }
+.sd-table .pc { font: 500 13px Oswald, sans-serif; color: #a9a2bd; }

@@ -177,7 +177,7 @@ export const TEAMS_CATALOGUE: AchievementDef[] = [
   feat("TEAMS", "skipper", "Skipper", "Captain your team to a Showdown win", "skipper", 60),
   feat("TEAMS", "number-one-pick", "Number One Pick", "Be the first player picked and win the Showdown", "numberOnePick", 40),
   feat("TEAMS", "last-pick-hero", "Last Pick Hero", "Be the last player picked, then finish with the most wins on your team", "lastPickHero", 50),
-  feat("TEAMS", "clean-sheet", "Clean Sheet", "Win every one of your Showdown match-ups in a month", "cleanSheet", 100, { showpiece: true }),
+  feat("TEAMS", "clean-sheet", "Clean Sheet", "Beat every player on the other team in a Showdown month, without losing one", "cleanSheet", 100, { showpiece: true }),
   season("TEAMS", "season-dept-matches", "Department season goal", "Play {n} matches for your department this season", "monthMatches", [5]),
   season("TEAMS", "season-rota-regular", "Rota regular", "Play in {n} different weeks this season", "monthWeeks", [3]),
 ];
