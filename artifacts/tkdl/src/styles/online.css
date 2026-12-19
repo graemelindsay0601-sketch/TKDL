@@ -157,3 +157,68 @@
 .pbc-btns button { width: 26px; height: 26px; border-radius: 8px; border: 0; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
 .pbc-pip.left:not(.big) { right: auto; left: 10px; }
 .pbc-pip.big { left: 50%; right: auto; transform: translateX(-50%); }
+
+/* Lobby: quick join, open game / challenge, friendly / league */
+.ol-quick { margin-top: 14px; padding: 14px; border-radius: 18px; background: linear-gradient(160deg, rgba(255,0,92,.14), rgba(122,44,255,.08)); border: 1px solid rgba(255,0,92,.4); }
+.ol-quick .hd { display: flex; flex-direction: column; margin-bottom: 10px; }
+.ol-quick .hd b { font: 700 20px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.ol-quick .hd small { font-size: 12px; color: #bdb6cf; }
+.ol-quick-none { margin-top: 10px; font-size: 12px; color: #a9a2bd; line-height: 1.45; }
+.ol-seg2 { display: flex; gap: 8px; }
+.ol-seg2 button { flex: 1; text-align: left; padding: 11px 12px; border-radius: 14px; border: 1px solid rgba(255,255,255,.1); background: rgba(255,255,255,.035); color: #fff; }
+.ol-seg2 button b { display: block; font: 700 15px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.ol-seg2 button small { font-size: 11px; color: #a9a2bd; }
+.ol-seg2 button.on { border-color: #ff005c; background: rgba(255,0,92,.14); box-shadow: 0 0 14px rgba(255,0,92,.22); }
+.ol-seg2 button.on.gold { border-color: #ffd24a; background: rgba(255,210,74,.12); box-shadow: 0 0 14px rgba(255,210,74,.2); }
+.ol-stake { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+.ol-stake span, .ol-stake em { font: 600 10px Oswald, sans-serif; letter-spacing: .18em; color: #a9a2bd; text-transform: uppercase; font-style: normal; }
+.ol-stake button { width: 42px; height: 38px; border-radius: 50%; border: 2px dashed rgba(255,210,74,.45); background: rgba(255,210,74,.06); color: #ffd24a; font: 700 15px Oswald, sans-serif; }
+.ol-stake button.on { border-style: solid; background: #ffd24a; color: #1a1300; }
+.ol-stake button:disabled { opacity: .3; }
+
+/* Online match on the in-person scorer */
+.mx-banner.ol-tall { max-height: none; overflow: visible; }
+.ol-mxbanner { display: flex; flex-direction: column; gap: 6px; }
+.ol-mxtop { display: flex; align-items: center; gap: 8px; }
+.ol-mxtop .ol-live { flex: 1; font-size: 10px; }
+.ol-mxtop .tag { font: 700 9px Oswald, sans-serif; letter-spacing: .18em; padding: 3px 7px; border-radius: 6px; background: rgba(255,255,255,.07); color: #cfc8e0; }
+.ol-mxtop button { display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; border: 1px solid rgba(255,0,92,.5); background: rgba(255,0,92,.1); color: #fff; font: 700 10px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.ol-scorer { position: fixed; inset: 0; z-index: 9999; background: #06040e; }
+.ol-scorer .mx-root { z-index: 1; }
+.ol-mxcam .ol-video { margin: 0 auto; height: 21vh; aspect-ratio: 1 / 1; max-width: 100%; }
+.ol-mxcam.big .ol-video { height: 38vh; }
+.ol-mxcam .ol-video .in { height: 100%; aspect-ratio: auto; }
+.ol-mxcam .ol-plate { display: none; }
+.ol-share { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; padding: 10px 16px; border-radius: 12px; border: 0; background: linear-gradient(135deg, #ff005c, #c4007a); color: #fff; font: 700 12px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.ol-sheet-note { margin-top: 10px; font-size: 11.5px; color: #a9a2bd; line-height: 1.4; }
+.ol-done .sub { margin-top: 4px; font-size: 12px; color: #a9a2bd; }
+.ol-confirm { margin: 12px 0 4px; padding: 12px; border-radius: 14px; background: rgba(255,210,74,.07); border: 1px solid rgba(255,210,74,.4); text-align: left; }
+.ol-confirm .row span { font: 700 11px Oswald, sans-serif; letter-spacing: .18em; color: #ffd24a; text-transform: uppercase; }
+.ol-confirm .who { display: flex; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.ol-confirm .who span { font-size: 12.5px; color: #a9a2bd; }
+.ol-confirm .who span.y { color: #22e07a; font-weight: 600; }
+.ol-confirm .btns { display: flex; gap: 8px; margin-top: 10px; }
+.ol-confirm .btns button { flex: 1; padding: 11px 0; border-radius: 12px; border: 1px solid rgba(255,255,255,.18); background: none; color: #fff; font: 700 12px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.ol-confirm .btns button.go { border: 0; background: linear-gradient(135deg, #ffd24a, #e0a800); color: #1a1300; }
+.ol-confirm .note { margin-top: 8px; font-size: 12px; color: #cfc8e0; }
+.ol-confirm .ok { color: #22e07a; font: 600 14px Inter, sans-serif; }
+.ol-confirm .ok button { display: block; margin-top: 8px; padding: 8px 12px; border-radius: 10px; border: 1px solid rgba(255,255,255,.2); background: none; color: #fff; font: 700 11px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.ol-confirm .bad { color: #ff8fab; font-size: 13px; line-height: 1.45; }
+.ol-camnote { display: flex; align-items: center; gap: 7px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); font-size: 12px; color: #bdb6cf; }
+.ol-camnote i.ok { width: 7px; height: 7px; border-radius: 50%; background: #22e07a; box-shadow: 0 0 8px #22e07a; }
+
+/* Links into online play from Scorer, Submit, profiles; Hub card */
+.ol-link-card { display: flex; align-items: center; gap: 12px; margin: 10px 0; padding: 12px 14px; border-radius: 16px; text-decoration: none; color: #fff;
+  background: linear-gradient(135deg, rgba(255,0,92,.14), rgba(0,180,255,.1)); border: 1px solid rgba(255,0,92,.4); }
+.ol-link-card .i { width: 36px; height: 36px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,0,92,.25); color: #ff7aa8; }
+.ol-link-card .t { flex: 1; min-width: 0; }
+.ol-link-card b { display: block; font: 700 15px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.ol-link-card small { display: block; font-size: 11.5px; color: #bdb6cf; line-height: 1.35; margin-top: 1px; }
+.ol-hub { padding: 14px; border-radius: 18px; background: linear-gradient(160deg, rgba(255,0,92,.13), rgba(0,180,255,.07)); border: 1px solid rgba(255,0,92,.35); color: #fff; }
+.ol-hub .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ol-hub .hd .i { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(255,0,92,.25); color: #ff7aa8; }
+.ol-hub .hd b { flex: 1; font: 700 17px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .05em; }
+.ol-hub .hd em { font-style: normal; font: 700 10px Oswald, sans-serif; letter-spacing: .14em; padding: 3px 8px; border-radius: 999px; background: #ff005c; }
+.ol-hub .ol-row { width: 100%; margin-top: 8px; }
+.ol-hub .more { display: block; margin-top: 10px; font: 600 12px Oswald, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #ff7aa8; text-decoration: none; }
+.ol-match .ol-qbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }

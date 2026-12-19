@@ -1,3 +1,4 @@
+import { PlayOnlineCard } from "@/components/play-online-card";
 import { Glow, DartboardBackdrop } from "@/components/premium/Premium";
 import { WhoPlayed } from "@/components/WhoPlayed";
 import {
@@ -1156,6 +1157,14 @@ const avatarSrc = (p?: { id: number; avatarUpdatedAt?: string | null } | null) =
   p?.avatarUpdatedAt ? `/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}` : null;
 
 type DeskMode = "singles" | "doubles" | "shiftwars" | "showdown";
+/** Singles: "not in the same place? play it online" (pre-picks whoever you chose that isn't you). */
+function SubmitOnlineLink({ winnerId, loserId, players }: { winnerId?: number; loserId?: number; players: { id: number; name: string }[] }) {
+  const me = useCurrentPlayer();
+  const ids = [winnerId, loserId].map(Number).filter(n => n > 0 && n !== me?.playerId);
+  const opp = players.find(p => p.id === ids[0]);
+  return <PlayOnlineCard opp={opp?.id} oppName={opp?.name} title={opp ? `Not with ${opp.name}? Play it online` : undefined} />;
+}
+
 /** Showdown: one player from each team, who won, and the game. Separate from league points. */
 function ShowdownSubmitSection({ pair, sd, games }: { pair: string | null; sd: ReturnType<typeof useShowdownTeams>; games: typeof DESK_GAMES }) {
   const { toast } = useToast();
@@ -1435,6 +1444,7 @@ export default function SubmitMatch() {
         <TeamModeSubmitSection onExit={() => setTeamMode(false)} />
       ) : (
       <>
+      <SubmitOnlineLink winnerId={form.watch("winnerId")} loserId={form.watch("loserId")} players={activePlayers} />
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
 

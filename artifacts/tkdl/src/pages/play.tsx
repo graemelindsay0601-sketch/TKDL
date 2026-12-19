@@ -1,3 +1,4 @@
+import { PlayOnlineCard } from "@/components/play-online-card";
 import { groupCapable } from "@/lib/group-game-rules";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { WhoPlayed } from "@/components/WhoPlayed";
@@ -1157,6 +1158,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               <em>GO</em>
             </button>
           )}
+          {!shared && <PlayOnlineCard opp={opp ? Number(opp.id) : undefined} oppName={opp?.name} />}
           <div className="msw-lbl">{shared ? "Tap two players" : rematch ? "Or pick your opponent" : "Pick your opponent"}</div>
           <div className="msw-grid">
             {oppList.map(p => (

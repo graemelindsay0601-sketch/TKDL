@@ -64,3 +64,20 @@ test("undo replays a bust and a finished leg correctly", () => {
   assert.deepEqual(u.remaining, [301, 301]);
   assert.equal(u.visits.filter(v => v.bust).length, 1);
 });
+
+test("per-dart bust flag, darts per visit, average by darts and league stats", async () => {
+  const { applyVisit, newState, average, matchStats } = await import("../online-x01.ts");
+  const s = { start: 301 as const, legs: 1, doubleOut: true };
+  let st = newState(s, 0);
+  const step = (seat: 0 | 1, score: number, o: { darts?: number; bust?: boolean } = {}) => { const r = applyVisit(st, s, seat, score, o); if (typeof r === "string") throw new Error(r); st = r; };
+  step(0, 180); step(1, 60); step(0, 100); step(1, 60);
+  // 21 left; hits 21 on a single (not a double): the scorer flags a bust.
+  step(0, 21, { darts: 2, bust: true });
+  assert.equal(st.remaining[0], 21);
+  assert.equal(st.visits.at(-1)!.bust, true);
+  step(1, 60); step(0, 21, { darts: 2 });
+  assert.equal(st.winner, 0);
+  assert.equal(average(st, 0), Math.round((301 / 10) * 3 * 10) / 10);
+  const m = matchStats(st, 0, s);
+  assert.equal(m.darts, 10); assert.equal(m.s180, 1); assert.equal(m.s100, 2); assert.equal(m.coHits, 1); assert.equal(m.coAttempts, 3, "visits started on 121, 21 and 21");
+});

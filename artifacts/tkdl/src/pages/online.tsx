@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation, useParams } from "wouter";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
-import { Camera, CameraOff, Smartphone, Share2, Flashlight, SwitchCamera } from "lucide-react";
+import { Camera, CameraOff, Smartphone, Share2, Flashlight, SwitchCamera, X } from "lucide-react";
+import { ModernX01, type ModernMode } from "@/lib/modern-x01";
+import { CHECKOUTS, type Dart } from "@/lib/dartboard";
 import * as Caller from "@/lib/caller-pack";
 import { BoardCams, BoardFramer, newCid, openCamera, type Client } from "@/lib/online-rtc";
 import { BoardVideo } from "@/components/board-video";
@@ -15,13 +18,15 @@ import "@/styles/online.css";
  * both screens update together (a live stream, with a slower check-in as a fallback). Board camera comes next.
  */
 
-type Visit = { leg: number; seat: 0 | 1; score: number; left: number; bust: boolean; checkout: boolean; at: string };
+type Visit = { leg: number; seat: 0 | 1; score: number; left: number; bust: boolean; checkout: boolean; darts?: number; at: string };
 type Match = {
   id: number; code: string; status: "waiting" | "live" | "finished" | "abandoned"; version: number;
-  settings: { start: 301 | 501; legs: number; doubleOut: boolean };
+  settings: { start: 301 | 501; legs: number; doubleOut: boolean; league?: boolean; stake?: number };
   state: { leg: number; turn: 0 | 1; remaining: [number, number]; legsWon: [number, number]; visits: Visit[]; query: { visit: number; by: 0 | 1 } | null; winner: 0 | 1 | null };
   players: { id: number; name: string; avg: number }[];
   winnerId: number | null;
+  open?: boolean; createdAt?: string;
+  confirms?: Record<string, "yes" | "no">; leagueMatchId?: number | null; leagueNote?: string | null;
 };
 type Me = { allowed: boolean; loggedIn: boolean; me?: number; matches: Match[] };
 
@@ -39,56 +44,92 @@ export default function OnlinePage() {
   return params.id ? <OnlineMatch id={Number(params.id)} /> : <OnlineLobby />;
 }
 
-// ── Lobby: challenge someone, answer a challenge, rejoin ──
+// ── Lobby: quick join, start an open game, challenge someone, rejoin ──
 function OnlineLobby() {
   const [, nav] = useLocation();
   const { toast } = useToast();
   const [me, setMe] = useState<Me | null>(null);
   const { data: playersData } = useListPlayers();
   const players = ((playersData ?? []) as { id: number; name: string; points: number; isActive?: boolean; avatarUpdatedAt?: string | null }[]).filter(p => p.isActive !== false);
-  const [opp, setOpp] = useState<number | null>(null);
+  // Deep links from Submit, profiles and the Hub: ?opp=12&league=1, or ?code=K73Q to join straight away.
+  const q = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
+  const [who, setWho] = useState<"open" | "player">(q.get("opp") ? "player" : "open");
+  const [opp, setOpp] = useState<number | null>(q.get("opp") ? Number(q.get("opp")) : null);
+  const [league, setLeague] = useState(q.get("league") === "1");
+  const [stake, setStake] = useState(5);
   const [start, setStart] = useState<301 | 501>(501);
   const [legs, setLegs] = useState(3);
   const [doubleOut, setDoubleOut] = useState(true);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const reload = useCallback(() => api<Me>("/api/online/me").then(setMe).catch(() => setMe({ allowed: false, loggedIn: false, matches: [] })), []);
-  useEffect(() => { void reload(); const t = window.setInterval(reload, 15000); return () => window.clearInterval(t); }, [reload]);
+  const [waiting, setWaiting] = useState<Match[]>([]);
+  const reload = useCallback(() => {
+    api<Me>("/api/online/me").then(setMe).catch(() => setMe({ allowed: false, loggedIn: false, matches: [] }));
+    api<{ games: Match[] }>("/api/online/open").then(d => setWaiting(d.games)).catch(() => {});
+  }, []);
+  useEffect(() => { void reload(); const t = window.setInterval(reload, 8000); return () => window.clearInterval(t); }, [reload]);
+
+  const join = useCallback(async (c: string) => {
+    setBusy(true);
+    try { const m = await api<Match>("/api/online/join", { code: c }); nav(`/online/${m.id}`); }
+    catch (e) { toast({ title: "Couldn't join", description: (e as Error).message, variant: "destructive" }); }
+    finally { setBusy(false); }
+  }, [nav, toast]);
+  const autoCode = q.get("code");
+  useEffect(() => { if (autoCode && me?.allowed) void join(autoCode.toUpperCase()); }, [autoCode, me?.allowed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!me) return <div className="msw"><div className="msw-bg" /><div className="ol-empty">Loading…</div></div>;
   if (!me.loggedIn) return <div className="msw"><div className="msw-bg" /><div className="msw-big">Play<br /><span>online</span></div><p className="ol-note">Log in to play online, so the other player knows it's really you.</p></div>;
   if (!me.allowed) return <div className="msw"><div className="msw-bg" /><div className="msw-big">Play<br /><span>online</span></div><p className="ol-note">Online play is still being tested. It'll appear here when it's switched on for you.</p></div>;
 
-  const challenge = async () => {
-    if (!opp) return;
+  const create = async () => {
+    if (who === "player" && !opp) return;
     setBusy(true);
-    try { const m = await api<Match>("/api/online/matches", { opponentId: opp, start, legs, doubleOut }); nav(`/online/${m.id}`); }
-    catch (e) { toast({ title: "Couldn't send it", description: (e as Error).message, variant: "destructive" }); }
-    finally { setBusy(false); }
-  };
-  const join = async (c: string) => {
-    setBusy(true);
-    try { const m = await api<Match>("/api/online/join", { code: c }); nav(`/online/${m.id}`); }
-    catch (e) { toast({ title: "Couldn't join", description: (e as Error).message, variant: "destructive" }); }
+    try {
+      const m = await api<Match>("/api/online/matches", { ...(who === "player" ? { opponentId: opp } : {}), start, legs, doubleOut, ...(league ? { league: true, stake } : {}) });
+      nav(`/online/${m.id}`);
+    }
+    catch (e) { toast({ title: "Couldn't start it", description: (e as Error).message, variant: "destructive" }); }
     finally { setBusy(false); }
   };
   const open = me.matches.filter(m => m.status === "waiting" || m.status === "live");
-  const opponentName = (m: Match) => m.players.find(p => p.id !== me.me)?.name ?? "Opponent";
+  const opponentName = (m: Match) => (m.open ? "Open game" : m.players.find(p => p.id !== me.me)?.name ?? "Opponent");
+  const fmt = (m: Match) => `${m.settings.start} · ${m.settings.legs === 1 ? "1 leg" : `best of ${m.settings.legs}`}${m.settings.league ? ` · League ${m.settings.stake} pts` : " · Friendly"}`;
+  const meP = players.find(p => p.id === me.me), oppP = players.find(p => p.id === opp);
+  const maxStake = Math.max(1, Math.max(meP?.points ?? 0, who === "player" ? oppP?.points ?? 0 : 0));
 
   return (
     <div className="msw ol">
       <div className="msw-bg" />
       <div className="msw-big">Play from<br /><span>anywhere</span></div>
-      <p className="msw-lead">You each throw at your own board and type your own visits. Both screens update together.</p>
+      <p className="msw-lead">You each throw at your own board and score your own visits. Both screens update together.</p>
+
+      <div className="ol-quick">
+        <div className="hd"><b>Quick join</b><small>Got a code, or pick a game that's waiting</small></div>
+        <div className="ol-code-in">
+          <input value={code} onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4))} placeholder="CODE" aria-label="Match code" />
+          <button type="button" disabled={code.length !== 4 || busy} onClick={() => join(code)}>JOIN</button>
+        </div>
+        {waiting.length > 0 ? (
+          <div className="ol-list" style={{ marginTop: 10 }}>
+            {waiting.map(m => (
+              <button key={m.id} type="button" className="ol-row hot" disabled={busy} onClick={() => join(m.code)}>
+                <div><b>{m.players[0].name}</b><small>{fmt(m)} · waiting {ago(m)}</small></div>
+                <span>JOIN</span>
+              </button>
+            ))}
+          </div>
+        ) : <p className="ol-quick-none">Nobody's waiting right now. Start an open game below and anyone can jump in.</p>}
+      </div>
 
       {open.length > 0 && <>
-        <div className="msw-lbl">Your matches</div>
+        <div className="msw-lbl">Your games</div>
         <div className="ol-list">
           {open.map(m => {
-            const invited = m.status === "waiting" && m.players[1].id === me.me;
+            const invited = m.status === "waiting" && !m.open && m.players[1].id === me.me;
             return (
               <button key={m.id} type="button" className={`ol-row ${invited ? "hot" : ""}`} onClick={() => (invited ? join(m.code) : nav(`/online/${m.id}`))}>
-                <div><b>{opponentName(m)}</b><small>{m.settings.start} · best of {m.settings.legs} · {m.status === "waiting" ? (invited ? "challenged you" : "waiting for them") : `${m.state.legsWon[0]}–${m.state.legsWon[1]} in legs`}</small></div>
+                <div><b>{opponentName(m)}</b><small>{fmt(m)} · {m.status === "waiting" ? (invited ? "challenged you" : m.open ? `code ${m.code}` : "waiting for them") : `${m.state.legsWon[0]}–${m.state.legsWon[1]} in legs`}</small></div>
                 <span>{invited ? "ACCEPT" : m.status === "live" ? "REJOIN" : "OPEN"}</span>
               </button>
             );
@@ -96,15 +137,34 @@ function OnlineLobby() {
         </div>
       </>}
 
-      <div className="msw-lbl">Challenge</div>
-      <div className="msw-grid">
-        {players.filter(p => p.id !== me.me).sort((a, b) => (b.points ?? 0) - (a.points ?? 0)).map(p => (
-          <button type="button" key={p.id} className={`msw-pl ${opp === p.id ? "p2" : ""}`} onClick={() => setOpp(p.id)}>
-            <div className="a">{p.avatarUpdatedAt ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" /> : p.name[0]?.toUpperCase()}</div>
-            <b>{p.name}</b><small>{p.points} pts</small>
-          </button>
-        ))}
+      <div className="msw-lbl">Start a game</div>
+      <div className="ol-seg2">
+        <button type="button" className={who === "open" ? "on" : ""} onClick={() => setWho("open")}><b>Open game</b><small>Anyone can join with the code</small></button>
+        <button type="button" className={who === "player" ? "on" : ""} onClick={() => setWho("player")}><b>Challenge</b><small>Pick a player</small></button>
       </div>
+      {who === "player" && (
+        <div className="msw-grid" style={{ marginTop: 10 }}>
+          {players.filter(p => p.id !== me.me).sort((a, b) => (b.points ?? 0) - (a.points ?? 0)).map(p => (
+            <button type="button" key={p.id} className={`msw-pl ${opp === p.id ? "p2" : ""}`} onClick={() => setOpp(p.id)}>
+              <div className="a">{p.avatarUpdatedAt ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" /> : p.name[0]?.toUpperCase()}</div>
+              <b>{p.name}</b><small>{p.points} pts</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="msw-lbl">Counts for</div>
+      <div className="ol-seg2">
+        <button type="button" className={!league ? "on" : ""} onClick={() => setLeague(false)}><b>Friendly</b><small>Just for fun, no points</small></button>
+        <button type="button" className={league ? "on gold" : ""} onClick={() => setLeague(true)}><b>League</b><small>Both confirm at the end</small></button>
+      </div>
+      {league && (
+        <div className="ol-stake">
+          <span>Stake</span>
+          {[1, 2, 5, 10, 20].map(v => <button key={v} type="button" disabled={v > maxStake} className={stake === v ? "on" : ""} onClick={() => setStake(v)}>{v}</button>)}
+          <em>pts</em>
+        </div>
+      )}
 
       <div className="msw-lbl">Game</div>
       <div className="msw-fmt ol-fmt">
@@ -113,21 +173,20 @@ function OnlineLobby() {
         <button type="button" className={doubleOut ? "on" : ""} onClick={() => setDoubleOut(d => !d)}>Double out</button>
       </div>
 
-      <div className="msw-lbl">Got a code?</div>
-      <div className="ol-code-in">
-        <input value={code} onChange={e => setCode(e.target.value.toUpperCase().slice(0, 4))} placeholder="K73Q" aria-label="Match code" />
-        <button type="button" disabled={code.length !== 4 || busy} onClick={() => join(code)}>JOIN</button>
-      </div>
-
       {me && (me as Me & { me?: number }).me && <AdminTesters />}
 
       <div className="msw-cta-space" />
-      <button type="button" className="msw-cta" disabled={!opp || busy} onClick={challenge}>
-        {opp ? `Challenge ${players.find(p => p.id === opp)?.name ?? ""}` : "Pick who to play"}
+      <button type="button" className="msw-cta" disabled={(who === "player" && !opp) || busy} onClick={create}>
+        {who === "open" ? `Start open ${league ? "league game" : "game"}` : opp ? `Challenge ${oppP?.name ?? ""}${league ? ` · ${stake} pts` : ""}` : "Pick who to play"}
       </button>
     </div>
   );
 }
+
+const ago = (m: Match) => {
+  const mins = Math.max(0, Math.round((Date.now() - new Date(m.createdAt ?? Date.now()).getTime()) / 60000));
+  return mins < 1 ? "just now" : `${mins} min`;
+};
 
 /** Admins: pick who can try online play before it's live for everyone. Shows only for admins. */
 function AdminTesters() {
@@ -170,7 +229,6 @@ function OnlineMatch({ id }: { id: number }) {
   const phoneRaw = useRef<MediaStream | null>(null);
   const [phoneZoom, setPhoneZoom] = useState(1);
   useEffect(() => () => { phoneFramer.current?.stop(); phoneRaw.current?.getTracks().forEach(t => t.stop()); }, []);
-  const [entry, setEntry] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const lastVersion = useRef(0);
@@ -243,49 +301,69 @@ function OnlineMatch({ id }: { id: number }) {
   }, [m, callerPack]);
 
   const seat: 0 | 1 | null = m && meId ? (m.players[0].id === meId ? 0 : m.players[1].id === meId ? 1 : null) : null;
-  const other = seat === null ? 1 : seat === 0 ? 1 : 0;
+  const other: 0 | 1 = seat === null ? 1 : seat === 0 ? 1 : 0;
+
+  // Same scoring screen as in person. Visit total or per dart (remembered on this device).
+  const [mode, setModeState] = useState<ModernMode>(() => { try { return localStorage.getItem("tkdl:ol-mode") === "perdart" ? "perdart" : "total"; } catch { return "total"; } });
+  const setMode = (x: ModernMode) => { setModeState(x); try { localStorage.setItem("tkdl:ol-mode", x); } catch { /* private mode */ } };
+  const [visitDarts, setVisitDarts] = useState<Dart[]>([]);
+  const [bustMsg, setBustMsg] = useState("");
+  const [camSheet, setCamSheet] = useState(false);
+  useEffect(() => { if (!bustMsg) return; const t = window.setTimeout(() => setBustMsg(""), 1400); return () => window.clearTimeout(t); }, [bustMsg]);
 
   const post = async (path: string, body: unknown = {}) => {
     setBusy(true);
-    try { const x = await api<Match>(`/api/online/matches/${id}/${path}`, body); if (x.version >= lastVersion.current) { lastVersion.current = x.version; setM(x); } return true; }
-    catch (e) { toast({ title: "Online match", description: (e as Error).message, variant: "destructive" }); return false; }
+    try { const x = await api<Match>(`/api/online/matches/${id}/${path}`, body); if (x.version >= lastVersion.current) { lastVersion.current = x.version; setM(x); } return x; }
+    catch (e) { toast({ title: "Online match", description: (e as Error).message, variant: "destructive" }); return null; }
     finally { setBusy(false); }
   };
-  const submit = async () => {
-    const score = Number(entry || "0");
-    if (await post("visit", { score })) setEntry("");
+  const sendVisit = async (score: number, darts: number, bust: boolean) => {
+    const x = await post("visit", { score, darts, bust });
+    setVisitDarts([]);
+    const v = x?.state.visits[x.state.visits.length - 1];
+    if (v && v.bust && seat !== null && v.seat === seat) setBustMsg("Bust");
   };
 
   if (err) return <div className="msw"><div className="msw-bg" /><div className="ol-empty">{err}</div></div>;
   if (!m || seat === null) return <div className="msw"><div className="msw-bg" /><div className="ol-empty">Connecting…</div></div>;
 
   const opp = m.players[other];
-  const oppHere = online.includes(opp.id);
-  const visitsThisLeg = m.state.visits.filter(v => v.leg === m.state.leg);
+  const oppHere = !m.open && online.includes(opp.id);
   const last = m.state.visits[m.state.visits.length - 1];
   const myTurn = m.status === "live" && m.state.turn === seat;
-  const queriedMine = m.state.query && last && last.seat === seat && m.state.query.by === other;
+  const queriedMine = !!(m.state.query && last && last.seat === seat && m.state.query.by === other);
   const label = (v: Visit) => (v.bust ? "Bust" : v.checkout ? `${v.score} checkout` : v.score === 0 ? "No score" : String(v.score));
+  const sumDarts = visitDarts.reduce((t, d) => t + d.value, 0);
+  const rem = m.state.remaining;
+  const live = (s: 0 | 1) => (s === m.state.turn && myTurn ? rem[s] - sumDarts : rem[s]);
+  const dartsBy = (s: 0 | 1) => m.state.visits.filter(v => v.seat === s).reduce((t, v) => t + (v.darts ?? 3), 0);
+  const lastBy = (s: 0 | 1) => { const v = [...m.state.visits].reverse().find(x => x.seat === s && x.leg === m.state.leg); return v ? v.score : null; };
+  const oppCam = clients.some(c => c.playerId === opp.id && c.camOn);
 
-  return (
-    <div className="msw ol ol-match">
-      <div className="msw-bg" />
-      <div className="msw-hdr">
-        <button type="button" className="msw-x" aria-label="Back" onClick={() => nav("/online")}>‹</button>
-        <div className="t">{m.settings.start} · leg {m.state.leg} · online</div>
-        <div className={`ol-live ${oppHere ? "" : "off"}`}><i />{oppHere ? `${opp.name.toUpperCase()} HERE` : `${opp.name.toUpperCase()} AWAY`}</div>
-      </div>
+  const onDart = (d: Dart) => {
+    if (!myTurn || busy) return;
+    const ds = [...visitDarts, d];
+    const sum = ds.reduce((t, x) => t + x.value, 0);
+    const left = rem[seat] - sum;
+    const dbl = d.multiplier === 2 || d.value === 50;
+    const bust = left < 0 || (m.settings.doubleOut && left === 1) || (left === 0 && m.settings.doubleOut && !dbl);
+    setVisitDarts(ds);
+    if (bust || left === 0 || ds.length === 3) void sendVisit(sum, ds.length, bust);
+  };
 
-      <BoardView remote={remote} local={local} oppName={opp.name} oppLeft={m.state.remaining[other]} oppLegs={m.state.legsWon[other]}
-        oppCam={clients.some(c => c.playerId === opp.id && c.camOn)} oppThrowing={m.status === "live" && m.state.turn === other} small={myTurn} linkState={linkState} />
-      <div className="ol-camseg" role="group" aria-label="Your board camera">
+  const camera = (
+    <div className="pbc-sheet" role="dialog" aria-label="Board camera">
+      <button type="button" className="pbc-x" onClick={() => setCamSheet(false)} aria-label="Close"><X size={16} /></button>
+      <small>Board camera</small>
+      <b>Show {opp.name === "Anyone" ? "them" : opp.name} your board</b>
+      <div className="ol-camseg" role="group" aria-label="Your board camera" style={{ marginTop: 10 }}>
         {([["off", "Off", CameraOff], ["phone", "This phone", Camera], ["other", "2nd device", Smartphone]] as const).map(([k, t, Icon]) => (
           <button key={k} type="button" className={camMode === k ? "on" : ""} onClick={() => void setCamera(k)}><Icon size={15} />{t}</button>
         ))}
       </div>
       {camMode === "phone" && (
         <div className="ol-zoom inline">
-          <span>YOUR ZOOM</span>
+          <span>ZOOM</span>
           <input type="range" min={1} max={4} step={0.05} value={phoneZoom} aria-label="Zoom your camera"
             onChange={e => { const f = phoneFramer.current; if (!f) return; f.setZoom(Number(e.target.value)); setPhoneZoom(f.zoom); try { localStorage.setItem("tkdl:boardcam-frame", JSON.stringify({ zoom: f.zoom, cx: f.cx, cy: f.cy })); } catch { /* private mode */ } }} />
           <b>{phoneZoom.toFixed(1)}×</b>
@@ -303,33 +381,96 @@ function OnlineMatch({ id }: { id: number }) {
           <button type="button" disabled={!camKey} onClick={() => { const url = `${window.location.origin}/online/cam/${camKey}`; if (navigator.share) void navigator.share({ title: "TKDL board camera", url }).catch(() => {}); else void navigator.clipboard?.writeText(url); }}><Share2 size={16} />Share</button>
         </div>
       )}
+      <p className="ol-sheet-note">A second phone gives the best view: prop it facing the board and zoom so the board fills the square.</p>
+    </div>
+  );
 
-      {m.status === "waiting" && (
+  // ── Waiting for the other player ──
+  if (m.status === "waiting") {
+    const share = () => { const url = `${window.location.origin}/online?code=${m.code}`; const text = `Join my ${m.settings.start} on TKDL: code ${m.code}`; if (navigator.share) void navigator.share({ title: "TKDL online game", text, url }).catch(() => {}); else void navigator.clipboard?.writeText(`${text} ${url}`); };
+    return (
+      <div className="msw ol ol-match">
+        <div className="msw-bg" />
+        <div className="msw-hdr">
+          <button type="button" className="msw-x" aria-label="Back" onClick={() => nav("/online")}>‹</button>
+          <div className="t">{m.settings.start} · {m.settings.league ? `league · ${m.settings.stake} pts` : "friendly"}</div>
+        </div>
         <div className="ol-wait">
-          <b>Waiting for {opp.name}</b>
-          <p>They've had a notification. Or send them this code to enter under Play online:</p>
+          <b>{m.open ? "Waiting for a player" : `Waiting for ${opp.name}`}</b>
+          <p>{m.open ? "Anyone can join with this code, or tap your game in their Waiting to play list." : "They've had a notification. Or send them this code:"}</p>
           <div className="ol-code">{m.code}</div>
+          <button type="button" className="ol-share" onClick={share}><Share2 size={16} />Share the code</button>
+        </div>
+        <div className="msw-lbl">Set up your camera while you wait</div>
+        <button type="button" className="ol-qbtn" onClick={() => setCamSheet(true)}><Camera size={15} /> {camMode === "off" ? "Board camera: off" : camMode === "phone" ? "Board camera: this phone" : "Board camera: 2nd device"}</button>
+        {camSheet && camera}
+        <button type="button" className="ol-leave" onClick={() => { if (window.confirm("Cancel this game?")) void post("leave").then(() => nav("/online")); }}>Cancel game</button>
+      </div>
+    );
+  }
+
+  // ── Finished: result, league confirm, rematch ──
+  if (m.status === "finished" || m.status === "abandoned") {
+    const won = m.winnerId === meId;
+    const c = m.confirms ?? {};
+    const mine = c[String(seat)], theirs = c[String(other)];
+    const rematch = async () => { try { const x = await api<Match>("/api/online/matches", { opponentId: opp.id, start: m.settings.start, legs: m.settings.legs, doubleOut: m.settings.doubleOut, ...(m.settings.league ? { league: true, stake: m.settings.stake } : {}) }); nav(`/online/${x.id}`); } catch (e) { toast({ title: "Rematch", description: (e as Error).message, variant: "destructive" }); } };
+    return (
+      <div className="msw ol ol-match">
+        <div className="msw-bg" />
+        <div className="msw-hdr">
+          <button type="button" className="msw-x" aria-label="Back" onClick={() => nav("/online")}>‹</button>
+          <div className="t">{m.settings.start} · {m.settings.league ? "league" : "friendly"} · online</div>
+        </div>
+        <div className="ol-done">
+          <b>{m.status === "abandoned" ? "Match ended early" : won ? "You win!" : `${m.players.find(p => p.id === m.winnerId)?.name ?? "They"} wins`}</b>
+          <p>{m.state.legsWon[0]}–{m.state.legsWon[1]} in legs · averages {m.players[0].name} {m.players[0].avg.toFixed(1)}, {m.players[1].name} {m.players[1].avg.toFixed(1)}</p>
+          {m.status === "finished" && !m.settings.league && <p className="sub">Friendly: not in the league.</p>}
+          {m.status === "finished" && m.settings.league && (
+            <div className="ol-confirm">
+              {m.leagueMatchId ? (
+                <div className="ok">✓ Saved to the league · {won ? "+" : "−"}{m.settings.stake} pts{m.leagueNote ? ` (${m.leagueNote})` : ""}
+                  <button type="button" onClick={() => nav(`/matches/${m.leagueMatchId}`)}>See the match</button></div>
+              ) : mine === "no" || theirs === "no" ? (
+                <div className="bad">Not saved: {mine === "no" ? "you said" : `${opp.name} says`} the result's wrong. Sort it out between you, then enter it on Submit.</div>
+              ) : (
+                <>
+                  <div className="row"><span>League match · {m.settings.stake} pts</span></div>
+                  <div className="who"><span className={mine === "yes" ? "y" : ""}>You {mine === "yes" ? "✓ confirmed" : "· not yet"}</span><span className={theirs === "yes" ? "y" : ""}>{opp.name} {theirs === "yes" ? "✓ confirmed" : "· not yet"}</span></div>
+                  {m.leagueNote && <p className="note">{m.leagueNote}</p>}
+                  {mine !== "yes" && <div className="btns">
+                    <button type="button" className="go" disabled={busy} onClick={() => post("confirm", { agree: true })}>Confirm result</button>
+                    <button type="button" disabled={busy} onClick={() => { if (window.confirm("Say the result's wrong? It won't be saved to the league.")) void post("confirm", { agree: false }); }}>It's wrong</button>
+                  </div>}
+                  {mine === "yes" && theirs !== "yes" && <p className="note">Waiting for {opp.name} to confirm. It goes into the league as soon as they do.</p>}
+                </>
+              )}
+            </div>
+          )}
+          <button type="button" onClick={rematch}>REMATCH</button>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Live: the in-person scorer, linked ──
+  const banner = (
+    <div className="ol-mxbanner">
+      <div className="ol-mxtop">
+        <span className={`ol-live ${oppHere ? "" : "off"}`}><i />{oppHere ? `${opp.name.toUpperCase()} HERE` : `${opp.name.toUpperCase()} AWAY`}</span>
+        <span className="tag">{m.settings.league ? `LEAGUE · ${m.settings.stake} PTS` : "FRIENDLY"}</span>
+        <button type="button" onClick={() => setCamSheet(true)}><Camera size={14} />{camMode === "off" ? "Camera" : "Camera on"}</button>
+      </div>
+      {(remote || oppCam) ? (
+        <div className={`ol-mxcam ${myTurn ? "" : "big"}`}>
+          <BoardView remote={remote} local={local} oppName={opp.name} oppLeft={rem[other]} oppLegs={m.state.legsWon[other]}
+            oppCam={oppCam} oppThrowing={m.state.turn === other} small={false} linkState={linkState} />
+        </div>
+      ) : (
+        <div className="ol-camnote">
+          {local || camMode === "other" ? <><i className="ok" />Your camera is on · {opp.name}'s camera is off</> : <>Cameras off · tap Camera to show your board</>}
         </div>
       )}
-
-      <div className="ol-sc">
-        {[0, 1].map(s => {
-          const p = m.players[s as 0 | 1];
-          const on = m.status === "live" && m.state.turn === s;
-          return (
-            <div key={s} className={on ? "on" : ""}>
-              <b>{p.name}{s === seat ? " · you" : ""}{on ? (s === seat ? " · your throw" : " · throwing") : ""}</b>
-              <strong>{m.state.remaining[s as 0 | 1]}</strong>
-              <small>LEGS {m.state.legsWon[s as 0 | 1]} · AVG {p.avg.toFixed(1)}</small>
-            </div>
-          );
-        })}
-      </div>
-
-      {last && m.status !== "waiting" && (
-        <div className="ol-feed"><span>{m.players[last.seat].name} {last.checkout ? "checked out" : "scored"}</span><em>{label(last)}</em></div>
-      )}
-
       {queriedMine && (
         <div className="ol-query">
           <b>{opp.name} queried your {label(last!)}</b>
@@ -337,50 +478,44 @@ function OnlineMatch({ id }: { id: number }) {
           <button type="button" disabled={busy} onClick={() => post("undo")}>UNDO MY {label(last!).toUpperCase()}</button>
         </div>
       )}
-
-      {m.status === "live" && !myTurn && (
-        <>
-          <div className="ol-waitbar">◷ {opp.name.toUpperCase()} IS THROWING…</div>
-          {last && last.seat === seat && !queriedMine && <button type="button" className="ol-qbtn" disabled={busy} onClick={() => post("undo")}>Undo my {label(last)}</button>}
-        </>
-      )}
-
-      {m.status === "live" && last && last.seat === other && !m.state.query && (
-        <button type="button" className="ol-qbtn" disabled={busy} onClick={() => post("query")}>Query {opp.name}'s {label(last)}</button>
-      )}
-      {m.status === "live" && last && last.seat === other && m.state.query && m.state.query.by === seat && (
-        <div className="ol-feed"><span>You queried {opp.name}'s {label(last)}</span><em>WAITING</em></div>
-      )}
-
-      {myTurn && (
-        <div className="ol-pad">
-          <div className="ol-entry"><span>Your visit</span><b>{entry || "0"}</b></div>
-          <div className="ol-keys">
-            {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map(k => <button key={k} type="button" onClick={() => setEntry(e => (e + k).replace(/^0+/, "").slice(0, 3))}>{k}</button>)}
-            <button type="button" className="sm" onClick={() => setEntry(e => e.slice(0, -1))}>⌫</button>
-            <button type="button" onClick={() => setEntry(e => (e ? (e + "0").slice(0, 3) : "0"))}>0</button>
-            <button type="button" className="ok" disabled={busy || Number(entry || 0) > 180} onClick={submit}>{entry ? "ENTER" : "NO SCORE"}</button>
-          </div>
-          {m.state.remaining[seat] <= 170 && <p className="ol-hint">You need {m.state.remaining[seat]}. Type the full visit; if it takes you to 0 it's the checkout, over is a bust.</p>}
-        </div>
-      )}
-
-      {(m.status === "finished" || m.status === "abandoned") && (
-        <div className="ol-done">
-          <b>{m.status === "abandoned" ? "Match ended early" : m.winnerId === meId ? "You win!" : `${m.players.find(p => p.id === m.winnerId)?.name ?? "They"} wins`}</b>
-          <p>{m.state.legsWon[0]}–{m.state.legsWon[1]} in legs · averages {m.players[0].avg.toFixed(1)} and {m.players[1].avg.toFixed(1)} · saved as a friendly</p>
-          <button type="button" onClick={async () => { try { const x = await api<Match>("/api/online/matches", { opponentId: opp.id, start: m.settings.start, legs: m.settings.legs, doubleOut: m.settings.doubleOut }); nav(`/online/${x.id}`); } catch (e) { toast({ title: "Rematch", description: (e as Error).message, variant: "destructive" }); } }}>REMATCH</button>
-        </div>
-      )}
-
-      {visitsThisLeg.length > 0 && (
-        <div className="ol-log">
-          {visitsThisLeg.slice(-8).reverse().map((v, i) => <div key={i}><span>{m.players[v.seat].name}</span><em>{label(v)}</em><small>{v.left}</small></div>)}
-        </div>
-      )}
-
-      {m.status === "live" && <button type="button" className="ol-leave" onClick={() => { if (window.confirm("End this match for both of you?")) void post("leave"); }}>End match</button>}
+      {last && last.seat === other && m.state.query?.by === seat && <div className="ol-feed"><span>You queried {opp.name}'s {label(last)}</span><em>WAITING</em></div>}
     </div>
+  );
+  const menu = [
+    ...(last && last.seat === other && !m.state.query ? [{ label: `Query ${opp.name}'s ${label(last)}`, onClick: () => void post("query") }] : []),
+    { label: "Board camera", onClick: () => setCamSheet(true) },
+    { label: "Back to Play online (match carries on)", onClick: () => nav("/online") },
+    { label: "End match for both of you", danger: true, onClick: () => { if (window.confirm("End this match for both of you?")) void post("leave"); } },
+  ];
+  // Full screen over the app, like the in-person scorer.
+  return createPortal(
+    <div className="ol-scorer">
+      <ModernX01
+        mode={mode} canTotal onMode={setMode}
+        names={[m.players[0].name, m.players[1].name]} solo={false}
+        scores={rem}
+        turn={m.state.turn}
+        heading={`${m.settings.start} · Leg ${m.state.leg}`}
+        legsLine={`${m.settings.legs === 1 ? "1 leg" : `Best of ${m.settings.legs}`} · online`}
+        legWins={m.state.legsWon} legsNeeded={Math.floor(m.settings.legs / 2) + 1}
+        stats={[{ avg: m.players[0].avg.toFixed(1), darts: dartsBy(0) }, { avg: m.players[1].avg.toFixed(1), darts: dartsBy(1) }]}
+        routes={[0, 1].map(i => { const v = live(i as 0 | 1); return i === m.state.turn && v <= 170 && v > 1 ? CHECKOUTS[v] : undefined; }) as [string | undefined, string | undefined]}
+        visitDarts={myTurn ? visitDarts : []}
+        bust={!!bustMsg} bustMsg={bustMsg}
+        waitingMsg={myTurn ? undefined : `${opp.name} throwing…`}
+        disabled={!myTurn || busy || !!bustMsg}
+        doubleOut={m.settings.doubleOut}
+        onDart={onDart}
+        onMiss={() => onDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" })}
+        onUndo={() => { if (visitDarts.length) setVisitDarts(ds => ds.slice(0, -1)); else void post("undo"); }}
+        onDarts={ds => { if (myTurn && !busy) void sendVisit(ds.reduce((t, d) => t + d.value, 0), ds.length, false); }}
+        topBanner={banner} bannerClass="ol-tall"
+        menu={menu}
+        lastVisit={[lastBy(0), lastBy(1)]}
+      />
+      {camSheet && camera}
+    </div>,
+    document.body,
   );
 }
 

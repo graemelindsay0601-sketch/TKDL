@@ -51,6 +51,8 @@ export type ModernX01Props = {
   lastVisit: [number | null, number | null];
   /** Per dart only: the aim bar (aim recording), shown under the dart slots. */
   aimBar?: ReactNode;
+  /** Extra class on the banner area (online play lets the board camera be taller than the usual banner). */
+  bannerClass?: string;
 };
 
 const QUICK = [26, 41, 45, 60, 81, 85, 100, 140, 180];
@@ -165,7 +167,7 @@ export function ModernX01(p: ModernX01Props) {
         )}
 
         <div className="mx-body"><div className="mx-side mx-l">
-        {p.topBanner && <div className="mx-banner">{p.topBanner}</div>}
+        {p.topBanner && <div className={`mx-banner${p.bannerClass ? ` ${p.bannerClass}` : ""}`}>{p.topBanner}</div>}
 
         <div className={`mx-board${p.solo ? " solo" : ""}`}>
           {card(0)}
