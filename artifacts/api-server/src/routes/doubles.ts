@@ -453,11 +453,13 @@ router.post("/doubles/matches", matchSubmitRateLimit, async (req, res): Promise<
       if (winnerTeamRankChange !== 0) {
         void sendRankChangeNotifications(
           winnerPlayerIds.map(id => ({ id, name: winnerTeamName, newRank: newWinnerTeamRank, oldRank: oldWinnerTeamRank })),
+          { who: "Your team", where: "Doubles" },
         );
       }
       if (loserTeamRankChange !== 0) {
         void sendRankChangeNotifications(
           loserPlayerIds.map(id => ({ id, name: loserTeamName, newRank: newLoserTeamRank, oldRank: oldLoserTeamRank })),
+          { who: "Your team", where: "Doubles" },
         );
       }
     } catch (err) {

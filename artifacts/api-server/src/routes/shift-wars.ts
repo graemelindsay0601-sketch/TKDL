@@ -380,12 +380,16 @@ router.post("/shift-wars/matches", matchSubmitRateLimit, async (req, res): Promi
         // actually moved (see the diff computed above, before this IIFE).
         if (winnerTeamRankChange !== 0) {
           void sendRankChangeNotifications(
-            winnerPlayerIds.map((id: number) => ({ id, name: winnerName, newRank: newWinnerTeamRank, oldRank: newWinnerTeamRank - winnerTeamRankChange })),
+            // change = old − new, so old = new + change (this was new − change, which told a
+            // department that had just climbed that it had dropped).
+            winnerPlayerIds.map((id: number) => ({ id, name: winnerName, newRank: newWinnerTeamRank, oldRank: newWinnerTeamRank + winnerTeamRankChange })),
+            { who: "Your department", where: "Shift Wars" },
           );
         }
         if (loserTeamRankChange !== 0) {
           void sendRankChangeNotifications(
-            loserPlayerIds.map((id: number) => ({ id, name: loserName, newRank: newLoserTeamRank, oldRank: newLoserTeamRank - loserTeamRankChange })),
+            loserPlayerIds.map((id: number) => ({ id, name: loserName, newRank: newLoserTeamRank, oldRank: newLoserTeamRank + loserTeamRankChange })),
+            { who: "Your department", where: "Shift Wars" },
           );
         }
 
