@@ -99,9 +99,12 @@ async function names(all: (number | null)[]): Promise<Map<number, string>> {
 }
 async function view(r: Row) {
   const n = await names([r.p1_id, r.p2_id]);
+  // League stakes: each player's points, so the stake picker can cap at the loser's balance like Submit.
+  const bal = r.settings.league ? new Map(((await db.execute(sql`SELECT id, points FROM players WHERE id IN (${r.p1_id}, ${r.p2_id ?? r.p1_id})`)).rows as { id: number; points: number }[]).map(x => [Number(x.id), Number(x.points)])) : null;
   return {
     id: r.id, code: r.code, status: r.status, version: r.version, settings: r.settings, state: r.state,
-    players: [{ id: r.p1_id, name: n.get(r.p1_id) ?? "Player 1", avg: average(r.state, 0) }, { id: r.p2_id ?? 0, name: r.p2_id ? (n.get(r.p2_id) ?? "Player 2") : "Anyone", avg: average(r.state, 1) }],
+    players: [{ id: r.p1_id, name: n.get(r.p1_id) ?? "Player 1", avg: average(r.state, 0), points: bal?.get(r.p1_id) },
+      { id: r.p2_id ?? 0, name: r.p2_id ? (n.get(r.p2_id) ?? "Player 2") : "Anyone", avg: average(r.state, 1), points: r.p2_id ? bal?.get(r.p2_id) : undefined }],
     winnerId: r.winner_id,
     open: r.p2_id == null, createdAt: r.created_at,
     confirms: r.confirms ?? {}, leagueMatchId: r.league_match_id ?? null, leagueNote: r.league_note ?? null,
@@ -144,7 +147,8 @@ const CreateBody = z.object({
   /** Leave out for an open game: anyone can join with the code or from the waiting list. */
   opponentId: z.number().int().positive().optional(),
   start: z.union([z.literal(301), z.literal(501)]), legs: z.number().int().min(1).max(11), doubleOut: z.boolean(),
-  league: z.boolean().optional(), stake: z.number().int().min(1).max(500).optional(),
+  // Stake: any whole number (capped at the loser's balance when it's saved, same as Submit). Leave it out to agree it at the end.
+  league: z.boolean().optional(), stake: z.number().int().min(1).max(100000).optional(),
 });
 
 /** Can these two play a league match? (Same rules as Submit: neither eliminated, someone has points to lose.) */
@@ -165,9 +169,9 @@ router.post("/online/matches", async (req, res) => {
   await ensureTables();
   const league = !!b.data.league;
   const settings: OnlineSettings = { start: b.data.start, legs: b.data.legs % 2 === 0 ? b.data.legs + 1 : b.data.legs, doubleOut: b.data.doubleOut,
-    ...(league ? { league: true, stake: b.data.stake ?? 5 } : {}) };
+    ...(league ? { league: true, ...(b.data.stake ? { stake: b.data.stake } : {}) } : {}) };
   if (league) {
-    const err = await leagueCheck(b.data.opponentId ? [id, b.data.opponentId] : [id], settings.stake!);
+    const err = await leagueCheck(b.data.opponentId ? [id, b.data.opponentId] : [id], settings.stake ?? 1);
     if (err) { res.status(409).json({ error: err }); return; }
   }
   const opp = b.data.opponentId ?? null;
@@ -180,7 +184,7 @@ router.post("/online/matches", async (req, res) => {
   if (opp) {
     const n = await names([id]);
     void createNotification({ playerId: opp, type: "online_challenge", title: league ? "🎯 Online league challenge" : "🎯 Online challenge",
-      body: `${n.get(id) ?? "Someone"} wants a ${league ? `league game (${settings.stake} pts)` : "game"} of ${settings.start} online. Code ${row.code}.`, data: { url: `/online/${row.id}` }, dedupeKey: `online:${row.id}` })
+      body: `${n.get(id) ?? "Someone"} wants a ${league ? `league game${settings.stake ? ` (${settings.stake} pts)` : ""}` : "game"} of ${settings.start} online. Code ${row.code}.`, data: { url: `/online/${row.id}` }, dedupeKey: `online:${row.id}` })
       .catch(err => logger.warn({ err }, "online challenge notification failed"));
   }
   res.json(await view(row));
@@ -209,7 +213,7 @@ router.post("/online/join", async (req, res) => {
   // Open game: the first person to join takes the other seat.
   if (r.p2_id == null && r.status === "waiting" && id !== r.p1_id) {
     if (r.settings.league) {
-      const err = await leagueCheck([r.p1_id, id], r.settings.stake ?? 5);
+      const err = await leagueCheck([r.p1_id, id], r.settings.stake ?? 1);
       if (err) { res.status(409).json({ error: err }); return; }
     }
     const [u] = (await db.execute(sql`UPDATE online_matches SET p2_id = ${id}, status = 'live', version = version + 1, updated_at = NOW()
@@ -352,6 +356,7 @@ router.post("/online/matches/:id/confirm", (req, res) => act(req, res, async (r,
   if (r.status !== "finished" || r.state.winner === null) return "The match isn't finished yet";
   if (r.league_match_id) return r;
   const agree = (req.body as { agree?: boolean })?.agree !== false;
+  if (agree && !r.settings.stake) return "Pick the stake first";
   const confirms = { ...(r.confirms ?? {}), [String(seat)]: agree ? "yes" : "no" } as Row["confirms"];
   const [u] = (await db.execute(sql`UPDATE online_matches SET confirms = ${JSON.stringify(confirms)}::jsonb, version = version + 1, updated_at = NOW()
     WHERE id = ${r.id} RETURNING *`)).rows as Row[];
@@ -359,6 +364,24 @@ router.post("/online/matches/:id/confirm", (req, res) => act(req, res, async (r,
   const fresh = (await load(r.id))!;
   broadcast(fresh.id, "match", await view(fresh));
   return fresh;
+}));
+
+/** League match: change the stake at the end (either player). Both confirms reset so you both agree the new amount. */
+router.post("/online/matches/:id/stake", (req, res) => act(req, res, async r => {
+  if (!r.settings.league) return "This was a friendly";
+  if (r.league_match_id) return "Already saved to the league";
+  const stake = Number((req.body as { stake?: number })?.stake);
+  if (!Number.isInteger(stake) || stake < 1) return "Stake must be at least 1";
+  if (r.status === "finished" && r.state.winner !== null) {
+    const loser = r.state.winner === 0 ? r.p2_id : r.p1_id;
+    const pts = (await db.execute(sql`SELECT name, points FROM players WHERE id = ${loser}`)).rows[0] as { name: string; points: number } | undefined;
+    if (pts && stake > Number(pts.points)) return `Maximum stake is ${pts.points}: ${pts.name}'s balance is the limit`;
+  }
+  const settings = { ...r.settings, stake };
+  const [u] = (await db.execute(sql`UPDATE online_matches SET settings = ${JSON.stringify(settings)}::jsonb, confirms = '{}'::jsonb, league_note = NULL,
+    version = version + 1, updated_at = NOW() WHERE id = ${r.id} RETURNING *`)).rows as Row[];
+  broadcast(u.id, "match", await view(u));
+  return u;
 }));
 
 /**
@@ -371,7 +394,7 @@ async function submitLeague(r: Row): Promise<void> {
   const w = st.winner as 0 | 1, l = (w === 0 ? 1 : 0) as 0 | 1;
   const ids = [r.p1_id, r.p2_id!];
   const pts = (await db.execute(sql`SELECT id, points FROM players WHERE id = ${ids[l]}`)).rows[0] as { points: number } | undefined;
-  const stake = Math.max(1, Math.min(s.stake ?? 5, Number(pts?.points ?? 1)));
+  const stake = Math.max(1, Math.min(s.stake ?? 1, Number(pts?.points ?? 1)));
   const ws = matchStats(st, w, s), ls = matchStats(st, l, s);
   const body = {
     winnerId: ids[w], loserId: ids[l], stake, gameType: String(s.start),
@@ -383,7 +406,7 @@ async function submitLeague(r: Row): Promise<void> {
   try {
     const resp = await fetch(`http://127.0.0.1:${process.env.PORT ?? 8080}/api/matches`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const out = await resp.json().catch(() => ({})) as { id?: number; error?: string };
-    if (resp.ok && out.id) await db.execute(sql`UPDATE online_matches SET league_match_id = ${out.id}, league_note = ${stake !== (s.stake ?? 5) ? `Stake cut to ${stake} (the loser's balance)` : null} WHERE id = ${r.id}`);
+    if (resp.ok && out.id) await db.execute(sql`UPDATE online_matches SET league_match_id = ${out.id}, league_note = ${stake !== (s.stake ?? 1) ? `Stake cut to ${stake} (the loser's balance)` : null} WHERE id = ${r.id}`);
     else await db.execute(sql`UPDATE online_matches SET league_note = ${out.error ?? "Couldn't submit it"} WHERE id = ${r.id}`);
   } catch (err) {
     logger.error({ err, onlineMatchId: r.id }, "online league submit failed");

@@ -23,7 +23,7 @@ type Match = {
   id: number; code: string; status: "waiting" | "live" | "finished" | "abandoned"; version: number;
   settings: { start: 301 | 501; legs: number; doubleOut: boolean; league?: boolean; stake?: number };
   state: { leg: number; turn: 0 | 1; remaining: [number, number]; legsWon: [number, number]; visits: Visit[]; query: { visit: number; by: 0 | 1 } | null; winner: 0 | 1 | null };
-  players: { id: number; name: string; avg: number }[];
+  players: { id: number; name: string; avg: number; points?: number }[];
   winnerId: number | null;
   open?: boolean; createdAt?: string;
   confirms?: Record<string, "yes" | "no">; leagueMatchId?: number | null; leagueNote?: string | null;
@@ -56,7 +56,7 @@ function OnlineLobby() {
   const [who, setWho] = useState<"open" | "player">(q.get("opp") ? "player" : "open");
   const [opp, setOpp] = useState<number | null>(q.get("opp") ? Number(q.get("opp")) : null);
   const [league, setLeague] = useState(q.get("league") === "1");
-  const [stake, setStake] = useState(5);
+  const [stake, setStake] = useState<number | null>(5);
   const [start, setStart] = useState<301 | 501>(501);
   const [legs, setLegs] = useState(3);
   const [doubleOut, setDoubleOut] = useState(true);
@@ -86,7 +86,7 @@ function OnlineLobby() {
     if (who === "player" && !opp) return;
     setBusy(true);
     try {
-      const m = await api<Match>("/api/online/matches", { ...(who === "player" ? { opponentId: opp } : {}), start, legs, doubleOut, ...(league ? { league: true, stake } : {}) });
+      const m = await api<Match>("/api/online/matches", { ...(who === "player" ? { opponentId: opp } : {}), start, legs, doubleOut, ...(league ? { league: true, ...(stake ? { stake } : {}) } : {}) });
       nav(`/online/${m.id}`);
     }
     catch (e) { toast({ title: "Couldn't start it", description: (e as Error).message, variant: "destructive" }); }
@@ -94,7 +94,7 @@ function OnlineLobby() {
   };
   const open = me.matches.filter(m => m.status === "waiting" || m.status === "live");
   const opponentName = (m: Match) => (m.open ? "Open game" : m.players.find(p => p.id !== me.me)?.name ?? "Opponent");
-  const fmt = (m: Match) => `${m.settings.start} · ${m.settings.legs === 1 ? "1 leg" : `best of ${m.settings.legs}`}${m.settings.league ? ` · League ${m.settings.stake} pts` : " · Friendly"}`;
+  const fmt = (m: Match) => `${m.settings.start} · ${m.settings.legs === 1 ? "1 leg" : `best of ${m.settings.legs}`}${m.settings.league ? ` · League${m.settings.stake ? ` ${m.settings.stake} pts` : ""}` : " · Friendly"}`;
   const meP = players.find(p => p.id === me.me), oppP = players.find(p => p.id === opp);
   const maxStake = Math.max(1, Math.max(meP?.points ?? 0, who === "player" ? oppP?.points ?? 0 : 0));
 
@@ -158,13 +158,8 @@ function OnlineLobby() {
         <button type="button" className={!league ? "on" : ""} onClick={() => setLeague(false)}><b>Friendly</b><small>Just for fun, no points</small></button>
         <button type="button" className={league ? "on gold" : ""} onClick={() => setLeague(true)}><b>League</b><small>Both confirm at the end</small></button>
       </div>
-      {league && (
-        <div className="ol-stake">
-          <span>Stake</span>
-          {[1, 2, 5, 10, 20].map(v => <button key={v} type="button" disabled={v > maxStake} className={stake === v ? "on" : ""} onClick={() => setStake(v)}>{v}</button>)}
-          <em>pts</em>
-        </div>
-      )}
+      {league && <StakePicker value={stake} onChange={setStake} max={maxStake} allowLater
+        hint="Same as Submit: it can't be more than the loser's points. You can both change it at the end before you confirm." />}
 
       <div className="msw-lbl">Game</div>
       <div className="msw-fmt ol-fmt">
@@ -177,8 +172,30 @@ function OnlineLobby() {
 
       <div className="msw-cta-space" />
       <button type="button" className="msw-cta" disabled={(who === "player" && !opp) || busy} onClick={create}>
-        {who === "open" ? `Start open ${league ? "league game" : "game"}` : opp ? `Challenge ${oppP?.name ?? ""}${league ? ` · ${stake} pts` : ""}` : "Pick who to play"}
+        {who === "open" ? `Start open ${league ? "league game" : "game"}` : opp ? `Challenge ${oppP?.name ?? ""}${league && stake ? ` · ${stake} pts` : ""}` : "Pick who to play"}
       </button>
+    </div>
+  );
+}
+
+/** Stake like Submit: preset chips plus any amount, capped at the loser's points. `allowLater`: agree it at the end instead. */
+function StakePicker({ value, onChange, max, allowLater, hint }: { value: number | null; onChange: (v: number | null) => void; max: number; allowLater?: boolean; hint?: string }) {
+  const [custom, setCustom] = useState("");
+  const presets = [1, 2, 5, 10, 20];
+  return (
+    <div className="ol-stakebox">
+      <div className="ol-stake">
+        {presets.map(v => <button key={v} type="button" disabled={v > max} className={value === v ? "on" : ""} onClick={() => { setCustom(""); onChange(v); }}>{v}</button>)}
+        {allowLater && <button type="button" className={`later ${value === null ? "on" : ""}`} onClick={() => { setCustom(""); onChange(null); }}>At the end</button>}
+      </div>
+      <div className="ol-custom">
+        <span>Custom</span>
+        <input type="number" inputMode="numeric" min={1} max={max} placeholder={value && !presets.includes(value) ? String(value) : "Any amount"} value={custom}
+          onChange={e => setCustom(e.target.value.replace(/[^0-9]/g, "").slice(0, 6))} />
+        <button type="button" disabled={!custom || Number(custom) < 1 || Number(custom) > max} onClick={() => { onChange(Number(custom)); setCustom(""); }}>Set</button>
+        <em>max {max}</em>
+      </div>
+      {hint && <p>{hint}</p>}
     </div>
   );
 }
@@ -393,7 +410,7 @@ function OnlineMatch({ id }: { id: number }) {
         <div className="msw-bg" />
         <div className="msw-hdr">
           <button type="button" className="msw-x" aria-label="Back" onClick={() => nav("/online")}>‹</button>
-          <div className="t">{m.settings.start} · {m.settings.league ? `league · ${m.settings.stake} pts` : "friendly"}</div>
+          <div className="t">{m.settings.start} · {m.settings.league ? `league${m.settings.stake ? ` · ${m.settings.stake} pts` : ""}` : "friendly"}</div>
         </div>
         <div className="ol-wait">
           <b>{m.open ? "Waiting for a player" : `Waiting for ${opp.name}`}</b>
@@ -414,6 +431,8 @@ function OnlineMatch({ id }: { id: number }) {
     const won = m.winnerId === meId;
     const c = m.confirms ?? {};
     const mine = c[String(seat)], theirs = c[String(other)];
+    const loserSeat = m.state.winner === 0 ? 1 : 0;
+    const loserPts = Math.max(1, m.players[loserSeat]?.points ?? 1), loserName = m.players[loserSeat]?.name ?? "the loser";
     const rematch = async () => { try { const x = await api<Match>("/api/online/matches", { opponentId: opp.id, start: m.settings.start, legs: m.settings.legs, doubleOut: m.settings.doubleOut, ...(m.settings.league ? { league: true, stake: m.settings.stake } : {}) }); nav(`/online/${x.id}`); } catch (e) { toast({ title: "Rematch", description: (e as Error).message, variant: "destructive" }); } };
     return (
       <div className="msw ol ol-match">
@@ -429,17 +448,20 @@ function OnlineMatch({ id }: { id: number }) {
           {m.status === "finished" && m.settings.league && (
             <div className="ol-confirm">
               {m.leagueMatchId ? (
-                <div className="ok">✓ Saved to the league · {won ? "+" : "−"}{m.settings.stake} pts{m.leagueNote ? ` (${m.leagueNote})` : ""}
+                <div className="ok">✓ Saved to the league · {won ? "+" : "−"}{m.settings.stake ?? 0} pts{m.leagueNote ? ` (${m.leagueNote})` : ""}
                   <button type="button" onClick={() => nav(`/matches/${m.leagueMatchId}`)}>See the match</button></div>
               ) : mine === "no" || theirs === "no" ? (
                 <div className="bad">Not saved: {mine === "no" ? "you said" : `${opp.name} says`} the result's wrong. Sort it out between you, then enter it on Submit.</div>
               ) : (
                 <>
-                  <div className="row"><span>League match · {m.settings.stake} pts</span></div>
+                  <div className="row"><span>League match · stake {m.settings.stake ? `${m.settings.stake} pts` : "not set yet"}</span></div>
+                  <StakePicker value={m.settings.stake ?? null} max={loserPts}
+                    onChange={v => { if (v && v !== m.settings.stake) void post("stake", { stake: v }); }}
+                    hint={`Either of you can change it (max ${loserPts}, ${loserName}'s points). Changing it means you both confirm again.`} />
                   <div className="who"><span className={mine === "yes" ? "y" : ""}>You {mine === "yes" ? "✓ confirmed" : "· not yet"}</span><span className={theirs === "yes" ? "y" : ""}>{opp.name} {theirs === "yes" ? "✓ confirmed" : "· not yet"}</span></div>
                   {m.leagueNote && <p className="note">{m.leagueNote}</p>}
                   {mine !== "yes" && <div className="btns">
-                    <button type="button" className="go" disabled={busy} onClick={() => post("confirm", { agree: true })}>Confirm result</button>
+                    <button type="button" className="go" disabled={busy || !m.settings.stake} onClick={() => post("confirm", { agree: true })}>{m.settings.stake ? `Confirm · ${m.settings.stake} pts` : "Pick the stake"}</button>
                     <button type="button" disabled={busy} onClick={() => { if (window.confirm("Say the result's wrong? It won't be saved to the league.")) void post("confirm", { agree: false }); }}>It's wrong</button>
                   </div>}
                   {mine === "yes" && theirs !== "yes" && <p className="note">Waiting for {opp.name} to confirm. It goes into the league as soon as they do.</p>}
@@ -458,7 +480,7 @@ function OnlineMatch({ id }: { id: number }) {
     <div className="ol-mxbanner">
       <div className="ol-mxtop">
         <span className={`ol-live ${oppHere ? "" : "off"}`}><i />{oppHere ? `${opp.name.toUpperCase()} HERE` : `${opp.name.toUpperCase()} AWAY`}</span>
-        <span className="tag">{m.settings.league ? `LEAGUE · ${m.settings.stake} PTS` : "FRIENDLY"}</span>
+        <span className="tag">{m.settings.league ? `LEAGUE${m.settings.stake ? ` · ${m.settings.stake} PTS` : ""}` : "FRIENDLY"}</span>
         <button type="button" onClick={() => setCamSheet(true)}><Camera size={14} />{camMode === "off" ? "Camera" : "Camera on"}</button>
       </div>
       {(remote || oppCam) ? (

@@ -222,3 +222,15 @@
 .ol-hub .ol-row { width: 100%; margin-top: 8px; }
 .ol-hub .more { display: block; margin-top: 10px; font: 600 12px Oswald, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #ff7aa8; text-decoration: none; }
 .ol-match .ol-qbtn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+.ol-stakebox { margin-top: 8px; }
+.ol-stake button.later { width: auto; padding: 0 12px; border-radius: 999px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+.ol-custom { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ol-custom span, .ol-custom em { font: 600 10px Oswald, sans-serif; letter-spacing: .16em; color: #a9a2bd; text-transform: uppercase; font-style: normal; }
+.ol-custom input { flex: 1; min-width: 0; height: 38px; border-radius: 12px; padding: 0 12px; background: rgba(255,255,255,.05); border: 1px dashed rgba(255,210,74,.5); color: #ffd24a; font: 700 16px Oswald, sans-serif; }
+.ol-custom button { height: 38px; padding: 0 14px; border-radius: 12px; border: 0; background: #ffd24a; color: #1a1300; font: 700 12px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.ol-custom button:disabled { opacity: .35; }
+.ol-stakebox p { margin-top: 6px; font-size: 11.5px; color: #a9a2bd; line-height: 1.4; }
+.ol-done .ol-stake { flex-wrap: wrap; }
+.ol-done .ol-stake button { width: 42px; height: 38px; margin: 0; padding: 0; flex: none; border-radius: 50%; border: 2px dashed rgba(255,210,74,.45); background: rgba(255,210,74,.06); color: #ffd24a; font: 700 15px Oswald, sans-serif; letter-spacing: 0; box-shadow: none; }
+.ol-done .ol-stake button.on { border-style: solid; background: #ffd24a; color: #1a1300; }
+.ol-done .ol-custom button { margin: 0; padding: 0 14px; height: 38px; width: auto; border-radius: 12px; background: #ffd24a; color: #1a1300; font-size: 12px; box-shadow: none; }
