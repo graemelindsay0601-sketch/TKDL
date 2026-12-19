@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
-import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
+import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
 import { LiveTie } from "@/features/tournaments/LiveTie";
 import "./tournaments.css";
 
@@ -42,7 +42,7 @@ export default function TournamentPage() {
       <PageHero kicker={t.lifecycle === "in_progress" ? "Live tournament" : t.lifecycle === "completed" ? "Finished" : "Draft"}
         icon={<Swords className="w-3.5 h-3.5" />} title={t.name} gold>
         <div className="tn-meta">
-          <span>{t.gameName}{t.settings.legs ? ` · usually ${lengthLabel(t.settings.legs)}` : ""}</span>
+          <span>{t.playersChoice ? "Players' choice each night" : t.gameName}{t.settings.legs && (t.playersChoice || t.engine === "X01") ? ` · ${t.playersChoice ? "X01 " : ""}usually ${lengthLabel(t.settings.legs)}` : ""}</span>
           <span>{formatLabel(t)}</span>
           {(t.settings.nightsPerTie ?? 1) > 1 && <span>Ties over {t.settings.nightsPerTie} nights</span>}
           {(t.settings.finalNights ?? 1) > 1 && <span>Final over {t.settings.finalNights} nights</span>}
@@ -54,6 +54,7 @@ export default function TournamentPage() {
             <button className="tn-btn danger" disabled={busy} onClick={() => { if (confirm(`Delete ${t.name}? This can't be undone.`)) void act(async () => { await api.remove(id); go("/tournaments"); }); }}>Delete</button>
           </div>
         )}
+        {admin && t.lifecycle !== "completed" && <GameSwitch id={id} current={t.gameTypeKey} busy={busy} onSet={k => act(() => api.setGame(id, k))} />}
         {admin && t.lifecycle !== "draft" && (
           <div className="tn-actions">
             <button className="tn-btn danger small" disabled={busy} onClick={() => { if (confirm(`Delete ${t.name} and all its results? This can't be undone.`)) void act(async () => { await api.remove(id); go("/tournaments"); }); }}>Delete tournament</button>
@@ -119,7 +120,7 @@ export default function TournamentPage() {
         </>
       )}
       {entering && <EnterResult d={d} f={entering} onClose={() => setEntering(null)}
-        onSave={(winner, legsA, legsB) => act(async () => { await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey() }); setEntering(null); })} />}
+        onSave={(winner, legsA, legsB, gameKey) => act(async () => { await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey }); setEntering(null); })} />}
       {t.settings.trophyName && t.lifecycle !== "draft" && <p className="tn-note" style={{ textAlign: "center" }}>The winner takes the <b style={{ color: "#ffd24a" }}>{t.settings.trophyName}</b>, shown on their profile.</p>}
     </div>
   );
@@ -179,6 +180,7 @@ function NightList({ f, d }: { f: Fixture; d: TournamentDetail }) {
           <small>{n.kind === "decider" ? "Decider" : `Night ${n.number}`}</small>
           <b>{nameOf(d, n.winner)}</b>
           <span>{n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : "won"}{n.bestOf && n.kind !== "decider" ? ` · ${lengthLabel(n.bestOf)}` : ""}</span>
+          {n.gameName && <em className="g">{n.gameName}</em>}
         </div>
       ))}
     </div>
@@ -218,6 +220,7 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
                       <div className="tn-tie-foot"><MatchActions f={f} d={d} admin={admin} busy={busy} onEnter={() => onEnter(f)} onReset={() => onReset(f)} /></div>
                     )}
                     {f.nights > 1 && f.status === "completed" && !admin && <div className="tn-tie-foot"><small className="tn-note">{f.detail}</small></div>}
+                    {f.nights <= 1 && f.gameName && d.tournament.playersChoice && <div className="tn-tie-foot"><small className="tn-note">Played as {f.gameName}</small></div>}
                   </div>
                 );
               })}
@@ -229,8 +232,9 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
   );
 }
 
-function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixture; onClose: () => void; onSave: (w: "a" | "b", a: number | null, b: number | null) => void }) {
+function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixture; onClose: () => void; onSave: (w: "a" | "b", a: number | null, b: number | null, gameKey: string | null) => void }) {
   const [winner, setWinner] = useState<"a" | "b" | null>(null);
+  const [game, setGame] = useState("");
   const [a, setA] = useState(""); const [b, setB] = useState("");
   const legs = (s: string) => (s.trim() === "" ? null : Number(s));
   return (
@@ -247,11 +251,39 @@ function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixtur
           <span className="tn-note">–</span>
           <label>{nameOf(d, f.sideB)} legs<input className="tn-input" inputMode="numeric" value={b} onChange={e => setB(e.target.value.replace(/\D/g, ""))} /></label>
         </div>
+        {d.tournament.playersChoice && (
+          <label className="tn-field"><span>What they played</span>
+            <select className="tn-select" value={game} onChange={e => setGame(e.target.value)}>
+              <option value="">Not sure</option>
+              {(d.choiceGames ?? []).map(g => <option key={g.key} value={g.key}>{g.name}</option>)}
+            </select>
+          </label>
+        )}
         <div className="tn-actions" style={{ marginTop: 0 }}>
-          <button className="tn-btn" disabled={!winner} onClick={() => winner && onSave(winner, legs(a), legs(b))}>Save result</button>
+          <button className="tn-btn" disabled={!winner} onClick={() => winner && onSave(winner, legs(a), legs(b), game || null)}>Save result</button>
           <button className="tn-btn ghost" onClick={onClose}>Cancel</button>
         </div>
       </div>
     </div>
+  );
+}
+
+/** Admin: change the game, even mid-tournament. Players' choice = they agree the game before each match or night. */
+function GameSwitch({ id, current, busy, onSet }: { id: string; current: string; busy: boolean; onSet: (key: string) => void }) {
+  const q = useQuery({ queryKey: ["tournament-formats"], queryFn: () => api.formats(), staleTime: 300_000 });
+  const opts = (q.data?.formats ?? []).filter(f => f.eligible);
+  return (
+    <label className="tn-field" style={{ marginTop: 12 }}><span>Game</span>
+      <select className="tn-select" value={current} disabled={busy || !q.data} onChange={e => {
+        const k = e.target.value;
+        const label = k === PLAYERS_CHOICE ? "Players' choice (they pick the game before each match or night)" : opts.find(o => o.key === k)?.name ?? k;
+        if (confirm(`Change the game to ${label}? Results already played keep the game they were played as.`)) onSet(k);
+      }}>
+        <option value={PLAYERS_CHOICE}>Players' choice each night</option>
+        {opts.map(o => <option key={o.key} value={o.key}>{o.name}</option>)}
+        {!opts.some(o => o.key === current) && current !== PLAYERS_CHOICE && <option value={current}>{current}</option>}
+      </select>
+      <small className="tn-note">You can change this any time; games already played stay as they were.</small>
+    </label>
   );
 }

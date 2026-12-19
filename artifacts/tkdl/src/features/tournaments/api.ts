@@ -6,10 +6,12 @@ export type Settings = {
   groups?: number; qualifiersPerGroup?: number; legs?: number; bullUp?: boolean; seeding?: "elo" | "random" | "manual";
   nightsPerTie?: number; finalNights?: number; pairing?: "seeded" | "own"; trophyName?: string;
 };
-export type Night = { kind: "night" | "decider"; number: number; winner: string; legsA: number | null; legsB: number | null; bestOf: number | null; source: string; playedAt: string };
+export type Night = { kind: "night" | "decider"; number: number; winner: string; legsA: number | null; legsB: number | null; bestOf: number | null; source: string; playedAt: string; gameKey?: string | null; gameName?: string | null };
 export type Tournament = {
   id: string; name: string; description: string; format: Format; lifecycle: "draft" | "in_progress" | "completed" | "cancelled";
   gameTypeKey: string; gameName: string; engine: string | null; settings: Settings; championEntryId: string | null;
+  /** The two players agree the game before each match or night. */
+  playersChoice?: boolean;
   startsAt: string | null; endsAt: string | null; createdAt: string; entryCount?: number; championName?: string | null;
 };
 export type Entry = { id: string; playerId: number; name: string; seed: number | null; elo: number | null };
@@ -18,6 +20,7 @@ export type Fixture = {
   sideA: string | null; sideB: string | null; winner: string | null; status: "pending" | "ready" | "completed" | "bye" | "in_progress" | "cancelled";
   legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | null; playedAt: string | null;
   next: { number: number; slot: "a" | "b" } | null;
+  gameKey?: string | null; gameName?: string | null;
   /** Nights in this tie (1 = a single match). */
   nights: number;
   /** Ties over several nights: what's next and the nights played so far. legsA/legsB then count nights won. */
@@ -25,7 +28,9 @@ export type Fixture = {
 };
 export type Trophy = { tournamentId: string; tournament: string; trophy: string; wonAt: string | null; runnerUp: string | null };
 export type Standing = { entryId: string; played: number; won: number; lost: number; legsFor: number; legsAgainst: number; points: number };
-export type TournamentDetail = { tournament: Tournament; entries: Entry[]; fixtures: Fixture[]; groups: { key: string; standings: Standing[] }[]; canManage?: boolean };
+export type ChoiceGame = { key: string; name: string; engine: string };
+export type TournamentDetail = { tournament: Tournament; entries: Entry[]; fixtures: Fixture[]; groups: { key: string; standings: Standing[] }[]; canManage?: boolean; choiceGames?: ChoiceGame[] };
+export const PLAYERS_CHOICE = "players_choice";
 export type FormatOption = { key: string; name: string; engine: string; category: string; eligible: boolean; reasons: string[] };
 
 async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -46,9 +51,10 @@ export const api = {
   start: (id: string) => req("POST", `/api/admin/tournaments/${id}/start`),
   remove: (id: string) => req("DELETE", `/api/admin/tournaments/${id}`),
   trophies: (playerId: number) => req<{ trophies: Trophy[] }>("GET", `/api/players/${playerId}/tournament-trophies`),
-  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string }) =>
+  setGame: (id: string, gameTypeKey: string) => req("PUT", `/api/admin/tournaments/${id}/game`, { gameTypeKey }),
+  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string; gameKey?: string | null }) =>
     req("POST", `/api/tournaments/${id}/fixtures/${fixtureId}/result`, body),
-  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string }) =>
+  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null }) =>
     req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/result`, body),
   reset: (id: string, fixtureId: string) => req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/reset`),
 };
