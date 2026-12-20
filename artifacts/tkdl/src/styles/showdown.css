@@ -125,3 +125,9 @@
 .sd-table .nm em { font-style: normal; font: 700 8px Oswald, sans-serif; padding: 1px 4px; border-radius: 3px; background: #ffd24a; color: #1a1300; }
 .sd-table .wl { font: 700 17px Oswald, sans-serif; }
 .sd-table .pc { font: 500 13px Oswald, sans-serif; color: #a9a2bd; }
+
+/* Where the month's wins came from */
+.sd-src { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 4px; }
+.sd-src div { border-radius: 12px; padding: 8px 4px 7px; text-align: center; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.sd-src b { display: block; font: 700 22px/1 Oswald, sans-serif; color: #fff; }
+.sd-src small { display: block; margin-top: 3px; font: 600 9px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #8e88a6; }

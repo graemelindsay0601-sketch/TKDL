@@ -119,3 +119,90 @@ export function snakeTeam(pickNo: number, first: "a" | "b"): "a" | "b" {
   if (pickNo <= 1) return first;
   return Math.floor(pickNo / 2) % 2 === 1 ? other : first;
 }
+
+/**
+ * Showdown teams drawn automatically (Graeme, 20 Dec 2026): two teams as even as the hidden skill
+ * ranking allows, but random, and as different from last month's teams as possible.
+ *
+ * 1. Every split into two equal-sized teams (one apart when the numbers are odd) is scored on its
+ *    skill gap (up to 20 players every split is tried; above that, 40,000 random splits).
+ * 2. Only splits within a small margin of the fairest are kept, so the teams stay even.
+ * 3. Of those, the half that keeps the fewest of last month's team-mates together is kept.
+ * 4. One is picked at random. `avoid` (the split just shown) is skipped when there's any other choice,
+ *    so a reroll always changes something.
+ */
+export function drawFairTeams(
+  pool: number[], skill: Map<number, number>,
+  opts: { lastMonth?: { a: number[]; b: number[] } | null; avoid?: { a: number[]; b: number[] } | null; random?: () => number } = {},
+): { a: number[]; b: number[] } {
+  const rnd = opts.random ?? Math.random;
+  const ids = [...new Set(pool)];
+  if (ids.length < 2) return { a: ids, b: [] };
+  const s = (id: number) => skill.get(id) ?? 50;
+  const n = ids.length, half = Math.floor(n / 2);
+  const total = ids.reduce((t, id) => t + s(id), 0);
+
+  // Pairs who were team-mates last month.
+  const lastTeam = new Map<number, "a" | "b">();
+  for (const id of opts.lastMonth?.a ?? []) lastTeam.set(id, "a");
+  for (const id of opts.lastMonth?.b ?? []) lastTeam.set(id, "b");
+  const key = (inA: boolean[]) => inA.map(x => (x ? 1 : 0)).join("");
+  const avoidSet = opts.avoid ? new Set(opts.avoid.a) : null;
+  const sameAsAvoid = (inA: boolean[]) => !!avoidSet && ids.every((id, i) => inA[i] === avoidSet.has(id)) ||
+    !!avoidSet && ids.every((id, i) => !inA[i] === avoidSet.has(id));
+
+  type Cand = { inA: boolean[]; gap: number; kept: number };
+  const cands: Cand[] = [];
+  const seen = new Set<string>();
+  const consider = (inA: boolean[]) => {
+    const k = key(inA); if (seen.has(k)) return; seen.add(k);
+    let sa = 0, kept = 0;
+    for (let i = 0; i < n; i++) if (inA[i]) sa += s(ids[i]);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const li = lastTeam.get(ids[i]), lj = lastTeam.get(ids[j]);
+      if (li && li === lj && inA[i] === inA[j]) kept++;
+    }
+    cands.push({ inA, gap: Math.abs(sa - (total - sa)), kept });
+  };
+  const sizeOk = (k: number) => k === half || k === n - half;
+  if (n <= 20) {
+    // Player 0 always in team A: each split counted once, not twice as mirror images.
+    for (let mask = 0; mask < 1 << (n - 1); mask++) {
+      const inA = [true];
+      let k = 1;
+      for (let i = 1; i < n; i++) { const b = !!(mask & (1 << (i - 1))); inA.push(b); if (b) k++; }
+      if (sizeOk(k)) consider(inA);
+    }
+  } else {
+    for (let t = 0; t < 40000; t++) {
+      const order = ids.map((_, i) => i).sort(() => rnd() - 0.5);
+      const inA = new Array(n).fill(false);
+      for (let i = 0; i < half; i++) inA[order[i]] = true;
+      if (!inA[0]) for (let i = 0; i < n; i++) inA[i] = !inA[i];
+      consider(inA);
+    }
+  }
+  const best = Math.min(...cands.map(c => c.gap));
+  const margin = Math.max(1, total * 0.03);
+  let fair = cands.filter(c => c.gap <= best + margin);
+  // Keep the half that breaks up last month's team-mates the most: mixed up, but still plenty of
+  // different splits to choose from (keeping only the very fewest made the same core always land together).
+  const keptSorted = fair.map(c => c.kept).sort((x, y) => x - y);
+  const median = keptSorted[Math.floor((keptSorted.length - 1) / 2)];
+  fair = fair.filter(c => c.kept <= median);
+  const fresh = fair.filter(c => !sameAsAvoid(c.inA));
+  const pickFrom = fresh.length ? fresh : fair;
+  const pick = pickFrom[Math.floor(rnd() * pickFrom.length)] ?? pickFrom[0];
+  // Which side is "A" is random too.
+  const flip = rnd() < 0.5;
+  const a = ids.filter((_, i) => pick.inA[i] !== flip), b = ids.filter((_, i) => pick.inA[i] === flip);
+  return { a, b };
+}
+
+/** How even two teams are on the hidden ranking, in plain words only (the numbers stay hidden). */
+export function balanceWord(a: number[], b: number[], skill: Map<number, number>): string {
+  const s = (xs: number[]) => xs.reduce((t, id) => t + (skill.get(id) ?? 50), 0);
+  const sa = s(a), sb = s(b), tot = sa + sb || 1;
+  const gap = Math.abs(sa - sb) / tot;
+  return gap <= 0.02 ? "Very even" : gap <= 0.05 ? "Even" : "Slightly uneven (best possible with these players)";
+}

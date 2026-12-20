@@ -9,13 +9,17 @@ import { getDefaultLeagueId } from "../lib/currentLeague";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
 import { logger } from "../lib/logger";
-import { balanceTeams, snakeTeam } from "../lib/skill-rank";
+import { balanceTeams, balanceWord, drawFairTeams, snakeTeam } from "../lib/skill-rank";
 import { hiddenSkill } from "../lib/skill-rank-db";
 import { scheduleSync } from "../lib/achievements-v2/live";
 
 /**
  * Showdown: a separate monthly team competition.
- * - Two captains are drawn at random from the players in it (last month's captains sit the draw out).
+ * - Since Dec 2026: the two teams are drawn automatically (drawFairTeams): even on the hidden skill
+ *   ranking, random, and as different from last month as possible. An admin previews next month's
+ *   teams, rerolls as often as they like and confirms; confirmed teams go live on the 1st. Each team is
+ *   named after one of its players, drawn at random (last month's team names sit it out).
+ * - Before that (still supported for a month already under way): two captains were drawn at random
  * - Captains pick their teams in snake order (A, B, B, A, A…) over a week, on their own phones;
  *   an admin can make a pick for a captain who isn't on the app.
  * - When the week is up, anyone still unpicked is shared out automatically using the hidden skill
@@ -24,12 +28,17 @@ import { scheduleSync } from "../lib/achievements-v2/live";
  *   the game, the winner wins a point for their team. Anyone can play anyone on the other team, as
  *   often as they like: every game counts. Nothing here touches league points. Straight wins and
  *   losses; most wins at month end takes it (a tie is shared).
+ * - League results that month count too (Graeme, 20 Dec 2026), see leagueResults(): a singles match
+ *   between players on opposite Showdown teams, and a Doubles or Shift Wars match where everyone who
+ *   threw for the winners is on one Showdown team and everyone who threw for the losers is on the other.
+ *   A team match with Showdown team-mates on opposite sides (partners split across the Showdown) is
+ *   "mixed" and doesn't count. Each match counts once, as one win for one team.
  */
 const router: IRouter = Router();
 type Team = "a" | "b";
-type SRow = { id: number; month: string; status: "picking" | "live" | "finished"; captain_a: number; captain_b: number; first_pick: Team;
+type SRow = { id: number; month: string; status: "scheduled" | "picking" | "live" | "finished"; captain_a: number; captain_b: number; first_pick: Team;
   pick_deadline: string; pool: number[]; winner: Team | "tie" | null; created_at: string; finished_at: string | null };
-type MRow = { player_id: number; team: Team; pick_no: number | null; how: "captain" | "pick" | "auto" | "late"; picked_by: number | null; created_at: string };
+type MRow = { player_id: number; team: Team; pick_no: number | null; how: "captain" | "pick" | "auto" | "late" | "drawn"; picked_by: number | null; created_at: string };
 type GRow = { id: number; winner_id: number; loser_id: number; game_type: string; pair_key: string; played_at: string; submitted_by: number | null };
 
 const rows = async <T,>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
@@ -82,6 +91,55 @@ async function activePlayers(): Promise<number[]> {
 
 async function autoStart(): Promise<boolean> {
   return (await getSetting(await getDefaultLeagueId(), "showdown_auto").catch(() => null)) === "1";
+}
+
+/** "2027-01" after "2026-12". */
+export function monthAfter(m: string): string {
+  const [y, mo] = m.split("-").map(Number);
+  return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`;
+}
+
+/** The latest Showdown before this month, as two teams and its two named players. */
+async function lastMonthTeams(before: string) {
+  const prev = (await rows<SRow>(sql`SELECT * FROM showdowns WHERE month < ${before} ORDER BY month DESC LIMIT 1`))[0];
+  if (!prev) return null;
+  const mem = await members(prev.id);
+  return { a: mem.filter(m => m.team === "a").map(m => Number(m.player_id)), b: mem.filter(m => m.team === "b").map(m => Number(m.player_id)),
+    named: [Number(prev.captain_a), Number(prev.captain_b)] };
+}
+
+type Draft = { month: string; pool: number[]; a: number[]; b: number[]; captainA: number; captainB: number; rolls: number };
+const DRAFT_KEY = "showdown_draft";
+async function getDraft(): Promise<Draft | null> {
+  try { const v = await getSetting(await getDefaultLeagueId(), DRAFT_KEY); return v ? JSON.parse(v) as Draft : null; } catch { return null; }
+}
+async function saveDraft(d: Draft | null) { await setSetting(await getDefaultLeagueId(), DRAFT_KEY, d ? JSON.stringify(d) : ""); }
+
+/** Draw two fair, random teams for a month (and pick who each team is named after). */
+async function drawTeams(month: string, pool: number[], avoid?: { a: number[]; b: number[] } | null) {
+  if (pool.length < 4) throw new Error("Need at least 4 players for a Showdown");
+  const last = await lastMonthTeams(month);
+  const t = drawFairTeams(pool, await hiddenSkill(), { lastMonth: last, avoid });
+  const nameFrom = (xs: number[]) => { const fresh = xs.filter(id => !last?.named.includes(id)); const from = fresh.length ? fresh : xs; return from[Math.floor(Math.random() * from.length)]; };
+  return { a: t.a, b: t.b, captainA: nameFrom(t.a), captainB: nameFrom(t.b) };
+}
+
+/** Save drawn teams as that month's Showdown: live now if it's this month, otherwise waiting for the 1st. */
+async function createDrawn(month: string, pool: number[], t: { a: number[]; b: number[]; captainA: number; captainB: number }): Promise<SRow> {
+  const status = month === londonMonth() ? "live" : "scheduled";
+  const row = (await rows<SRow>(sql`INSERT INTO showdowns (month, status, captain_a, captain_b, first_pick, pick_deadline, pool)
+    VALUES (${month}, ${status}, ${t.captainA}, ${t.captainB}, 'a', now(), ${JSON.stringify(pool)}::jsonb) RETURNING *`))[0];
+  for (const [team, ids, named] of [["a", t.a, t.captainA], ["b", t.b, t.captainB]] as const)
+    for (const id of ids) await db.execute(sql`INSERT INTO showdown_members (showdown_id, player_id, team, how) VALUES (${row.id}, ${id}, ${team}, ${id === named ? "captain" : "drawn"})`);
+  if (status === "live") await announce(row);
+  return row;
+}
+
+async function announce(s: SRow) {
+  const all = await members(s.id);
+  const n = await names([Number(s.captain_a), Number(s.captain_b)]);
+  const tn = (t: Team) => `Team ${(n.get(Number(t === "a" ? s.captain_a : s.captain_b)) ?? "?").split(" ")[0]}`;
+  for (const m of all) notify(Number(m.player_id), `⚔️ ${monthName(s.month)} Showdown teams`, `You're on ${tn(m.team)} v ${tn(m.team === "a" ? "b" : "a")}. Every win v the other team is a point.`, `showdown:${s.id}:set:${m.player_id}`);
 }
 
 const current = async () => (await rows<SRow>(sql`SELECT * FROM showdowns WHERE month = ${londonMonth()}`))[0] ?? null;
@@ -143,8 +201,16 @@ async function tick(): Promise<SRow | null> {
   }
   if (settled) scheduleSync(); // Showdown achievements for last month
   let s = await current();
+  if (s && s.status === "scheduled") {
+    // Confirmed teams go live on the 1st.
+    const went = (await rows<SRow>(sql`UPDATE showdowns SET status = 'live' WHERE id = ${s.id} AND status = 'scheduled' RETURNING *`))[0];
+    if (went) await announce(went);
+    s = await current();
+  }
   if (!s && (await autoStart())) {
-    try { s = await startShowdown(await activePlayers()); } catch (err) { if (!String(err).includes("duplicate")) logger.warn({ err }, "showdown auto-start skipped"); s = await current(); }
+    // Nobody confirmed teams for this month: draw them now and go straight to live.
+    try { const pool = await activePlayers(); s = await createDrawn(month, pool, await drawTeams(month, pool)); }
+    catch (err) { if (!String(err).includes("duplicate")) logger.warn({ err }, "showdown auto-start skipped"); s = await current(); }
   }
   if (s && s.status === "picking" && new Date(s.pick_deadline).getTime() <= Date.now()) {
     await allocateRest(s, "deadline");
@@ -153,9 +219,48 @@ async function tick(): Promise<SRow | null> {
   return s;
 }
 
+type LeagueResult = { kind: "singles" | "doubles" | "shift_wars"; winners: number[]; losers: number[]; team: Team; playedAt: string; gameType: string | null };
+
+/** League results in a Showdown's month that count for it (see the note at the top), plus how many team matches were mixed. */
+async function leagueResults(s: { id: number; month: string }, mem?: MRow[]): Promise<{ counted: LeagueResult[]; mixed: number }> {
+  const m = mem ?? await members(s.id);
+  const teamOf = new Map(m.map(x => [Number(x.player_id), x.team]));
+  const start = `${s.month}-01`, end = `${monthAfter(s.month)}-01`;
+  const counted: LeagueResult[] = [];
+  let mixed = 0;
+  const singles = await rows<{ winner_id: number; loser_id: number; played_at: string; game_type: string | null }>(sql`
+    SELECT winner_id, loser_id, played_at, game_type FROM matches
+    WHERE (played_at AT TIME ZONE 'Europe/London') >= ${start}::timestamp AND (played_at AT TIME ZONE 'Europe/London') < ${end}::timestamp`);
+  for (const r of singles) {
+    const tw = teamOf.get(Number(r.winner_id)), tl = teamOf.get(Number(r.loser_id));
+    if (tw && tl && tw !== tl) counted.push({ kind: "singles", winners: [Number(r.winner_id)], losers: [Number(r.loser_id)], team: tw, playedAt: new Date(r.played_at).toISOString(), gameType: r.game_type });
+  }
+  // team_match_players.played_at is a plain timestamp written in UTC.
+  const team = await rows<{ competition: "doubles" | "shift_wars"; played_at: string; w: number[] | null; l: number[] | null }>(sql`
+    SELECT competition, MIN(played_at) AS played_at,
+      ARRAY_AGG(player_id) FILTER (WHERE won) AS w, ARRAY_AGG(player_id) FILTER (WHERE NOT won) AS l
+    FROM team_match_players
+    WHERE ((played_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/London') >= ${start}::timestamp
+      AND ((played_at AT TIME ZONE 'UTC') AT TIME ZONE 'Europe/London') < ${end}::timestamp
+    GROUP BY competition, match_kind, match_id`).catch(() => []);
+  for (const r of team) {
+    const w = (r.w ?? []).map(Number), l = (r.l ?? []).map(Number);
+    if (!w.length || !l.length) continue;
+    const wt = new Set(w.map(id => teamOf.get(id))), lt = new Set(l.map(id => teamOf.get(id)));
+    if (wt.has(undefined) || lt.has(undefined)) continue; // someone who isn't in the Showdown threw
+    const [wTeam] = [...wt] as Team[], [lTeam] = [...lt] as Team[];
+    if (wt.size === 1 && lt.size === 1 && wTeam !== lTeam) counted.push({ kind: r.competition, winners: w, losers: l, team: wTeam, playedAt: new Date(`${String(r.played_at).replace(" ", "T")}Z`).toISOString(), gameType: null });
+    else if (wt.size > 1 || lt.size > 1) mixed++;
+  }
+  return { counted, mixed };
+}
+
 async function score(id: number) {
   const g = await rows<{ team: Team; n: number }>(sql`SELECT m.team, COUNT(*)::int n FROM showdown_games g JOIN showdown_members m ON m.showdown_id = g.showdown_id AND m.player_id = g.winner_id WHERE g.showdown_id = ${id} GROUP BY m.team`);
-  return { a: Number(g.find(x => x.team === "a")?.n ?? 0), b: Number(g.find(x => x.team === "b")?.n ?? 0) };
+  const s = (await rows<SRow>(sql`SELECT * FROM showdowns WHERE id = ${id}`))[0];
+  const lg = s ? (await leagueResults(s)).counted : [];
+  const c = (t: Team) => Number(g.find(x => x.team === t)?.n ?? 0) + lg.filter(r => r.team === t).length;
+  return { a: c("a"), b: c("b") };
 }
 
 /** Next pick: 1-based number and whose turn. */
@@ -169,8 +274,11 @@ async function view(s: SRow, viewer: number | null) {
   const mem = await members(s.id);
   const games = await rows<GRow>(sql`SELECT * FROM showdown_games WHERE showdown_id = ${s.id} ORDER BY played_at DESC, id DESC`);
   const pool = (s.pool as number[]).map(Number);
-  const n = await names([...new Set([...pool, ...mem.map(m => Number(m.player_id)), Number(s.captain_a), Number(s.captain_b)])]);
-  const rec = (id: number) => ({ w: games.filter(g => Number(g.winner_id) === id).length, l: games.filter(g => Number(g.loser_id) === id).length });
+  const lg = await leagueResults(s, mem);
+  const n = await names([...new Set([...pool, ...mem.map(m => Number(m.player_id)), Number(s.captain_a), Number(s.captain_b), ...lg.counted.flatMap(r => [...r.winners, ...r.losers])])]);
+  const rec = (id: number) => ({
+    w: games.filter(g => Number(g.winner_id) === id).length + lg.counted.filter(r => r.winners.includes(id)).length,
+    l: games.filter(g => Number(g.loser_id) === id).length + lg.counted.filter(r => r.losers.includes(id)).length });
   const team = (t: Team) => mem.filter(m => m.team === t).map(m => ({ id: Number(m.player_id), name: n.get(Number(m.player_id)) ?? "?", how: m.how, pickNo: m.pick_no, ...rec(Number(m.player_id)) }));
   const A = team("a"), B = team("b");
   const sc = await score(s.id);
@@ -186,9 +294,17 @@ async function view(s: SRow, viewer: number | null) {
     available: s.status === "picking" ? pool.filter(id => !inTeam.has(id)).map(id => ({ id, name: n.get(id) ?? "?" })).sort((x, y) => x.name.localeCompare(y.name)) : [],
     teams: { a: A, b: B },
     score: sc,
-    gamesPlayed: games.length,
-    games: games.slice(0, 30).map(g => ({ id: g.id, winnerId: Number(g.winner_id), loserId: Number(g.loser_id), winner: n.get(Number(g.winner_id)) ?? "?", loser: n.get(Number(g.loser_id)) ?? "?",
-      gameType: g.game_type, playedAt: g.played_at, team: mem.find(m => Number(m.player_id) === Number(g.winner_id))?.team ?? null })),
+    gamesPlayed: games.length + lg.counted.length,
+    // Where the wins came from, for the team stats.
+    sources: { showdown: games.length, singles: lg.counted.filter(r => r.kind === "singles").length, doubles: lg.counted.filter(r => r.kind === "doubles").length,
+      shiftWars: lg.counted.filter(r => r.kind === "shift_wars").length, mixed: lg.mixed },
+    games: [
+      ...games.map(g => ({ id: g.id, source: "showdown" as const, winnerId: Number(g.winner_id), loserId: Number(g.loser_id), winner: n.get(Number(g.winner_id)) ?? "?", loser: n.get(Number(g.loser_id)) ?? "?",
+        gameType: g.game_type, playedAt: new Date(g.played_at).toISOString(), team: mem.find(m => Number(m.player_id) === Number(g.winner_id))?.team ?? null })),
+      ...lg.counted.map((r, i) => ({ id: -(i + 1), source: r.kind, winnerId: r.winners[0], loserId: r.losers[0],
+        winner: r.winners.map(id => (n.get(id) ?? "?").split(" ")[0]).join(" & "), loser: r.losers.map(id => (n.get(id) ?? "?").split(" ")[0]).join(" & "),
+        gameType: r.kind === "singles" ? "League" : r.kind === "doubles" ? "Doubles" : "Shift Wars", playedAt: r.playedAt, team: r.team })),
+    ].sort((x, y) => y.playedAt.localeCompare(x.playedAt)).slice(0, 30),
     myTeam,
     canPick: s.status === "picking" && (viewer === turnCaptain),
   };
@@ -304,7 +420,16 @@ router.get("/admin/showdown", requireAdminSession, async (req, res) => {
   const s = await tick();
   const players = await rows<{ id: number; name: string; is_active: boolean; status: string }>(sql`SELECT id, name, is_active, status FROM players ORDER BY name`);
   res.set("Cache-Control", "no-store");
+  const next = monthAfter(londonMonth());
+  const scheduledRow = (await rows<SRow>(sql`SELECT * FROM showdowns WHERE month = ${next}`))[0] ?? null;
+  const draft = await getDraft();
+  const dn = draft ? await names([...draft.a, ...draft.b]) : new Map<number, string>();
+  const skill = draft ? await hiddenSkill() : null;
   res.json({ month: londonMonth(), monthName: monthName(londonMonth()), auto: await autoStart(), showdown: s ? await view(s, me(req)) : null,
+    next: { month: next, monthName: monthName(next), scheduled: scheduledRow ? await view(scheduledRow, me(req)) : null },
+    draft: draft && (draft.month === next || draft.month === londonMonth()) ? { month: draft.month, monthName: monthName(draft.month), rolls: draft.rolls,
+      balance: balanceWord(draft.a, draft.b, skill!),
+      teams: { a: draft.a.map(id => ({ id, name: dn.get(id) ?? "?", named: id === draft.captainA })), b: draft.b.map(id => ({ id, name: dn.get(id) ?? "?", named: id === draft.captainB })) } } : null,
     pool: s ? (s.pool as number[]).map(Number) : await activePlayers(),
     players: players.map(p => ({ id: Number(p.id), name: p.name, active: !!p.is_active && p.status !== "INACTIVE" })) });
 });
@@ -313,6 +438,42 @@ router.put("/admin/showdown/auto", requireAdminSession, async (req, res) => {
   const on = !!(req.body as { on?: boolean })?.on;
   await setSetting(await getDefaultLeagueId(), "showdown_auto", on ? "1" : "0");
   res.json({ auto: on });
+});
+
+/** Draw (or reroll) a preview of a month's teams. Nothing goes live until it's confirmed. */
+router.post("/admin/showdown/draft", requireAdminSession, async (req, res) => {
+  const b = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), pool: z.array(z.number().int().positive()).min(4) }).safeParse(req.body);
+  if (!b.success) { res.status(400).json({ error: "Pick at least 4 players" }); return; }
+  await tick();
+  if (b.data.month !== londonMonth() && b.data.month !== monthAfter(londonMonth())) { res.status(400).json({ error: "This month or next month only" }); return; }
+  if ((await rows(sql`SELECT 1 FROM showdowns WHERE month = ${b.data.month}`)).length) { res.status(409).json({ error: `${monthName(b.data.month)} already has teams` }); return; }
+  const old = await getDraft();
+  const pool = [...new Set(b.data.pool)];
+  try {
+    const t = await drawTeams(b.data.month, pool, old && old.month === b.data.month ? old : null);
+    await saveDraft({ month: b.data.month, pool, ...t, rolls: (old?.month === b.data.month ? old.rolls : 0) + 1 });
+    res.json({ ok: true });
+  } catch (e) { res.status(409).json({ error: (e as Error).message }); }
+});
+
+/** Lock in the previewed teams. Next month's go live on the 1st; this month's go live now. */
+router.post("/admin/showdown/confirm", requireAdminSession, async (req, res) => {
+  await tick();
+  const d = await getDraft();
+  if (!d) { res.status(409).json({ error: "Draw the teams first" }); return; }
+  if ((await rows(sql`SELECT 1 FROM showdowns WHERE month = ${d.month}`)).length) { res.status(409).json({ error: `${monthName(d.month)} already has teams` }); return; }
+  const row = await createDrawn(d.month, d.pool, d);
+  await saveDraft(null);
+  await logAdminAction(req, "showdown.confirm_teams", "showdown", row.id, { month: d.month, rolls: d.rolls }).catch(() => {});
+  res.json({ ok: true, status: row.status });
+});
+
+/** Take back next month's confirmed teams (before the 1st) so they can be drawn again. */
+router.delete("/admin/showdown/scheduled", requireAdminSession, async (req, res) => {
+  await ensureTables();
+  const r = await rows<SRow>(sql`DELETE FROM showdowns WHERE month = ${monthAfter(londonMonth())} AND status = 'scheduled' RETURNING id`);
+  await logAdminAction(req, "showdown.unschedule", "showdown", r[0]?.id ?? null).catch(() => {});
+  res.json({ ok: true });
 });
 
 router.post("/admin/showdown/start", requireAdminSession, async (req, res) => {
