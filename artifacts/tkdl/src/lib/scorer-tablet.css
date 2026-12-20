@@ -93,3 +93,22 @@
   .kp-root .mx-col { max-width: 900px; }
   .kp-grid button { height: 76px; }
 }
+
+/* ── Tablet scale (Dec 2026): scores grow with their card, keys stop stretching ── */
+@media (min-width: 700px) and (max-aspect-ratio: 5/4) {
+  /* Players stack full width, so each score can be big; the cards share the free height. */
+  .mx-board:not(.solo) { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-auto-rows: minmax(0, 1fr); }
+  /* Wide card: score on the left, Last / Avg / Darts in a column on the right. */
+  .mx-board:not(.solo) .mx-card { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr auto;
+    column-gap: 32px; align-content: center; padding: 14px 26px 16px; }
+  .mx-board:not(.solo) .mx-card-top { grid-column: 1 / -1; }
+  .mx-board:not(.solo) .mx-score { grid-column: 1; grid-row: 2 / span 2; font-size: clamp(120px, 15vh, 170px); align-self: center; }
+  .mx-board:not(.solo) .mx-card > :nth-child(3) { grid-column: 2; grid-row: 2; align-self: end; }
+  .mx-board:not(.solo) .mx-stats { grid-column: 2; grid-row: 3; }
+  .mx-pad { flex: 0 0 auto; grid-template-rows: repeat(4, clamp(64px, 8.5vh, 108px)); }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .mx-l .mx-card { container-type: inline-size; }
+  .mx-l .mx-score { font-size: clamp(90px, min(30cqi, 21vh), 210px); }
+  .mx-l .mx-name { font-size: 30px; }
+}

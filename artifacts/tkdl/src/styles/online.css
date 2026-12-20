@@ -234,3 +234,7 @@
 .ol-done .ol-stake button { width: 42px; height: 38px; margin: 0; padding: 0; flex: none; border-radius: 50%; border: 2px dashed rgba(255,210,74,.45); background: rgba(255,210,74,.06); color: #ffd24a; font: 700 15px Oswald, sans-serif; letter-spacing: 0; box-shadow: none; }
 .ol-done .ol-stake button.on { border-style: solid; background: #ffd24a; color: #1a1300; }
 .ol-done .ol-custom button { margin: 0; padding: 0 14px; height: 38px; width: auto; border-radius: 12px; background: #ffd24a; color: #1a1300; font-size: 12px; box-shadow: none; }
+
+/* Tablets: the board cam button sits in the scorer's header row, beside the menu and theme
+   buttons, so it never covers the scores or the visit box. Phones keep it where it was. */
+@media (min-width: 700px) { .pbc-fab { top: calc(env(safe-area-inset-top) + 10px); right: auto; left: calc(env(safe-area-inset-left) + 132px); height: 40px; padding: 0 14px; } }

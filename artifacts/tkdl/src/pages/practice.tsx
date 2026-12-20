@@ -992,7 +992,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
                       color: selectedLegs === n ? "#00e5a0" : "rgba(255,255,255,0.4)",
                       border: selectedLegs === n ? "1px solid rgba(0,229,160,0.4)" : "1px solid rgba(255,255,255,0.07)",
                     }}>
-                    {n === 1 ? "Single leg" : <>First to {(n + 1) / 2}<span className="block text-[10px] font-semibold normal-case opacity-70">best of {n}</span></>}
+                    {n === 1 ? "Single leg" : `First to ${(n + 1) / 2}`}
                   </button>
                 ))}
               </div>
@@ -1019,7 +1019,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
               <div>
                 <div className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.55)", fontFamily: "Oswald, sans-serif" }}>Legs to win a set (first to)</div>
                 <div className="flex gap-1.5 flex-wrap">
-                  {[2, 3, 4].map(n => (
+                  {[1, 2, 3, 4, 5].map(n => (
                     <button key={n} onClick={() => setSelectedSets(s => ({ ...s, legsPerSet: n }))}
                       className="w-10 h-10 rounded-lg text-sm font-black transition-all"
                       style={{
@@ -1035,7 +1035,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
               </div>
               <div className="col-span-2">
                 <div className="px-3 py-2 rounded-lg text-xs" style={{ background: "rgba(0,229,160,0.05)", border: "1px solid rgba(0,229,160,0.15)", color: "rgba(255,255,255,0.7)", fontFamily: "Oswald, sans-serif" }}>
-                  First to {selectedSets.sets} {selectedSets.sets === 1 ? "set" : "sets"} (best of {selectedSets.sets * 2 - 1}) · first to {selectedSets.legsPerSet} legs wins a set (best of {selectedSets.legsPerSet * 2 - 1})
+                  First to {selectedSets.sets} {selectedSets.sets === 1 ? "set" : "sets"} · first to {selectedSets.legsPerSet} {selectedSets.legsPerSet === 1 ? "leg" : "legs"} wins a set
                 </div>
               </div>
             </div>

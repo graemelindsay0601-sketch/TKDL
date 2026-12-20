@@ -88,6 +88,32 @@ router.use(adminPathGate);
 // without this, clicking Lock only hid the client-side UI while the server
 // session (and therefore every admin API call) stayed authorized until it
 // naturally expired.
+// Live Shadow: recent two-player Practice games, and taking one out of a player's Shadow.
+router.get("/admin/shadow-games", requireAdminSession, async (_req, res): Promise<void> => {
+  try {
+    const rows = (await db.execute(sql`SELECT s.id, s.created_at, s.game_type_name, s.player1_id, s.player2_id, p1.name p1_name, p2.name p2_name,
+        s.p1_darts, s.p2_darts,
+        EXISTS (SELECT 1 FROM shadow_removed_sessions r WHERE r.session_id = s.id AND r.player_id = s.player1_id) p1_removed,
+        EXISTS (SELECT 1 FROM shadow_removed_sessions r WHERE r.session_id = s.id AND r.player_id = s.player2_id) p2_removed
+      FROM practice_sessions s JOIN players p1 ON p1.id = s.player1_id JOIN players p2 ON p2.id = s.player2_id
+      WHERE s.player2_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 60`)).rows as any[];
+    res.json({ games: rows.map(r => ({ id: Number(r.id), playedAt: new Date(r.created_at).toISOString(), game: r.game_type_name ?? "Practice",
+      players: [
+        { id: Number(r.player1_id), name: r.p1_name, darts: Number(r.p1_darts ?? 0), removed: !!r.p1_removed },
+        { id: Number(r.player2_id), name: r.p2_name, darts: Number(r.p2_darts ?? 0), removed: !!r.p2_removed },
+      ] })) });
+  } catch (e) { res.status(500).json({ error: "Couldn't load games" }); }
+});
+router.post("/admin/shadow-games/:sessionId/:playerId", requireAdminSession, async (req, res): Promise<void> => {
+  const sessionId = Number(req.params.sessionId), playerId = Number(req.params.playerId);
+  if (!Number.isInteger(sessionId) || !Number.isInteger(playerId)) { res.status(400).json({ error: "Bad id" }); return; }
+  const s = (await db.execute(sql`SELECT 1 FROM practice_sessions WHERE id = ${sessionId} AND (player1_id = ${playerId} OR player2_id = ${playerId})`)).rows[0];
+  if (!s) { res.status(404).json({ error: "That player isn't in that game" }); return; }
+  if (req.body?.removed === true) await db.execute(sql`INSERT INTO shadow_removed_sessions (session_id, player_id, removed_by) VALUES (${sessionId}, ${playerId}, 'admin') ON CONFLICT DO NOTHING`);
+  else await db.execute(sql`DELETE FROM shadow_removed_sessions WHERE session_id = ${sessionId} AND player_id = ${playerId}`);
+  res.json({ ok: true });
+});
+
 router.get("/admin/shadow-testing-grounds/players", async (_req, res): Promise<void> => {
   const flag = await getFeatureFlag(FEATURES.SHADOW_X01_TESTING_GROUNDS);
   if (!flag?.adminTestMode || flag.enabled) { res.status(403).json({ error: "Shadow Testing Grounds preview is switched off" }); return; }
