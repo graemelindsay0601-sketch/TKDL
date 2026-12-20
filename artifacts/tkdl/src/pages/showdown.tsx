@@ -5,21 +5,22 @@ import "./play-wizard.css";
 import "@/styles/showdown.css";
 
 /**
- * Showdown: a monthly team competition alongside the league. Two captains are drawn, pick their teams
- * over a week (snake order), anyone left is shared out fairly, then every game between the two teams
+ * Showdown: a monthly team competition alongside the league. Two fair teams are drawn (older months: captains picked their teams
+ * over a week in snake order), then every game between the two teams
  * is a point for the winner's team. Separate from league points; straight wins and losses.
  */
 
 type Team = "a" | "b";
 type P = { id: number; name: string };
-type Member = P & { how: "captain" | "pick" | "auto" | "late"; pickNo: number | null; w: number; l: number };
+type Member = P & { how: "captain" | "pick" | "auto" | "late" | "drawn"; pickNo: number | null; w: number; l: number };
 export type Showdown = {
-  id: number; month: string; monthName: string; status: "picking" | "live" | "finished"; winner: Team | "tie" | null;
+  id: number; month: string; monthName: string; status: "scheduled" | "picking" | "live" | "finished"; winner: Team | "tie" | null;
   captains: Record<Team, P>; firstPick: Team; pickDeadline: string;
   turn: { pickNo: number; team: Team; captainId: number; captainName: string } | null;
   available: P[]; teams: Record<Team, Member[]>; score: Record<Team, number>;
   gamesPlayed: number;
-  games: { id: number; winnerId: number; loserId: number; winner: string; loser: string; gameType: string; playedAt: string; team: Team | null }[];
+  sources?: { showdown: number; singles: number; doubles: number; shiftWars: number; mixed: number };
+  games: { id: number; source?: "showdown" | "singles" | "doubles" | "shift_wars"; winnerId: number; loserId: number; winner: string; loser: string; gameType: string; playedAt: string; team: Team | null }[];
   myTeam: Team | null; canPick: boolean;
 };
 type Current = { enabled: boolean; isAdmin?: boolean; me?: number | null; showdown?: Showdown | null; last?: Showdown | null };
@@ -72,7 +73,16 @@ function Hero({ kicker, title, sub }: { kicker: string; title: React.ReactNode; 
   return <div className="sd-hero"><div className="sd-kick">{kicker}</div><div className="sd-h1">{title}</div>{sub && <p className="sd-sub">{sub}</p>}</div>;
 }
 
-function Rules({ s }: { s?: Showdown }) {
+function Rules({ s, picks }: { s?: Showdown; picks?: boolean }) {
+  if (!picks) return (
+    <div className="sd-rules">
+      <div><i>1</i>Two teams are drawn each month, balanced so neither side is stacked. Each team is named after one of its players.</div>
+      <div><i>2</i>The draw is random and mixes things up, so you won't have the same team-mates every month.</div>
+      <div><i>3</i>All month, play anyone on the other team, as often as you like. You two pick the game. Every win counts for your team.</div>
+      <div><i>4</i>League games count too: a singles win over someone on the other team, and a Doubles or Shift Wars win when everyone on the winning side is on one Showdown team and everyone on the losing side is on the other. If Showdown team-mates were on opposite sides, it doesn't count.</div>
+      <div><i>5</i>Straight wins and losses. Showdown games never touch league points. Most wins at the end of the month takes it.</div>
+    </div>
+  );
   const a = s?.captains.a.name.split(" ")[0] ?? "A", b = s?.captains.b.name.split(" ")[0] ?? "B";
   const [f, o] = s?.firstPick === "b" ? [b, a] : [a, b];
   return (
@@ -90,8 +100,8 @@ function NoneYet({ last, isAdmin }: { last: Showdown | null; isAdmin: boolean })
   const [, nav] = useLocation();
   return (
     <>
-      <Hero kicker="Monthly teams" title={<>The <span>Showdown</span></>} sub="Two captains, picked teams, one month. Wins against the other team are all that count." />
-      <div className="sd-card sd-wait"><b>No Showdown running yet</b><p>{isAdmin ? "Start this month's from Admin: it draws the two captains and opens a week of picks." : "When it starts, the two captains are drawn here and picks open for a week."}</p>
+      <Hero kicker="Monthly teams" title={<>The <span>Showdown</span></>} sub="Two teams, drawn fair, one month. Wins against the other team are all that count." />
+      <div className="sd-card sd-wait"><b>No Showdown running yet</b><p>{isAdmin ? "Draw and confirm the teams from Admin." : "The teams are drawn at the start of the month and show here."}</p>
         {isAdmin && <button type="button" className="sd-btn" onClick={() => nav("/admin#showdown")}>Open Admin</button>}</div>
       <div className="sd-sec">How it works</div>
       <Rules />
@@ -114,7 +124,7 @@ function Captains({ s }: { s: Showdown }) {
 }
 
 function TeamCols({ s, mini, record }: { s: Showdown; mini?: boolean; record?: boolean }) {
-  const sub = (m: Member) => record ? `${m.w} W · ${m.l} L` : m.how === "captain" ? "" : m.how === "pick" ? `PICK ${m.pickNo}` : m.how === "auto" ? "SHARED OUT" : "LATE JOINER";
+  const sub = (m: Member) => record ? `${m.w} W · ${m.l} L` : m.how === "captain" ? "" : m.how === "pick" ? `PICK ${m.pickNo}` : m.how === "auto" ? "SHARED OUT" : m.how === "drawn" ? "" : "LATE JOINER";
   return (
     <div className={`sd-ros ${mini ? "mini" : ""}`}>
       {(["a", "b"] as Team[]).map(t => (
@@ -180,7 +190,7 @@ function Picking({ s, isAdmin, onChange }: { s: Showdown; isAdmin: boolean; onCh
       {!s.canPick && !isAdmin && <p className="sd-note">Waiting for {t.captainName} to pick. This updates on its own.</p>}
       {isAdmin && !s.canPick && <p className="sd-note">Admin: you're picking for {t.captainName} because they can't do it themselves.</p>}
       <div className="sd-sec">How it works</div>
-      <Rules s={s} />
+      <Rules s={s} picks />
     </>
   );
 }
@@ -204,6 +214,14 @@ function Month({ s }: { s: Showdown }) {
         <div className="bar"><i className="a" style={{ width: `${pa}%` }} /><i className="b" style={{ width: `${100 - pa}%` }} /></div>
         <div className="meta"><span>{s.gamesPlayed} game{s.gamesPlayed === 1 ? "" : "s"} played</span><span>{done ? "Finished" : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}</span></div>
       </div></div>
+      {s.sources && s.gamesPlayed > 0 && (
+        <div className="sd-src">
+          {([["Showdown", s.sources.showdown], ["League", s.sources.singles], ["Doubles", s.sources.doubles], ["Shift Wars", s.sources.shiftWars]] as const).map(([k, v]) => (
+            <div key={k}><b>{v}</b><small>{k}</small></div>
+          ))}
+        </div>
+      )}
+      {!!s.sources?.mixed && <p className="sd-note">{s.sources.mixed} team game{s.sources.mixed === 1 ? "" : "s"} didn't count: Showdown team-mates were on opposite sides.</p>}
       {!done && s.myTeam && (
         <button type="button" className="sd-cta" onClick={() => nav("/submit?showdown=open")}>Add a Showdown result</button>
       )}
@@ -216,7 +234,7 @@ function Month({ s }: { s: Showdown }) {
         ))}
       </>}
       <div className="sd-sec">How it works</div>
-      <Rules s={s} />
+      <Rules s={s} picks={[...s.teams.a, ...s.teams.b].some(m => m.how === "pick")} />
     </>
   );
 }
