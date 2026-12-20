@@ -39,12 +39,14 @@ type Props = {
   nextLabel?: string;
   /** Show a Surprise button that picks a random game from the open tab. */
   surprise?: boolean;
+  /** Personal best per game key, as text ("34 darts"), for solo Practice. */
+  pbs?: Record<string, string>;
 };
 
 const LAST_X01 = "tkdl_x01_last";
 const readJSON = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) as T : d; } catch { return d; } };
 
-export function GamePicker({ games, selected, onPick, onNext, accent = "pink", defaultTab, played = {}, usualKey, h2h, names, favStore, nextLabel = "Next", surprise }: Props) {
+export function GamePicker({ games, selected, onPick, onNext, accent = "pink", defaultTab, played = {}, usualKey, h2h, names, favStore, nextLabel = "Next", surprise, pbs }: Props) {
   const families = useMemo(() => buildFamilies(games), [games]);
   const selFam = familyOfKey(families, selected?.key);
   const usualFam = familyOfKey(families, usualKey);
@@ -72,6 +74,12 @@ export function GamePicker({ games, selected, onPick, onNext, accent = "pink", d
   const choose = (f: Family) => {
     if (f.kind === "single") { onPick(f.members[0]); return; }
     setSheet(f);
+  };
+  /** The PB to show on a tile: the picked version's, else the most-played version that has one. */
+  const pbLine = (f: Family) => {
+    if (!pbs) return null;
+    const m = [...f.members].sort((a, b) => Number(b.key === selected?.key) - Number(a.key === selected?.key) || (played[b.key] ?? 0) - (played[a.key] ?? 0)).find(x => pbs[x.key]);
+    return m ? `PB ${pbs[m.key]}` : null;
   };
   const h2hLine = (f: Family) => {
     const r = h2h?.[f.id];
@@ -107,7 +115,7 @@ export function GamePicker({ games, selected, onPick, onNext, accent = "pink", d
         {shown.map(f => {
           const on = selFam?.id === f.id;
           const n = playedFam(f);
-          const h = h2hLine(f);
+          const h = h2hLine(f) ?? pbLine(f);
           const pickedHere = on && selected ? (f.kind === "x01" ? x01Name(x01ChoiceOf(selected)) : f.kind === "versions" ? f.label(selected) : null) : null;
           return (
             <div key={f.id} role="button" tabIndex={0} className={`gp-t ${f.kind === "x01" ? "wide" : ""} ${on ? "on" : ""}`} style={{ ["--c" as string]: f.color }}
@@ -116,7 +124,7 @@ export function GamePicker({ games, selected, onPick, onNext, accent = "pink", d
                 <button type="button" aria-label={isFav(f) ? "Unstar" : "Star"} className={isFav(f) ? "fav" : ""} onClick={e => { e.stopPropagation(); toggleFav(f); }}><Star className="w-4 h-4" fill={isFav(f) ? "currentColor" : "none"} /></button>
                 <button type="button" aria-label="Rules" onClick={e => { e.stopPropagation(); setRules(f); }}><Info className="w-4 h-4" /></button>
               </div>
-              <div className={`ti ${f.name.length > 8 ? "s" : ""} ${f.name.length > 14 ? "xs" : ""}`}>{f.name}</div>
+              <div className={`ti ${f.name.length > 8 ? "s" : ""} ${f.name.length > 14 || (f.name.length > 10 && !f.name.includes(" ")) ? "xs" : ""}`}>{f.name}</div>
               {f.kind === "x01" && (
                 <div className="gp-chips" onClick={e => e.stopPropagation()}>
                   {[501, 301, 701, 1001].map(s => {
@@ -130,7 +138,7 @@ export function GamePicker({ games, selected, onPick, onNext, accent = "pink", d
               <div className="su">{pickedHere ?? f.blurb}</div>
               <div className="mt">
                 {f.id === usualFam?.id && <span className="usual">YOUR USUAL</span>}
-                {h ?? (n ? `Played ${n} time${n === 1 ? "" : "s"}` : "Not played yet")}
+                <span className="tx">{h ?? (n ? `Played ${n} time${n === 1 ? "" : "s"}` : "Not played yet")}</span>
               </div>
             </div>
           );
@@ -145,7 +153,7 @@ export function GamePicker({ games, selected, onPick, onNext, accent = "pink", d
           onDone={(g, next) => { onPick(g); setSheet(null); if (next) onNext?.(g); }} canNext={!!onNext} />
       )}
       {sheet && sheet.kind === "versions" && (
-        <VersionSheet family={sheet} selected={selected} played={played} nextLabel={nextLabel} canNext={!!onNext}
+        <VersionSheet family={sheet} selected={selected} played={played} nextLabel={nextLabel} canNext={!!onNext} pbs={pbs}
           onClose={() => setSheet(null)}
           onDone={(g, next) => { onPick(g); setSheet(null); if (next) onNext?.(g); }} />
       )}
@@ -182,8 +190,8 @@ function RulesSheet({ family, selected, onClose }: { family: Family; selected: G
 
 const X01_RULES = "Both players start on the same score (301, 501 and so on) and count down. A visit is three darts. Hit exactly zero to win the leg. Go below zero, or leave 1 when you need a double, and it's a bust: the visit doesn't count. Double Out means the last dart must be a double or the bull; Straight Out finishes on anything; Treble Out on a treble; Master Out on a double, treble or bull. Double In means your score only starts counting once you hit a double. With a handicap each player starts on their own score.";
 
-function VersionSheet({ family, selected, played, onClose, onDone, canNext, nextLabel }: {
-  family: Family; selected: GameTypeOption | null; played: Record<string, number>; onClose: () => void;
+function VersionSheet({ family, selected, played, onClose, onDone, canNext, nextLabel, pbs }: {
+  family: Family; selected: GameTypeOption | null; played: Record<string, number>; onClose: () => void; pbs?: Record<string, string>;
   onDone: (g: GameTypeOption, next: boolean) => void; canNext: boolean; nextLabel: string;
 }) {
   const start = family.members.find(m => m.key === selected?.key) ?? [...family.members].sort((a, b) => (played[b.key] ?? 0) - (played[a.key] ?? 0))[0];
@@ -198,7 +206,7 @@ function VersionSheet({ family, selected, played, onClose, onDone, canNext, next
         <div className="gp-seg" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
           {family.members.map(m => <button type="button" key={m.key} className={pick.key === m.key ? "on" : ""} onClick={() => setPick(m)}>{family.label(m)}</button>)}
         </div>
-        <p className="gp-desc">{pick.description}</p>
+        <p className="gp-desc">{pick.description}{pbs?.[pick.key] && <span className="gp-pb">Your best: {pbs[pick.key]}</span>}</p>
         <button type="button" className="gp-cta" onClick={() => onDone(pick, canNext)}>{canNext ? `${nextLabel}: ` : "Choose "}{pick.name} <ChevronRight className="w-5 h-5" /></button>
       </div>
     </div>

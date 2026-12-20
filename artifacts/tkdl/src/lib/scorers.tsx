@@ -5485,7 +5485,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
         }
         if (maxRounds === 0 && ns[turn] >= target) {
           const label = soloMode ? `Reached ${target}${bullsOnly ? " bulls" : ""} in ${rounds[0] + 1} visits` : bullsOnly ? `${ns[turn]} bulls!` : `Reached ${target} pts!`;
-          safeTimeout(() => { onPracticeStats?.({ sessionData:{mode:"countup"} }); onWin(turn, label); }, 300);
+          safeTimeout(() => { onPracticeStats?.({ sessionData:{mode:"countup", ...(soloMode ? { visits: rounds[0] + 1 } : {})} }); onWin(turn, label); }, 300);
         }
         return ns;
       });
@@ -10708,7 +10708,7 @@ export function NinetyNineDartsScorer({ p1Name, config, onWin, onAbandon, onPrac
           setDone(true);
           const pct = Math.round((ns / maxScore) * 100);
           safeTimeout(() => {
-            onPracticeStats?.({ sessionData: { mode: "99darts" } });
+            onPracticeStats?.({ sessionData: { mode: "99darts", p1Score: ns } });
             onWin(0, `${ns}/${maxScore} (${pct}%)`);
           }, 1000);
         }

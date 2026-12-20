@@ -1236,6 +1236,29 @@ router.get("/shadow-bot/:playerId/matches", async (req, res): Promise<void> => {
 
 // GET /api/practice/game-leaderboard?gameTypeKey=...
 // Ghost race: a player's best finished solo leg of a game (fewest darts) with its dart log, to race against.
+/**
+ * Personal bests per drill (Graeme, 20 Dec 2026): the best solo score saved for each game (sessionData.pb,
+ * worked out by the app as the game ends: darts to finish, points, average or MPR; see drill-pb.ts).
+ */
+router.get("/practice/pbs/:playerId", async (req, res): Promise<void> => {
+  const id = Number(req.params.playerId);
+  if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Bad player" }); return; }
+  const rows = (await db.execute(sql`SELECT game_type_key k, session_data->'pb' pb, created_at at FROM practice_sessions
+    WHERE player1_id = ${id} AND player2_id IS NULL AND session_data ? 'pb' AND game_type_key IS NOT NULL`).catch(() => ({ rows: [] }))).rows as any[];
+  const out: Record<string, { value: number; better: "high" | "low"; unit: string; at: string; goes: number }> = {};
+  for (const r of rows) {
+    const pb = r.pb as { value?: unknown; better?: unknown; unit?: unknown };
+    const v = Number(pb?.value);
+    if (!Number.isFinite(v) || (pb.better !== "high" && pb.better !== "low")) continue;
+    const cur = out[r.k];
+    const better = !cur || (pb.better === "low" ? v < cur.value : v > cur.value);
+    if (better) out[r.k] = { value: v, better: pb.better, unit: String(pb.unit ?? ""), at: new Date(r.at).toISOString(), goes: (cur?.goes ?? 0) + 1 };
+    else cur.goes++;
+  }
+  res.set("Cache-Control", "private, no-store");
+  res.json({ pbs: out });
+});
+
 router.get("/practice/ghost", async (req, res): Promise<void> => {
   const playerId = Number(req.query.playerId), key = String(req.query.gameTypeKey ?? "");
   if (!Number.isInteger(playerId) || playerId <= 0 || !key) { res.status(400).json({ error: "playerId and gameTypeKey are needed" }); return; }
