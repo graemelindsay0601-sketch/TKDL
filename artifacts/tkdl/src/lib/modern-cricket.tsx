@@ -34,6 +34,8 @@ export type ModernCricketProps = {
   onEndVisit: () => void;
   menu: { label: string; onClick: () => void; danger?: boolean }[];
   topBanner?: ReactNode;
+  /** Extra class on the banner wrapper (online play makes it taller for the camera). */
+  bannerClass?: string;
   /** Practice aim recording: which number the next dart is thrown at. */
   aimBar?: ReactNode;
 };
@@ -125,7 +127,7 @@ export function ModernCricket(p: ModernCricketProps) {
         )}
 
         <div className="mx-body"><div className="mx-side mx-l">
-        {p.topBanner && <div className="mx-banner">{p.topBanner}</div>}
+        {p.topBanner && <div className={`mx-banner${p.bannerClass ? ` ${p.bannerClass}` : ""}`}>{p.topBanner}</div>}
 
         <div className={`mc-board-cards${p.solo ? " solo" : ""}`}>
           {card(0)}

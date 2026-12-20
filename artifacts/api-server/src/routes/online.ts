@@ -9,6 +9,7 @@ import { getDefaultLeagueId } from "../lib/currentLeague";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { applyVisit, average, matchStats, newState, undoLast, type OnlineSettings, type OnlineState } from "../lib/online-x01";
 import { logger } from "../lib/logger";
+import { applyCricketVisit, cricketMatchStats, mpr, newCricketState, undoCricket, type CricketDart, type CricketSettings, type CricketState } from "../lib/online-cricket";
 
 /**
  * Online matches: two logged-in players on their own devices. Each types their own visits; the server keeps the
@@ -45,7 +46,10 @@ function ensureTables(): Promise<void> {
   return ensured;
 }
 
-type Row = { id: number; code: string; p1_id: number; p2_id: number | null; settings: OnlineSettings; status: string; state: OnlineState; version: number; winner_id: number | null;
+/** X01 matches have no `game` (older rows too); Cricket matches say game: "cricket" (lib/online-cricket.ts). */
+type AnySettings = OnlineSettings & { game?: "x01" | "cricket" };
+const isCricket = (s: AnySettings) => s.game === "cricket";
+type Row = { id: number; code: string; p1_id: number; p2_id: number | null; settings: AnySettings; status: string; state: OnlineState; version: number; winner_id: number | null;
   cam_keys: Record<string, string>; confirms: Record<string, "yes" | "no">; league_match_id: number | null; league_note: string | null; created_at: string; updated_at: string };
 
 const me = (req: Request): number | null => { const id = Number((req.session as { playerId?: number } | undefined)?.playerId); return Number.isInteger(id) && id > 0 ? id : null; };
@@ -97,14 +101,16 @@ async function names(all: (number | null)[]): Promise<Map<number, string>> {
   const rows = (await db.execute(sql`SELECT id, name FROM players WHERE id IN (${sql.join(ids.map(i => sql`${i}`), sql`, `)})`)).rows as { id: number; name: string }[];
   return new Map(rows.map(r => [Number(r.id), r.name]));
 }
+/** 3-dart average for X01, marks per round for Cricket. */
+const avgOf = (r: Row, seat: 0 | 1) => isCricket(r.settings) ? mpr(r.state as unknown as CricketState, seat) : average(r.state, seat);
 async function view(r: Row) {
   const n = await names([r.p1_id, r.p2_id]);
   // League stakes: each player's points, so the stake picker can cap at the loser's balance like Submit.
   const bal = r.settings.league ? new Map(((await db.execute(sql`SELECT id, points FROM players WHERE id IN (${r.p1_id}, ${r.p2_id ?? r.p1_id})`)).rows as { id: number; points: number }[]).map(x => [Number(x.id), Number(x.points)])) : null;
   return {
     id: r.id, code: r.code, status: r.status, version: r.version, settings: r.settings, state: r.state,
-    players: [{ id: r.p1_id, name: n.get(r.p1_id) ?? "Player 1", avg: average(r.state, 0), points: bal?.get(r.p1_id) },
-      { id: r.p2_id ?? 0, name: r.p2_id ? (n.get(r.p2_id) ?? "Player 2") : "Anyone", avg: average(r.state, 1), points: r.p2_id ? bal?.get(r.p2_id) : undefined }],
+    players: [{ id: r.p1_id, name: n.get(r.p1_id) ?? "Player 1", avg: avgOf(r, 0), points: bal?.get(r.p1_id) },
+      { id: r.p2_id ?? 0, name: r.p2_id ? (n.get(r.p2_id) ?? "Player 2") : "Anyone", avg: avgOf(r, 1), points: r.p2_id ? bal?.get(r.p2_id) : undefined }],
     winnerId: r.winner_id,
     open: r.p2_id == null, createdAt: r.created_at,
     confirms: r.confirms ?? {}, leagueMatchId: r.league_match_id ?? null, leagueNote: r.league_note ?? null,
@@ -147,6 +153,8 @@ const CreateBody = z.object({
   /** Leave out for an open game: anyone can join with the code or from the waiting list. */
   opponentId: z.number().int().positive().optional(),
   start: z.union([z.literal(301), z.literal(501)]), legs: z.number().int().min(1).max(11), doubleOut: z.boolean(),
+  /** "cricket" for online Cricket (start and doubleOut are then ignored). */
+  game: z.enum(["x01", "cricket"]).optional(),
   // Stake: any whole number (capped at the loser's balance when it's saved, same as Submit). Leave it out to agree it at the end.
   league: z.boolean().optional(), stake: z.number().int().min(1).max(100000).optional(),
 });
@@ -168,7 +176,9 @@ router.post("/online/matches", async (req, res) => {
   if (!b.success || b.data.opponentId === id) { res.status(400).json({ error: "Pick a game" }); return; }
   await ensureTables();
   const league = !!b.data.league;
-  const settings: OnlineSettings = { start: b.data.start, legs: b.data.legs % 2 === 0 ? b.data.legs + 1 : b.data.legs, doubleOut: b.data.doubleOut,
+  const cricket = b.data.game === "cricket";
+  const settings: AnySettings = { start: b.data.start, legs: b.data.legs % 2 === 0 ? b.data.legs + 1 : b.data.legs, doubleOut: b.data.doubleOut,
+    ...(cricket ? { game: "cricket" as const } : {}),
     ...(league ? { league: true, ...(b.data.stake ? { stake: b.data.stake } : {}) } : {}) };
   if (league) {
     const err = await leagueCheck(b.data.opponentId ? [id, b.data.opponentId] : [id], settings.stake ?? 1);
@@ -178,13 +188,13 @@ router.post("/online/matches", async (req, res) => {
   let row: Row | undefined;
   for (let i = 0; i < 6 && !row; i++) {
     row = ((await db.execute(sql`INSERT INTO online_matches (code, p1_id, p2_id, settings, state) VALUES (${code()}, ${id}, ${opp},
-      ${JSON.stringify(settings)}::jsonb, ${JSON.stringify(newState(settings, 0))}::jsonb) ON CONFLICT (code) DO NOTHING RETURNING *`)).rows[0] as Row | undefined);
+      ${JSON.stringify(settings)}::jsonb, ${JSON.stringify(cricket ? newCricketState(0) : newState(settings, 0))}::jsonb) ON CONFLICT (code) DO NOTHING RETURNING *`)).rows[0] as Row | undefined);
   }
   if (!row) { res.status(500).json({ error: "Couldn't make the match, try again" }); return; }
   if (opp) {
     const n = await names([id]);
     void createNotification({ playerId: opp, type: "online_challenge", title: league ? "🎯 Online league challenge" : "🎯 Online challenge",
-      body: `${n.get(id) ?? "Someone"} wants a ${league ? `league game${settings.stake ? ` (${settings.stake} pts)` : ""}` : "game"} of ${settings.start} online. Code ${row.code}.`, data: { url: `/online/${row.id}` }, dedupeKey: `online:${row.id}` })
+      body: `${n.get(id) ?? "Someone"} wants a ${league ? `league game${settings.stake ? ` (${settings.stake} pts)` : ""}` : "game"} of ${cricket ? "Cricket" : settings.start} online. Code ${row.code}.`, data: { url: `/online/${row.id}` }, dedupeKey: `online:${row.id}` })
       .catch(err => logger.warn({ err }, "online challenge notification failed"));
   }
   res.json(await view(row));
@@ -320,6 +330,13 @@ const MESSAGES: Record<string, string> = {
 router.post("/online/matches/:id/visit", (req, res) => act(req, res, async (r, seat) => {
   if (r.status === "waiting") return "Waiting for your opponent to join";
   if (r.status !== "live") return MESSAGES.finished;
+  if (isCricket(r.settings)) {
+    // Cricket: the three darts themselves ({ seg, mult }, seg 0 = miss).
+    const list = (req.body as { cricket?: CricketDart[] })?.cricket;
+    const nextC = applyCricketVisit(r.state as unknown as CricketState, r.settings as unknown as CricketSettings, seat, Array.isArray(list) ? list.map(d => ({ seg: Number(d?.seg), mult: Number(d?.mult) as CricketDart["mult"] })) : []);
+    if (typeof nextC === "string") return nextC === "bad_darts" ? "Those darts don't look right" : MESSAGES[nextC] ?? nextC;
+    return save(r, nextC as unknown as OnlineState);
+  }
   const score = Number((req.body as { score?: number })?.score);
   const darts = Number((req.body as { darts?: number })?.darts) || undefined;
   const bust = (req.body as { bust?: boolean })?.bust === true;
@@ -331,6 +348,11 @@ router.post("/online/matches/:id/visit", (req, res) => act(req, res, async (r, s
 router.post("/online/matches/:id/undo", (req, res) => act(req, res, async (r, seat) => {
   if (r.status !== "live" && r.status !== "finished") return MESSAGES.finished;
   if (r.status === "finished") return MESSAGES.finished;
+  if (isCricket(r.settings)) {
+    const u = undoCricket(r.state as unknown as CricketState, r.settings as unknown as CricketSettings, seat);
+    if (typeof u === "string") return MESSAGES[u];
+    return save(r, u as unknown as OnlineState);
+  }
   const next = undoLast(r.state, r.settings, seat);
   if (typeof next === "string") return MESSAGES[next];
   return save(r, next);
@@ -395,6 +417,16 @@ async function submitLeague(r: Row): Promise<void> {
   const ids = [r.p1_id, r.p2_id!];
   const pts = (await db.execute(sql`SELECT id, points FROM players WHERE id = ${ids[l]}`)).rows[0] as { points: number } | undefined;
   const stake = Math.max(1, Math.min(s.stake ?? 1, Number(pts?.points ?? 1)));
+  if (isCricket(s)) {
+    // Cricket: darts and marks per round (MPR) go in the notes; there are no 100s or checkouts.
+    const cs = st as unknown as CricketState;
+    const wc = cricketMatchStats(cs, w), lc = cricketMatchStats(cs, l);
+    return postLeague(r, s, stake, {
+      winnerId: ids[w], loserId: ids[l], stake, gameType: "cricket",
+      notes: `Played online (${cs.legsWon[w]}–${cs.legsWon[l]} in legs). Marks per round ${wc.mpr.toFixed(2)} v ${lc.mpr.toFixed(2)}. Both players confirmed.`,
+      winnerDarts: wc.darts, loserDarts: lc.darts, idempotencyKey: `online:${r.id}`,
+    });
+  }
   const ws = matchStats(st, w, s), ls = matchStats(st, l, s);
   const body = {
     winnerId: ids[w], loserId: ids[l], stake, gameType: String(s.start),
@@ -403,6 +435,10 @@ async function submitLeague(r: Row): Promise<void> {
     loserDarts: ls.darts, loser100s: ls.s100, loser140s: ls.s140, loser170s: ls.s170, loser180s: ls.s180, loserCheckoutAttempts: ls.coAttempts, loserCheckoutHits: ls.coHits,
     idempotencyKey: `online:${r.id}`,
   };
+  return postLeague(r, s, stake, body);
+}
+
+async function postLeague(r: Row, s: AnySettings, stake: number, body: Record<string, unknown>): Promise<void> {
   try {
     const resp = await fetch(`http://127.0.0.1:${process.env.PORT ?? 8080}/api/matches`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const out = await resp.json().catch(() => ({})) as { id?: number; error?: string };
