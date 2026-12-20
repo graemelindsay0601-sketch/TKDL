@@ -2,7 +2,7 @@ import { PlayOnlineCard } from "@/components/play-online-card";
 import { groupCapable } from "@/lib/group-game-rules";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { WhoPlayed } from "@/components/WhoPlayed";
-import { useState, useEffect, useRef, Fragment } from "react";
+import { useState, useEffect, useRef, Fragment, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useListPlayers, useSubmitMatch, getGetLeaderboardQueryKey, getGetStatsSummaryQueryKey, getGetRecentActivityQueryKey, getListMatchesQueryKey } from "@workspace/api-client-react";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
@@ -12,6 +12,8 @@ import { Swords, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, AlertCirc
 import { FEATURED_GAMES, condenseGames } from "@/lib/game-list";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
+import { GamePicker, type H2H } from "@/components/game-picker";
+import { buildFamilies, familyOfKey } from "@/lib/game-families";
 import { UnevenX01Card, UnevenCricketCard, UNEVEN_X01_KEY, UNEVEN_CRICKET_KEY, buildUnevenX01GameType } from "@/components/uneven-teams-picker";
 import { RulesModal } from "@/components/rules-modal";
 import { MatchStatsCard } from "@/components/match-stats-card";
@@ -1079,7 +1081,8 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     const core = WIZ_DEFAULT.map(k => gameTypes.find(g => g.key === k)).filter((g): g is GameTypeOption => !!g);
     return core.sort((a, b) => byPlays(a, b) || WIZ_DEFAULT.indexOf(a.key) - WIZ_DEFAULT.indexOf(b.key));
   })();
-  const wizUsual = wizGames.find(g => (wizPlayed[g.key] ?? 0) > 0)?.key ?? null;
+  // Your most-played game overall, for "YOUR USUAL" on its tile.
+  const wizUsual = Object.entries(wizPlayed).sort((a, b) => b[1] - a[1])[0]?.[0] ?? wizGames.find(g => (wizPlayed[g.key] ?? 0) > 0)?.key ?? null;
   const WIZ_COLOR: Record<string, [string, string]> = { X01: ["rgba(255,0,92,.35)", "rgba(255,0,92,.7)"], Cricket: ["rgba(34,197,94,.3)", "rgba(34,197,94,.7)"],
     CountUp: ["rgba(255,122,26,.32)", "rgba(255,122,26,.75)"], Sequence: ["rgba(34,211,238,.28)", "rgba(34,211,238,.7)"], Gauntlet: ["rgba(168,85,247,.32)", "rgba(168,85,247,.7)"] };
   const wizColor = (g: GameTypeOption, i: number) => g.key.startsWith("301") ? ["rgba(0,102,255,.35)", "rgba(0,102,255,.7)"] : WIZ_COLOR[g.engine] ?? [["rgba(255,210,74,.28)", "rgba(255,210,74,.7)"], ["rgba(168,85,247,.32)", "rgba(168,85,247,.7)"]][i % 2];
@@ -1093,6 +1096,26 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   };
   const opp = players.find(p => String(p.id) === team2Ids[0]);
   const me = players.find(p => String(p.id) === team1Ids[0]);
+  // This pairing's league record per game family, for "You lead 5–3" on the game tiles.
+  const { data: wizH2hRaw } = useQuery<{ timelineMatches?: { winnerId: number; loserId: number; gameType: string | null }[] }>({
+    queryKey: ["h2h-games", me?.id, opp?.id],
+    queryFn: async () => { const r = await fetch(`/api/stats/h2h?p1=${me!.id}&p2=${opp!.id}`, { credentials: "include" }); return r.ok ? r.json() : {}; },
+    enabled: wizOn && wizStep === 2 && !!me && !!opp, staleTime: 5 * 60 * 1000,
+  });
+  const wizH2h = useMemo<H2H>(() => {
+    const out: H2H = {};
+    if (!me || !wizH2hRaw?.timelineMatches) return out;
+    const fams = buildFamilies(gameTypes);
+    for (const m of wizH2hRaw.timelineMatches) {
+      const k = m.gameType ? wizKeyOf(m.gameType) : null;
+      const f = familyOfKey(fams, k);
+      if (!f) continue;
+      const r = (out[f.id] ??= { w: 0, l: 0 });
+      if (Number(m.winnerId) === Number(me.id)) r.w++; else r.l++;
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wizH2hRaw, me?.id, gameTypes]);
   const avatar = (p?: Player) => p?.avatarUpdatedAt ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" /> : (p?.name?.[0] ?? "?").toUpperCase();
   const isX01 = selectedGame?.engine === "X01";
   const quickStakes = [1, 5, 10].filter(v => !maxStake || v <= maxStake);
@@ -1181,41 +1204,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
         {wizStep === 2 && (<>
           <div className="msw-big">What are<br /><span>we playing?</span></div>
           <div className="msw-lead">{Object.keys(wizPlayed).length ? "Your usual games first" : "The league's favourites"}</div>
-          <div className="msw-games">
-            {wizGames.map((g, i) => {
-              const t = wizTitle(g); const [c1, c2] = wizColor(g, i);
-              return (
-                <button type="button" key={g.key} className={`msw-g ${selectedGame?.key === g.key ? "on" : ""}`} style={{ ["--c1" as string]: c1, ["--c2" as string]: c2 }}
-                  onClick={() => { setGame(g); setGameListOpen(false); }}>
-                  {wizUsual === g.key && <span className="tag">YOUR USUAL</span>}
-                  <div className={`n ${t.cls}`}>{t.cls === "xs" ? t.big.split(" ").reduce<string[]>((acc, w) => { const l = acc.length - 1; if (l >= 0 && (acc[l] + " " + w).length <= 9) acc[l] += " " + w; else acc.push(w); return acc; }, []).map((ln, k) => <span key={k} style={{ display: "block" }}>{ln}</span>) : t.big}</div>
-                  <div className="s">{t.sub}</div>
-                  <div className="d">{wizPlayed[g.key] ? `Played ${wizPlayed[g.key]} time${wizPlayed[g.key] === 1 ? "" : "s"}` : "Not played yet"}</div>
-                </button>
-              );
-            })}
-          </div>
-          {selectedGame && !wizGames.some(g => g.key === selectedGame.key) && (
-            <div className="msw-chosen"><Zap className="w-4 h-4" /> {selectedGame.name}</div>
-          )}
-          <button type="button" className="msw-more" onClick={() => setWizAllGames(true)}>All {gameTypes.filter(g => g.category !== "team").length} games <ChevronRight className="w-4 h-4" /></button>
-          {wizAllGames && (
-            <div className="msw-sheet" onClick={() => setWizAllGames(false)}>
-              <div onClick={e => e.stopPropagation()}>
-                <h3>All games</h3>
-                {["competitive", "party", "practice", "mini-games"].map(cat => {
-                  const list = gameTypes.filter(g => g.category === cat);
-                  if (!list.length) return null;
-                  return (<div key={cat}><div className="cat">{cat === "mini-games" ? "Mini-games" : cat}</div>
-                    {list.map(g => (
-                      <button type="button" key={g.key} className={`gl ${selectedGame?.key === g.key ? "on" : ""}`} onClick={() => { setGame(g); setGameListOpen(false); setWizAllGames(false); }}>
-                        <span className="min-w-0"><span className="block truncate">{g.name}</span><small className="truncate">{g.description}</small></span>
-                      </button>
-                    ))}</div>);
-                })}
-              </div>
-            </div>
-          )}
+          <GamePicker games={gameTypes.filter(g => g.category !== "team")} selected={selectedGame}
+            onPick={g => { setGame(g); setGameListOpen(false); }} onNext={() => setWizStep(3)} nextLabel="Next"
+            accent="pink" defaultTab="match" played={wizPlayed} usualKey={wizUsual} h2h={wizH2h}
+            names={me && opp ? [me.name.split(" ")[0], opp.name.split(" ")[0]] : null} favStore="tkdl_game_favourites" />
           <button type="button" className="msw-cta" disabled={!selectedGame} onClick={() => setWizStep(3)}>
             {selectedGame ? <>Next: stake &amp; length <ChevronRight className="w-5 h-5" /></> : "Pick a game"}
           </button>
@@ -1247,13 +1239,13 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
               <div className="msw-seg">
                 {[1, 3, 5, 7].map(n => (
                   <button type="button" key={n} className={selectedLegs === n ? "on" : ""} onClick={() => setSelectedLegs(n)}>
-                    {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `best of ${n}`}</small>
+                    {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `first to ${(n + 1) / 2}`}</small>
                   </button>
                 ))}
               </div>
             ) : (<>
               <div className="msw-setrow"><div className="sk">SETS TO WIN</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.sets === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, sets: n }))}>{n}</button>)}</div></div>
-              <div className="msw-setrow"><div className="sk">LEGS PER SET</div><div className="msw-nums">{[2, 3, 4].map(n => <button type="button" key={n} className={selectedSets.legsPerSet === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, legsPerSet: n }))}>{n}</button>)}</div></div>
+              <div className="msw-setrow"><div className="sk">LEGS PER SET</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.legsPerSet === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, legsPerSet: n }))}>{n}</button>)}</div></div>
               <div className="msw-sum">First to {selectedSets.sets} set{selectedSets.sets === 1 ? "" : "s"} · first to {selectedSets.legsPerSet} legs in each set</div>
             </>)}
           </>)}

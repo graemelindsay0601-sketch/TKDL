@@ -107,9 +107,14 @@ interface Props {
   onClose: () => void;
 }
 
-export function RulesModal({ game, onClose }: Props) {
+/** The full rules for a game: saved rules first, then the written ones above, then a generated fallback. */
+export function rulesFor(game: GameTypeOption): string {
   const storedRules = typeof (game as any).rulesText === "string" ? (game as any).rulesText.trim() : "";
-  const rules = storedRules || RULES[game.key] || buildFallbackGameRules(game);
+  return storedRules || RULES[game.key] || buildFallbackGameRules(game);
+}
+
+export function RulesModal({ game, onClose }: Props) {
+  const rules = rulesFor(game);
 
   return (
     <div
