@@ -5,6 +5,7 @@ import { useListPlayers } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 import { Camera, CameraOff, Smartphone, Share2, Flashlight, SwitchCamera, X } from "lucide-react";
 import { ModernX01, type ModernMode } from "@/lib/modern-x01";
+import { ModernCricket } from "@/lib/modern-cricket";
 import { CHECKOUTS, type Dart } from "@/lib/dartboard";
 import * as Caller from "@/lib/caller-pack";
 import { BoardCams, BoardFramer, newCid, openCamera, type Client } from "@/lib/online-rtc";
@@ -18,17 +19,25 @@ import "@/styles/online.css";
  * both screens update together (a live stream, with a slower check-in as a fallback). Board camera comes next.
  */
 
-type Visit = { leg: number; seat: 0 | 1; score: number; left: number; bust: boolean; checkout: boolean; darts?: number; at: string };
+type Visit = { leg: number; seat: 0 | 1; score: number; left: number; bust: boolean; checkout: boolean; darts?: number; at: string;
+  /** Cricket visits: the darts and what they did. */
+  cricket?: never };
+type CricketVisit = { leg: number; seat: 0 | 1; darts: { seg: number; mult: number }[]; marks: number; points: number; closedLeg: boolean; at: string };
+const CRICKET_NUMS = [20, 19, 18, 17, 16, 15, 25];
 type Match = {
   id: number; code: string; status: "waiting" | "live" | "finished" | "abandoned"; version: number;
-  settings: { start: 301 | 501; legs: number; doubleOut: boolean; league?: boolean; stake?: number };
-  state: { leg: number; turn: 0 | 1; remaining: [number, number]; legsWon: [number, number]; visits: Visit[]; query: { visit: number; by: 0 | 1 } | null; winner: 0 | 1 | null };
+  settings: { start: 301 | 501; legs: number; doubleOut: boolean; league?: boolean; stake?: number; game?: "x01" | "cricket" };
+  state: { leg: number; turn: 0 | 1; remaining: [number, number]; legsWon: [number, number]; visits: Visit[]; query: { visit: number; by: 0 | 1 } | null; winner: 0 | 1 | null;
+    /** Cricket only. */ marks?: [number[], number[]]; points?: [number, number] };
   players: { id: number; name: string; avg: number; points?: number }[];
   winnerId: number | null;
   open?: boolean; createdAt?: string;
   confirms?: Record<string, "yes" | "no">; leagueMatchId?: number | null; leagueNote?: string | null;
 };
 type Me = { allowed: boolean; loggedIn: boolean; me?: number; matches: Match[] };
+
+const isCricket = (m: Match) => m.settings.game === "cricket";
+const gameName = (m: Match) => (isCricket(m) ? "Cricket" : String(m.settings.start));
 
 async function api<T>(url: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
   const r = await fetch(url, { method, credentials: "include", headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -60,6 +69,7 @@ function OnlineLobby() {
   const [start, setStart] = useState<301 | 501>(501);
   const [legs, setLegs] = useState(3);
   const [doubleOut, setDoubleOut] = useState(true);
+  const [game, setGame] = useState<"x01" | "cricket">("x01");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState<Match[]>([]);
@@ -86,7 +96,7 @@ function OnlineLobby() {
     if (who === "player" && !opp) return;
     setBusy(true);
     try {
-      const m = await api<Match>("/api/online/matches", { ...(who === "player" ? { opponentId: opp } : {}), start, legs, doubleOut, ...(league ? { league: true, ...(stake ? { stake } : {}) } : {}) });
+      const m = await api<Match>("/api/online/matches", { ...(who === "player" ? { opponentId: opp } : {}), start, legs, doubleOut, ...(game === "cricket" ? { game } : {}), ...(league ? { league: true, ...(stake ? { stake } : {}) } : {}) });
       nav(`/online/${m.id}`);
     }
     catch (e) { toast({ title: "Couldn't start it", description: (e as Error).message, variant: "destructive" }); }
@@ -94,7 +104,7 @@ function OnlineLobby() {
   };
   const open = me.matches.filter(m => m.status === "waiting" || m.status === "live");
   const opponentName = (m: Match) => (m.open ? "Open game" : m.players.find(p => p.id !== me.me)?.name ?? "Opponent");
-  const fmt = (m: Match) => `${m.settings.start} · ${m.settings.legs === 1 ? "1 leg" : `best of ${m.settings.legs}`}${m.settings.league ? ` · League${m.settings.stake ? ` ${m.settings.stake} pts` : ""}` : " · Friendly"}`;
+  const fmt = (m: Match) => `${gameName(m)} · ${m.settings.legs === 1 ? "1 leg" : `first to ${Math.floor(m.settings.legs / 2) + 1}`}${m.settings.league ? ` · League${m.settings.stake ? ` ${m.settings.stake} pts` : ""}` : " · Friendly"}`;
   const meP = players.find(p => p.id === me.me), oppP = players.find(p => p.id === opp);
   const maxStake = Math.max(1, Math.max(meP?.points ?? 0, who === "player" ? oppP?.points ?? 0 : 0));
 
@@ -163,9 +173,10 @@ function OnlineLobby() {
 
       <div className="msw-lbl">Game</div>
       <div className="msw-fmt ol-fmt">
-        {([501, 301] as const).map(v => <button key={v} type="button" className={start === v ? "on" : ""} onClick={() => setStart(v)}>{v}</button>)}
-        {[1, 3, 5].map(v => <button key={`l${v}`} type="button" className={legs === v ? "on" : ""} onClick={() => setLegs(v)}>{v === 1 ? "1 leg" : `Best of ${v}`}</button>)}
-        <button type="button" className={doubleOut ? "on" : ""} onClick={() => setDoubleOut(d => !d)}>Double out</button>
+        {([501, 301] as const).map(v => <button key={v} type="button" className={game === "x01" && start === v ? "on" : ""} onClick={() => { setGame("x01"); setStart(v); }}>{v}</button>)}
+        <button type="button" className={game === "cricket" ? "on" : ""} onClick={() => setGame("cricket")}>Cricket</button>
+        {[1, 3, 5].map(v => <button key={`l${v}`} type="button" className={legs === v ? "on" : ""} onClick={() => setLegs(v)}>{v === 1 ? "1 leg" : `First to ${(v + 1) / 2}`}</button>)}
+        {game === "x01" && <button type="button" className={doubleOut ? "on" : ""} onClick={() => setDoubleOut(d => !d)}>Double out</button>}
       </div>
 
       {me && (me as Me & { me?: number }).me && <AdminTesters />}
@@ -334,6 +345,10 @@ function OnlineMatch({ id }: { id: number }) {
     catch (e) { toast({ title: "Online match", description: (e as Error).message, variant: "destructive" }); return null; }
     finally { setBusy(false); }
   };
+  const sendCricket = async (ds: Dart[]) => {
+    await post("visit", { cricket: ds.map(d => ({ seg: d.segment === 0 || !CRICKET_NUMS.includes(d.segment) ? 0 : d.segment, mult: d.segment === 0 || !CRICKET_NUMS.includes(d.segment) ? 0 : (d.segment === 25 ? (d.value === 50 ? 2 : 1) : d.multiplier) })) });
+    setVisitDarts([]);
+  };
   const sendVisit = async (score: number, darts: number, bust: boolean) => {
     const x = await post("visit", { score, darts, bust });
     setVisitDarts([]);
@@ -349,7 +364,10 @@ function OnlineMatch({ id }: { id: number }) {
   const last = m.state.visits[m.state.visits.length - 1];
   const myTurn = m.status === "live" && m.state.turn === seat;
   const queriedMine = !!(m.state.query && last && last.seat === seat && m.state.query.by === other);
-  const label = (v: Visit) => (v.bust ? "Bust" : v.checkout ? `${v.score} checkout` : v.score === 0 ? "No score" : String(v.score));
+  const label = (v: Visit) => {
+    if (isCricket(m)) { const c = v as unknown as CricketVisit; return `${c.marks} mark${c.marks === 1 ? "" : "s"}${c.points ? `, ${c.points} pts` : ""}`; }
+    return v.bust ? "Bust" : v.checkout ? `${v.score} checkout` : v.score === 0 ? "No score" : String(v.score);
+  };
   const sumDarts = visitDarts.reduce((t, d) => t + d.value, 0);
   const rem = m.state.remaining;
   const live = (s: 0 | 1) => (s === m.state.turn && myTurn ? rem[s] - sumDarts : rem[s]);
@@ -404,13 +422,13 @@ function OnlineMatch({ id }: { id: number }) {
 
   // ── Waiting for the other player ──
   if (m.status === "waiting") {
-    const share = () => { const url = `${window.location.origin}/online?code=${m.code}`; const text = `Join my ${m.settings.start} on TKDL: code ${m.code}`; if (navigator.share) void navigator.share({ title: "TKDL online game", text, url }).catch(() => {}); else void navigator.clipboard?.writeText(`${text} ${url}`); };
+    const share = () => { const url = `${window.location.origin}/online?code=${m.code}`; const text = `Join my ${gameName(m)} on TKDL: code ${m.code}`; if (navigator.share) void navigator.share({ title: "TKDL online game", text, url }).catch(() => {}); else void navigator.clipboard?.writeText(`${text} ${url}`); };
     return (
       <div className="msw ol ol-match">
         <div className="msw-bg" />
         <div className="msw-hdr">
           <button type="button" className="msw-x" aria-label="Back" onClick={() => nav("/online")}>‹</button>
-          <div className="t">{m.settings.start} · {m.settings.league ? `league${m.settings.stake ? ` · ${m.settings.stake} pts` : ""}` : "friendly"}</div>
+          <div className="t">{gameName(m)} · {m.settings.league ? `league${m.settings.stake ? ` · ${m.settings.stake} pts` : ""}` : "friendly"}</div>
         </div>
         <div className="ol-wait">
           <b>{m.open ? "Waiting for a player" : `Waiting for ${opp.name}`}</b>
@@ -433,17 +451,17 @@ function OnlineMatch({ id }: { id: number }) {
     const mine = c[String(seat)], theirs = c[String(other)];
     const loserSeat = m.state.winner === 0 ? 1 : 0;
     const loserPts = Math.max(1, m.players[loserSeat]?.points ?? 1), loserName = m.players[loserSeat]?.name ?? "the loser";
-    const rematch = async () => { try { const x = await api<Match>("/api/online/matches", { opponentId: opp.id, start: m.settings.start, legs: m.settings.legs, doubleOut: m.settings.doubleOut, ...(m.settings.league ? { league: true, stake: m.settings.stake } : {}) }); nav(`/online/${x.id}`); } catch (e) { toast({ title: "Rematch", description: (e as Error).message, variant: "destructive" }); } };
+    const rematch = async () => { try { const x = await api<Match>("/api/online/matches", { opponentId: opp.id, start: m.settings.start, legs: m.settings.legs, doubleOut: m.settings.doubleOut, ...(isCricket(m) ? { game: "cricket" } : {}), ...(m.settings.league ? { league: true, stake: m.settings.stake } : {}) }); nav(`/online/${x.id}`); } catch (e) { toast({ title: "Rematch", description: (e as Error).message, variant: "destructive" }); } };
     return (
       <div className="msw ol ol-match">
         <div className="msw-bg" />
         <div className="msw-hdr">
           <button type="button" className="msw-x" aria-label="Back" onClick={() => nav("/online")}>‹</button>
-          <div className="t">{m.settings.start} · {m.settings.league ? "league" : "friendly"} · online</div>
+          <div className="t">{gameName(m)} · {m.settings.league ? "league" : "friendly"} · online</div>
         </div>
         <div className="ol-done">
           <b>{m.status === "abandoned" ? "Match ended early" : won ? "You win!" : `${m.players.find(p => p.id === m.winnerId)?.name ?? "They"} wins`}</b>
-          <p>{m.state.legsWon[0]}–{m.state.legsWon[1]} in legs · averages {m.players[0].name} {m.players[0].avg.toFixed(1)}, {m.players[1].name} {m.players[1].avg.toFixed(1)}</p>
+          <p>{m.state.legsWon[0]}–{m.state.legsWon[1]} in legs · {isCricket(m) ? "marks per round" : "averages"} {m.players[0].name} {m.players[0].avg.toFixed(isCricket(m) ? 2 : 1)}, {m.players[1].name} {m.players[1].avg.toFixed(isCricket(m) ? 2 : 1)}</p>
           {m.status === "finished" && !m.settings.league && <p className="sub">Friendly: not in the league.</p>}
           {m.status === "finished" && m.settings.league && (
             <div className="ol-confirm">
@@ -509,6 +527,31 @@ function OnlineMatch({ id }: { id: number }) {
     { label: "Back to Play online (match carries on)", onClick: () => nav("/online") },
     { label: "End match for both of you", danger: true, onClick: () => { if (window.confirm("End this match for both of you?")) void post("leave"); } },
   ];
+  if (isCricket(m)) {
+    const cm = m.state.marks ?? [CRICKET_NUMS.map(() => 0), CRICKET_NUMS.map(() => 0)];
+    const cp = m.state.points ?? [0, 0];
+    return createPortal(
+      <div className="ol-scorer">
+        <ModernCricket
+          heading={`Cricket · Leg ${m.state.leg}`}
+          legsLine={`${m.settings.legs === 1 ? "1 leg" : `First to ${Math.floor(m.settings.legs / 2) + 1}`} · online`}
+          names={[m.players[0].name, m.players[1].name]} solo={false} cutThroat={false}
+          scores={cp} marks={cm} nums={CRICKET_NUMS} labels={CRICKET_NUMS.map(n => (n === 25 ? "Bull" : String(n)))}
+          turn={m.state.turn} legWins={m.state.legsWon} legsNeeded={Math.floor(m.settings.legs / 2) + 1}
+          visitDarts={myTurn ? visitDarts : []}
+          disabled={!myTurn || busy}
+          waitingMsg={myTurn ? undefined : `${opp.name} throwing…`}
+          onDart={d => { if (!myTurn || busy) return; const ds = [...visitDarts, d]; setVisitDarts(ds); if (ds.length === 3) void sendCricket(ds); }}
+          onMiss={() => { if (!myTurn || busy) return; const ds = [...visitDarts, { segment: 0, multiplier: 1, value: 0, label: "Miss" } as Dart]; setVisitDarts(ds); if (ds.length === 3) void sendCricket(ds); }}
+          onUndo={() => { if (visitDarts.length) setVisitDarts(ds => ds.slice(0, -1)); else void post("undo"); }}
+          onEndVisit={() => { if (myTurn && !busy) void sendCricket(visitDarts.length ? visitDarts : [{ segment: 0, multiplier: 1, value: 0, label: "Miss" } as Dart]); }}
+          menu={menu} topBanner={banner} bannerClass="ol-tall"
+        />
+        {camSheet && camera}
+      </div>,
+      document.body,
+    );
+  }
   // Full screen over the app, like the in-person scorer.
   return createPortal(
     <div className="ol-scorer">
