@@ -1,3 +1,4 @@
+import { GamePicker } from "@/components/game-picker";
 import { PracticeBoardCam } from "@/components/practice-board-cam";
 import { PageHero } from "@/components/premium/Premium";
 import { DailyDrill } from "@/components/DailyDrill";
@@ -401,7 +402,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   }
 
   function formatProps() {
-    const isX01 = selectedGame?.key?.startsWith("x01") || selectedGame?.key?.startsWith("501") || selectedGame?.key?.startsWith("301");
+    const isX01 = selectedGame?.engine === "X01";
     if (!isX01) return {};
     if (formatMode === "sets") {
       // The picker asks "first to": sets to win the match and legs to win a
@@ -775,124 +776,11 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
          box for whichever tab was open, on top of the *page's* own scroll —
          a "scroll fest" with no way to jump around. This flattens all
          enabled games into one filterable, browsable list. */}
-      <div className="practice-game-section">
-        {/* Sticky search + surprise-me + category quick-nav */}
-        <div className="practice-game-tools sticky top-2 z-20 mb-3 rounded-xl p-2.5" style={{ background: "rgba(10,7,16,0.92)", border: "1px solid rgba(255,255,255,0.12)", backdropFilter: "blur(14px)" }}>
-          <div className="flex gap-2 mb-2.5">
-            <div className="flex-1 flex items-center gap-2 rounded-lg px-3 py-2" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-              <Search className="w-4 h-4 shrink-0" style={{ color: "rgba(255,255,255,0.3)" }} />
-              <input
-                value={gameSearch}
-                onChange={e => setGameSearch(e.target.value)}
-                placeholder={`Search ${totalGames} games…`}
-                className="w-full bg-transparent text-sm outline-none"
-                style={{ color: "#fff", fontFamily: "Oswald, sans-serif" }}
-              />
-            </div>
-            <button onClick={surpriseMe} className="shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold uppercase tracking-wide flex items-center gap-1.5"
-              style={{ background: "linear-gradient(120deg,#ffe19a,#ffd24a)", color: "#2a1600", fontFamily: "Oswald, sans-serif", cursor: "pointer" }}>
-              <Sparkles className="w-3.5 h-3.5" />Surprise
-            </button>
-          </div>
-          <div className="practice-category-filters flex gap-1.5 flex-wrap">
-            <button onClick={() => setActiveCat("all")}
-              className="text-xs font-bold px-3 py-1.5 rounded-full transition-all"
-              style={{
-                fontFamily: "Oswald, sans-serif", cursor: "pointer",
-                background: activeCat === "all" ? "rgba(0,229,160,0.16)" : "rgba(255,255,255,0.04)",
-                color: activeCat === "all" ? "#00e5a0" : "rgba(255,255,255,0.4)",
-                border: activeCat === "all" ? "1px solid rgba(0,229,160,0.45)" : "1px solid rgba(255,255,255,0.08)",
-              }}>
-              All <span style={{ opacity: 0.6 }}>{totalGames}</span>
-            </button>
-            {TABS.map(t => {
-              const c = CAT_COLOR[t.key] ?? "#a78bfa";
-              const on = activeCat === t.key;
-              return (
-                <button key={t.key} onClick={() => setActiveCat(t.key)}
-                  className="text-xs font-bold px-3 py-1.5 rounded-full transition-all"
-                  style={{
-                    fontFamily: "Oswald, sans-serif", cursor: "pointer",
-                    background: on ? `${c}22` : "rgba(255,255,255,0.04)",
-                    color: on ? c : "rgba(255,255,255,0.4)",
-                    border: on ? `1px solid ${c}66` : "1px solid rgba(255,255,255,0.08)",
-                  }}>
-                  {t.label} <span style={{ opacity: 0.6 }}>{catCounts[t.key] ?? 0}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Favourites quick row — device-local, only shown once something's starred */}
-        {favGames.length > 0 && (
-          <div className="flex gap-1.5 flex-wrap mb-3">
-            {favGames.map(g => (
-              <button key={g.key} onClick={() => jumpToGame(g)}
-                className="text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5"
-                style={{ background: "rgba(255,210,74,0.1)", border: "1px solid rgba(255,210,74,0.3)", color: "#ffd24a", fontFamily: "Oswald, sans-serif", cursor: "pointer" }}>
-                <Star className="w-3 h-3" fill="#ffd24a" />{g.name}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="text-xs mb-2" style={{ color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif" }}>
-          {(activeCat === "all" && !searchQ) ? `${totalGames} games` : `${shownCount} match${shownCount === 1 ? "" : "es"}`}
-        </div>
-
-        {shownCount === 0 ? (
-          <div className="text-center py-8 text-sm" style={{ color: "rgba(255,255,255,0.2)", fontFamily: "Oswald, sans-serif" }}>
-            No games match — try a different search or category.
-          </div>
-        ) : (
-          activeCats.map(catKey => {
-            const catGames = visibleGames.filter(g => g.category === catKey);
-            if (!catGames.length) return null;
-            const c = CAT_COLOR[catKey] ?? "#a78bfa";
-            const label = TABS.find(t => t.key === catKey)?.label ?? catKey;
-            const collapsed = collapsedCats.has(catKey);
-            return (
-              <div key={catKey} className="mb-3">
-                <button onClick={() => toggleCatCollapsed(catKey)}
-                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 rounded-lg mb-2"
-                  style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.07)", cursor: "pointer" }}>
-                  <span className="w-2 h-2 rounded-full shrink-0" style={{ background: c, boxShadow: `0 0 6px ${c}` }} />
-                  <span className="text-xs font-black uppercase tracking-wider flex-1 text-left" style={{ fontFamily: "Oswald, sans-serif", color: "#fff" }}>{label}</span>
-                  <span className="text-xs" style={{ color: "rgba(255,255,255,0.25)", fontFamily: "Oswald, sans-serif" }}>{catGames.length}</span>
-                  <ChevronDown className="w-3.5 h-3.5 transition-transform" style={{ color: "rgba(255,255,255,0.3)", transform: collapsed ? "rotate(-90deg)" : "none" }} />
-                </button>
-                {!collapsed && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {catGames.map(gt => (
-                      <GameCard key={gt.key} gt={gt}
-                        selected={selectedGame?.key === gt.key}
-                        expanded={expandedKey === gt.key}
-                        isFav={favorites.has(gt.key)}
-                        onSelect={() => setGame(gt)}
-                        onToggleExpand={() => setExpandedKey(k => k === gt.key ? null : gt.key)}
-                        onToggleFav={() => toggleFavorite(gt.key)}
-                        onRules={() => setRulesGame(gt)} accent={c} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
-        {/* Custom / Handicap — lets Player 1 and Player 2 (or Player 1 vs a
-           bot) start on independently typed scores (e.g. 501 v 301). Pinned
-           above the browser, always visible regardless of search/filters. */}
-        <div className="mt-4">
-          <CustomHandicapCard
-            accent="#00e5a0"
-            selected={selectedGame?.key === CUSTOM_HANDICAP_KEY}
-            onSelect={gt => { setGame(gt); setExpandedKey(null); }}
-            onClear={() => setGame(g => (g?.key === CUSTOM_HANDICAP_KEY ? null : g))}
-          />
-        </div>
-
-      </div>
+      <GamePicker games={enabledGames} selected={selectedGame} onPick={g => setGame(g)} onNext={() => setPStep(3)} nextLabel="Next"
+        accent="green" defaultTab="practice" played={Object.fromEntries(enabledGames.map(g => [g.key, g.plays ?? 0]))}
+        usualKey={[...enabledGames].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)).find(g => (g.plays ?? 0) > 0)?.key ?? null}
+        names={mode === "2p" && p1 && p2 ? [p1.name.split(" ")[0], p2.name.split(" ")[0]] : mode === "bot" && p1 ? [p1.name.split(" ")[0], "Bot"] : null}
+        favStore="tkdl_practice_favorites" surprise />
 
       <div className="msw-cta-space" />
       <button type="button" className="msw-cta pw-cta" disabled={!selectedGame} onClick={() => setPStep(3)}>
