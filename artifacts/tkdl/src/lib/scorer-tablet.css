@@ -93,3 +93,33 @@
   .kp-root .mx-col { max-width: 900px; }
   .kp-grid button { height: 76px; }
 }
+
+/* ── Tablet scale (Dec 2026): scores grow with their card, keys stop stretching ── */
+@media (min-width: 700px) and (max-aspect-ratio: 5/4) {
+  /* Players stack full width, so each score can be big; the cards share the free height. */
+  .mx-board:not(.solo) { flex: none; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+  /* Wide card, broadcast style: name and leg pips on top, the score big on the left, and
+     Last / Avg / Darts as stat tiles down the right. The player at the oche gets the bigger score. */
+  .mx-board:not(.solo) .mx-card { display: grid; grid-template-columns: minmax(0, 1fr) 190px; grid-template-rows: auto auto auto auto;
+    column-gap: 18px; row-gap: 8px; align-content: center; padding: 16px 20px 18px 26px; }
+  .mx-board:not(.solo) .mx-card-top { grid-column: 1 / -1; }
+  .mx-board:not(.solo) .mx-name { font-size: 28px; letter-spacing: .08em; }
+  .mx-board:not(.solo) .mx-card.is-on .mx-name { color: #fff; }
+  .mx-board:not(.solo) .mx-dots i { width: 14px; height: 14px; border-width: 2px; }
+  .mx-board:not(.solo) .mx-score { grid-column: 1; grid-row: 2 / span 3; align-self: center; font-size: clamp(130px, 15vh, 220px); }
+  .mx-board:not(.solo) .mx-card:not(.is-on) .mx-score { font-size: clamp(96px, 11vh, 160px); }
+  .mx-board:not(.solo) .mx-card > :nth-child(3) { grid-column: 2; grid-row: 2; }
+  .mx-board:not(.solo) .mx-stats { grid-column: 2; grid-row: 3 / span 2; display: flex; flex-direction: column; gap: 6px; border-top: 0; padding-top: 0; }
+  .mx-board:not(.solo) .mx-last, .mx-board:not(.solo) .mx-stats > span {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 14px; border-radius: 12px;
+    background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08);
+    font: 600 12px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #9d99b0; }
+  .mx-board:not(.solo) .mx-last b, .mx-board:not(.solo) .mx-stats b { font-size: 26px; letter-spacing: 0; color: #fff; }
+  .mx-board:not(.solo) .mx-route { align-self: stretch; text-align: center; max-width: none; padding: 12px 10px; border-radius: 14px; font-size: 20px; }
+  .mx-pad { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(4, minmax(56px, 1fr)); }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .mx-l .mx-card { container-type: inline-size; }
+  .mx-l .mx-score { font-size: clamp(90px, min(30cqi, 21vh), 210px); }
+  .mx-l .mx-name { font-size: 30px; }
+}

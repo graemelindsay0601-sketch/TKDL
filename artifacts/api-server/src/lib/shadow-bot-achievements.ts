@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import { logger } from "./logger";
 import { classicsFrozen, awardAchievementRewards } from "./achievement-grant";
 import { createNotification } from "./communityNotify";
+import { shadowPracticeRows } from "./shadow-practice-rows";
 
 export function gamerscoreForRarity(rarity: string): number {
   switch (rarity) {
@@ -596,15 +597,15 @@ export async function checkAndAwardShadowBotAchievements(playerId: number): Prom
           COALESCE(SUM(p1_180s), 0)::int                  AS total_180s,
           COALESCE(SUM(p1_checkout_hits), 0)::int         AS checkout_hits,
           COALESCE(SUM(p1_checkout_attempts), 0)::int     AS checkout_attempts
-        FROM practice_sessions WHERE player1_id = ${playerId}
+        FROM ${shadowPracticeRows(playerId)} ps
       `),
       db.execute(sql`
         SELECT COUNT(DISTINCT game_type_key)::int AS game_modes
-        FROM practice_sessions WHERE player1_id = ${playerId}
+        FROM ${shadowPracticeRows(playerId)} ps
       `),
       db.execute(sql`
         SELECT game_type_key, COUNT(*)::int AS sessions
-        FROM practice_sessions WHERE player1_id = ${playerId}
+        FROM ${shadowPracticeRows(playerId)} ps
         GROUP BY game_type_key
       `),
       db.execute(sql`
@@ -689,15 +690,15 @@ export async function getShadowAchievementProgress(playerId: number): Promise<Sh
         COALESCE(SUM(p1_180s), 0)::int                  AS total_180s,
         COALESCE(SUM(p1_checkout_hits), 0)::int         AS checkout_hits,
         COALESCE(SUM(p1_checkout_attempts), 0)::int     AS checkout_attempts
-      FROM practice_sessions WHERE player1_id = ${playerId}
+      FROM ${shadowPracticeRows(playerId)} ps
     `),
     db.execute(sql`
       SELECT COUNT(DISTINCT game_type_key)::int AS game_modes
-      FROM practice_sessions WHERE player1_id = ${playerId}
+      FROM ${shadowPracticeRows(playerId)} ps
     `),
     db.execute(sql`
       SELECT game_type_key, COUNT(*)::int AS sessions
-      FROM practice_sessions WHERE player1_id = ${playerId}
+      FROM ${shadowPracticeRows(playerId)} ps
       GROUP BY game_type_key
     `),
     db.execute(sql`

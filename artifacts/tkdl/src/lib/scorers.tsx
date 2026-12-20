@@ -2164,7 +2164,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     menu.push({ label: "Abandon match", danger: true, onClick: () => { if (window.confirm("Abandon this match?")) onAbandon(); } });
     const heading = setsToWin > 0
       ? `${startingScore} · Set ${setWins[0] + setWins[1] + 1} · Leg ${legWins[0] + legWins[1] + 1}`
-      : `${startingScore} · Leg ${legNo}${legs ? ` of ${legs}` : ""}`;
+      : `${startingScore} · Leg ${legNo}`;
     const legsLine = setsToWin > 0 ? `First to ${setsNeeded} sets · ${legsNeeded} legs a set` : legsNeeded > 1 ? `First to ${legsNeeded} legs` : undefined;
     return (
       <ModernX01
@@ -2279,7 +2279,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
         </div>
         <div className="x01-event-leg">
           <span>LEG</span><strong>{legNo}</strong>
-          {legs ? <small>OF {legs}</small> : <small>IN PLAY</small>}
+          {legsNeeded > 1 ? <small>FIRST TO {legsNeeded}</small> : <small>IN PLAY</small>}
         </div>
       </div>
       <div className="pdc-divider x01-divider" />
