@@ -128,3 +128,13 @@
 .pb-old { margin-top: 10px; font-size: 13px; color: rgba(255,255,255,.45); }
 .pb-old b { color: rgba(255,255,255,.8); font-family: Oswald, sans-serif; letter-spacing: .04em; }
 @keyframes pb-pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Handicap steppers (Cricket, Killer, High Score) */
+.gp-hcrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gp-step { text-align: center; padding: 10px 8px; border-radius: 16px; background: rgba(0,0,0,.3); border: 1.5px solid var(--r); box-shadow: 0 0 16px color-mix(in srgb, var(--r) 25%, transparent); }
+.gp-step.a { --r: #22c55e; } .gp-step.b { --r: #ff2e78; }
+.gp-step .n { display: block; font: 700 15px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+.gp-step > div { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 4px; }
+.gp-step button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); font: 600 20px Oswald, sans-serif; color: #eee; }
+.gp-step b { min-width: 48px; font: 700 34px/1 Oswald, sans-serif; background: linear-gradient(180deg, #fff 35%, #bdb8cf 60%, #fff 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gp-step small { display: block; font: 600 10px Oswald, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--r); }

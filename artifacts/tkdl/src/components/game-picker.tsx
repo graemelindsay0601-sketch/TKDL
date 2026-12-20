@@ -153,7 +153,7 @@ export function GamePicker({ games, selected, onPick, onNext, accent = "pink", d
           onDone={(g, next) => { onPick(g); setSheet(null); if (next) onNext?.(g); }} canNext={!!onNext} />
       )}
       {sheet && sheet.kind === "versions" && (
-        <VersionSheet family={sheet} selected={selected} played={played} nextLabel={nextLabel} canNext={!!onNext} pbs={pbs}
+        <VersionSheet family={sheet} selected={selected} played={played} nextLabel={nextLabel} canNext={!!onNext} pbs={pbs} names={names}
           onClose={() => setSheet(null)}
           onDone={(g, next) => { onPick(g); setSheet(null); if (next) onNext?.(g); }} />
       )}
@@ -190,12 +190,32 @@ function RulesSheet({ family, selected, onClose }: { family: Family; selected: G
 
 const X01_RULES = "Both players start on the same score (301, 501 and so on) and count down. A visit is three darts. Hit exactly zero to win the leg. Go below zero, or leave 1 when you need a double, and it's a bust: the visit doesn't count. Double Out means the last dart must be a double or the bull; Straight Out finishes on anything; Treble Out on a treble; Master Out on a double, treble or bull. Double In means your score only starts counting once you hit a double. With a handicap each player starts on their own score.";
 
-function VersionSheet({ family, selected, played, onClose, onDone, canNext, nextLabel, pbs }: {
-  family: Family; selected: GameTypeOption | null; played: Record<string, number>; onClose: () => void; pbs?: Record<string, string>;
+/**
+ * Handicaps beyond X01 (Graeme, 20 Dec 2026): Cricket head start (numbers already closed), Killer lives,
+ * High Score head-start points. The game keeps its own key; the handicap rides in its config.
+ */
+const HANDICAP: Record<string, { label: string; unit: string; min: number; max: number; step: number; base: (g: GameTypeOption) => number; keys: [string, string] }> = {
+  cricket: { label: "Numbers closed at the start", unit: "closed", min: 0, max: 4, step: 1, base: () => 0, keys: ["p1HeadStart", "p2HeadStart"] },
+  killer: { label: "Lives", unit: "lives", min: 1, max: 6, step: 1, base: g => Number(cfgOf(g).lives ?? 3), keys: ["p1Lives", "p2Lives"] },
+  high_score: { label: "Head start", unit: "pts", min: 0, max: 300, step: 20, base: () => 0, keys: ["p1Start", "p2Start"] },
+};
+const cfgOf = (g: GameTypeOption): Record<string, unknown> => { try { return g.config ? JSON.parse(g.config) : {}; } catch { return {}; } };
+
+function VersionSheet({ family, selected, played, onClose, onDone, canNext, nextLabel, pbs, names }: {
+  family: Family; selected: GameTypeOption | null; played: Record<string, number>; onClose: () => void; pbs?: Record<string, string>; names?: [string, string] | null;
   onDone: (g: GameTypeOption, next: boolean) => void; canNext: boolean; nextLabel: string;
 }) {
   const start = family.members.find(m => m.key === selected?.key) ?? [...family.members].sort((a, b) => (played[b.key] ?? 0) - (played[a.key] ?? 0))[0];
-  const [pick, setPick] = useState(start);
+  const [pick, setPick] = useState(family.members.find(m => m.key === start.key) ?? start);
+  const hc = names ? HANDICAP[family.id] : undefined;
+  const selCfg = selected && family.members.some(m => m.key === selected.key) ? cfgOf(selected) : {};
+  const [hcOn, setHcOn] = useState(!!hc && (selCfg[hc.keys[0]] !== undefined || selCfg[hc.keys[1]] !== undefined));
+  const [hv, setHv] = useState<[number, number]>(() => hc ? [Number(selCfg[hc.keys[0]] ?? hc.base(pick)), Number(selCfg[hc.keys[1]] ?? hc.base(pick))] : [0, 0]);
+  const build = (): GameTypeOption => {
+    const real = family.members.find(m => m.key === pick.key) ?? pick;
+    if (!hc || !hcOn || (hv[0] === hv[1] && hv[0] === hc.base(real))) return real;
+    return { ...real, name: `${real.name} (handicap ${hv[0]} v ${hv[1]})`, config: JSON.stringify({ ...cfgOf(real), [hc.keys[0]]: hv[0], [hc.keys[1]]: hv[1] }) };
+  };
   const cols = family.members.length <= 2 ? 2 : family.members.length === 3 || family.members.length > 4 ? 3 : 2;
   return (
     <div className="gp-sheet-wrap" onClick={onClose}>
@@ -207,7 +227,28 @@ function VersionSheet({ family, selected, played, onClose, onDone, canNext, next
           {family.members.map(m => <button type="button" key={m.key} className={pick.key === m.key ? "on" : ""} onClick={() => setPick(m)}>{family.label(m)}</button>)}
         </div>
         <p className="gp-desc">{pick.description}{pbs?.[pick.key] && <span className="gp-pb">Your best: {pbs[pick.key]}</span>}</p>
-        <button type="button" className="gp-cta" onClick={() => onDone(pick, canNext)}>{canNext ? `${nextLabel}: ` : "Choose "}{pick.name} <ChevronRight className="w-5 h-5" /></button>
+        {hc && names && (<>
+          <button type="button" className={`gp-hc ${hcOn ? "on" : ""}`} onClick={() => setHcOn(v => !v)}>
+            <span><b>Handicap</b><small>{family.id === "cricket" ? "Give a player some numbers already closed" : family.id === "killer" ? "Give each player their own lives" : "Give a player a head start"}</small></span><i className="gp-tg" />
+          </button>
+          {hcOn && (
+            <div className="gp-hcrow">
+              <div className="gp-lab" style={{ gridColumn: "1 / -1", margin: "12px 0 2px" }}><span>{hc.label}</span></div>
+              {([0, 1] as const).map(i => (
+                <div key={i} className={`gp-step ${i === 0 ? "a" : "b"}`}>
+                  <span className="n">{names[i]}</span>
+                  <div>
+                    <button type="button" aria-label="Less" onClick={() => setHv(v => { const n = [...v] as [number, number]; n[i] = Math.max(hc.min, n[i] - hc.step); return n; })}>−</button>
+                    <b>{hv[i]}</b>
+                    <button type="button" aria-label="More" onClick={() => setHv(v => { const n = [...v] as [number, number]; n[i] = Math.min(hc.max, n[i] + hc.step); return n; })}>+</button>
+                  </div>
+                  <small>{hc.unit}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </>)}
+        <button type="button" className="gp-cta" onClick={() => onDone(build(), canNext)}>{canNext ? `${nextLabel}: ` : "Choose "}{build().name.replace(/ \(handicap .*\)$/, hc && hcOn ? " · handicap" : "")} <ChevronRight className="w-5 h-5" /></button>
       </div>
     </div>
   );
