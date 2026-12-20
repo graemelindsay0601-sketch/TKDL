@@ -4,7 +4,7 @@ import { db, gameTypesTable } from "@workspace/db";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
 import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
-import { gamePopularity } from "../lib/game-popularity";
+import { gameKeyFor, gamePopularity } from "../lib/game-popularity";
 
 const router = Router();
 const VALID_ENGINES=new Set(["X01","Cricket","Sequence","HalveIt","CountUp","Killer","Gotcha","NearestBull","Baseball","HighScore","NoBlack","HighLow","Custom","Gauntlet"]);
@@ -37,6 +37,30 @@ router.get("/game-types", async (req, res): Promise<void> => {
 
 // Everything below manages game types for the whole app — admin only.
 router.use("/admin/game-types", requireAdminSession);
+
+/**
+ * Game usage (Graeme, 20 Dec 2026): how often each game is actually played, league and practice, in the
+ * last 90 days and all time, and when it was last played, so dead games can be hidden.
+ */
+router.get("/admin/game-types/usage", async (_req, res): Promise<void> => {
+  const types = await db.select().from(gameTypesTable).orderBy(asc(gameTypesTable.sortOrder));
+  const r = await db.execute(sql`
+    SELECT 'league' src, game_type raw, COUNT(*)::int n, COUNT(*) FILTER (WHERE played_at > now() - interval '90 days')::int recent, MAX(played_at) last
+      FROM matches WHERE game_type IS NOT NULL GROUP BY 2
+    UNION ALL
+    SELECT 'practice', game_type_key, COUNT(*)::int, COUNT(*) FILTER (WHERE created_at > now() - interval '90 days')::int, MAX(created_at)
+      FROM practice_sessions WHERE game_type_key IS NOT NULL GROUP BY 2`).catch(() => ({ rows: [] }));
+  const out: Record<string, { league: number; league90: number; practice: number; practice90: number; last: string | null }> = {};
+  for (const x of r.rows as any[]) {
+    const key = gameKeyFor(String(x.raw), types);
+    if (!key) continue;
+    const o = (out[key] ??= { league: 0, league90: 0, practice: 0, practice90: 0, last: null });
+    if (x.src === "league") { o.league += Number(x.n); o.league90 += Number(x.recent); } else { o.practice += Number(x.n); o.practice90 += Number(x.recent); }
+    const last = x.last ? new Date(x.last).toISOString() : null;
+    if (last && (!o.last || last > o.last)) o.last = last;
+  }
+  res.json({ usage: out });
+});
 
 router.get("/admin/game-types", async (_req, res): Promise<void> => {
   const rows = await db.select().from(gameTypesTable).orderBy(asc(gameTypesTable.sortOrder));

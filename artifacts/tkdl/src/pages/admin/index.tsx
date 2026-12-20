@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
-import { ShieldAlert, RotateCcw, AlertTriangle, Swords, Trash2, UserMinus, Users, Lock, ChevronDown, ChevronUp, Trophy, Zap, Pencil, Check, Building2, Activity, Search, ChevronsUp, Radio, Layers3, Gamepad2, Crown } from "lucide-react";
+import { ShieldAlert, RotateCcw, AlertTriangle, Swords, Trash2, UserMinus, Users, Lock, ChevronDown, ChevronUp, Trophy, Zap, Pencil, Check, Building2, Activity, Search, ChevronsUp, Radio, Layers3, Gamepad2, Crown, BarChart3 } from "lucide-react";
 import { format } from "date-fns";
 
 import { ADMIN_PIN_KEY, PinScreen } from "./pin-screen";
@@ -23,6 +23,7 @@ import { PageHero } from "@/components/premium/Premium";
 import "./admin-premium.css";
 import { FeatureFlags } from "./feature-flags";
 import { GameTypesManager } from "./game-types-manager";
+import { GameUsageAdmin } from "./game-usage";
 import { UserAccountsManager } from "./user-accounts-manager";
 import { SeasonEditor } from "./season-editor";
 import { DoublesSeasonManager } from "./doubles-season-manager";
@@ -62,6 +63,7 @@ const ADMIN_TOOLS = [
   ["feature-flags", "Feature Flags", "access settings toggles"],
   ["shadow-games", "Shadow: Practice games", "shadow practice player 2 remove game darts"],
   ["shadow-testing-grounds", "Testing Grounds", "experimental shadow x01 profile admin preview"],
+  ["game-usage", "Game usage", "games played most least hide retire dead"],
   ["game-types", "Game Types", "scorer formats"],
   ["user-accounts", "User Accounts", "login password players"],
   ["league-challenges", "League Target & The Gaffer", "monthly target gaffer vote challenge cancel"],
@@ -352,6 +354,11 @@ function AdminContent({ onLock }: { onLock: () => void }) {
       <div id="shadow-testing-grounds" className="scroll-mt-24">
         <CollapsibleAdminSection sectionId="shadow-testing-grounds" title="Testing Grounds" icon={Swords} accent="#22d3ee" borderColor="rgba(34,211,238,0.2)" background="rgba(34,211,238,0.025)" defaultOpen>
           <ShadowTestingGrounds />
+        </CollapsibleAdminSection>
+      </div>
+      <div id="game-usage" className="scroll-mt-24">
+        <CollapsibleAdminSection sectionId="game-usage" title="Game usage" icon={BarChart3} accent="#22d3ee" borderColor="rgba(34,211,238,0.2)" background="rgba(34,211,238,0.025)">
+          <GameUsageAdmin />
         </CollapsibleAdminSection>
       </div>
       <div id="game-types" className="scroll-mt-24"><GameTypesManager /></div>
