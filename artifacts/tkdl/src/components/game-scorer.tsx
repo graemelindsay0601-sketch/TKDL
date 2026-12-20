@@ -384,12 +384,12 @@ export function GameScorer({
         firstThrower={starterIdx} botVisitPlanner={botVisitPlanner} botCorkPlanner={botCorkPlanner} onDartLog={onDartLog} partnerVisitPlanner={partnerVisitPlanner} topBanner={topBanner} aimRecording={aimRecording} />;
 
     case "Cricket":
-      return <CricketScorer p1Name={ep1} p2Name={ep2} cutThroat={!!cfg.cutThroat} includesBull={cfg.includesBull !== false} nums={gameType.key === "tactics" ? [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25] : undefined} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
+      return <CricketScorer p1Name={ep1} p2Name={ep2} cutThroat={!!cfg.cutThroat} includesBull={cfg.includesBull !== false} nums={gameType.key === "tactics" ? [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25] : undefined} headStart={cfg.p1HeadStart || cfg.p2HeadStart ? [Number(cfg.p1HeadStart ?? 0), Number(cfg.p2HeadStart ?? 0)] : undefined} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
         initialRecovery={initialRecovery?.engine === "Cricket" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportCricketRecovery : undefined}
         firstThrower={starterIdx} topBanner={topBanner}  aimRecording={aimRecording} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet} />;
 
     case "Killer":
-      return <KillerScorer p1Name={ep1} p2Name={ep2} lives={(cfg.lives as number) ?? 3} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} newScoringUI={party} />;
+      return <KillerScorer p1Name={ep1} p2Name={ep2} lives={(cfg.lives as number) ?? 3} livesEach={cfg.p1Lives && cfg.p2Lives ? [Number(cfg.p1Lives), Number(cfg.p2Lives)] : undefined} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} newScoringUI={party} />;
 
     case "Sequence":
       return <SequenceScorer soloMode={soloMode} p1Name={ep1} p2Name={ep2} config={cfg} gameKey={gameType.key} title={gameType.name} rules={gameType.description} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} newScoringUI={party} />;

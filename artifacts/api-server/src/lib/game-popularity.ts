@@ -16,3 +16,10 @@ export function gamePopularity(counts: { raw: string; n: number }[], types: { ke
   }
   return out;
 }
+
+/** Which game type a saved name stands for (key, then name, then an old short form), or null. */
+export function gameKeyFor(raw: string, types: { key: string; name: string }[]): string | null {
+  const r = norm(raw);
+  const k = types.find(t => t.key.toLowerCase() === r) ?? types.find(t => norm(t.name) === r) ?? (OLD[r] ? types.find(t => t.key === OLD[r]) : undefined);
+  return k?.key ?? null;
+}

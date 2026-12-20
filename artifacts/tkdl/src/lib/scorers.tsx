@@ -2613,9 +2613,11 @@ const CRICKET_NUMS = [20, 19, 18, 17, 16, 15, 25];
 const CRICKET_LABELS = ["20", "19", "18", "17", "16", "15", "Bull"];
 const markSymbol = (m: number) => m === 0 ? "" : m === 1 ? "/" : m === 2 ? "✕" : "●";
 
-export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull = true, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, cardEffects = [], legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, nums: numsProp, aimRecording = false }: {
+export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull = true, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, cardEffects = [], legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, nums: numsProp, aimRecording = false, headStart }: {
   p1Name: string; p2Name: string; cutThroat?: boolean; includesBull?: boolean; botConfig?: BotConfig;
   /** Practice: record which number each dart was aimed at (see lib/aim.ts cricketAutoAim), for the Cricket Shadow. */
+  /** Handicap: how many numbers each player starts with already closed (the lowest numbers first). */
+  headStart?: [number, number];
   aimRecording?: boolean;
   /** Numbers in play, bull last (Tactics uses 20 down to 10). Defaults to 20–15 and the bull. */
   nums?: number[];
@@ -2683,7 +2685,12 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
   useEffect(() => { onLegStart?.(1); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setsNeeded = setsToWin > 0 ? Math.ceil(setsToWin / 2) : 0;
   const legsNeeded = setsToWin > 0 ? Math.ceil(legsToWinSet / 2) : (legs ? Math.ceil(legs / 2) : 0);
-  const [marks, setMarks]       = useSnapState<CricketMarks>("CricketScorer.marks", () => initialRecovery?.marks ?? [ZERO(), ZERO()] as CricketMarks);
+  // Handicap: pre-close each player's lowest numbers (never the bull).
+  const startMarks = (): CricketMarks => {
+    const order = NUMS.map((n, i) => ({ n, i })).filter(x => x.n !== 25 && (includesBull || x.n !== 25)).sort((a, b) => a.n - b.n);
+    return [0, 1].map(p => { const m = ZERO(); for (const { i } of order.slice(0, Math.max(0, headStart?.[p] ?? 0))) m[i] = 3; return m; }) as CricketMarks;
+  };
+  const [marks, setMarks]       = useSnapState<CricketMarks>("CricketScorer.marks", () => initialRecovery?.marks ?? startMarks());
   const [scores, setScores]     = useSnapState<[number,number]>("CricketScorer.scores", () => initialRecovery?.scores ?? [0,0]);
   const [turn, setTurn]         = useSnapState<0|1>("CricketScorer.turn", () => initialRecovery?.turn ?? (soloMode ? 0 : firstThrower));
   const [legWins, setLegWins]       = useSnapState<[number, number]>("CricketScorer.legWins", () => initialRecovery?.legWins ?? [0, 0]);
@@ -3298,7 +3305,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
       legWinPendingRef.current = false;
       const ns: 0|1 = legStarter === 0 ? 1 : 0;
       setLegStarter(ns);
-      setMarks([ZERO(), ZERO()] as CricketMarks);
+      setMarks(startMarks());
       // Fold in any Board Mark reward/penalty that hasn't settled yet (see
       // pendingBoardMarkAdjustmentRef's BUGFIX note) so it isn't silently
       // lost if this leg ended on the exact same dart that triggered it.
@@ -4256,8 +4263,8 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
 }
 
 // ── Killer Scorer ──────────────────────────────────────────────────────────────
-export function KillerScorer({ p1Name, p2Name, lives = 3, botConfig, onWin, onAbandon, onPracticeStats, newScoringUI, topBanner, onBossProgress }: {
-  p1Name: string; p2Name: string; lives?: number; botConfig?: BotConfig;
+export function KillerScorer({ p1Name, p2Name, lives: livesBase = 3, livesEach, botConfig, onWin, onAbandon, onPracticeStats, newScoringUI, topBanner, onBossProgress }: {
+  p1Name: string; p2Name: string; lives?: number; /** Handicap: each player's own lives. */ livesEach?: [number, number]; botConfig?: BotConfig;
   onWin: (w: 0|1, d?: string) => void; onAbandon: () => void;
   onPracticeStats?: (s: PracticeStats) => void;
   newScoringUI?: boolean;
@@ -4271,7 +4278,9 @@ export function KillerScorer({ p1Name, p2Name, lives = 3, botConfig, onWin, onAb
   const [assigning, setAssigning]   = useSnapState<0|1>("KillerScorer.assigning", 0);
   const [killerNums, setKillerNums] = useSnapState<[number|null, number|null]>("KillerScorer.killerNums", [null, null]);
   const [isKiller, setIsKiller]     = useSnapState<[boolean, boolean]>("KillerScorer.isKiller", [false, false]);
-  const [playerLives, setLives]     = useSnapState<[number, number]>("KillerScorer.playerLives", [lives, lives]);
+  const startLives: [number, number] = livesEach ?? [livesBase, livesBase];
+  const lives = Math.max(...startLives); // the most anyone starts with, for "x/y" and the heart rows
+  const [playerLives, setLives]     = useSnapState<[number, number]>("KillerScorer.playerLives", startLives);
   const [turn, setTurn]             = useSnapState<0|1>("KillerScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("KillerScorer.visitDarts", []);
   const [msg, setMsg]               = useState("");
@@ -4373,7 +4382,7 @@ export function KillerScorer({ p1Name, p2Name, lives = 3, botConfig, onWin, onAb
         topBanner={topBanner}
         heading="Killer" sub="Pick your doubles"
         names={[p1Name, p2Name]} turn={assigning}
-        cards={[0, 1].map(i => ({ score: killerNums[i] !== null ? `D${killerNums[i]}` : "—", line: { label: "Status", value: killerNums[i] !== null ? "Locked in" : assigning === i ? "Picking" : "Waiting" }, stats: [{ label: "Lives", value: lives }, { label: "Killer", value: "Not yet" }] })) as [any, any]}
+        cards={[0, 1].map(i => ({ score: killerNums[i] !== null ? `D${killerNums[i]}` : "—", line: { label: "Status", value: killerNums[i] !== null ? "Locked in" : assigning === i ? "Picking" : "Waiting" }, stats: [{ label: "Lives", value: startLives[i] }, { label: "Killer", value: "Not yet" }] })) as [any, any]}
         visitDarts={[]} onDart={() => {}} onMiss={() => {}} onUndo={() => {}}
         onAbandon={onAbandon} onClassic={() => setClassicKill(true)}
         customPad={<>
@@ -4424,7 +4433,7 @@ export function KillerScorer({ p1Name, p2Name, lives = 3, botConfig, onWin, onAb
               <div key={i} className={`mc-card${assigning === i ? " is-on" : ""}`}>
                 <div className="mc-card-top"><span className="mc-name">{names[i]}</span></div>
                 <div className="mc-score">{killerNums[i]!==null?`D${killerNums[i]}`:"—"}</div>
-                <div className="mc-stats"><span>{killerNums[i]!==null ? "Locked in" : assigning === i ? "Picking" : "Waiting"}</span><span>Lives <b>{lives}</b></span></div>
+                <div className="mc-stats"><span>{killerNums[i]!==null ? "Locked in" : assigning === i ? "Picking" : "Waiting"}</span><span>Lives <b>{startLives[i]}</b></span></div>
               </div>
             ))}
           </div>
@@ -4442,7 +4451,7 @@ export function KillerScorer({ p1Name, p2Name, lives = 3, botConfig, onWin, onAb
       <ModernParty
         topBanner={topBanner}
         heading="Killer"
-        sub={`${lives} ${lives === 1 ? "life" : "lives"} each`}
+        sub={startLives[0] === startLives[1] ? `${lives} ${lives === 1 ? "life" : "lives"} each` : `${startLives[0]} v ${startLives[1]} lives`}
         rules="Hit your own double to become a Killer. Once you are, hit your opponent's double to take a life. Hit your own double as a Killer and you lose one. Last player with lives wins."
         names={[p1Name, p2Name]}
         turn={turn}
@@ -5431,7 +5440,7 @@ export function HalveItScorer({ p1Name, p2Name, gameKey, botConfig, onWin, onAba
 
 // ── Count Up Scorer ────────────────────────────────────────────────────────────
 export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon, onPracticeStats, newScoringUI, soloMode }: {
-  p1Name: string; p2Name: string; config: { target?: number; rounds?: number; bullsOnly?: boolean; accumulate?: boolean; noOuterBull?: boolean; rethrowOnTie?: boolean }; botConfig?: BotConfig;
+  p1Name: string; p2Name: string; config: { target?: number; rounds?: number; bullsOnly?: boolean; accumulate?: boolean; noOuterBull?: boolean; rethrowOnTie?: boolean; /** Handicap head start, points. */ p1Start?: number; p2Start?: number }; botConfig?: BotConfig;
   onWin: (w: 0|1, d?: string) => void; onAbandon: () => void;
   onPracticeStats?: (s: PracticeStats) => void;
   newScoringUI?: boolean;
@@ -5446,7 +5455,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
   const bullsOnly = config.bullsOnly ?? false;   // Bull Rush: count bull hits only
   const accumulate = config.accumulate ?? false; // Accumulator: each visit must beat previous or score halves
   const noOuterBull = config.noOuterBull ?? false; // No Black: outer bull (25) scores 0
-  const [scores, setScores]         = useSnapState<[number,number]>("CountUpScorer.scores", [0,0]);
+  const [scores, setScores]         = useSnapState<[number,number]>("CountUpScorer.scores", [Math.max(0, config.p1Start ?? 0), Math.max(0, config.p2Start ?? 0)]);
   const [rounds, setRounds]         = useSnapState<[number,number]>("CountUpScorer.rounds", [0,0]);
   const [lastVisit, setLastVisit]   = useSnapState<[number,number]>("CountUpScorer.lastVisit", [0,0]);
   const [turn, setTurn]             = useSnapState<0|1>("CountUpScorer.turn", 0);
@@ -5485,7 +5494,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
         }
         if (maxRounds === 0 && ns[turn] >= target) {
           const label = soloMode ? `Reached ${target}${bullsOnly ? " bulls" : ""} in ${rounds[0] + 1} visits` : bullsOnly ? `${ns[turn]} bulls!` : `Reached ${target} pts!`;
-          safeTimeout(() => { onPracticeStats?.({ sessionData:{mode:"countup"} }); onWin(turn, label); }, 300);
+          safeTimeout(() => { onPracticeStats?.({ sessionData:{mode:"countup", ...(soloMode ? { visits: rounds[0] + 1 } : {})} }); onWin(turn, label); }, 300);
         }
         return ns;
       });
@@ -10708,7 +10717,7 @@ export function NinetyNineDartsScorer({ p1Name, config, onWin, onAbandon, onPrac
           setDone(true);
           const pct = Math.round((ns / maxScore) * 100);
           safeTimeout(() => {
-            onPracticeStats?.({ sessionData: { mode: "99darts" } });
+            onPracticeStats?.({ sessionData: { mode: "99darts", p1Score: ns } });
             onWin(0, `${ns}/${maxScore} (${pct}%)`);
           }, 1000);
         }

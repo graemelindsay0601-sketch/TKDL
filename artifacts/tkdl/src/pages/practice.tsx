@@ -1,4 +1,5 @@
 import { GamePicker } from "@/components/game-picker";
+import { beats, drillScore, pbText, type PB } from "@/lib/drill-pb";
 import { PracticeBoardCam } from "@/components/practice-board-cam";
 import { PageHero } from "@/components/premium/Premium";
 import { DailyDrill } from "@/components/DailyDrill";
@@ -367,6 +368,16 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   // Solo Training only lists games whose scorer can actually be played alone; the rest
   // would hand turns to a "CPU" player 2 with no CPU behind it.
   // The Gauntlet is a head-to-head match format for the live scorer (no bot or solo version), so not in Practice.
+  // Personal bests for whoever's practising solo, shown on the game tiles.
+  const [pbTexts, setPbTexts] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (mode !== "solo" || !p1Id) { setPbTexts({}); return; }
+    let on = true;
+    fetch(`/api/practice/pbs/${p1Id}`, { credentials: "include", cache: "no-store" }).then(r => (r.ok ? r.json() : null))
+      .then(j => { if (on && j?.pbs) setPbTexts(Object.fromEntries(Object.entries(j.pbs as Record<string, { value: number; unit: PB["unit"] }>).map(([k, v]) => [k, pbText(v)]))); })
+      .catch(() => {});
+    return () => { on = false; };
+  }, [mode, p1Id]);
   const enabledGames = gameTypes.filter(g => g.enabled !== false && g.engine !== "Gauntlet" && (mode !== "solo" || SOLO_ENGINES.has(g.engine)) && (mode !== "group" || groupCapable(g)));
   const totalGames = enabledGames.length;
   const catCounts: Record<string, number> = {};
@@ -780,7 +791,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         accent="green" defaultTab="practice" played={Object.fromEntries(enabledGames.map(g => [g.key, g.plays ?? 0]))}
         usualKey={[...enabledGames].sort((a, b) => (b.plays ?? 0) - (a.plays ?? 0)).find(g => (g.plays ?? 0) > 0)?.key ?? null}
         names={mode === "2p" && p1 && p2 ? [p1.name.split(" ")[0], p2.name.split(" ")[0]] : mode === "bot" && p1 ? [p1.name.split(" ")[0], "Bot"] : null}
-        favStore="tkdl_practice_favorites" surprise />
+        favStore="tkdl_practice_favorites" surprise pbs={mode === "solo" ? pbTexts : undefined} />
 
       <div className="msw-cta-space" />
       <button type="button" className="msw-cta pw-cta" disabled={!selectedGame} onClick={() => setPStep(3)}>
@@ -997,6 +1008,9 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
   const [saved, setSaved]   = useState(false);
   const [error, setError]   = useState("");
   const startRef            = useRef(Date.now());
+  // Personal best: solo games with a clear measure (lib/drill-pb.ts). The old best is read before this go is saved.
+  const pb: PB | null = data.soloPlay ? drillScore(data.gameType.engine, stats, result.detail) : null;
+  const [pbPrev, setPbPrev] = useState<{ loaded: boolean; best: { value: number; unit: PB["unit"] } | null }>({ loaded: false, best: null });
 
   // RESULT_THEME cosmetic — an accent colour for the logged-in viewer's own
   // result screen, independent of which slot (p1/p2) they played as. Falls
@@ -1071,13 +1085,17 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       if (Object.keys(sd).length)   body.sessionData  = sd;
     }
     if (data.group) body.sessionData = { ...(body.sessionData as object ?? {}), group: data.group.map(g => ({ id: g.id, name: g.name })), winnerId };
-    fetch("/api/practice/sessions", {
+    if (pb) body.sessionData = { ...(body.sessionData as object ?? {}), pb };
+    const before = pb
+      ? fetch(`/api/practice/pbs/${data.p1.id}`, { credentials: "include", cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(j => j?.pbs?.[data.gameType.key] ?? null).catch(() => undefined)
+      : Promise.resolve(null);
+    void before.then(best => { if (best !== undefined) setPbPrev({ loaded: true, best }); }).then(() => fetch("/api/practice/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     })
       .then(r => r.ok ? setSaved(true) : setError("Could not save session"))
-      .catch(() => setError("Network error — session not saved"));
+      .catch(() => setError("Network error — session not saved")));
   }, []);
 
   const p2Label = data.botName ?? data.p2?.name ?? null;
@@ -1098,6 +1116,15 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
           {data.soloPlay ? "Nice Work!" : data.solo ? (result.winnerIdx === 0 ? "You Win!" : `${p2Label ?? "CPU"} Wins!`) : `${winner} Wins!`}
         </div>
         {result.detail && <div className="text-sm mt-1" style={{ color: themeColor, fontFamily: "Oswald, sans-serif" }}>{result.detail}</div>}
+        {pb && pbPrev.loaded && (beats(pb, pbPrev.best) ? (
+          <div className="pb-new">
+            <small>{pbPrev.best ? "New personal best" : "First personal best"}</small>
+            <b>{pbText(pb)}</b>
+            {pbPrev.best && <span>Was {pbText(pbPrev.best)}</span>}
+          </div>
+        ) : pbPrev.best && (
+          <div className="pb-old">Your best: <b>{pbText(pbPrev.best)}</b></div>
+        ))}
       </div>
 
       {stats && !data.group && (

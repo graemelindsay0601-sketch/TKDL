@@ -27,13 +27,14 @@
 .gp-t .ti { font: 700 34px/0.95 Oswald, sans-serif; text-transform: uppercase; letter-spacing: -.005em;
   background: linear-gradient(180deg, #fff 35%, #cfcbe0 60%, #fff 85%); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 2px 8px rgba(0,0,0,.6)); overflow-wrap: normal; word-break: normal; hyphens: none; }
-.gp-t .ti.s { font-size: 27px; }
-.gp-t .ti.xs { font-size: 22px; }
+.gp-t .ti.s { font-size: 25px; }
+.gp-t .ti.xs { font-size: 21px; }
 .gp-t.wide .ti { font-size: 58px; padding-right: 70px; }
 .gp-t .su { margin-top: auto; padding-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 11.5px Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #f2eff8; }
 .gp-t .mt { font-size: 11.5px; color: #a49eb7; margin-top: 2px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
 .gp-t .ways { align-self: flex-start; margin-top: 7px; padding: 2px 8px; border-radius: 99px; font: 600 9.5px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase;
   color: color-mix(in srgb, var(--c) 55%, white); border: 1px solid color-mix(in srgb, var(--c) 65%, transparent); background: rgba(0,0,0,.25); }
+.gp-t .mt .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gp-t .usual { padding: 2px 6px; border-radius: 6px; background: #ffd24a; color: #1a1200; font: 700 9px Oswald, sans-serif; letter-spacing: .14em; }
 /* Star + rules: bottom corner on small tiles (so titles get the full width), top corner on the wide X01 tile. */
 .gp-icons { position: absolute; bottom: 8px; right: 8px; display: flex; gap: 2px; z-index: 1; }
@@ -64,6 +65,7 @@
 .gp-seg button { padding: 10px 4px; border-radius: 11px; font: 600 12.5px Oswald, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #b5afc7; }
 .gp-seg button.on { background: linear-gradient(180deg, color-mix(in srgb, var(--c) 85%, white), var(--c)); color: #fff; box-shadow: 0 0 14px color-mix(in srgb, var(--c) 50%, transparent); }
 .gp-desc { margin-top: 12px; font-size: 13.5px; line-height: 1.45; color: #b9b3ca; min-height: 40px; }
+.gp-pb { display: block; margin-top: 6px; font: 600 12px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #ffd24a; }
 .gp-cta { margin-top: 16px; width: 100%; height: 56px; border-radius: 17px; display: flex; align-items: center; justify-content: center; gap: 6px;
   background: linear-gradient(180deg, #ffe066, #f5b800); color: #1d1400; box-shadow: 0 0 26px rgba(255,200,0,.32);
   font: 700 17px Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; }
@@ -115,3 +117,24 @@
   .gp-grid { grid-template-columns: repeat(3, 1fr); }
   .gp-t.wide { grid-column: span 3; }
 }
+
+/* Practice result: personal best */
+.pb-new { margin: 14px auto 0; width: min(320px, 100%); padding: 12px 16px; border-radius: 18px; text-align: center;
+  background: radial-gradient(120% 120% at 50% 0%, rgba(255,210,74,.22), rgba(255,210,74,.04)); border: 1.5px solid rgba(255,210,74,.6);
+  box-shadow: 0 0 30px rgba(255,200,0,.25); animation: pb-pop .5s cubic-bezier(.2,1.4,.4,1); }
+.pb-new small { display: block; font: 700 11px Oswald, sans-serif; letter-spacing: .28em; text-transform: uppercase; color: #ffd24a; }
+.pb-new b { display: block; font: 700 40px/1.05 Oswald, sans-serif; background: linear-gradient(180deg, #fff3c4, #ffd24a 60%, #e0a800); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pb-new span { display: block; font-size: 12px; color: #c9b98a; }
+.pb-old { margin-top: 10px; font-size: 13px; color: rgba(255,255,255,.45); }
+.pb-old b { color: rgba(255,255,255,.8); font-family: Oswald, sans-serif; letter-spacing: .04em; }
+@keyframes pb-pop { from { transform: scale(.8); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Handicap steppers (Cricket, Killer, High Score) */
+.gp-hcrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gp-step { text-align: center; padding: 10px 8px; border-radius: 16px; background: rgba(0,0,0,.3); border: 1.5px solid var(--r); box-shadow: 0 0 16px color-mix(in srgb, var(--r) 25%, transparent); }
+.gp-step.a { --r: #22c55e; } .gp-step.b { --r: #ff2e78; }
+.gp-step .n { display: block; font: 700 15px Oswald, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+.gp-step > div { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 4px; }
+.gp-step button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.05); font: 600 20px Oswald, sans-serif; color: #eee; }
+.gp-step b { min-width: 48px; font: 700 34px/1 Oswald, sans-serif; background: linear-gradient(180deg, #fff 35%, #bdb8cf 60%, #fff 85%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.gp-step small { display: block; font: 600 10px Oswald, sans-serif; letter-spacing: .2em; text-transform: uppercase; color: var(--r); }
