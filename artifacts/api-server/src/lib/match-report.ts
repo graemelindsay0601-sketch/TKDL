@@ -117,7 +117,9 @@ export function writeMatchReport(f: ReportFacts): MatchReport {
       ? `${W} scored better, averaging ${wAvg} with the scoring darts against ${lAvg} from ${L}.`
       : `${L} actually outscored ${W}, averaging ${lAvg} to ${wAvg}, but it came down to the finish.`);
   } else if (wAvg != null) scoring.push(`${W} averaged ${wAvg} with the scoring darts.`);
-  if (w180 || l180) {
+  // The leg-by-leg story already counts the 180s when it mentions them; don't say it twice.
+  const toldHas180 = !!(told && multiLeg && told.paragraphs.some(t => /180/.test(t)));
+  if ((w180 || l180) && !toldHas180) {
     if (w180 && l180) scoring.push(`Both found the treble 20s: ${plural(w180, "180")} for ${W}, ${plural(l180, "180")} for ${L}.`);
     else scoring.push(`${w180 ? W : L} hit ${some(w180 || l180, "180")}${w180 ? "" : " in a losing cause"}.`);
   }

@@ -8,7 +8,7 @@ import { tournamentLive } from "../lib/tournament-live";
 import { assessTournamentFormat, tournamentEvidenceFor } from "../lib/tournament-format-registry";
 import {
   TournamentError, createTournament, setEntries, startTournament, recordResult, resetResult, deleteTournament, setTournamentGame,
-  listTournaments, getTournament, getPlayed, trophiesFor,
+  listTournaments, getTournament, getPlayed, getTournamentStats, trophiesFor,
 } from "../lib/tournament-service";
 
 // Tournaments, first release: admin-created, singles, knockout or groups then knockout. Results
@@ -47,6 +47,8 @@ router.get("/admin/tournament-formats", handle(async () => {
 router.get("/tournaments", handle(async req => ({ tournaments: await listTournaments(isAdmin(req)), canManage: isAdmin(req) })));
 router.get("/tournaments/:id", handle(async req => ({ ...(await getTournament(String(req.params.id), isAdmin(req))), canManage: isAdmin(req) })));
 /** A played match or tie, night by night: score, sets and (for nights played from 21 Dec 2026) every leg. */
+/** Whole-tournament stats; the page shows them once the tournament is over (admins can preview). */
+router.get("/tournaments/:id/stats", handle(async req => getTournamentStats(String(req.params.id), isAdmin(req))));
 router.get("/tournaments/:id/fixtures/:fixtureId/played", handle(async req => getPlayed(String(req.params.id), String(req.params.fixtureId), isAdmin(req))));
 
 /** Result from the scorer. No login needed (the shared tablet), like league match saves; admins can correct. */

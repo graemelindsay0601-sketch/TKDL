@@ -12,7 +12,9 @@ export const NightViewCtx = createContext<(p: NightPick) => void>(() => {});
 export const useOpenNight = () => useContext(NightViewCtx);
 
 type Played = { winner: string | null; legsA: number | null; legsB: number | null; detail: string | null; setsBestOf: number | null; legsPerSet: number | null;
-  bestOf: number | null; source: string | null; stats: { summary?: MatchSummary; legs?: SavedLeg[] } | null };
+  bestOf: number | null; source: string | null; stats: { summary?: MatchSummary; legs?: SavedLeg[] } | null;
+  /** The night told like a league match report (from its saved legs). */
+  report?: { headline: string; standfirst: string; paragraphs: string[] } | null };
 type PlayedResp = { match: Played & { sideA: string | null; sideB: string | null }; nights: (Played & { kind: string; number: number })[] };
 
 export function NightView({ tournamentId, pick, onClose }: { tournamentId: string; pick: NightPick; onClose: () => void }) {
@@ -40,8 +42,9 @@ export function NightView({ tournamentId, pick, onClose }: { tournamentId: strin
         {p && <>
           <h2>{names[wIdx]} {score ? `won ${score}${p.setsBestOf ? " in sets" : ""}` : "won"}</h2>
           <p className="tn-note" style={{ margin: "4px 0 0" }}>
-            {p.setsBestOf ? setsLabel(p.setsBestOf, p.legsPerSet ?? 5) : p.bestOf ? lengthLabel(p.bestOf) : ""}{p.source === "admin" ? " · entered by admin" : ""}
+            {(p.setsBestOf ? setsLabel(p.setsBestOf, p.legsPerSet ?? 5) : p.bestOf ? lengthLabel(p.bestOf) : "").replace(/^./, c => c.toUpperCase())}{p.source === "admin" ? " · entered by admin" : ""}
           </p>
+          {p.report && <Report r={p.report} />}
           {p.stats?.summary && <>
             <div className="tn-stats-head"><b className={wIdx === 0 ? "w" : ""}>{names[0]}</b><span /><b className={wIdx === 1 ? "w" : ""}>{names[1]}</b></div>
             {p.stats.summary.rows.map(r => { const l = leader(r); return (
@@ -97,4 +100,16 @@ export function NightView({ tournamentId, pick, onClose }: { tournamentId: strin
 function visitRows(l: SavedLeg): (SavedLeg["v"][number] | null)[][] {
   const a = l.v.filter(v => v[0] === 0), b = l.v.filter(v => v[0] === 1);
   return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [a[i] ?? null, b[i] ?? null]);
+}
+
+/** A match or tournament report: headline, what it was, then the story. */
+export function Report({ r, kicker = "The report" }: { r: { headline: string; standfirst: string; paragraphs: string[] }; kicker?: string }) {
+  return (
+    <article className="tn-rep">
+      <small>{kicker}</small>
+      <h3>{r.headline}</h3>
+      {r.standfirst && <p className="sf">{r.standfirst}</p>}
+      {r.paragraphs.map((t, i) => <p key={i}>{t}</p>)}
+    </article>
+  );
 }
