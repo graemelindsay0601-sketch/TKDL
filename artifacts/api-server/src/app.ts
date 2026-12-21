@@ -1870,6 +1870,7 @@ async function initSchemaAndData(): Promise<boolean> {
   await runMigrationStep("addTournamentGamePerNight", addTournamentGamePerNight);
   await runMigrationStep("addTournamentSets", addTournamentSets);
   await runMigrationStep("addShadowRemovals", async () => (await import("./lib/shadow-practice-rows")).ensureShadowRemovals());
+  await runMigrationStep("addShadowGameDarts", async () => (await import("./lib/shadow-practice-rows")).ensureShadowGameDarts());
   await runInitStep("seedPlayoffMatches", seedPlayoffMatches);
   await runInitStep("seedSessions", seedSessions);
   await runInitStep("seedUsers", seedUsers);

@@ -7,7 +7,8 @@ import { createNotification } from "../services/notificationService";
 import { getSetting, setSetting } from "../lib/settingsService";
 import { getDefaultLeagueId } from "../lib/currentLeague";
 import { requireAdminSession } from "../middleware/requireAdminSession";
-import { applyVisit, average, matchStats, newState, undoLast, type OnlineSettings, type OnlineState } from "../lib/online-x01";
+import { applyVisit, average, matchStats, newState, shadowDartsOf, undoLast, type OnlineSettings, type OnlineState } from "../lib/online-x01";
+import { ensureShadowGameDarts } from "../lib/shadow-practice-rows";
 import { logger } from "../lib/logger";
 import { applyCricketVisit, cricketMatchStats, mpr, newCricketState, undoCricket, type CricketDart, type CricketSettings, type CricketState } from "../lib/online-cricket";
 
@@ -128,7 +129,23 @@ async function save(r: Row, state: OnlineState, status = r.status): Promise<Row>
     winner_id = ${winner}, updated_at = NOW() WHERE id = ${r.id} AND version = ${r.version} RETURNING *`)).rows as Row[];
   if (!u) throw Object.assign(new Error("Someone else just moved: try again"), { status: 409 });
   broadcast(u.id, "match", await view(u));
+  if (done === "finished" && r.status !== "finished") void shadowFromOnline(u);
   return u;
+}
+
+/** A finished online X01 match: each player's dart-by-dart visits go to their Shadow (Graeme, 21 Dec 2026). Best effort. */
+async function shadowFromOnline(r: Row): Promise<void> {
+  if (isCricket(r.settings) || !r.p2_id) return;
+  try {
+    await ensureShadowGameDarts();
+    for (const [seat, pid] of [[0, r.p1_id], [1, r.p2_id]] as const) {
+      const sd = shadowDartsOf(r.state, seat);
+      if (!sd.dartLog.length) continue;
+      await db.execute(sql`INSERT INTO shadow_game_darts (source, ref, player_id, game_type_key, game_type_name, darts, score, s180, checkout_hits, checkout_attempts, dart_log)
+        VALUES ('online', ${`online:${r.id}`}, ${pid}, ${String(r.settings.start)}, ${`${r.settings.start} online`}, ${sd.darts}, ${sd.score}, ${sd.s180}, ${sd.checkoutHits}, ${sd.checkoutAttempts}, ${JSON.stringify(sd.dartLog)}::jsonb)
+        ON CONFLICT (ref, player_id) DO NOTHING`);
+    }
+  } catch (e) { logger.warn({ err: e, match: r.id }, "online match darts not saved for Shadow"); }
 }
 function code(): string {
   const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -340,7 +357,8 @@ router.post("/online/matches/:id/visit", (req, res) => act(req, res, async (r, s
   const score = Number((req.body as { score?: number })?.score);
   const darts = Number((req.body as { darts?: number })?.darts) || undefined;
   const bust = (req.body as { bust?: boolean })?.bust === true;
-  const next = applyVisit(r.state, r.settings, seat, score, { darts, bust });
+  const dartList = (req.body as { dartList?: unknown })?.dartList;
+  const next = applyVisit(r.state, r.settings, seat, score, { darts, bust, dartList });
   if (typeof next === "string") return MESSAGES[next] ?? next;
   return save(r, next);
 }));

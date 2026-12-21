@@ -128,7 +128,7 @@ export function LocalCompetitionMatchPage({ ctx, competitionId, fixtureId }: { c
       {current.fixture.score?.join("–")}{back}</div>;
   }
   return <CareerScorerStage stream={{ saveId: id, refId: match.id, side: { kind: "LOCAL", format: session!.format, firstThrower: (0) as 0 | 1, opponentName: opponent?.name ?? "Opponent", opponentAvg: bot!.avg, darts: () => log.current } }} message={message} title={`${player.name} vs ${opponent?.name ?? "your opponent"}`}>
-    <GameScorer key={match.id} p1Name={player.name} p2Name={opponent?.name ?? "Opponent"} gameType={careerGameType(session!.format)}
+    <GameScorer key={match.id} shadowFeed={{ source: "career", ref: `career:${String(match.id)}`, playerIds: "me" }} p1Name={player.name} p2Name={opponent?.name ?? "Opponent"} gameType={careerGameType(session!.format)}
       botConfig={bot!} firstThrower={0} {...scorerLength(session!.format)} initialRecovery={recovery} onRecoveryState={() => {}}
       botVisitPlanner={planner} onDartLog={onDartLog} onWin={() => send(log.current)} onAbandon={() => history.back()} />
   </CareerScorerStage>;

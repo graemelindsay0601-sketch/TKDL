@@ -263,6 +263,9 @@ export default function TournamentMatch() {
         onRecoveryState={(r: ScorerRecoveryState) => { saved.current = { ...saved.current, recovery: r }; save(fixtureId, saved.current); }}
         onLiveState={(s: LiveScoreState) => { liveScore.current = s; if (!scoring) setScoring(true); }}
         onPracticeStats={(s: PracticeStats) => { statsRef.current = s; }}
+        // Every night counts towards both players' Shadow (Graeme, 21 Dec 2026); admin can remove one.
+        shadowFeed={{ source: "tournament", ref: `tournament:${saved.current.key}:${stage}`,
+          playerIds: [d.entries.find(e => e.id === f.sideA)?.playerId ?? null, d.entries.find(e => e.id === f.sideB)?.playerId ?? null] }}
         // The scorer sends its stats straight after the win, so give it a moment before saving.
         onWin={(r: GameResult) => { window.setTimeout(() => void submit({ winnerIdx: (r.winnerIdx === 1 ? 1 : 0), detail: r.detail }), 50); }}
         onAbandon={() => { if (confirm("Leave this match? Nothing is saved to the tournament.")) { clear(fixtureId); go(`/tournaments/${id}`); } }}

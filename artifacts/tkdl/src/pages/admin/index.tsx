@@ -61,7 +61,7 @@ const ADMIN_TOOLS = [
   ["arcade-balance", "Arcade Balancing", "boss battle board curse difficulty runs"],
   ["achievements-v2", "Achievements", "new achievements cabinet switch on preview report coins"],
   ["feature-flags", "Feature Flags", "access settings toggles"],
-  ["shadow-games", "Shadow: Practice games", "shadow practice player 2 remove game darts"],
+  ["shadow-games", "Shadow: games", "shadow practice tournament online career player 2 remove game darts"],
   ["shadow-testing-grounds", "Testing Grounds", "experimental shadow x01 profile admin preview"],
   ["game-usage", "Game usage", "games played most least hide retire dead"],
   ["game-types", "Game Types", "scorer formats"],
@@ -347,7 +347,7 @@ function AdminContent({ onLock }: { onLock: () => void }) {
       </div>
       <div id="feature-flags" className="scroll-mt-24"><FeatureFlags /></div>
       <div id="shadow-games" className="scroll-mt-24">
-        <CollapsibleAdminSection sectionId="shadow-games" title="Shadow: Practice games" icon={Swords} accent="#a78bfa" borderColor="rgba(167,139,250,0.2)" background="rgba(167,139,250,0.025)">
+        <CollapsibleAdminSection sectionId="shadow-games" title="Shadow: games" icon={Swords} accent="#a78bfa" borderColor="rgba(167,139,250,0.2)" background="rgba(167,139,250,0.025)">
           <ShadowGamesAdmin />
         </CollapsibleAdminSection>
       </div>
