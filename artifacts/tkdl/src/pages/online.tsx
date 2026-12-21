@@ -561,7 +561,7 @@ function OnlineMatch({ id }: { id: number }) {
         scores={rem}
         turn={m.state.turn}
         heading={`${m.settings.start} · Leg ${m.state.leg}`}
-        legsLine={`${m.settings.legs === 1 ? "1 leg" : `Best of ${m.settings.legs}`} · online`}
+        legsLine={`${m.settings.legs === 1 ? "1 leg" : `First to ${Math.floor(m.settings.legs / 2) + 1}`} · online`}
         legWins={m.state.legsWon} legsNeeded={Math.floor(m.settings.legs / 2) + 1}
         stats={[{ avg: m.players[0].avg.toFixed(1), darts: dartsBy(0) }, { avg: m.players[1].avg.toFixed(1), darts: dartsBy(1) }]}
         routes={[0, 1].map(i => { const v = live(i as 0 | 1); return i === m.state.turn && v <= 170 && v > 1 ? CHECKOUTS[v] : undefined; }) as [string | undefined, string | undefined]}
