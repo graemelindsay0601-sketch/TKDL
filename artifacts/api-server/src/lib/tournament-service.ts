@@ -4,6 +4,8 @@
 // Rules are in tournament-draw.ts; this file is storage and transactions.
 import { sql } from "drizzle-orm";
 import { statsJson } from "./tournament-stats-json";
+import { tournamentStats, type PlayedNight } from "./tournament-stats";
+import { nightReport, tournamentReport, type TieResult } from "./tournament-report";
 import { db } from "@workspace/db";
 import {
   planDraw, groupStandings, knockoutQualifiers, orderBySeed, validateDrawSettings, tieState,
@@ -440,6 +442,40 @@ export async function listTournaments(isAdmin: boolean) {
   return rows.map(t => ({ ...present(t), entryCount: Number(t.entry_count), championName: t.champion_name ?? null }));
 }
 
+/** Whole-tournament stats (lib/tournament-stats.ts) from every played night and one-night match. */
+export async function getTournamentStats(tournamentId: string, isAdmin: boolean) {
+  const t = await loadTournamentRow(tournamentId);
+  if (t.lifecycle === "draft" && !isAdmin) throw new TournamentError(404, "Tournament not found");
+  const fixtures = (await db.execute(sql`SELECT id, side_a_entry_id, side_b_entry_id, winner_entry_id, status, nights, result_stats, stage, round_number, legs_a, legs_b, sets_best_of FROM tournament_fixtures
+    WHERE tournament_id = ${tournamentId} AND side_a_entry_id IS NOT NULL AND side_b_entry_id IS NOT NULL`)).rows as Row[];
+  const nightRows = (await db.execute(sql`SELECT fixture_id, winner_entry_id, stats FROM tournament_nights WHERE tournament_id = ${tournamentId}`)).rows as Row[];
+  const played: PlayedNight[] = [];
+  for (const f of fixtures) {
+    const a = String(f.side_a_entry_id), b = String(f.side_b_entry_id);
+    if (Number(f.nights ?? 1) > 1) {
+      for (const n of nightRows.filter(x => String(x.fixture_id) === String(f.id)))
+        played.push({ sideA: a, sideB: b, winner: n.winner_entry_id ? String(n.winner_entry_id) : null, stats: (n.stats ?? null) as PlayedNight["stats"] });
+    } else if (f.status === "completed") {
+      played.push({ sideA: a, sideB: b, winner: f.winner_entry_id ? String(f.winner_entry_id) : null, stats: (f.result_stats ?? null) as PlayedNight["stats"] });
+    }
+  }
+  const stats = tournamentStats(played);
+  // The story of the event (tournament-report.ts): the champion's road through the knockout.
+  const names = new Map(((await db.execute(sql`SELECT id, display_name FROM tournament_entries WHERE tournament_id = ${tournamentId}`)).rows as Row[]).map(e => [String(e.id), String(e.display_name)]));
+  const ko = fixtures.filter(f => f.stage === "knockout");
+  const rounds = Math.max(0, ...ko.map(f => Number(f.round_number ?? 0)));
+  const roundName = (r: number) => (r === rounds ? "Final" : r === rounds - 1 ? "Semi-final" : r === rounds - 2 ? "Quarter-final" : `Round ${r}`);
+  const ties: TieResult[] = ko.filter(f => f.status === "completed").map(f => {
+    const a = f.legs_a == null ? null : Number(f.legs_a), b = f.legs_b == null ? null : Number(f.legs_b);
+    const wIsA = String(f.winner_entry_id) === String(f.side_a_entry_id);
+    const score = a == null || b == null ? null : `${wIsA ? a : b}–${wIsA ? b : a}${Number(f.nights ?? 1) > 1 ? " on nights" : f.sets_best_of ? " in sets" : ""}`;
+    return { round: Number(f.round_number ?? 0), roundName: roundName(Number(f.round_number ?? 0)), a: String(f.side_a_entry_id), b: String(f.side_b_entry_id), winner: f.winner_entry_id ? String(f.winner_entry_id) : null, score };
+  });
+  const settings = (t.settings ?? {}) as { trophyName?: string };
+  const report = tournamentReport({ name: String(t.name), trophy: settings.trophyName ?? null, champion: t.champion_entry_id ? String(t.champion_entry_id) : null, ties, stats, nameOf: id => names.get(id) ?? "?" });
+  return { finished: t.lifecycle === "completed", ...stats, report };
+}
+
 /** A played match or tie, night by night, with what was saved for each (for "see this night"). */
 export async function getPlayed(tournamentId: string, fixtureId: string, isAdmin: boolean) {
   const t = await loadTournamentRow(tournamentId);
@@ -447,12 +483,25 @@ export async function getPlayed(tournamentId: string, fixtureId: string, isAdmin
   const f = (await db.execute(sql`SELECT * FROM tournament_fixtures WHERE id = ${fixtureId} AND tournament_id = ${tournamentId}`)).rows[0] as Row | undefined;
   if (!f) throw new TournamentError(404, "Match not found");
   const nights = (await db.execute(sql`SELECT * FROM tournament_nights WHERE fixture_id = ${fixtureId} ORDER BY kind DESC, night_number`)).rows as Row[];
+  const ents = new Map(((await db.execute(sql`SELECT id, display_name FROM tournament_entries WHERE tournament_id = ${tournamentId}`)).rows as Row[]).map(e => [String(e.id), String(e.display_name)]));
+  const names: [string, string] = [ents.get(String(f.side_a_entry_id)) ?? "?", ents.get(String(f.side_b_entry_id)) ?? "?"];
+  // The match report for a night with its legs kept (tournament-report.ts), like the league's.
+  const reportFor = (r: Row, stats: unknown, key: string) => {
+    const st = stats as { legs?: Parameters<typeof nightReport>[0]["legs"]; summary?: { rows?: { label: string; a: string; b: string }[] } } | null;
+    if (!st?.legs?.length || !r.winner_entry_id) return null;
+    const co = st.summary?.rows?.find(x => x.label === "Checkouts");
+    try {
+      return nightReport({ key, gameType: String(r.game_key ?? f.game_key ?? t.game_type_key ?? "501"), names, winnerSeat: String(r.winner_entry_id) === String(f.side_a_entry_id) ? 0 : 1,
+        legs: st.legs, setsBestOf: r.sets_best_of == null ? null : Number(r.sets_best_of), legsPerSet: r.legs_per_set == null ? null : Number(r.legs_per_set),
+        bestOf: r.best_of == null ? null : Number(r.best_of), checkouts: [co?.a, co?.b] });
+    } catch { return null; }
+  };
   const one = (r: Row, stats: unknown) => ({ winner: r.winner_entry_id ? String(r.winner_entry_id) : null, legsA: r.legs_a ?? null, legsB: r.legs_b ?? null,
     detail: (r.detail ?? r.result_detail ?? null) as string | null, setsBestOf: r.sets_best_of ?? null, legsPerSet: r.legs_per_set ?? null,
     bestOf: r.best_of ?? null, gameKey: r.game_key ?? null, playedAt: r.played_at ?? null, source: r.source ?? r.result_source ?? null, stats: stats ?? null });
   return {
-    match: { id: String(f.id), sideA: f.side_a_entry_id ? String(f.side_a_entry_id) : null, sideB: f.side_b_entry_id ? String(f.side_b_entry_id) : null, ...one(f, f.result_stats) },
-    nights: nights.map(n => ({ kind: String(n.kind), number: Number(n.night_number), ...one(n, n.stats) })),
+    match: { id: String(f.id), sideA: f.side_a_entry_id ? String(f.side_a_entry_id) : null, sideB: f.side_b_entry_id ? String(f.side_b_entry_id) : null, ...one(f, f.result_stats), report: reportFor(f, f.result_stats, `${f.id}`) },
+    nights: nights.map(n => ({ kind: String(n.kind), number: Number(n.night_number), ...one(n, n.stats), report: reportFor(n, n.stats, `${f.id}:${n.kind}:${n.night_number}`) })),
   };
 }
 
