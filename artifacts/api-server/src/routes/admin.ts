@@ -97,11 +97,22 @@ router.get("/admin/shadow-games", requireAdminSession, async (_req, res): Promis
         EXISTS (SELECT 1 FROM shadow_removed_sessions r WHERE r.session_id = s.id AND r.player_id = s.player2_id) p2_removed
       FROM practice_sessions s JOIN players p1 ON p1.id = s.player1_id JOIN players p2 ON p2.id = s.player2_id
       WHERE s.player2_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 60`)).rows as any[];
-    res.json({ games: rows.map(r => ({ id: Number(r.id), playedAt: new Date(r.created_at).toISOString(), game: r.game_type_name ?? "Practice",
+    const practice = rows.map(r => ({ kind: "practice" as const, id: Number(r.id), playedAt: new Date(r.created_at).toISOString(), game: r.game_type_name ?? "Practice", source: "practice",
       players: [
         { id: Number(r.player1_id), name: r.p1_name, darts: Number(r.p1_darts ?? 0), removed: !!r.p1_removed },
         { id: Number(r.player2_id), name: r.p2_name, darts: Number(r.p2_darts ?? 0), removed: !!r.p2_removed },
-      ] })) });
+      ] }));
+    // Other games that use the scorer (tournaments, online, Career, Boss Battle…): one row per player, grouped by game.
+    const other = (await db.execute(sql`SELECT g.id, g.ref, g.source, g.created_at, g.game_type_name, g.player_id, p.name, g.darts, g.removed_at
+      FROM shadow_game_darts g JOIN players p ON p.id = g.player_id ORDER BY g.created_at DESC LIMIT 120`).catch(() => ({ rows: [] }))).rows as any[];
+    const byRef = new Map<string, { kind: "other"; id: number; playedAt: string; game: string; source: string; players: { id: number; rowId: number; name: string; darts: number; removed: boolean }[] }>();
+    for (const r of other) {
+      const g = byRef.get(r.ref) ?? { kind: "other" as const, id: Number(r.id), playedAt: new Date(r.created_at).toISOString(), game: r.game_type_name ?? "Game", source: String(r.source), players: [] as { id: number; rowId: number; name: string; darts: number; removed: boolean }[] };
+      g.players.push({ id: Number(r.player_id), rowId: Number(r.id), name: r.name, darts: Number(r.darts ?? 0), removed: !!r.removed_at });
+      byRef.set(r.ref, g);
+    }
+    const games = [...practice, ...byRef.values()].sort((a, b) => b.playedAt.localeCompare(a.playedAt)).slice(0, 80);
+    res.json({ games });
   } catch (e) { res.status(500).json({ error: "Couldn't load games" }); }
 });
 router.post("/admin/shadow-games/:sessionId/:playerId", requireAdminSession, async (req, res): Promise<void> => {
@@ -111,6 +122,16 @@ router.post("/admin/shadow-games/:sessionId/:playerId", requireAdminSession, asy
   if (!s) { res.status(404).json({ error: "That player isn't in that game" }); return; }
   if (req.body?.removed === true) await db.execute(sql`INSERT INTO shadow_removed_sessions (session_id, player_id, removed_by) VALUES (${sessionId}, ${playerId}, 'admin') ON CONFLICT DO NOTHING`);
   else await db.execute(sql`DELETE FROM shadow_removed_sessions WHERE session_id = ${sessionId} AND player_id = ${playerId}`);
+  res.json({ ok: true });
+});
+
+/** Take a non-Practice game (tournament, online, Career…) out of one player's Shadow, or put it back. */
+router.post("/admin/shadow-game-darts/:rowId", requireAdminSession, async (req, res): Promise<void> => {
+  const rowId = Number(req.params.rowId);
+  if (!Number.isInteger(rowId)) { res.status(400).json({ error: "Bad id" }); return; }
+  const removed = req.body?.removed === true;
+  const r = await db.execute(sql`UPDATE shadow_game_darts SET removed_at = ${removed ? sql`now()` : null}, removed_by = ${removed ? "admin" : null} WHERE id = ${rowId} RETURNING id`);
+  if (!r.rows.length) { res.status(404).json({ error: "Not found" }); return; }
   res.json({ ok: true });
 });
 

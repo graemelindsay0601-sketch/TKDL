@@ -121,7 +121,7 @@ export function StreamLivePage({ ctx, streamId }: { ctx: ShellContext; streamId:
             <DrillScorer key={session.id} spec={drill} initialDarts={session.darts as Dart[]} onVisit={send} />
           </div> : !over ? <CareerScorerStage title={`${session.handle} vs ${session.challenger.name}`}
             hud={<StreamHud session={session} chat={chat} fresh={fresh} onAnswer={answer} answering={answering} />}>
-            <GameScorer key={`${session.id}:${session.round}`} p1Name={session.handle} p2Name={session.challenger.name} gameType={careerGameType(session.format as LiveSession["format"])}
+            <GameScorer key={`${session.id}:${session.round}`} shadowFeed={{ source: "career", ref: `career:${String(`${session.id}:${session.round}`)}`, playerIds: "me" }} p1Name={session.handle} p2Name={session.challenger.name} gameType={careerGameType(session.format as LiveSession["format"])}
               botConfig={session.challenger.bot!.config} firstThrower={session.firstThrower} {...scorerLength(session.format as LiveSession["format"])}
               initialRecovery={initialRecovery} onRecoveryState={() => { /* the server keeps the stream's dart log */ }}
               botVisitPlanner={botVisitPlanner} onDartLog={onDartLog} onWin={() => send(log.current)} onAbandon={() => setEnding(true)} />

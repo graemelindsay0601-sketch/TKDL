@@ -135,3 +135,9 @@ export function useCurrentPlayer() {
   const { user } = useAuth();
   return user ? { playerId: user.playerId, playerName: user.playerName } : null;
 }
+
+/** The logged-in player, or null (also when rendered outside the app's AuthProvider). */
+export function useCurrentPlayerId(): number | null {
+  const ctx = useContext(AuthContext);
+  return ctx?.user?.playerId ?? null;
+}

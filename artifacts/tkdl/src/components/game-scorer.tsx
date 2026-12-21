@@ -33,6 +33,8 @@ import "./bull-up.css";
 import { GauntletScorer } from "./gauntlet/GauntletScorer";
 import { useFeature } from "@/lib/useFeature";
 import * as Caller from "@/lib/caller-pack";
+import { sendShadowDarts, type ShadowFeed } from "@/lib/shadow-feed";
+import { useCurrentPlayerId } from "@/context/auth";
 export type { PracticeStats };
 
 export type GameTypeOption = {
@@ -212,8 +214,8 @@ function BullUpPhase({ p1Name, p2Name, botHitAcc, onComplete }: {
 // ── GameScorer ────────────────────────────────────────────────────────────────
 
 export function GameScorer({
-  p1Name, p2Name, gameType, botConfig, onWin, onAbandon, onPracticeStats,
-  legs, setsToWin, legsToWinSet,
+  p1Name, p2Name, gameType, botConfig, onWin, onAbandon, onPracticeStats: onPracticeStatsProp,
+  legs, setsToWin, legsToWinSet, shadowFeed,
   teamNames, playerNames, soloMode, bullUp, scorerThemeColor, teamTurnOrder,
   onLiveState, initialRecovery, onRecoveryState, firstThrower, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, topBanner,
   aimRecording,
@@ -226,6 +228,8 @@ export function GameScorer({
   onWin: (result: GameResult) => void;
   onAbandon: () => void;
   onPracticeStats?: (s: PracticeStats) => void;
+  /** Feed each human player's darts to their Shadow when the game ends (tournaments, Career, …); see lib/shadow-feed.ts. */
+  shadowFeed?: ShadowFeed;
   legs?: number;
   setsToWin?: number;
   legsToWinSet?: number;
@@ -275,6 +279,17 @@ export function GameScorer({
   const swapless = gameType.engine === "X01" || gameType.engine === "Cricket" || gauntlet;
   const isBullUpApplicable = (!!bullUp || gauntlet) && !soloMode && firstThrower === undefined && (swapless || !botConfig);
   const [starterIdx, setStarterIdx] = useSnapState<0 | 1 | null>("GameScorer.starterIdx", () => initialRecovery?.starterIdx ?? firstThrower ?? (isBullUpApplicable ? null : 0));
+  // Shadow: when the game ends, each human seat's darts go to that player's Shadow. Non-X01/Cricket
+  // engines swap seats when Player 2 wins the bull-up, so the ids swap with them.
+  const meId = useCurrentPlayerId();
+  const onPracticeStats = shadowFeed || onPracticeStatsProp ? (st: PracticeStats) => {
+    if (shadowFeed) {
+      const ids: [number | null, number | null] = shadowFeed.playerIds === "me" ? [meId, null] : shadowFeed.playerIds;
+      const swapped = starterIdx === 1 && !swapless;
+      sendShadowDarts({ ...shadowFeed, playerIds: swapped ? [ids[1], ids[0]] : ids }, gameType, st);
+    }
+    onPracticeStatsProp?.(st);
+  } : undefined;
   const gameOnCalled = useRef(!!initialRecovery);
   useEffect(() => {
     if (starterIdx === null || selfCalls || !packOn || gameOnCalled.current) return;

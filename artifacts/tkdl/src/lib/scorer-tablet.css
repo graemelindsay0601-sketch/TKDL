@@ -94,29 +94,50 @@
   .kp-grid button { height: 76px; }
 }
 
-/* ── Tablet scale (Dec 2026): scores grow with their card, keys stop stretching ── */
+/* ── Tablet portrait (21 Dec 2026): players side by side like the phone. The keys get a fixed,
+   comfortable size instead of stretching, and the score area takes the spare height. ── */
 @media (min-width: 700px) and (max-aspect-ratio: 5/4) {
-  /* Players stack full width, so each score can be big; the cards share the free height. */
-  .mx-board:not(.solo) { flex: none; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
-  /* Wide card, broadcast style: name and leg pips on top, the score big on the left, and
-     Last / Avg / Darts as stat tiles down the right. The player at the oche gets the bigger score. */
-  .mx-board:not(.solo) .mx-card { display: grid; grid-template-columns: minmax(0, 1fr) 190px; grid-template-rows: auto auto auto auto;
-    column-gap: 18px; row-gap: 8px; align-content: center; padding: 16px 20px 18px 26px; }
-  .mx-board:not(.solo) .mx-card-top { grid-column: 1 / -1; }
-  .mx-board:not(.solo) .mx-name { font-size: 28px; letter-spacing: .08em; }
-  .mx-board:not(.solo) .mx-card.is-on .mx-name { color: #fff; }
-  .mx-board:not(.solo) .mx-dots i { width: 14px; height: 14px; border-width: 2px; }
-  .mx-board:not(.solo) .mx-score { grid-column: 1; grid-row: 2 / span 3; align-self: center; font-size: clamp(130px, 15vh, 220px); }
-  .mx-board:not(.solo) .mx-card:not(.is-on) .mx-score { font-size: clamp(96px, 11vh, 160px); }
-  .mx-board:not(.solo) .mx-card > :nth-child(3) { grid-column: 2; grid-row: 2; }
-  .mx-board:not(.solo) .mx-stats { grid-column: 2; grid-row: 3 / span 2; display: flex; flex-direction: column; gap: 6px; border-top: 0; padding-top: 0; }
-  .mx-board:not(.solo) .mx-last, .mx-board:not(.solo) .mx-stats > span {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 14px; border-radius: 12px;
+  .mx-col { gap: 14px; }
+  .mx-board { flex: 1 1 auto; min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .mx-board.solo { grid-template-columns: minmax(0, 1fr); }
+  /* Each card a column: name and leg pips, the score big, then stat tiles. */
+  .mx-board .mx-card { display: flex; flex-direction: column; justify-content: center; align-items: stretch; gap: 10px; padding: 18px 22px; border-radius: 24px; container-type: inline-size; }
+  .mx-board .mx-name { font-size: 28px; letter-spacing: .08em; }
+  .mx-board .mx-card.is-on .mx-name { color: #fff; }
+  .mx-board .mx-dots i { width: 14px; height: 14px; border-width: 2px; }
+  .mx-board .mx-score { font-size: clamp(100px, min(38cqi, 13vh), 190px); line-height: .95; margin: 2px 0 4px; }
+  /* Solo (practice): one wide card, score on the left, Last and the stat tiles on the right. */
+  .mx-board.solo .mx-card { display: grid; grid-template-columns: minmax(0, 1fr) 250px; grid-template-rows: auto 1fr auto; column-gap: 22px; row-gap: 10px; }
+  .mx-board.solo .mx-card-top { grid-column: 1 / -1; }
+  .mx-board.solo .mx-card { container-type: size; height: 100%; }
+  .mx-board.solo .mx-score { grid-column: 1; grid-row: 2 / span 2; align-self: center; font-size: clamp(100px, min(34cqi, 62cqh), 260px); margin: 0; }
+  .mx-board.solo .mx-card > :nth-child(3) { grid-column: 2; grid-row: 2; align-self: end; }
+  .mx-board.solo .mx-stats { grid-column: 2; grid-row: 3; }
+  .mx-board .mx-last { font-size: 15px; }
+  .mx-board .mx-last b { font-size: 24px; }
+  .mx-board .mx-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; border-top: 0; padding-top: 0; }
+  .mx-board .mx-stats > span {
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 6px; border-radius: 14px;
     background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08);
-    font: 600 12px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #9d99b0; }
-  .mx-board:not(.solo) .mx-last b, .mx-board:not(.solo) .mx-stats b { font-size: 26px; letter-spacing: 0; color: #fff; }
-  .mx-board:not(.solo) .mx-route { align-self: stretch; text-align: center; max-width: none; padding: 12px 10px; border-radius: 14px; font-size: 20px; }
-  .mx-pad { flex: 1 1 auto; min-height: 0; grid-template-rows: repeat(4, minmax(56px, 1fr)); }
+    font: 600 11px Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #9d99b0; }
+  .mx-board .mx-stats b { font-size: 26px; letter-spacing: 0; color: #fff; }
+  .mx-board .mx-route { align-self: stretch; text-align: center; max-width: none; padding: 10px; border-radius: 14px; font-size: 20px; }
+  /* Total mode: this visit, quick scores and the number pad at a fixed size. */
+  .mx-strip { min-height: 96px; padding: 0 26px; border-radius: 22px; }
+  .mx-strip-num { font-size: 72px; }
+  .mx-quick { gap: 10px; }
+  .mx-quick button { height: 72px; font-size: 28px; border-radius: 16px; }
+  .mx-pad { flex: none; gap: 12px; grid-template-rows: repeat(4, clamp(76px, 8.5vh, 112px)); }
+  .mx-pad button { font-size: 46px; border-radius: 18px; }
+  /* Per dart: dart slots, aim chips and rings get room; the 20–1 grid stops stretching. */
+  .mx-slots { grid-template-columns: repeat(3, minmax(0, 1fr)) 110px; gap: 10px; }
+  .mx-slot { height: 76px; border-radius: 18px; }
+  .mx-slot small { font-size: 12px; }
+  .mx-slot b { font-size: 34px; }
+  .mx-mult button { height: 58px; font-size: 17px; border-radius: 16px; }
+  .mx-grid { flex: none; gap: 10px; grid-template-rows: repeat(4, clamp(64px, 7vh, 100px)); }
+  .mx-grid button { font-size: 36px; border-radius: 16px; }
+  .mx-row4 button { height: 66px; font-size: 22px; border-radius: 16px; }
 }
 @media (min-width: 900px) and (min-aspect-ratio: 5/4) {
   .mx-l .mx-card { container-type: inline-size; }

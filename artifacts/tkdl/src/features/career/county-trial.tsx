@@ -39,7 +39,7 @@ export function CountyTrialPage({ ctx, matchId }: { ctx: ShellContext; matchId: 
     <h2>{session.won ? `You won the county trial against ${session.opponent.name}` : `${session.opponent.name} won the county trial`}</h2>{back}</div>;
   const matchLength = session.format.unit === "LEGS" ? session.format.bestOfLegs : session.format.bestOfSets;
   return <CareerScorerStage stream={{ saveId: id, refId: session.id, side: { kind: "COUNTY_TRIAL", format: session.format, firstThrower: (session.firstThrower) as 0 | 1, opponentName: session.opponent.name, opponentAvg: session.opponent.bot.config.avg, darts: () => log.current } }} message={message} title={`${session.you} vs ${session.opponent.name}`}>
-    <GameScorer key={session.id} p1Name={session.you} p2Name={session.opponent.name}
+    <GameScorer key={session.id} shadowFeed={{ source: "career", ref: `career:${String(session.id)}`, playerIds: "me" }} p1Name={session.you} p2Name={session.opponent.name}
       gameType={careerGameType(session.format as LiveSession["format"])} botConfig={session.opponent.bot.config}
       firstThrower={session.firstThrower} {...scorerLength(session.format as LiveSession["format"])}
       initialRecovery={recovery} onRecoveryState={() => {}} botVisitPlanner={planner} onDartLog={onDartLog}

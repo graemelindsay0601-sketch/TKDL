@@ -118,7 +118,7 @@ export function LocalNightPlayPage({ ctx, nightId }: { ctx: ShellContext; nightI
     <DrillScorer key={session.id} spec={session.drill.spec} initialDarts={session.drill.darts as Dart[]} onVisit={darts => send(darts)} />
     {message && <p role="alert">{message}</p>}{back}</div>;
   return <CareerScorerStage message={message} title={`${session.title} · ${m!.round}: ${session.you} vs ${m!.opponent.name}`}>
-    <GameScorer key={`${session.id}:${m!.round}`} p1Name={session.you} p2Name={m!.opponent.name}
+    <GameScorer key={`${session.id}:${m!.round}`} shadowFeed={{ source: "career", ref: `career:${String(`${session.id}:${m!.round}`)}`, playerIds: "me" }} p1Name={session.you} p2Name={m!.opponent.name}
       gameType={careerGameType(m!.format as LiveSession["format"])} botConfig={m!.opponent.bot.config}
       firstThrower={m!.firstThrower} {...scorerLength(m!.format as LiveSession["format"])}
       initialRecovery={recovery} onRecoveryState={() => {}} botVisitPlanner={planner} onDartLog={onDartLog}

@@ -25,6 +25,7 @@ import { moveForPhase, effectsForMove, perkEffects, pickLine, type Boss, type Pe
 import { bossHealth, phaseFor, visitImpact, type FightState, type TwistId } from "@/lib/darts-rules";
 import type { CCEffect } from "@/lib/card-effect-engine";
 import { BossHud, BossEntrance, PhaseBanner, type CurseState } from "./boss/BossHud";
+import { useShadowSender } from "@/lib/shadow-feed";
 import { useNewScoringUI } from "@/lib/useNewScoringUI";
 
 export type BossFightResult = GameResult & { flawless?: boolean };
@@ -80,6 +81,8 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
   const startPhase: 1 | 2 | 3 = twist === "born-angry" ? 3 : phaseFor(1, ascension, coolHead);
   const legsToWin = twist === "sudden-death" ? 1 : 2;
   const [entered, setEntered] = useState(skipEntrance);
+  // Your darts in a boss fight count towards your Shadow too (Graeme, 21 Dec 2026).
+  const toShadow = useShadowSender("boss_battle", { key: boss.gameKey ?? boss.gameMode, name: `Boss Battle: ${boss.name}` });
   // Rules card: shown once the entrance is done, and again from the Rules pill on the boss HUD.
   const [rulesOpen, setRulesOpen] = useState(true);
   const rulesSeen = useRef(false);
@@ -260,25 +263,25 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
       {boss.gameMode === "X01" && (
         <X01Scorer p1Name={playerName} p2Name={p2Name} config={{ startingScore: 501, doubleOut: true }} botConfig={botConfig}
           onWin={(w, d) => finish(w as 0 | 1, d)} onAbandon={onAbandon} cardEffects={cardEffects} legs={legsToWin === 1 ? 1 : 3}
-          onLegStart={() => setLegNonce(n => n + 1)} onLiveState={onLive} topBanner={hud} newScoringUI={newScoringUI} />
+          onLegStart={() => setLegNonce(n => n + 1)} onLiveState={onLive} topBanner={hud} newScoringUI={newScoringUI} onPracticeStats={toShadow} />
       )}
       {boss.gameMode === "CRICKET" && (
         <CricketScorer p1Name={playerName} p2Name={p2Name} botConfig={botConfig}
           onWin={(w, d) => finish(w as 0 | 1, d)} onAbandon={onAbandon} cardEffects={cardEffects} legs={legsToWin === 1 ? 1 : 3}
-          onLegStart={() => setLegNonce(n => n + 1)} onLiveState={onLive} topBanner={hud} newScoringUI={newScoringUI} />
+          onLegStart={() => setLegNonce(n => n + 1)} onLiveState={onLive} topBanner={hud} newScoringUI={newScoringUI} onPracticeStats={toShadow} />
       )}
       {boss.gameMode === "ATW" && (
         <SequenceScorer p1Name={playerName} p2Name={p2Name} config={SEQ_CONFIG[boss.gameKey ?? "around_the_world"] ?? {}}
           gameKey={boss.gameKey ?? "around_the_world"} botConfig={botConfig} onWin={(w, d) => finish(w, d)} onAbandon={onAbandon}
-          topBanner={hud} onBossProgress={onProgress} newScoringUI />
+          topBanner={hud} onBossProgress={onProgress} newScoringUI onPracticeStats={toShadow} />
       )}
       {boss.gameMode === "HALVEIT" && (
         <HalveItScorer p1Name={playerName} p2Name={p2Name} gameKey={boss.gameKey ?? "halve_it"} botConfig={botConfig}
-          onWin={(w, d) => finish(w, d)} onAbandon={onAbandon} topBanner={hud} onBossProgress={onProgress} newScoringUI />
+          onWin={(w, d) => finish(w, d)} onAbandon={onAbandon} topBanner={hud} onBossProgress={onProgress} newScoringUI onPracticeStats={toShadow} />
       )}
       {boss.gameMode === "KILLER" && (
         <KillerScorer p1Name={playerName} p2Name={p2Name} lives={KILLER_LIVES[boss.gameKey ?? "killer"] ?? 3} botConfig={botConfig}
-          onWin={(w, d) => finish(w, d)} onAbandon={onAbandon} topBanner={hud} onBossProgress={onProgress} newScoringUI />
+          onWin={(w, d) => finish(w, d)} onAbandon={onAbandon} topBanner={hud} onBossProgress={onProgress} newScoringUI onPracticeStats={toShadow} />
       )}
     </div>
   );

@@ -8,6 +8,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Swords } from "lucide-react";
 import { GameScorer, type GameResult, type GameTypeOption } from "@/components/game-scorer";
 import type { LiveScoreState } from "@/lib/scorers";
+import type { PracticeStats } from "@/lib/stats-types";
+import { summariseMatch, leader, compactLegs, type MatchSummary } from "@/features/tournaments/match-stats";
 import { useFeature } from "@/lib/useFeature";
 import { SnapStateProvider } from "@/lib/snap-state";
 import type { ScorerRecoveryState } from "@/lib/scorer-recovery";
@@ -63,6 +65,10 @@ export default function TournamentMatch() {
   const [setsPick, setSetsPick] = useState(3);
   const [legsSetPick, setLegsSetPick] = useState(3);
   const savedLabel = useRef<string | null>(null);
+  // After the match: both players' numbers from the scorer, shown until they tap back (21 Dec 2026).
+  const statsRef = useRef<PracticeStats | null>(null);
+  const [summary, setSummary] = useState<MatchSummary | null>(null);
+  const [resultFor, setResultFor] = useState<{ winnerIdx: 0 | 1; detail?: string } | null>(null);
 
   // Spectator mode (behind tournament_live): while the scorer is up, send the normal live heartbeat
   // (the same one league matches use) tagged with the tournament, round, night and tie score.
@@ -110,12 +116,15 @@ export default function TournamentMatch() {
     saved.current = { ...saved.current, result: r }; save(fixtureId, saved.current);
     try {
       const legs = legsFromDetail(r.detail, r.winnerIdx);
+      const sum = summariseMatch(statsRef.current);
+      setSummary(sum); setResultFor(r);
       await api.result(id, fixtureId, { winner: r.winnerIdx === 0 ? "a" : "b", ...legs, detail: r.detail, bestOf: saved.current.bestOf, key: saved.current.key,
+        ...(() => { const legs = compactLegs((statsRef.current as { legLog?: unknown } | null)?.legLog); return sum || legs ? { stats: { ...(sum ? { summary: sum } : {}), ...(legs ? { legs } : {}) } } : {}; })(),
         ...(choice ? { gameKey: saved.current.gameKey ?? null } : {}),
         ...(saved.current.sets ? { setsBestOf: saved.current.sets, legsPerSet: saved.current.legsPerSet ?? 5 } : {}) });
       clear(fixtureId); setState("saved");
       void qc.invalidateQueries({ queryKey: ["tournament", id] }); void qc.invalidateQueries({ queryKey: ["tournaments"] });
-      setTimeout(() => go(`/tournaments/${id}`), 1400);
+      if (!sum) setTimeout(() => go(`/tournaments/${id}`), 1400);
     } catch (e) { setErr((e as Error).message); setState("error"); }
   };
 
@@ -157,6 +166,21 @@ export default function TournamentMatch() {
     clear(fixtureId);
     return <div className="tn-saving"><div><h2>{f.status === "completed" ? "Already played" : "Not ready yet"}</h2><p className="tn-note">{f.status === "completed" ? "This match already has a result." : "Both players aren't known yet."}</p>
       <button className="tn-btn ghost" style={{ marginTop: 14 }} onClick={() => go(`/tournaments/${id}`)}>Back to the tournament</button></div></div>;
+  }
+  if (state === "saved" && summary && resultFor) {
+    const w = resultFor.winnerIdx;
+    return (
+      <div className="tn-saving"><div className="tn-stats">
+        <Swords size={24} color="#ffd24a" />
+        <h2>{(w === 0 ? nameA : nameB) ?? "Winner"} wins</h2>
+        <p className="tn-note" style={{ margin: "4px 0 0" }}>{[resultFor.detail, savedLabel.current].filter(Boolean).join(" · ")}</p>
+        <div className="tn-stats-head"><b className={w === 0 ? "w" : ""}>{nameA}</b><span /><b className={w === 1 ? "w" : ""}>{nameB}</b></div>
+        {summary.rows.map(r => { const l = leader(r); return (
+          <div className="tn-stats-row" key={r.label}><strong className={l === "a" ? "lead" : ""}>{r.a}</strong><span>{r.label}</span><strong className={l === "b" ? "lead" : ""}>{r.b}</strong></div>
+        ); })}
+        <button type="button" className="tn-btn" style={{ marginTop: 18, width: "100%" }} onClick={() => go(`/tournaments/${id}`)}>Back to the draw</button>
+      </div></div>
+    );
   }
   if (state !== "playing") return (
     <div className="tn-saving"><div>
@@ -238,7 +262,12 @@ export default function TournamentMatch() {
         initialRecovery={saved.current.recovery}
         onRecoveryState={(r: ScorerRecoveryState) => { saved.current = { ...saved.current, recovery: r }; save(fixtureId, saved.current); }}
         onLiveState={(s: LiveScoreState) => { liveScore.current = s; if (!scoring) setScoring(true); }}
-        onWin={(r: GameResult) => void submit({ winnerIdx: (r.winnerIdx === 1 ? 1 : 0), detail: r.detail })}
+        onPracticeStats={(s: PracticeStats) => { statsRef.current = s; }}
+        // Every night counts towards both players' Shadow (Graeme, 21 Dec 2026); admin can remove one.
+        shadowFeed={{ source: "tournament", ref: `tournament:${saved.current.key}:${stage}`,
+          playerIds: [d.entries.find(e => e.id === f.sideA)?.playerId ?? null, d.entries.find(e => e.id === f.sideB)?.playerId ?? null] }}
+        // The scorer sends its stats straight after the win, so give it a moment before saving.
+        onWin={(r: GameResult) => { window.setTimeout(() => void submit({ winnerIdx: (r.winnerIdx === 1 ? 1 : 0), detail: r.detail }), 50); }}
         onAbandon={() => { if (confirm("Leave this match? Nothing is saved to the tournament.")) { clear(fixtureId); go(`/tournaments/${id}`); } }}
       />
     </SnapStateProvider>

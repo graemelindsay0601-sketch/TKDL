@@ -169,7 +169,7 @@ export function LiveMatchPage({ ctx, matchId }: { ctx: ShellContext; matchId: st
   const gameType = careerGameType(session.format) as unknown as GameTypeOption;
   return (
     <CareerScorerStage title={`${sideNames[0]} vs ${sideNames[1]}`}>
-      <GameScorer key={`${session.sessionId}:${scorerKey}`} 
+      <GameScorer key={`${session.sessionId}:${scorerKey}`} shadowFeed={{ source: "career", ref: `career:${String(`${session.sessionId}:${scorerKey}`)}`, playerIds: pairs ? [null, null] : "me" }} 
         p1Name={sideNames[0]} p2Name={sideNames[1]} gameType={gameType}
         botConfig={session.bot.config} firstThrower={session.firstThrower ?? 0}
         {...scorerLength(session.format)}

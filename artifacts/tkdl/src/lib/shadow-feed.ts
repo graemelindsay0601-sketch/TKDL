@@ -1,0 +1,43 @@
+/**
+ * Every game played on the scorer counts towards each human player's Shadow (Graeme, 21 Dec 2026),
+ * not just Practice and league games. Pages say who is in each seat (null for a bot or nobody) and
+ * the finished game's darts are sent once (the server ignores a repeat of the same ref).
+ */
+import { useRef } from "react";
+import type { PracticeStats } from "./stats-types";
+import { useCurrentPlayerId } from "@/context/auth";
+
+export type ShadowSource = "tournament" | "online" | "career" | "boss_battle" | "board_curse" | "mirror_season" | "shadow_doubles" | "gauntlet";
+/** playerIds: who is in each seat (null for a bot or nobody), or "me" for the logged-in player in seat 1 against a bot. */
+export type ShadowFeed = { source: ShadowSource; ref: string; playerIds: [number | null, number | null] | "me" };
+export type ResolvedFeed = ShadowFeed & { playerIds: [number | null, number | null] };
+
+type Side = { playerId: number; darts: number; score: number; s180: number; checkoutHits: number; checkoutAttempts: number; dartLog: unknown[] };
+
+/** Each seat's darts from the scorer's end-of-game numbers (seat 0 = p1, seat 1 = p2). */
+export function shadowSides(feed: ResolvedFeed, s: PracticeStats): Side[] {
+  const out: Side[] = [];
+  const a = feed.playerIds[0], b = feed.playerIds[1];
+  if (a && s.dartLog?.length) out.push({ playerId: a, darts: s.p1Darts ?? s.dartLog.length, score: s.p1Score ?? 0, s180: s.p1_180s ?? 0,
+    checkoutHits: s.p1CheckoutHits ?? 0, checkoutAttempts: s.p1CheckoutAttempts ?? 0, dartLog: s.dartLog });
+  if (b && b !== a && s.p2DartLog?.length) out.push({ playerId: b, darts: s.p2Darts ?? s.p2DartLog.length, score: s.p2Score ?? 0, s180: s.p2_180s ?? 0,
+    checkoutHits: s.p2CheckoutHits ?? 0, checkoutAttempts: s.p2CheckoutAttempts ?? 0, dartLog: s.p2DartLog });
+  return out;
+}
+
+/** Best effort: the game itself is already saved wherever it belongs; this only feeds Shadow. */
+export function sendShadowDarts(feed: ResolvedFeed, game: { key?: string; name?: string } | null | undefined, s: PracticeStats): void {
+  const players = shadowSides(feed, s);
+  if (!players.length) return;
+  void fetch("/api/shadow-darts", {
+    method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: feed.source, ref: feed.ref, gameTypeKey: game?.key ?? null, gameTypeName: game?.name ?? null, players }),
+  }).catch(() => {});
+}
+
+/** For screens that use a raw scorer against a bot: send the logged-in player's darts (seat 1) once this game ends. */
+export function useShadowSender(source: ShadowSource, game: { key?: string; name?: string } | null): (s: PracticeStats) => void {
+  const me = useCurrentPlayerId();
+  const ref = useRef(`${source}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
+  return (s: PracticeStats) => { if (me) sendShadowDarts({ source, ref: ref.current, playerIds: [me, null] }, game, s); };
+}

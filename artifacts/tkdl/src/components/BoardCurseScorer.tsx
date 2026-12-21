@@ -7,6 +7,7 @@ import type { BotConfig } from "@/lib/bot-engine";
 import { createCurseRandom, getCursePool, getTierForVisit, rollCurse, type CurseDef, type CurseGameMode, type CurseTier } from "@/lib/board-curse-data";
 import type { CCEffect } from "@/lib/card-effect-engine";
 import { useNewScoringUI } from "@/lib/useNewScoringUI";
+import { useShadowSender } from "@/lib/shadow-feed";
 import "./board-curse/curse-run.css";
 
 // Vivid, tier-scaled colors so the curse readout reads clearly from across
@@ -78,6 +79,9 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
   const [activeCurse, setActiveCurse] = useState<{ def: CurseDef; description: string; target: 0 | 1 } | null>(null);
   const [strikeBanner, setStrikeBanner] = useState<{ def: CurseDef; description: string; target: 0 | 1; spin?: boolean; warded?: boolean } | null>(null);
   const [wardsLeft, setWardsLeft] = useState(wards ?? (wardAvailable ? 1 : 0));
+  // Your darts count towards your Shadow (Graeme, 21 Dec 2026): solo or against a bot, where you are Player 1.
+  const sendShadow = useShadowSender("board_curse", { key: gameMode === "X01" ? "501" : "cricket", name: `Board Curse ${gameMode === "X01" ? "501" : "Cricket"}` });
+  const toShadow = format === "solo" || !!botConfig ? sendShadow : undefined;
   useEffect(() => { if (wards === undefined) setWardsLeft(wardAvailable ? 1 : 0); }, [wardAvailable, wards]);
   // The scorer only takes new effects when the list isn't empty, so "no curse" is sent as the
   // leg-long extras, or a harmless marker if there are none — an empty list would leave the old
@@ -316,6 +320,7 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
           onLegStart={handleLegStart} onVisitStart={handleVisitStart}
           topBanner={combinedTopBanner}
           newScoringUI={newScoringUI}
+          onPracticeStats={toShadow}
         />
       ) : (
         <CricketScorer
@@ -327,6 +332,7 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
           onLegStart={handleLegStart} onVisitStart={handleVisitStart}
           topBanner={combinedTopBanner}
           newScoringUI={newScoringUI}
+          onPracticeStats={toShadow}
         />
       )}
     </div>

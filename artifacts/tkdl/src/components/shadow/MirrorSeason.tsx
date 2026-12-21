@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Repeat2, Swords } from "lucide-react";
 import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
+import { useShadowSender } from "@/lib/shadow-feed";
 import { X01Scorer } from "@/lib/scorers";
 import type { ShadowProfile } from "@/lib/bot-engine";
 import { shadowBot } from "@/lib/shadow-doubles";
@@ -99,7 +100,8 @@ function TableRow({ r, me }: { r: Row; me?: number }) {
 function MirrorMatch({ f, opp, me, onClose }: { f: Fixture; opp: ShadowProfile; me: string; onClose: () => void }) {
   const stats = useRef<any>(null);
   const [done, setDone] = useState<{ legsFor: number; legsAgainst: number; error: string | null } | null>(null);
-  const onStats = useCallback((s: any) => { stats.current = s; }, []);
+  const toShadow = useShadowSender("mirror_season", { key: "501", name: "Mirror Season 501" });
+  const onStats = useCallback((s: any) => { stats.current = s; toShadow(s); }, [toShadow]);
   const onWin = () => window.setTimeout(async () => {
     const legs = (stats.current?.legLog ?? []) as { winner: 0 | 1 }[];
     const legsFor = legs.filter(l => l.winner === 0).length, legsAgainst = legs.filter(l => l.winner === 1).length;

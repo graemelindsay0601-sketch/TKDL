@@ -3,11 +3,12 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Crown, Play, Swords } from "lucide-react";
+import { ArrowLeft, ChevronRight, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
 import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, setsLabel, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
 import { LiveTie } from "@/features/tournaments/LiveTie";
+import { NightView, NightViewCtx, useOpenNight, type NightPick } from "@/features/tournaments/NightView";
 import "./tournaments.css";
 
 export default function TournamentPage() {
@@ -20,6 +21,7 @@ export default function TournamentPage() {
     refetchInterval: d => (d.state.data?.tournament.lifecycle === "in_progress" ? 30_000 : false) });
   const [tab, setTab] = useState<"groups" | "knockout" | null>(null);
   const [entering, setEntering] = useState<Fixture | null>(null);
+  const [viewing, setViewing] = useState<NightPick | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["tournament", id] }); void qc.invalidateQueries({ queryKey: ["tournaments"] }); };
@@ -37,6 +39,7 @@ export default function TournamentPage() {
   const champion = t.championEntryId ? names.get(t.championEntryId) : null;
 
   return (
+    <NightViewCtx.Provider value={setViewing}>
     <div className="tn-page">
       <Link href="/tournaments" className="tn-note" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}><ArrowLeft size={13} /> Tournaments</Link>
       <PageHero kicker={t.lifecycle === "in_progress" ? "Live tournament" : t.lifecycle === "completed" ? "Finished" : "Draft"}
@@ -122,7 +125,9 @@ export default function TournamentPage() {
       {entering && <EnterResult d={d} f={entering} onClose={() => setEntering(null)}
         onSave={(winner, legsA, legsB, gameKey) => act(async () => { await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey }); setEntering(null); })} />}
       {t.settings.trophyName && t.lifecycle !== "draft" && <p className="tn-note" style={{ textAlign: "center" }}>The winner takes the <b style={{ color: "#ffd24a" }}>{t.settings.trophyName}</b>, shown on their profile.</p>}
+      {viewing && <NightView tournamentId={id} pick={viewing} onClose={() => setViewing(null)} />}
     </div>
+    </NightViewCtx.Provider>
   );
 }
 
@@ -138,8 +143,15 @@ function FixtureRow({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: To
       <span className={`sc${done ? "" : " vs"}`}>{done ? `${f.legsA ?? ""}–${f.legsB ?? ""}` : "v"}</span>
       <span className={`n r${f.winner && f.winner === f.sideB ? " w" : ""}`}>{nameOf(d, f.sideB) ?? "TBC"}</span>
       <MatchActions f={f} d={d} admin={admin} busy={busy} onEnter={onEnter} onReset={onReset} />
+      {done && f.nights <= 1 && <div className="tn-fx-foot"><span /><SeeMatch f={f} d={d} /></div>}
     </div>
   );
+}
+
+/** One-night match: look back at it (sets, legs, stats). */
+function SeeMatch({ f, d }: { f: Fixture; d: TournamentDetail }) {
+  const openNight = useOpenNight();
+  return <button type="button" className="tn-see" onClick={() => openNight({ fixtureId: f.id, title: `${nameOf(d, f.sideA)} v ${nameOf(d, f.sideB)}`, nameA: nameOf(d, f.sideA) ?? "?", nameB: nameOf(d, f.sideB) ?? "?" })}>See match <ChevronRight size={12} /></button>;
 }
 
 /** Where a tie over several nights stands, in words. */
@@ -172,17 +184,20 @@ function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: 
 }
 
 function NightList({ f, d }: { f: Fixture; d: TournamentDetail }) {
+  const openNight = useOpenNight();
   if (!f.tie?.played.length) return null;
   return (
     <div className="tn-nights">
       {f.tie.played.map(n => (
-        <div key={`${n.kind}${n.number}`} className={n.winner === f.sideA ? "a" : "b"}>
+        <button type="button" key={`${n.kind}${n.number}`} className={n.winner === f.sideA ? "a" : "b"} aria-label={`See ${n.kind === "decider" ? "the decider" : `night ${n.number}`}`}
+          onClick={() => openNight({ fixtureId: f.id, kind: n.kind, number: n.number, title: `${n.kind === "decider" ? "Decider" : `Night ${n.number}`} · ${nameOf(d, f.sideA)} v ${nameOf(d, f.sideB)}`, nameA: nameOf(d, f.sideA) ?? "?", nameB: nameOf(d, f.sideB) ?? "?" })}>
           <small>{n.kind === "decider" ? "Decider" : `Night ${n.number}`}</small>
           <b>{nameOf(d, n.winner)}</b>
           <span>{n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : "won"}{n.setsBestOf ? " sets" : ""}{n.bestOf && n.kind !== "decider" && !n.setsBestOf ? ` · ${lengthLabel(n.bestOf)}` : ""}</span>
           {n.setsBestOf && <em className="g">{setsLabel(n.setsBestOf, n.legsPerSet ?? 5)}</em>}
+          <ChevronRight size={14} />
           {n.gameName && <em className="g">{n.gameName}</em>}
-        </div>
+        </button>
       ))}
     </div>
   );
@@ -222,6 +237,7 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
                     )}
                     {f.nights > 1 && f.status === "completed" && !admin && <div className="tn-tie-foot"><small className="tn-note">{f.detail}</small></div>}
                     {f.nights <= 1 && f.gameName && d.tournament.playersChoice && <div className="tn-tie-foot"><small className="tn-note">Played as {f.gameName}</small></div>}
+                    {f.nights <= 1 && f.status === "completed" && f.sideA && f.sideB && <div className="tn-tie-foot"><SeeMatch f={f} d={d} /></div>}
                   </div>
                 );
               })}

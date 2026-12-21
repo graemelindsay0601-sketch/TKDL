@@ -349,8 +349,9 @@ function OnlineMatch({ id }: { id: number }) {
     await post("visit", { cricket: ds.map(d => ({ seg: d.segment === 0 || !CRICKET_NUMS.includes(d.segment) ? 0 : d.segment, mult: d.segment === 0 || !CRICKET_NUMS.includes(d.segment) ? 0 : (d.segment === 25 ? (d.value === 50 ? 2 : 1) : d.multiplier) })) });
     setVisitDarts([]);
   };
-  const sendVisit = async (score: number, darts: number, bust: boolean) => {
-    const x = await post("visit", { score, darts, bust });
+  // dartList: the actual darts when entered dart by dart (they go to each player's Shadow when the match ends).
+  const sendVisit = async (score: number, darts: number, bust: boolean, dartList?: Dart[]) => {
+    const x = await post("visit", { score, darts, bust, ...(dartList ? { dartList: dartList.map(d => ({ seg: d.segment, mult: d.segment === 0 ? 0 : d.multiplier, val: d.value })) } : {}) });
     setVisitDarts([]);
     const v = x?.state.visits[x.state.visits.length - 1];
     if (v && v.bust && seat !== null && v.seat === seat) setBustMsg("Bust");
@@ -383,7 +384,7 @@ function OnlineMatch({ id }: { id: number }) {
     const dbl = d.multiplier === 2 || d.value === 50;
     const bust = left < 0 || (m.settings.doubleOut && left === 1) || (left === 0 && m.settings.doubleOut && !dbl);
     setVisitDarts(ds);
-    if (bust || left === 0 || ds.length === 3) void sendVisit(sum, ds.length, bust);
+    if (bust || left === 0 || ds.length === 3) void sendVisit(sum, ds.length, bust, ds);
   };
 
   const camera = (
@@ -561,7 +562,7 @@ function OnlineMatch({ id }: { id: number }) {
         scores={rem}
         turn={m.state.turn}
         heading={`${m.settings.start} · Leg ${m.state.leg}`}
-        legsLine={`${m.settings.legs === 1 ? "1 leg" : `Best of ${m.settings.legs}`} · online`}
+        legsLine={`${m.settings.legs === 1 ? "1 leg" : `First to ${Math.floor(m.settings.legs / 2) + 1}`} · online`}
         legWins={m.state.legsWon} legsNeeded={Math.floor(m.settings.legs / 2) + 1}
         stats={[{ avg: m.players[0].avg.toFixed(1), darts: dartsBy(0) }, { avg: m.players[1].avg.toFixed(1), darts: dartsBy(1) }]}
         routes={[0, 1].map(i => { const v = live(i as 0 | 1); return i === m.state.turn && v <= 170 && v > 1 ? CHECKOUTS[v] : undefined; }) as [string | undefined, string | undefined]}
