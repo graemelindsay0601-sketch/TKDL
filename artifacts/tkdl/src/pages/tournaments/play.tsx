@@ -9,7 +9,7 @@ import { Swords } from "lucide-react";
 import { GameScorer, type GameResult, type GameTypeOption } from "@/components/game-scorer";
 import type { LiveScoreState } from "@/lib/scorers";
 import type { PracticeStats } from "@/lib/stats-types";
-import { summariseMatch, leader, type MatchSummary } from "@/features/tournaments/match-stats";
+import { summariseMatch, leader, compactLegs, type MatchSummary } from "@/features/tournaments/match-stats";
 import { useFeature } from "@/lib/useFeature";
 import { SnapStateProvider } from "@/lib/snap-state";
 import type { ScorerRecoveryState } from "@/lib/scorer-recovery";
@@ -119,7 +119,7 @@ export default function TournamentMatch() {
       const sum = summariseMatch(statsRef.current);
       setSummary(sum); setResultFor(r);
       await api.result(id, fixtureId, { winner: r.winnerIdx === 0 ? "a" : "b", ...legs, detail: r.detail, bestOf: saved.current.bestOf, key: saved.current.key,
-        ...(sum ? { stats: { summary: sum } } : {}),
+        ...(() => { const legs = compactLegs((statsRef.current as { legLog?: unknown } | null)?.legLog); return sum || legs ? { stats: { ...(sum ? { summary: sum } : {}), ...(legs ? { legs } : {}) } } : {}; })(),
         ...(choice ? { gameKey: saved.current.gameKey ?? null } : {}),
         ...(saved.current.sets ? { setsBestOf: saved.current.sets, legsPerSet: saved.current.legsPerSet ?? 5 } : {}) });
       clear(fixtureId); setState("saved");

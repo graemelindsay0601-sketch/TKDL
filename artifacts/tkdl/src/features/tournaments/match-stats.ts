@@ -50,3 +50,36 @@ export function leader(r: StatRow): "a" | "b" | null {
   if (!Number.isFinite(a) || !Number.isFinite(b) || a === b) return null;
   return (r.better === "high" ? a > b : a < b) ? "a" : "b";
 }
+
+/** A leg as saved with a tournament night: set and leg number, winner, who threw first, finish, and each visit [player, scored, left, darts]. */
+export type SavedLeg = { set?: number; leg: number; w: 0 | 1; s?: 0 | 1; f?: string; v: [0 | 1, number, number, number][] };
+
+/** The scorer's leg log, made compact enough to keep a long sets match (Graeme, 21 Dec 2026). */
+export function compactLegs(legLog: unknown): SavedLeg[] | undefined {
+  if (!Array.isArray(legLog) || !legLog.length) return undefined;
+  return (legLog as { winner: 0 | 1; set?: number; legInSet?: number; starter?: 0 | 1; finish?: string; visits: { p: 0 | 1; score: number; left: number; darts: unknown[] }[] }[])
+    .map((l, i) => ({
+      ...(l.set ? { set: l.set } : {}), leg: l.legInSet ?? i + 1, w: l.winner,
+      ...(l.starter !== undefined ? { s: l.starter } : {}), ...(l.finish ? { f: l.finish } : {}),
+      v: (l.visits ?? []).map(v => [v.p, v.score, v.left, Array.isArray(v.darts) ? v.darts.length : 3] as [0 | 1, number, number, number]),
+    }));
+}
+
+/** Legs grouped by set (one group when it wasn't set play), each with the leg score in that set. */
+export function groupBySet(legs: SavedLeg[]): { set: number | null; legs: SavedLeg[]; score: [number, number] }[] {
+  const out: { set: number | null; legs: SavedLeg[]; score: [number, number] }[] = [];
+  for (const l of legs) {
+    const key = l.set ?? null;
+    let g = out.find(x => x.set === key);
+    if (!g) { g = { set: key, legs: [], score: [0, 0] }; out.push(g); }
+    g.legs.push(l); g.score[l.w] += 1;
+  }
+  return out;
+}
+
+/** Darts a player threw in a leg, and their 3-dart average for it. */
+export function legLine(l: SavedLeg, p: 0 | 1): { darts: number; avg: number } {
+  const mine = l.v.filter(v => v[0] === p);
+  const darts = mine.reduce((n, v) => n + v[3], 0), scored = mine.reduce((n, v) => n + v[1], 0);
+  return { darts, avg: darts ? (scored / darts) * 3 : 0 };
+}

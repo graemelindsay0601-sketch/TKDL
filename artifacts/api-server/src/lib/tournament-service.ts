@@ -3,6 +3,7 @@
 // stats, records or achievements (Graeme, Dec 2026: "keep them separate").
 // Rules are in tournament-draw.ts; this file is storage and transactions.
 import { sql } from "drizzle-orm";
+import { statsJson } from "./tournament-stats-json";
 import { db } from "@workspace/db";
 import {
   planDraw, groupStandings, knockoutQualifiers, orderBySeed, validateDrawSettings, tieState,
@@ -288,7 +289,7 @@ export async function recordResult(tournamentId: string, input: ResultInput): Pr
     const winnerId = input.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id;
     const detail = input.detail ? String(input.detail).slice(0, 300) : null;
     await tx.execute(sql`UPDATE tournament_fixtures SET winner_entry_id = ${winnerId}, status = 'completed', legs_a = ${legsA}, legs_b = ${legsB},
-        result_detail = ${detail}, result_stats = ${input.stats ? JSON.stringify(input.stats).slice(0, 20000) : null}::jsonb, result_source = ${input.source}, game_key = ${input.gameKey ?? null},
+        result_detail = ${detail}, result_stats = ${statsJson(input.stats)}::jsonb, result_source = ${input.source}, game_key = ${input.gameKey ?? null},
         sets_best_of = ${input.setsBestOf ?? null}, legs_per_set = ${input.legsPerSet ?? null},
         advancement_key = ${input.key}, played_at = NOW(), result_linked_at = NOW(), updated_at = NOW() WHERE id = ${f.id}`);
     if (f.stage === "knockout") await advanceWinner(tx, tournamentId, Number(f.fixture_number));
@@ -317,7 +318,7 @@ async function recordNight(tx: Tx, t: Row, f: Row, input: ResultInput, legsA: nu
   const winnerId = input.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id;
   await tx.execute(sql`INSERT INTO tournament_nights (tournament_id, fixture_id, night_number, kind, winner_entry_id, legs_a, legs_b, best_of, detail, stats, source, idem_key, game_key, sets_best_of, legs_per_set)
     VALUES (${t.id}, ${f.id}, ${number}, ${kind}, ${winnerId}, ${legsA}, ${legsB}, ${kind === "decider" || input.setsBestOf ? (kind === "decider" ? 1 : null) : bestOf},
-      ${input.detail ? String(input.detail).slice(0, 300) : null}, ${input.stats ? JSON.stringify(input.stats).slice(0, 20000) : null}::jsonb, ${input.source}, ${input.key}, ${input.gameKey ?? null}, ${kind === "decider" ? null : input.setsBestOf ?? null}, ${kind === "decider" ? null : input.legsPerSet ?? null})`);
+      ${input.detail ? String(input.detail).slice(0, 300) : null}, ${statsJson(input.stats)}::jsonb, ${input.source}, ${input.key}, ${input.gameKey ?? null}, ${kind === "decider" ? null : input.setsBestOf ?? null}, ${kind === "decider" ? null : input.legsPerSet ?? null})`);
   const after = tieState(Number(f.nights), nightResults(f, await nightsOf(tx, String(f.id))));
   if (after.winner) {
     const detail = after.nightsA === after.nightsB ? `${after.nightsA}–${after.nightsB} on nights, won the deciding leg` : `Won ${Math.max(after.nightsA, after.nightsB)}–${Math.min(after.nightsA, after.nightsB)} on nights`;
@@ -437,6 +438,22 @@ export async function listTournaments(isAdmin: boolean) {
     FROM tournaments t WHERE ${isAdmin ? sql`TRUE` : sql`t.lifecycle <> 'draft'`}
     ORDER BY CASE t.lifecycle WHEN 'in_progress' THEN 0 WHEN 'draft' THEN 1 WHEN 'completed' THEN 2 ELSE 3 END, t.created_at DESC`)).rows as Row[];
   return rows.map(t => ({ ...present(t), entryCount: Number(t.entry_count), championName: t.champion_name ?? null }));
+}
+
+/** A played match or tie, night by night, with what was saved for each (for "see this night"). */
+export async function getPlayed(tournamentId: string, fixtureId: string, isAdmin: boolean) {
+  const t = await loadTournamentRow(tournamentId);
+  if (t.lifecycle === "draft" && !isAdmin) throw new TournamentError(404, "Tournament not found");
+  const f = (await db.execute(sql`SELECT * FROM tournament_fixtures WHERE id = ${fixtureId} AND tournament_id = ${tournamentId}`)).rows[0] as Row | undefined;
+  if (!f) throw new TournamentError(404, "Match not found");
+  const nights = (await db.execute(sql`SELECT * FROM tournament_nights WHERE fixture_id = ${fixtureId} ORDER BY kind DESC, night_number`)).rows as Row[];
+  const one = (r: Row, stats: unknown) => ({ winner: r.winner_entry_id ? String(r.winner_entry_id) : null, legsA: r.legs_a ?? null, legsB: r.legs_b ?? null,
+    detail: (r.detail ?? r.result_detail ?? null) as string | null, setsBestOf: r.sets_best_of ?? null, legsPerSet: r.legs_per_set ?? null,
+    bestOf: r.best_of ?? null, gameKey: r.game_key ?? null, playedAt: r.played_at ?? null, source: r.source ?? r.result_source ?? null, stats: stats ?? null });
+  return {
+    match: { id: String(f.id), sideA: f.side_a_entry_id ? String(f.side_a_entry_id) : null, sideB: f.side_b_entry_id ? String(f.side_b_entry_id) : null, ...one(f, f.result_stats) },
+    nights: nights.map(n => ({ kind: String(n.kind), number: Number(n.night_number), ...one(n, n.stats) })),
+  };
 }
 
 export async function getTournament(tournamentId: string, isAdmin: boolean) {
