@@ -103,14 +103,14 @@
   .mx-col { max-width: none; gap: clamp(12px, 1.1vh, 18px); }
   .mx-head { gap: 12px; }
   .mx-title span { font-size: clamp(19px, 2.1vw, 28px); }
-  .mx-board { flex: 0 0 auto; height: clamp(230px, 25vh, 460px); min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+  .mx-board { flex: 0 0 auto; height: clamp(280px, 29vh, 500px); min-height: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
   .mx-board.solo { grid-template-columns: minmax(0, 1fr); }
   /* Each card a column: name and leg pips, the score as big as the card allows, then Last / checkout and stat tiles. */
   .mx-board .mx-card { display: flex; flex-direction: column; justify-content: space-between; align-items: stretch; gap: 8px; padding: clamp(14px, 1.6vw, 24px) clamp(18px, 2vw, 30px); border-radius: 26px; container-type: size; height: 100%; min-height: 0; }
   .mx-board .mx-name { font-size: clamp(26px, 2.8vw, 40px); letter-spacing: .08em; }
   .mx-board .mx-card.is-on .mx-name { color: #fff; }
   .mx-board .mx-dots i { width: clamp(14px, 1.4vw, 20px); height: clamp(14px, 1.4vw, 20px); border-width: 2px; }
-  .mx-board .mx-score { font-size: clamp(96px, min(40cqi, 44cqh), 300px); line-height: .92; margin: 0; }
+  .mx-board .mx-score { font-size: clamp(80px, min(40cqi, 38cqh), 300px); line-height: .92; margin: 0; }
   .mx-board .mx-last { font-size: clamp(15px, 1.6vw, 22px); }
   .mx-board .mx-last b { font-size: clamp(24px, 2.6vw, 36px); }
   .mx-board .mx-stats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; border-top: 0; padding-top: 0; }
@@ -121,16 +121,17 @@
   .mx-board .mx-stats b { font-size: clamp(24px, 2.6vw, 38px); letter-spacing: 0; color: #fff; }
   /* Checkout route: read it from the oche. */
   .mx-board .mx-route {
-    align-self: stretch; text-align: center; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: clip;
-    padding: clamp(8px, 1vh, 14px) 10px; border-radius: 16px; font: 700 clamp(26px, 3.4vw, 46px)/1.05 Oswald, sans-serif; letter-spacing: .04em;
+    flex: none; align-self: stretch; text-align: center; max-width: none; white-space: nowrap; overflow: hidden; text-overflow: clip;
+    padding: clamp(8px, 1vh, 14px) 12px; border-radius: 18px; font: 700 clamp(34px, 13cqi, 100px)/1.14 Oswald, sans-serif; letter-spacing: .03em;
     color: #ffd24a; background: rgba(255,210,74,.08); border: 2px solid rgba(255,210,74,.45); }
   .mx-board .mx-route.is-on { color: #1a1206; background: linear-gradient(180deg, #ffe17a, #f5b81c); border-color: #ffd24a; box-shadow: 0 0 26px rgba(255,210,74,.35); }
   /* Solo (practice): score on the left; Last or the checkout and the stat tiles on the right. */
-  .mx-board.solo .mx-card { display: grid; grid-template-columns: minmax(0, 1fr) clamp(250px, 34%, 440px); grid-template-rows: auto 1fr auto; column-gap: 24px; row-gap: 10px; }
+  .mx-board.solo .mx-card { display: grid; grid-template-columns: minmax(0, 1fr) clamp(250px, 46%, 660px); grid-template-rows: auto 1fr auto; column-gap: 24px; row-gap: 10px; }
   .mx-board.solo .mx-card-top { grid-column: 1 / -1; }
   .mx-board.solo .mx-score { grid-column: 1; grid-row: 2 / span 2; align-self: center; font-size: clamp(110px, min(36cqi, 62cqh), 340px); }
   .mx-board.solo .mx-card > :nth-child(3) { grid-column: 2; grid-row: 2; align-self: end; }
   .mx-board.solo .mx-stats { grid-column: 2; grid-row: 3; }
+  .mx-board.solo .mx-route { font-size: clamp(30px, 7.6cqi, 92px); }
   /* Total: this visit, quick scores, then the number pad fills the rest. */
   .mx-strip { flex: none; min-height: clamp(96px, 8vh, 140px); padding: 0 26px; border-radius: 22px; }
   .mx-strip-num { font-size: clamp(72px, 7vw, 108px); }
