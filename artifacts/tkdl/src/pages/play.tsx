@@ -11,6 +11,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { Swords, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, AlertCircle, User, Building2, Radio } from "lucide-react";
 import { FEATURED_GAMES, condenseGames } from "@/lib/game-list";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
+import { sendTeamShadowDarts } from "@/lib/shadow-feed";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { GamePicker, type H2H } from "@/components/game-picker";
 import { buildFamilies, familyOfKey } from "@/lib/game-families";
@@ -2252,7 +2253,9 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
     const everyone = [...data.team1, ...data.team2];
     const list = Object.entries(result.throwerStats).flatMap(([name, st]) => {
       const p = everyone.find(x => x.name === name);
-      return p && Number(p.id) > 0 ? [{ playerId: Number(p.id), ...st }] : [];
+      // The dart-by-dart log goes to Shadow separately (sendTeamShadowDarts), not into the league save.
+      const { dartLog: _log, ...totals } = st;
+      return p && Number(p.id) > 0 ? [{ playerId: Number(p.id), ...totals }] : [];
     });
     return list.length ? { playerStats: list } : {};
   };
@@ -3048,6 +3051,8 @@ export default function Play() {
               savedAt: Date.now(),
             };
             writeMatchSnapshot(PLAY_SNAPSHOT_KEY, completedSnapshot);
+            // Team games: each thrower's darts to their own Shadow (once per game; the server ignores repeats).
+            if (r.throwerStats) sendTeamShadowDarts(`team:${matchIdempotencyKeyRef.current}`, setupData.gameType, r.throwerStats, [...setupData.team1, ...setupData.team2]);
             finishLiveBroadcast(r);
             setResult(r);
             setShowResultPresentation(true);

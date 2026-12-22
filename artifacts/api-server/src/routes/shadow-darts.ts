@@ -13,7 +13,7 @@ import { ensureShadowGameDarts } from "../lib/shadow-practice-rows";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
-const SOURCES = ["tournament", "online", "career", "boss_battle", "board_curse", "mirror_season", "shadow_doubles", "gauntlet"] as const;
+const SOURCES = ["tournament", "online", "career", "boss_battle", "board_curse", "mirror_season", "shadow_doubles", "gauntlet", "team"] as const;
 const Dart = z.object({ seg: z.number().int().min(0).max(50), mult: z.number().int().min(0).max(3), val: z.number().int().min(0).max(60) }).passthrough();
 const Body = z.object({
   source: z.enum(SOURCES),
@@ -24,7 +24,7 @@ const Body = z.object({
     darts: z.number().int().min(0).max(5000), score: z.number().int().min(0).max(200000),
     s180: z.number().int().min(0).max(500).default(0), checkoutHits: z.number().int().min(0).max(500).default(0), checkoutAttempts: z.number().int().min(0).max(2000).default(0),
     dartLog: z.array(Dart).max(5000),
-  })).min(1).max(2),
+  })).min(1).max(12), // team games: up to 3v3 (and uneven sides)
 });
 
 let ready: Promise<void> | null = null;
