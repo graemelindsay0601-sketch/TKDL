@@ -284,6 +284,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const callerAvailable = useFeature("caller_voice");
   const onlineAllowed = useOnlineAllowed();
   const showdownOn = useFeature("showdown");
+  const wrappedOn = useFeature("wrapped");
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -415,6 +416,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { key: "tour", label: "Tour", color: "#6366f1", show: true, items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career") },
     { key: "records", label: "Records", color: "#ffd24a", show: true, items: [
       ...achievementsNav, ...recordsNav.filter(i => i.href === "/records" || i.href === "/hall-of-fame" || i.href === "/hall-of-shame"),
+      ...(wrappedOn ? [{ href: "/wrapped", label: "Wrapped", icon: Sparkles }] : []),
     ] },
     { key: "admin", label: "Admin", color: "#8a8a94", show: isAdmin, items: [
       ...configNav, ...leagueNav.filter(i => i.href === "/broadcast"), ...recordsNav.filter(i => i.href === "/posters"), ...dynamicCardClashNav,

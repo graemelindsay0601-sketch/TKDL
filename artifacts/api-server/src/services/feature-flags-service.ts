@@ -38,6 +38,7 @@ export const FEATURES = {
   CAREER_ACHIEVEMENTS: "career_achievements",
   SCOUTING_REPORTS: "scouting_reports",
   TOURNAMENT_CREATOR: "tournament_creator",
+  WRAPPED: "wrapped",
 } as const;
 
 /**
@@ -224,6 +225,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "New Scoring UI - redesigned party game scoring screens (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.WRAPPED,
+        enabled: false,
+        adminTestMode: true,
+        description: "TKDL Wrapped - the league's year in review, plus each player's own year (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.CLUBHOUSE,

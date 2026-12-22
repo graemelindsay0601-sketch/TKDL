@@ -24,6 +24,7 @@ import {
 import { format } from "date-fns";
 import { MatchSpotlight } from "@/components/MatchSpotlight";
 import { MatchOfTheWeek } from "@/components/MatchOfTheWeek";
+import { WrappedHubCard } from "@/components/WrappedHubCard";
 import { HubShadowCalls } from "@/components/shadow/ShadowPredictions";
 import { SeasonBadge } from "@/components/SeasonalTheme";
 import { DailyDrill } from "@/components/DailyDrill";
@@ -774,6 +775,8 @@ export default function Dashboard() {
       {currentPlayer && <FreshnessBar playerName={currentPlayer.playerName} previousVisit={visit?.previousVisit ?? null} pulse={pulse} />}
 
       <RecordBanner />
+
+      <WrappedHubCard />
 
       <StateBand leaderboard={leaderboard} summary={summary} currentPlayer={currentPlayer} form={formData?.results ?? null} />
 
