@@ -68,3 +68,14 @@ export const authedWriteRateLimit = rateLimit({
   message: { error: "Too many actions too quickly — please wait a few minutes and try again" },
   skip: () => process.env.NODE_ENV !== "production",
 });
+
+/** Problem reports from players' devices (routes/problems.ts): no login needed, so capped per IP.
+ *  Thirty in ten minutes is far above a device having a bad day. */
+export const problemReportRateLimit = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 30,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "Too many reports" },
+  skip: () => process.env.NODE_ENV !== "production",
+});

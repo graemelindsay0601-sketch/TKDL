@@ -1,0 +1,74 @@
+name: Weekly league backup
+
+# Every Sunday night TKDL's data is downloaded, compressed and ENCRYPTED with a password only Graeme holds,
+# then kept on GitHub for 90 days. The repo is public, so the file is useless to anyone without the password.
+# To get one back: Actions > Weekly league backup > a run > Artifacts, download it, then in TKDL go to
+# Admin > Data & backup > "Open an automatic backup" and enter the password.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions), plus BACKUP_TOKEN on Render:
+#   TKDL_BACKUP_TOKEN       the same long random value as BACKUP_TOKEN on Render
+#   TKDL_BACKUP_PASSWORD    the password the backups are locked with (keep it somewhere safe!)
+on:
+  schedule:
+    - cron: "17 3 * * 0" # Sundays 03:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check the secrets are set
+        env:
+          TOKEN: ${{ secrets.TKDL_BACKUP_TOKEN }}
+          PASSWORD: ${{ secrets.TKDL_BACKUP_PASSWORD }}
+        run: |
+          if [ -z "$TOKEN" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::Add the TKDL_BACKUP_TOKEN and TKDL_BACKUP_PASSWORD secrets first (see the top of this file)."
+            exit 1
+          fi
+
+      - name: Wake TKDL
+        run: |
+          for attempt in {1..16}; do
+            body="$(curl --silent --location --max-time 45 https://tkdl-wt7y.onrender.com/api/startup || true)"
+            if [[ "$body" == *'"ready":true'* ]]; then echo "TKDL is awake."; exit 0; fi
+            echo "Still waking ($attempt/16)"; sleep 20
+          done
+          echo "::error::TKDL didn't wake up"; exit 1
+
+      - name: Download the backup
+        env:
+          TOKEN: ${{ secrets.TKDL_BACKUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl --silent --show-error --fail --compressed --max-time 300 \
+            -H "x-backup-token: $TOKEN" \
+            -o backup.json https://tkdl-wt7y.onrender.com/api/backup/auto
+          # Make sure it's a real, complete backup before keeping it.
+          test "$(jq -r .format backup.json)" = "tkdl-league-backup"
+          echo "Tables: $(jq '.manifest | length' backup.json)   Rows: $(jq '[.manifest[]] | add' backup.json)"
+
+      - name: Compress and encrypt
+        env:
+          PASSWORD: ${{ secrets.TKDL_BACKUP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          name="tkdl-backup-$(date -u +%Y-%m-%d)"
+          gzip -9 -c backup.json > "$name.json.gz"
+          # openssl's own format: "Salted__" + salt, AES-256-CBC, key from PBKDF2-SHA256 (200,000 rounds).
+          openssl enc -aes-256-cbc -salt -pbkdf2 -md sha256 -iter 200000 -pass env:PASSWORD \
+            -in "$name.json.gz" -out "$name.tkdl-backup"
+          rm backup.json "$name.json.gz"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Keep it for 90 days
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NAME }}
+          path: ${{ env.NAME }}.tkdl-backup
+          retention-days: 90
+          if-no-files-found: error

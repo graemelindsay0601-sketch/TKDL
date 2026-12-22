@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 let cached: { at: number; p: Promise<boolean> } | null = null;
 function check(): Promise<boolean> {
   if (!cached || Date.now() - cached.at > 60_000) {
-    cached = { at: Date.now(), p: fetch("/api/online/me", { credentials: "include" }).then(r => (r.ok ? r.json() : null)).then(d => !!d?.allowed).catch(() => false) };
+    cached = { at: Date.now(), p: fetch("/api/online/me?check=1", { credentials: "include" }).then(r => (r.ok ? r.json() : null)).then(d => !!d?.allowed).catch(() => false) };
   }
   return cached.p;
 }

@@ -1,4 +1,5 @@
 import { Component, type ReactNode, type ErrorInfo } from "react";
+import { reportProblem } from "@/lib/problem-report";
 
 interface Props {
   children: ReactNode;
@@ -36,6 +37,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[ErrorBoundary]", error.message, info.componentStack);
+    // Chunk-load errors after a deploy just need a reload; everything else goes to Admin › Problems.
+    if (!isChunkLoadError(error)) reportProblem("crash", error.message, `${error.stack ?? ""}\n${info.componentStack ?? ""}`);
   }
 
   handleReset = () => {

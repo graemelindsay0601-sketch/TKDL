@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { buildBackup, ensureBackupRuns } from "../lib/backup-export";
+import { runTidy, storageReport } from "../lib/storage-tidy";
 import { eq, and, inArray, sql, desc, asc } from "drizzle-orm";
 import { db, playersTable, matchesTable, matchParticipantsTable, seasonsTable, seasonStandingsTable, achievementsTable, playerAchievementsTable } from "@workspace/db";
 import { z } from "zod";
@@ -913,43 +915,11 @@ router.post("/admin/test-comms", requireAdminSession, async (req, res): Promise<
 
 // ── Full data export (JSON backup) — requires admin session ───────────────────
 router.get("/admin/export", async (_req, res): Promise<void> => {
-  // Back up every domain table, including newer features added after the old
-  // hand-maintained 19-table list. Authentication secrets and ephemeral job
-  // locks are deliberately excluded. Names come from pg_tables and are
-  // restricted to plain PostgreSQL identifiers before being interpolated.
-  const excludedTables = new Set([
-    "sessions", "users", "push_subscriptions", "pending_push_notifications", "notification_batches",
-    "card_clash_debug_logs", "app_schema_migrations", "app_bootstrap_versions",
-    "season_reset_lock", "broadcast_admin_build_lock",
-  ]);
-  const tableResult = await db.execute(sql`
-    SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename
-  `);
-  const tableNames = (tableResult.rows as any[])
-    .map(row => String(row.tablename))
-    .filter(name => /^[a-z][a-z0-9_]*$/.test(name) && !excludedTables.has(name));
-  const entries = await Promise.all(tableNames.map(async tableName => {
-    const rows = await db.execute(sql.raw(`SELECT * FROM "${tableName}" ORDER BY 1`));
-    return [tableName, rows.rows as unknown[]] as const;
-  }));
-  const data: Record<string, unknown[]> = Object.fromEntries(entries);
-  // Keep account ownership available for recovery without ever exporting a
-  // password hash. A restored installation can set fresh passwords.
-  const accountDirectory = await db.execute(sql`
-    SELECT id,username,player_id,is_admin,created_at,last_login_at FROM users ORDER BY id
-  `);
-  data.account_directory = accountDirectory.rows as unknown[];
+  const backup = await buildBackup();
   const filename = `tkdl-backup-${new Date().toISOString().split("T")[0]}.json`;
   res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  void logAdminAction(_req,"backup.export","backup",null,{tables:Object.keys(data).length,rows:Object.values(data).reduce((sum,rows)=>sum+rows.length,0),version:"3.0"});
-  res.json({
-    exportedAt: new Date().toISOString(),
-    version: "3.0",
-    format: "tkdl-league-backup",
-    excludedForSecurity: [...excludedTables, "users.password_hash"],
-    manifest: Object.fromEntries(Object.entries(data).map(([name, rows]) => [name, rows.length])),
-    data,
-  });
+  void logAdminAction(_req,"backup.export","backup",null,{tables:Object.keys(backup.data).length,rows:Object.values(backup.data).reduce((sum,rows)=>sum+rows.length,0),version:"3.0"});
+  res.json(backup);
 });
 
 const BackupPreviewBody = z.object({
@@ -988,6 +958,21 @@ router.post("/admin/backup/preview", async (req, res): Promise<void> => {
     unavailableTables:comparisons.filter(row=>!row.available).map(row=>row.table),
     restoreEnabled:false,
   });
+});
+
+/** Database space: how full the free 1 GB is, the biggest tables, and what the daily tidy removes. */
+router.get("/admin/storage", async (_req, res): Promise<void> => { res.json(await storageReport()); });
+router.post("/admin/storage/tidy", async (req, res): Promise<void> => {
+  const removed = await runTidy();
+  void logAdminAction(req, "storage.tidy", "storage", null, removed);
+  res.json({ removed, ...(await storageReport()) });
+});
+
+/** Automatic backups that have run (the weekly GitHub job), newest first. */
+router.get("/admin/backup/runs", async (_req, res): Promise<void> => {
+  await ensureBackupRuns();
+  const r = await db.execute(sql`SELECT kind, at, tables, rows FROM backup_runs ORDER BY at DESC LIMIT 12`);
+  res.json({ runs: r.rows, configured: !!process.env.BACKUP_TOKEN });
 });
 
 // ── Admin audit log — recent admin actions (match edits, standings edits,

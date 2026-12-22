@@ -48,6 +48,16 @@ router.get("/settings", async (req, res): Promise<void> => {
 // routes read it and are effectively always falling through to "not admin").
 // So "admin test mode" here really does mean "only Graeme, signed in as
 // himself, sees it," verified server-side off his own session.
+/** Several switches in one request (?names=a,b,c), for pages that check a handful at once. */
+router.get("/feature-status", async (req, res): Promise<void> => {
+  res.set("Cache-Control", "no-store");
+  const isAdmin = (req.session as any).isAdmin ?? false;
+  const names = String(req.query.names ?? "").split(",").map(n => n.trim()).filter(n => /^[a-z0-9_]{1,60}$/.test(n)).slice(0, 30);
+  const out: Record<string, unknown> = {};
+  for (const n of [...new Set(names)]) out[n] = await getFeatureStatus(n, isAdmin);
+  res.json(out);
+});
+
 router.get("/feature-status/:name", async (req, res): Promise<void> => {
   res.set("Cache-Control", "no-store");
   const isAdmin = (req.session as any).isAdmin ?? false;

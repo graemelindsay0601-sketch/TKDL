@@ -6,6 +6,7 @@ import { deploymentBootstrapKey, ensureBootstrapLedger, isBootstrapComplete, mar
 import { markStartupFailed, markStartupReady, setStartupPhase } from "./lib/startup-state";
 import { getFeatureFlag, FEATURES } from "./services/feature-flags-service";
 import { assertSafeDevelopmentDatabase } from "./lib/local-db-guard";
+import { runTidy } from "./lib/storage-tidy";
 import { startKeepAwake } from "./lib/keep-awake";
 
 assertSafeDevelopmentDatabase({
@@ -56,6 +57,13 @@ function startBroadcastScheduler() {
   timer.unref();
 }
 
+/** Clears clutter (old read notifications, long-finished online matches) once a day so the free 1 GB lasts. */
+function startDailyTidy() {
+  const run = () => void runTidy().then(r => logger.info({ removed: r }, "Daily tidy")).catch(err => logger.error({ err }, "Daily tidy failed"));
+  setTimeout(run, 5 * 60_000).unref();
+  setInterval(run, 24 * 60 * 60_000).unref();
+}
+
 if (Number.isNaN(port) || port <= 0) {
   throw new Error(`Invalid PORT value: "${rawPort}"`);
 }
@@ -90,6 +98,7 @@ async function initializeApplication() {
         logger.info("Local TKDL preview: background schedulers and runtime jobs are disabled");
       } else {
         startBroadcastScheduler();
+        startDailyTidy();
         void initRuntimeApp().catch(err => logger.error({ err }, "Deferred runtime startup failed"));
       }
     }
