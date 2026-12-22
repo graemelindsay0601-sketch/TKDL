@@ -52,6 +52,7 @@ const TournamentPage = lazyWithRetry(() => import("@/pages/tournaments/detail"),
 const TournamentMatch = lazyWithRetry(() => import("@/pages/tournaments/play"), "tournament-match");
 const Broadcast = lazyWithRetry(() => import("@/pages/broadcast"), "broadcast");
 const TkdlLive = lazyWithRetry(() => import("@/pages/tkdl-live"), "tkdl-live");
+const Wrapped = lazyWithRetry(() => import("@/pages/wrapped"), "wrapped");
 const Kiosk = lazyWithRetry(() => import("@/pages/kiosk"), "kiosk");
 const TkdlLivePreview = import.meta.env.DEV ? lazy(() => import("@/pages/tkdl-live-preview")) : null;
 const Login = lazyWithRetry(() => import("@/pages/login"), "login");
@@ -114,6 +115,9 @@ function AppRoutes() {
       </Route>
       <Route path="/clubhouse/:id">
         <Suspense fallback={null}><Clubhouse /></Suspense>
+      </Route>
+      <Route path="/wrapped">
+        <Suspense fallback={null}><Wrapped /></Suspense>
       </Route>
       <Route path="/tkdl-live">
         <Suspense fallback={null}><TkdlLive /></Suspense>
