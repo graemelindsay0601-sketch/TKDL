@@ -9639,7 +9639,9 @@ export function ThreeInABedScorer({ p1Name, p2Name, winsNeeded = 5, botConfig, o
 const TEAM_COLORS: [string, string] = ["#22c55e", "#ee0a78"];
 
 /** One thrower's numbers in a team X01 match (so team results count toward 180s and checkout targets). */
-export type TeamThrowerStats = { darts: number; points: number; oneEighties: number; checkoutAttempts: number; checkoutHits: number };
+/** dartLog: every dart this thrower threw, for their Shadow (22 Dec 2026). Kept out of the league save itself. */
+export type TeamThrowerStats = { darts: number; points: number; oneEighties: number; checkoutAttempts: number; checkoutHits: number;
+  dartLog?: { seg: number; mult: number; val: number; phase: "scoring" | "checkout"; typed?: true }[] };
 
 export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState, turnOrder = "alternate", initialRecovery, onRecoveryState, newScoringUI }: {
   newScoringUI?: boolean;
@@ -9689,8 +9691,15 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
     const prev = throwerStats[name] ?? { darts: 0, points: 0, oneEighties: 0, checkoutAttempts: 0, checkoutHits: 0 };
     const total = darts.reduce((n, d) => n + d.value, 0);
     let rem = startRem, attempts = 0;
-    for (const d of darts) { if (doubleOut && ((rem > 0 && rem <= 40 && rem % 2 === 0) || rem === 50)) attempts++; rem -= d.value; }
+    const log = [...(prev.dartLog ?? [])];
+    for (const d of darts) {
+      if (doubleOut && ((rem > 0 && rem <= 40 && rem % 2 === 0) || rem === 50)) attempts++;
+      // A visit typed as a total is split into stand-in darts: marked "typed" like the 1v1 scorer does.
+      log.push({ seg: d.segment, mult: d.multiplier, val: d.value, phase: rem > 170 ? "scoring" : "checkout", ...((d as Dart & { typed?: boolean }).typed ? { typed: true as const } : {}) });
+      rem -= d.value;
+    }
     const next = { ...throwerStats, [name]: {
+      dartLog: log,
       darts: prev.darts + darts.length,
       points: prev.points + (outcome === "bust" ? 0 : total),
       oneEighties: prev.oneEighties + (outcome !== "bust" && darts.length === 3 && total === 180 ? 1 : 0),
@@ -9824,7 +9833,7 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
         visitDarts={visitDarts} bust={bust} bustMsg={bustMsg}
         disabled={bust || teamQueue.length > 0} doubleOut={doubleOut}
         onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo}
-        onDarts={ds => { if (!bust && visitDarts.length === 0) setTeamQueue(ds); }}
+        onDarts={ds => { if (!bust && visitDarts.length === 0) setTeamQueue(ds.map(d => ({ ...d, typed: true }) as Dart)); }}
         menu={[{ label: "Use classic scorer for this match", onClick: () => setClassicTeam(true) }, { label: "Abandon match", danger: true, onClick: () => { if (window.confirm("Abandon this match?")) onAbandon(); } }]}
         lastVisit={[lastFor(0), lastFor(1)]}
       />

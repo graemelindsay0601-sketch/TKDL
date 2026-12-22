@@ -7,7 +7,7 @@ import { useRef } from "react";
 import type { PracticeStats } from "./stats-types";
 import { useCurrentPlayerId } from "@/context/auth";
 
-export type ShadowSource = "tournament" | "online" | "career" | "boss_battle" | "board_curse" | "mirror_season" | "shadow_doubles" | "gauntlet";
+export type ShadowSource = "tournament" | "online" | "career" | "boss_battle" | "board_curse" | "mirror_season" | "shadow_doubles" | "gauntlet" | "team";
 /** playerIds: who is in each seat (null for a bot or nobody), or "me" for the logged-in player in seat 1 against a bot. */
 export type ShadowFeed = { source: ShadowSource; ref: string; playerIds: [number | null, number | null] | "me" };
 export type ResolvedFeed = ShadowFeed & { playerIds: [number | null, number | null] };
@@ -40,4 +40,24 @@ export function useShadowSender(source: ShadowSource, game: { key?: string; name
   const me = useCurrentPlayerId();
   const ref = useRef(`${source}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
   return (s: PracticeStats) => { if (me) sendShadowDarts({ source, ref: ref.current, playerIds: [me, null] }, game, s); };
+}
+
+/**
+ * Team games (2v2, Doubles, Shift Wars, Uneven Teams): each thrower's own darts, matched from scorer
+ * names to real players. Names that aren't a real player (a department stand-in) are skipped.
+ */
+export function sendTeamShadowDarts(ref: string, game: { key?: string; name?: string } | null | undefined,
+  throwers: Record<string, { darts: number; points: number; oneEighties: number; checkoutAttempts: number; checkoutHits: number; dartLog?: unknown[] }>,
+  people: { id: number | string; name: string }[]): void {
+  const players = Object.entries(throwers).flatMap(([name, st]) => {
+    const p = people.find(x => x.name === name);
+    const id = p ? Number(p.id) : 0;
+    return id > 0 && st.dartLog?.length ? [{ playerId: id, darts: st.darts, score: st.points, s180: st.oneEighties,
+      checkoutHits: st.checkoutHits, checkoutAttempts: st.checkoutAttempts, dartLog: st.dartLog }] : [];
+  });
+  if (!players.length) return;
+  void fetch("/api/shadow-darts", {
+    method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ source: "team", ref, gameTypeKey: game?.key ?? null, gameTypeName: game?.name ?? null, players }),
+  }).catch(() => {});
 }

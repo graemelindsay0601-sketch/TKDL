@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 type Side = { id: number; rowId?: number; name: string; darts: number; removed: boolean };
 type Game = { kind: "practice" | "other"; id: number; playedAt: string; game: string; source: string; players: Side[] };
 const SOURCE: Record<string, string> = { practice: "Practice", tournament: "Tournament", online: "Online", career: "Career", boss_battle: "Boss Battle",
-  board_curse: "Board Curse", mirror_season: "Mirror Season", shadow_doubles: "Shadow Doubles", gauntlet: "Gauntlet" };
+  board_curse: "Board Curse", mirror_season: "Mirror Season", shadow_doubles: "Shadow Doubles", gauntlet: "Gauntlet", team: "Team games" };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
