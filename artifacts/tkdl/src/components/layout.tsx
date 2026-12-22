@@ -14,6 +14,7 @@ import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-rea
 import { useAuth } from "@/context/auth";
 import { useSettings } from "@/hooks/use-settings";
 import { NotificationOptInPrompt } from "@/components/NotificationOptInPrompt";
+import { isFeatureOn } from "@/lib/useFeature";
 import { useToast } from "@/hooks/use-toast";
 
 interface InstallPromptEvent extends Event {
@@ -270,9 +271,8 @@ export function Layout({ children }: { children: ReactNode }) {
     queryKey: ["feature-status", "tour_career_2", authUser?.playerId, authUser?.isAdmin],
     enabled: !!authUser,
     queryFn: async () => {
-      const response = await fetch("/api/feature-status/tour_career_2", { credentials: "include", cache: "no-store" });
-      if (!response.ok) throw new Error("Could not load Career availability");
-      return response.json() as Promise<{ available: boolean }>;
+      // Batched with the other switches the page checks (lib/useFeature.ts).
+      return { available: await isFeatureOn("tour_career_2") };
     },
     staleTime: 30_000,
   });

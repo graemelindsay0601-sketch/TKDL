@@ -160,6 +160,8 @@ router.get("/online/me", async (req, res) => {
   res.set("Cache-Control", "no-store");
   if (!id) { res.json({ allowed: false, loggedIn: false, matches: [] }); return; }
   if (!(await allowed(req))) { res.json({ allowed: false, loggedIn: true, matches: [] }); return; }
+  // ?check=1: just "can I play online, and who am I" (the menu asks this on every page; no match states).
+  if (req.query.check) { res.json({ allowed: true, loggedIn: true, me: id, matches: [] }); return; }
   await ensureTables();
   const rows = (await db.execute(sql`SELECT * FROM online_matches WHERE (p1_id = ${id} OR p2_id = ${id})
     AND (status IN ('waiting', 'live') OR updated_at > NOW() - INTERVAL '2 days') ORDER BY updated_at DESC LIMIT 12`)).rows as Row[];

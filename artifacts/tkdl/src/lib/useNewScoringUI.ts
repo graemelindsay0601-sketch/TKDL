@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { isFeatureOn } from "./useFeature";
 
 // Reads the `new_scoring_ui` feature flag's status for the current logged-in
 // session from GET /api/feature-status/:name (see routes/settings.ts). While
@@ -11,14 +12,8 @@ export function useNewScoringUI(): boolean {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/feature-status/new_scoring_ui", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((status: { available?: boolean } | null) => {
-        if (!cancelled && status) setEnabled(!!status.available);
-      })
-      .catch(() => {
-        // Fail closed — if the flag can't be checked, keep the existing UI.
-      });
+    // Batched with the other switches the page checks (lib/useFeature.ts). Fails closed.
+    void isFeatureOn("new_scoring_ui").then(v => { if (!cancelled) setEnabled(v); });
     return () => { cancelled = true; };
   }, []);
 

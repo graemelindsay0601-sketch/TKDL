@@ -1,5 +1,8 @@
 import { useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileCheck2, ShieldCheck } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { decryptBackup } from "@/lib/backup-decrypt";
+import { AlertTriangle, CalendarClock, CheckCircle2, Database, Download, FileCheck2, KeyRound, ShieldCheck } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { CollapsibleAdminSection } from "./collapsible-section";
 
@@ -11,6 +14,15 @@ export function DataManagement() {
   const [preview,setPreview]=useState<any|null>(null);
   const [lastBackupAt,setLastBackupAt]=useState<string|null>(()=>localStorage.getItem(LAST_BACKUP_KEY));
   const fileRef = useRef<HTMLInputElement>(null);
+  // Weekly automatic backups (.github/workflows/weekly-backup.yml): status, and opening one with its password.
+  const runs = useQuery({ queryKey: ["admin-backup-runs"], queryFn: async () => {
+    const r = await fetch("/api/admin/backup/runs", { credentials: "include" }); if (!r.ok) throw new Error("x");
+    return r.json() as Promise<{ configured: boolean; runs: { kind: string; at: string; tables: number; rows: number }[] }>;
+  } });
+  const [locked, setLocked] = useState<{ name: string; buf: ArrayBuffer } | null>(null);
+  const [password, setPassword] = useState("");
+  const [unlocking, setUnlocking] = useState(false);
+  const [unlocked, setUnlocked] = useState<{ name: string; text: string } | null>(null);
   const { toast } = useToast();
 
   const handleExport = async () => {
@@ -41,9 +53,39 @@ export function DataManagement() {
 
   const validateBackup = async (file: File | undefined) => {
     if (!file) return;
-    setPreview(null);
+    setPreview(null); setUnlocked(null);
+    const buf = await file.arrayBuffer();
+    if (new TextDecoder().decode(buf.slice(0, 8)) === "Salted__") {
+      // An automatic weekly backup: ask for its password first.
+      setLocked({ name: file.name, buf }); setValidation(null); setPassword("");
+      if (fileRef.current) fileRef.current.value = "";
+      return;
+    }
+    await validateText(new TextDecoder().decode(buf));
+    if (fileRef.current) fileRef.current.value = "";
+  };
+
+  const unlock = async () => {
+    if (!locked || !password) return;
+    setUnlocking(true);
     try {
-      const parsed = JSON.parse(await file.text());
+      const text = await decryptBackup(locked.buf, password);
+      setUnlocked({ name: locked.name.replace(/\.tkdl-backup$/, "") + ".json", text });
+      setLocked(null); setPassword("");
+      await validateText(text);
+    } catch (e: any) { setValidation({ valid: false, message: e?.message ?? "Couldn't open it" }); }
+    setUnlocking(false);
+  };
+
+  const saveUnlocked = () => {
+    if (!unlocked) return;
+    const url = URL.createObjectURL(new Blob([unlocked.text], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = unlocked.name; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const validateText = async (text: string) => {
+    try {
+      const parsed = JSON.parse(text);
       if (parsed?.format !== "tkdl-league-backup" || !["2.0","3.0"].includes(parsed?.version) || !parsed?.data || !parsed?.manifest) throw new Error("This is not a supported TKDL backup");
       const required = parsed.version === "3.0"
         ? ["players","matches","match_participants","seasons","achievements","doubles_teams","doubles_matches","shift_wars_teams","shift_wars_matches","admin_audit_log"]
@@ -59,7 +101,6 @@ export function DataManagement() {
         setPreview(comparison);
       }
     } catch(e:any) { setValidation({valid:false,message:e?.message??"Invalid backup file"}); }
-    if(fileRef.current) fileRef.current.value="";
   };
 
   return (
@@ -72,6 +113,23 @@ export function DataManagement() {
           {backupIsRecent?<ShieldCheck className="w-5 h-5 shrink-0" style={{color:"#22c55e"}}/>:<AlertTriangle className="w-5 h-5 shrink-0" style={{color:"#ffd24a"}}/>}
           <div><strong className="text-sm" style={{color:backupIsRecent?"#86efac":"#fde68a"}}>{backupIsRecent?"Recent backup recorded":"Backup recommended"}</strong><p className="text-xs text-white/45 mt-0.5">{backupAgeDays===null?"No full backup download has been recorded in this browser yet.":backupAgeDays===0?`Last downloaded today at ${new Date(lastBackupAt!).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}.`:`Last downloaded ${backupAgeDays} day${backupAgeDays===1?"":"s"} ago on this device.`}</p>{!backupIsRecent&&<p className="text-[11px] text-white/30 mt-1">Download a fresh copy before a season reset or a major correction.</p>}</div>
         </div>
+        <div className="rounded-lg p-3 flex items-start gap-3" style={{background:"rgba(106,176,255,.045)",border:"1px solid rgba(106,176,255,.2)"}}>
+          <CalendarClock className="w-5 h-5 shrink-0" style={{color:"#6ab0ff"}}/>
+          <div className="min-w-0">
+            <strong className="text-sm" style={{color:"#bfdbfe"}}>Weekly automatic backup</strong>
+            {runs.data?.runs.length ? <p className="text-xs text-white/45 mt-0.5">Last ran {new Date(runs.data.runs[0].at).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {runs.data.runs[0].rows.toLocaleString()} rows. Kept encrypted on GitHub for 90 days (Actions › Weekly league backup).</p>
+              : runs.data?.configured ? <p className="text-xs text-white/45 mt-0.5">Switched on. The first one runs on Sunday night, or start it now from GitHub: Actions › Weekly league backup › Run workflow.</p>
+              : <div className="text-xs text-white/45 mt-0.5 space-y-1">
+                  <p>Not switched on yet. The free database can only be rewound 6 hours, so this is worth doing once:</p>
+                  <ol className="list-decimal pl-4 space-y-0.5">
+                    <li>Make up a long random code (30+ letters and numbers). On Render, add it as an environment variable named <b>BACKUP_TOKEN</b>.</li>
+                    <li>On GitHub, in the TKDL repo: Settings › Secrets and variables › Actions. Add <b>TKDL_BACKUP_TOKEN</b> (the same code) and <b>TKDL_BACKUP_PASSWORD</b> (a password to lock the backups; write it down somewhere safe).</li>
+                    <li>Actions › Weekly league backup › Run workflow, to make the first one.</li>
+                  </ol>
+                </div>}
+          </div>
+        </div>
+        <StorageCard />
         <button
           onClick={handleExport}
           disabled={exporting}
@@ -84,11 +142,23 @@ export function DataManagement() {
             <><Download className="w-3.5 h-3.5" />Download Full Backup</>
           )}
         </button>
-        <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={e=>void validateBackup(e.target.files?.[0])}/>
+        <input ref={fileRef} type="file" accept="application/json,.json,.tkdl-backup" className="hidden" onChange={e=>void validateBackup(e.target.files?.[0])}/>
         <button onClick={()=>fileRef.current?.click()} className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-sm uppercase tracking-wider transition-all active:scale-95"
           style={{background:"rgba(34,197,94,.08)",border:"1px solid rgba(34,197,94,.25)",color:"#22c55e",fontFamily:"Oswald, sans-serif"}}>
-          <FileCheck2 className="w-3.5 h-3.5"/>Validate Backup File
+          <FileCheck2 className="w-3.5 h-3.5"/>Check or open a backup file
         </button>
+        {locked && <div className="rounded-lg p-3 space-y-2" style={{background:"rgba(255,210,74,.05)",border:"1px solid rgba(255,210,74,.25)"}}>
+          <div className="flex items-center gap-2 text-sm" style={{color:"#fde68a"}}><KeyRound className="w-4 h-4"/><strong>{locked.name}</strong></div>
+          <p className="text-xs text-white/45">This is a weekly automatic backup. It's locked with the backup password you set in GitHub. It's opened here on this device; the password isn't sent anywhere.</p>
+          <div className="flex gap-2">
+            <input type="password" value={password} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void unlock();}} placeholder="Backup password" autoComplete="off"
+              className="flex-1 min-w-0 rounded-lg px-3 py-2 text-sm bg-black/40 border border-white/15 text-white"/>
+            <button onClick={()=>void unlock()} disabled={!password||unlocking} className="px-4 py-2 rounded-lg font-bold text-sm uppercase tracking-wider disabled:opacity-50"
+              style={{background:"rgba(255,210,74,.14)",border:"1px solid rgba(255,210,74,.4)",color:"#ffd24a",fontFamily:"Oswald, sans-serif"}}>{unlocking?"Opening…":"Open"}</button>
+          </div>
+        </div>}
+        {unlocked && <button onClick={saveUnlocked} className="flex items-center gap-2 px-5 py-2.5 rounded-lg font-bold text-sm uppercase tracking-wider"
+          style={{background:"rgba(106,176,255,0.12)",border:"1px solid rgba(106,176,255,0.3)",color:"#6ab0ff",fontFamily:"Oswald, sans-serif"}}><Download className="w-3.5 h-3.5"/>Save the opened backup ({unlocked.name})</button>}
         {validation&&<div className="flex items-start gap-2 rounded-lg p-3 text-sm" style={{background:validation.valid?"rgba(34,197,94,.05)":"rgba(255,0,92,.05)",border:`1px solid ${validation.valid?"rgba(34,197,94,.22)":"rgba(255,0,92,.22)"}`,color:validation.valid?"#86efac":"#ff7aa8"}}>
           {validation.valid&&<CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0"/>}<div><strong>{validation.valid?"Backup passed validation":"Backup failed validation"}</strong><div className="text-xs opacity-70 mt-0.5">{validation.message}{validation.valid&&` · ${validation.tables} tables · ${validation.rows} rows`}</div></div>
         </div>}
@@ -100,9 +170,79 @@ export function DataManagement() {
           <p className="text-[11px] text-white/30">Restore is deliberately still disabled. This preview confirms coverage before a reversible restore workflow is enabled.</p>
         </div>}
         <p className="text-xs" style={{ color: "rgba(255,255,255,0.18)" }}>
-          Password hashes, login sessions, device push addresses and temporary job locks are excluded for security. File contents stay in your browser; only the manifest is compared with live table counts. Nothing is restored or changed.
+          Password hashes, login sessions, device push addresses and temporary job locks are excluded for security. File contents stay in your browser; only the manifest is compared with live table counts. Nothing is restored or changed here: a full restore into a fresh database is done with scripts/restore-backup.mjs (tested 22 Dec 2026).
         </p>
       </div>
     </CollapsibleAdminSection>
+  );
+}
+
+type Storage = { bytes: number; limit: number; tables: { name: string; bytes: number; rows: number }[]; tidy: { key: string; label: string; rows: number }[] };
+const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${(b / 1024 ** 2).toFixed(b < 10 * 1024 ** 2 ? 1 : 0)} MB`);
+const nice = (t: string) => t.replace(/_/g, " ");
+
+/** How full the free 1 GB database is. Past the limit, saves start failing, so this shows it well before. */
+function StorageCard() {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const [showTables, setShowTables] = useState(false);
+  const q = useQuery({ queryKey: ["admin-storage"], queryFn: async () => {
+    const r = await fetch("/api/admin/storage", { credentials: "include" });
+    if (!r.ok) throw new Error("Couldn't load");
+    return r.json() as Promise<Storage>;
+  }, staleTime: 60_000 });
+  const d = q.data;
+  if (!d) return null;
+  const pct = Math.min(100, (d.bytes / d.limit) * 100);
+  const colour = pct >= 85 ? "#ff6b6b" : pct >= 65 ? "#ffd24a" : "#22c55e";
+  const clutter = d.tidy.reduce((n, t) => n + t.rows, 0);
+  const tidy = async () => {
+    setBusy(true);
+    try {
+      const r = await fetch("/api/admin/storage/tidy", { method: "POST", credentials: "include" });
+      if (!r.ok) throw new Error();
+      const res = await r.json() as Storage & { removed: Record<string, number> };
+      const n = Object.values(res.removed).reduce((a, b) => a + b, 0);
+      qc.setQueryData(["admin-storage"], res);
+      toast({ title: n ? `Tidied ${n.toLocaleString()} old row${n === 1 ? "" : "s"}` : "Nothing to tidy" });
+    } catch { toast({ title: "Tidy failed", variant: "destructive" }); }
+    setBusy(false);
+  };
+  return (
+    <div className="rounded-lg p-3 flex items-start gap-3" style={{ background: "rgba(255,255,255,.025)", border: "1px solid rgba(255,255,255,.1)" }}>
+      <Database className="w-5 h-5 shrink-0" style={{ color: colour }} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <strong className="text-sm text-white/85">Database space</strong>
+          <span className="text-xs tabular-nums" style={{ color: colour }}>{mb(d.bytes)} of {mb(d.limit)}</span>
+        </div>
+        <div className="h-2 rounded-full mt-1.5 overflow-hidden" style={{ background: "rgba(255,255,255,.07)" }}>
+          <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 1.5)}%`, background: colour }} />
+        </div>
+        <p className="text-xs text-white/45 mt-1.5">
+          {pct >= 85 ? "Nearly full. On the free plan, saves start failing at the limit." : pct >= 65 ? "Getting fuller. Worth a tidy and a look at the biggest tables." : `${Math.round(pct)}% used. Plenty of room.`}
+          {" "}Old clutter is tidied automatically once a day; results, stats and Shadow darts are never touched.
+        </p>
+        <div className="flex flex-wrap items-center gap-2 mt-2">
+          <button onClick={() => void tidy()} disabled={busy} className="px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-wider disabled:opacity-50"
+            style={{ background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.14)", color: "rgba(255,255,255,.8)", fontFamily: "Oswald, sans-serif" }}>
+            {busy ? "Tidying…" : clutter ? `Tidy now (${clutter.toLocaleString()})` : "Tidy now"}
+          </button>
+          <button onClick={() => setShowTables(v => !v)} className="text-xs text-white/45 underline underline-offset-2">{showTables ? "Hide" : "Biggest tables"}</button>
+        </div>
+        {showTables && <div className="mt-2 space-y-1">
+          {d.tables.map(t => (
+            <div key={t.name} className="flex items-center gap-2 text-xs">
+              <span className="text-white/60 truncate flex-1 capitalize">{nice(t.name)}</span>
+              
+              <span className="text-white/70 tabular-nums w-16 text-right">{mb(t.bytes)}</span>
+            </div>))}
+          {d.tidy.length > 0 && <div className="pt-1.5 mt-1.5 border-t border-white/10 space-y-0.5">
+            {d.tidy.map(t => <p key={t.key} className="text-[11px] text-white/40">{t.label}: <b className="text-white/60">{t.rows.toLocaleString()}</b></p>)}
+          </div>}
+        </div>}
+      </div>
+    </div>
   );
 }

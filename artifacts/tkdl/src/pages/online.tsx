@@ -261,7 +261,7 @@ function OnlineMatch({ id }: { id: number }) {
   const [err, setErr] = useState("");
   const lastVersion = useRef(0);
 
-  useEffect(() => { api<Me>("/api/online/me").then(d => setMeId(d.me ?? null)).catch(() => {}); }, []);
+  useEffect(() => { api<Me>("/api/online/me?check=1").then(d => setMeId(d.me ?? null)).catch(() => {}); }, []);
 
   // Live updates: a stream from the server; if it drops, check in every few seconds until it's back.
   useEffect(() => {
