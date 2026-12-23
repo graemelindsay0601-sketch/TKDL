@@ -79,3 +79,13 @@ export const problemReportRateLimit = rateLimit({
   message: { error: "Too many reports" },
   skip: () => process.env.NODE_ENV !== "production",
 });
+
+/** Clips: at most 40 saved an hour from one device (a busy night is a handful). */
+export const clipUploadRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 40,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  message: { error: "That's a lot of clips in one go. Try again in a while." },
+  skip: () => process.env.NODE_ENV !== "production",
+});

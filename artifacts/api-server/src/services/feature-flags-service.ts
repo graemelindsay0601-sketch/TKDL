@@ -39,6 +39,7 @@ export const FEATURES = {
   SCOUTING_REPORTS: "scouting_reports",
   TOURNAMENT_CREATOR: "tournament_creator",
   WRAPPED: "wrapped",
+  CLIPS: "clips",
 } as const;
 
 /**
@@ -225,6 +226,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "New Scoring UI - redesigned party game scoring screens (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.CLIPS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Clips - the board camera saves 180s, 100+ finishes and moments people clip to a league gallery (Neon storage, hard-capped to stay free). Admin preview until switched live",
       },
       {
         featureName: FEATURES.WRAPPED,

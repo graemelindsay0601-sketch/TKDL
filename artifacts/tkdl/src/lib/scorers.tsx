@@ -134,6 +134,7 @@ import {
   ccPenaltyPerMark, ccBonusPerMark,
   ccPreprocessCricketDart, CARD_CLASH_CRICKET_NUMS,
 } from "./card-effect-engine";
+import { reportVisit } from "@/features/clips/moments";
 
 // Cricket helpers
 const firstOpenCricketSegment = (marks?: number[]): number => {
@@ -873,6 +874,8 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   useEffect(() => {
     if (history.length > prevHistoryLen.current) {
       const last = history[history.length - 1];
+      // Clips: a board camera (if on) saves 180s and 100+ finishes (features/clips).
+      reportVisit({ player: soloMode ? p1Name : last.turn === 0 ? p1Name : p2Name, score: last.score, checkout: last.left === 0 });
       if (packOn) {
         // The score, then the next player's finish if they're on one: "Sixty. … Graeme, you require forty."
         const nextIdx: 0 | 1 = soloMode ? 0 : (last.turn === 0 ? 1 : 0);
@@ -1010,6 +1013,8 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   }, [turn, bustResetTo, scores, legNo, doubleIn]);
 
   const handleWin = useCallback((winnerIdx: 0|1, darts: Dart[]) => {
+    // Clips: the finishing visit never goes into the visit history, so report it here (a 100+ finish clips).
+    if (darts.length) reportVisit({ player: soloMode ? p1Name : winnerIdx === 0 ? p1Name : p2Name, score: darts.reduce((n, d) => n + d.value, 0), checkout: true });
     // Cancel any bot darts still scheduled for this visit — see
     // botTimersRef's comment at the bot-turn effect. Without this, a bot
     // dart planned before the winning dart (but scheduled to fire after it)

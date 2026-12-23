@@ -11,6 +11,7 @@ import { Layout } from "@/components/layout";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { TkdlLoader } from "@/components/TkdlLoader";
+import { ClipToastHost } from "@/features/clips/ClipCam";
 
 const Dashboard = lazyWithRetry(() => import("@/pages/dashboard"), "dashboard");
 const Leaderboard = lazyWithRetry(() => import("@/pages/leaderboard"), "leaderboard");
@@ -53,6 +54,7 @@ const TournamentMatch = lazyWithRetry(() => import("@/pages/tournaments/play"), 
 const Broadcast = lazyWithRetry(() => import("@/pages/broadcast"), "broadcast");
 const TkdlLive = lazyWithRetry(() => import("@/pages/tkdl-live"), "tkdl-live");
 const Wrapped = lazyWithRetry(() => import("@/pages/wrapped"), "wrapped");
+const Clips = lazyWithRetry(() => import("@/pages/clips"), "clips");
 const Kiosk = lazyWithRetry(() => import("@/pages/kiosk"), "kiosk");
 const TkdlLivePreview = import.meta.env.DEV ? lazy(() => import("@/pages/tkdl-live-preview")) : null;
 const Login = lazyWithRetry(() => import("@/pages/login"), "login");
@@ -241,6 +243,9 @@ function AppRoutes() {
             <Route path="/hall-of-shame">
               <RoutePage><HallOfShame /></RoutePage>
             </Route>
+            <Route path="/clips">
+              <RoutePage><Clips /></RoutePage>
+            </Route>
             <Route path="/records">
               <RoutePage><LeagueRecords /></RoutePage>
             </Route>
@@ -298,6 +303,7 @@ export default function App() {
             </ErrorBoundary>
           </WouterRouter>
           <Toaster />
+          <ClipToastHost />
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

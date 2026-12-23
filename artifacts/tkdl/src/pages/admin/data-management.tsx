@@ -131,6 +131,7 @@ export function DataManagement() {
         </div>
         <StorageCard />
         <NeonUsageCard />
+        <ClipsSetupCard />
         <button
           onClick={handleExport}
           disabled={exporting}
@@ -249,7 +250,8 @@ function StorageCard() {
 }
 
 type NeonUsage = { days: { day: string; hours: number; wakes: number }[]; month: { hours: number; wakes: number; since: string | null };
-  egressBytes: number; limits: { computeHours: number; cu: number; egressBytes: number } };
+  egressBytes: number; limits: { computeHours: number; cu: number; egressBytes: number };
+  clips?: { storageBytes: number; monthViewBytes: number; clips: number; caps: { storageBytes: number; monthViewBytes: number } } | null };
 
 /**
  * Neon this month (23 Dec 2026): how long the server kept the database awake and how much data Neon
@@ -302,8 +304,36 @@ function NeonUsageCard() {
         <div className="h-1.5 rounded-full mt-1 overflow-hidden" style={{ background: "rgba(255,255,255,.07)" }}>
           <div className="h-full rounded-full" style={{ width: `${Math.max(ePct, 1)}%`, background: ePct >= 80 ? "#ff6b6b" : "#5aa2ff" }} />
         </div>
+        {d.clips && <div className="mt-3 pt-2.5 border-t border-white/10">
+          <div className="flex items-baseline justify-between gap-2"><span className="text-xs text-white/60">Clips stored ({d.clips.clips})</span>
+            <span className="text-xs tabular-nums text-white/70">{(d.clips.storageBytes / 1024 ** 3).toFixed(2)} GB of {(d.clips.caps.storageBytes / 1024 ** 3).toFixed(0)} GB cap</span></div>
+          <div className="flex items-baseline justify-between gap-2 mt-1"><span className="text-xs text-white/60">Clips watched this month</span>
+            <span className="text-xs tabular-nums text-white/70">{(d.clips.monthViewBytes / 1024 ** 3).toFixed(2)} GB of {(d.clips.caps.monthViewBytes / 1024 ** 3).toFixed(1)} GB cap</span></div>
+          <p className="text-[11px] text-white/35 mt-1">Clips stop at these caps, so they always stay inside Neon's free 5 GB.</p>
+        </div>}
         <p className="text-[11px] text-white/35 mt-1.5">Estimated from the server's own records. Neon's console has the exact figures.</p>
       </div>
+    </div>
+  );
+}
+
+/** Clips storage (23 Dec 2026): the one-off setup steps until Neon storage is connected. */
+function ClipsSetupCard() {
+  const q = useQuery({ queryKey: ["admin-clips-status"], queryFn: async () => {
+    const r = await fetch("/api/clips/status", { credentials: "include" });
+    return (r.ok ? r.json() : { available: false }) as Promise<{ available: boolean; needsSetup?: boolean }>;
+  }, staleTime: 60_000 });
+  if (!q.data?.needsSetup) return null;
+  return (
+    <div className="rounded-lg p-3" style={{ background: "rgba(255,210,74,.05)", border: "1px solid rgba(255,210,74,.3)" }}>
+      <strong className="text-sm text-white/85">Clips storage: one-off setup</strong>
+      <p className="text-xs text-white/55 mt-1">Clips are saved in Neon's object storage (5 GB free, separate from the database). TKDL caps itself at 3 GB stored and 1.5 GB watched a month, so it stays free.</p>
+      <ol className="text-xs text-white/70 mt-2 space-y-1.5 list-decimal pl-4">
+        <li>In the Neon console, open the TKDL project and find <b>Object storage</b> (Storage). Create a private bucket called <b>tkdl-clips</b>.</li>
+        <li>Create a storage credential (access key) with read and write. Copy the <b>access key ID</b>, the <b>secret</b> (shown once) and the <b>S3 endpoint</b> for the branch.</li>
+        <li>On Render, open the TKDL service › Environment and add: <code>CLIPS_S3_ENDPOINT</code>, <code>CLIPS_S3_ACCESS_KEY_ID</code>, <code>CLIPS_S3_SECRET_ACCESS_KEY</code>, <code>CLIPS_S3_BUCKET</code> = tkdl-clips and <code>CLIPS_S3_REGION</code> = eu-central-1 (Frankfurt). Save; Render restarts.</li>
+        <li>Turn on the board camera in Practice and throw (or enter) a 180. The clip appears under More › Clips.</li>
+      </ol>
     </div>
   );
 }

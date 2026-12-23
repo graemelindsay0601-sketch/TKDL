@@ -14,6 +14,8 @@ import { useFeature } from "@/lib/useFeature";
 import "./play-wizard.css";
 import "@/styles/online.css";
 import { whenLooking } from "@/lib/user-idle";
+import { reportVisit } from "@/features/clips/moments";
+import { ClipCam } from "@/features/clips/ClipCam";
 
 /**
  * Online play: two players on their own devices. Each types their own visits; the match lives on the server and
@@ -318,6 +320,11 @@ function OnlineMatch({ id }: { id: number }) {
     if (!m) return;
     const n = m.state.visits.length;
     if (heard.current === null) { heard.current = n; return; }
+    // Clips: the other player's board is on this screen, so their 180s and 100+ finishes clip here.
+    if (n > heard.current && !isCricket(m)) {
+      const v = m.state.visits[n - 1] as { seat: 0 | 1; score: number; checkout: boolean; bust?: boolean };
+      if (!v.bust) reportVisit({ player: m.players[v.seat].name, score: v.score, checkout: v.checkout, source: "online" });
+    }
     if (n > heard.current && callerPack && Caller.isCallerOn()) {
       const v = m.state.visits[n - 1];
       if (v.checkout) Caller.call([m.state.winner !== null ? "game_shot_match" : "game_shot_leg"]);
@@ -604,6 +611,7 @@ function BoardView({ remote, local, oppName, oppLeft, oppLegs, oppCam, oppThrowi
         <div className="s"><small>LEGS</small>{oppLegs}<b>{oppLeft}</b></div>
       </div>
       {local && <div className="ol-pip" onClick={e => e.stopPropagation()}><video ref={lv} autoPlay playsInline muted /><span>YOU</span></div>}
+      {remote && <ClipCam stream={remote} context="Online" accept={v => v.player === oppName} />}
     </>
   );
   return (

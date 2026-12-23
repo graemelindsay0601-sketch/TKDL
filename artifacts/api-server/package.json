@@ -17,6 +17,8 @@
     "generate-vapid-keys": "node scripts/generate-vapid-keys.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1195.0",
+    "@aws-sdk/s3-request-presigner": "^3.1195.0",
     "@google-cloud/storage": "^7.21.0",
     "@types/express-rate-limit": "^6.0.2",
     "@workspace/api-zod": "workspace:*",

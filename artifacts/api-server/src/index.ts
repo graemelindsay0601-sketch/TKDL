@@ -7,6 +7,8 @@ import { markStartupFailed, markStartupReady, setStartupPhase } from "./lib/star
 import { getFeatureFlag, FEATURES } from "./services/feature-flags-service";
 import { assertSafeDevelopmentDatabase } from "./lib/local-db-guard";
 import { runTidy } from "./lib/storage-tidy";
+import { allowBrowserAccess, clipsConfigured } from "./lib/clips-store";
+import { tidyClips } from "./routes/clips";
 import { isActive, setQuietLogger, whenActive } from "./lib/quiet-db";
 import { startKeepAwake } from "./lib/keep-awake";
 
@@ -59,6 +61,17 @@ function startBroadcastScheduler() {
   timer.unref();
 }
 
+/**
+ * Clips (lib/clips-store.ts): let browsers upload to and play from the storage bucket, and clear old
+ * unstarred clips hourly while the app is in use (never wakes the database on its own).
+ */
+function startClipsUpkeep() {
+  if (!clipsConfigured()) return;
+  const origins = [process.env.RENDER_EXTERNAL_URL, process.env.CLIPS_ALLOWED_ORIGIN, "http://localhost:5173", "http://127.0.0.1:5173"].filter((o): o is string => !!o);
+  void allowBrowserAccess(origins).then(() => logger.info({ origins }, "Clips storage ready for the app")).catch(err => logger.error({ err }, "Couldn't set clips storage access"));
+  setInterval(whenActive("clips-tidy", () => tidyClips().then(n => { if (n) logger.info({ removed: n }, "Old clips cleared"); })), 60 * 60_000).unref();
+}
+
 /** Clears clutter (old read notifications, long-finished online matches) once a day so the free 1 GB lasts. */
 function startDailyTidy() {
   const run = () => void runTidy().then(r => logger.info({ removed: r }, "Daily tidy")).catch(err => logger.error({ err }, "Daily tidy failed"));
@@ -102,6 +115,7 @@ async function initializeApplication() {
       } else {
         startBroadcastScheduler();
         startDailyTidy();
+        startClipsUpkeep();
         void initRuntimeApp().catch(err => logger.error({ err }, "Deferred runtime startup failed"));
       }
     }
