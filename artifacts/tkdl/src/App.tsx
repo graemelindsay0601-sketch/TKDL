@@ -55,6 +55,7 @@ const Broadcast = lazyWithRetry(() => import("@/pages/broadcast"), "broadcast");
 const TkdlLive = lazyWithRetry(() => import("@/pages/tkdl-live"), "tkdl-live");
 const Wrapped = lazyWithRetry(() => import("@/pages/wrapped"), "wrapped");
 const Clips = lazyWithRetry(() => import("@/pages/clips"), "clips");
+const Training = lazyWithRetry(() => import("@/pages/training"), "training");
 const Kiosk = lazyWithRetry(() => import("@/pages/kiosk"), "kiosk");
 const TkdlLivePreview = import.meta.env.DEV ? lazy(() => import("@/pages/tkdl-live-preview")) : null;
 const Login = lazyWithRetry(() => import("@/pages/login"), "login");
@@ -242,6 +243,9 @@ function AppRoutes() {
             </Route>
             <Route path="/hall-of-shame">
               <RoutePage><HallOfShame /></RoutePage>
+            </Route>
+            <Route path="/training">
+              <RoutePage><Training /></RoutePage>
             </Route>
             <Route path="/clips">
               <RoutePage><Clips /></RoutePage>

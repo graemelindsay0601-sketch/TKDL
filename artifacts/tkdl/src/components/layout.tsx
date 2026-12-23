@@ -289,6 +289,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const showdownOn = useFeature("showdown");
   const wrappedOn = useFeature("wrapped");
   const clipsOn = useFeature("clips");
+  const trainingOn = useFeature("training");
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -414,7 +415,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ...leagueNav.filter(i => i.href === "/rules"),
     ] },
     { key: "practice", label: "Practice & Arcade", color: "#00e5a0", show: true, items: [
-      ...practiceNav, ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
+      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
     ] },
     // Career (A6) is listed only when the tour_career_2 flag makes it available to this account.
     { key: "tour", label: "Tour", color: "#6366f1", show: true, items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career") },

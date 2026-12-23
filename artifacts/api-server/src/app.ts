@@ -1008,7 +1008,17 @@ async function seedGameTypes() {
     { key: "fight_game",           name: "Fight Game",                engine: "Custom",    category: "party", description: "Each fighter gets a random power number. Hit your rival's number to damage them, hit your own to heal. 9 HP each — first to finish off their rival wins.", config: JSON.stringify({ hp: 9 }), enabled: true, sortOrder: 102 },
   ];
 
-  await db.insert(gameTypesTable).values([...defaults, ...extra, ...teamGames, ...partyBatch2, ...partyBatch3]).onConflictDoNothing();
+  // ── Training games (23 Dec 2026): GoDartsPro-style drills. Hidden from the picker unless the "training" switch is on.
+  const training: GT[] = [
+    { key: "two_thirds",          name: "Two Thirds",          engine: "Training", category: "practice", description: "A double each round. Hit it with two of your three darts to pass; miss and you lose one of 3 lives.", config: "{}", enabled: true },
+    { key: "big_fish",            name: "Big Fish",            engine: "Training", category: "practice", description: "10 visits: two darts to score, the third at the bull. Bullseye doubles the visit. T20 T20 Bull = 240.", config: "{}", enabled: true },
+    { key: "doubles_lock",        name: "Doubles Lock",        engine: "Training", category: "practice", description: "D20 down to D1 and the bull, one visit each, played like a checkout. Lock as many as you can.", config: "{}", enabled: true },
+    { key: "catch_40",            name: "Catch 40",            engine: "Training", category: "practice", description: "Check out every number from 61 to 100 with two visits each. 3 points in 2 darts, 2 in 3, 1 in the second visit.", config: "{}", enabled: true },
+    { key: "nine_dart_121",       name: "121",                 engine: "Training", category: "practice", description: "Nine darts to check out 121. Finish it and go up one; miss and go again. 10 rounds.", config: "{}", enabled: true },
+    { key: "matchplay_checkouts", name: "Matchplay Checkouts", engine: "Training", category: "practice", description: "10 random finishes from 61 to 120, two visits each. 2 points first visit, 1 second.", config: "{}", enabled: true },
+  ];
+
+  await db.insert(gameTypesTable).values([...defaults, ...extra, ...teamGames, ...partyBatch2, ...partyBatch3, ...training]).onConflictDoNothing();
 
   // The Gauntlet's X01 game can now be 301 or 501: refresh the description once (only while it still says the old text).
   await db.execute(sql`UPDATE game_types SET description = ${"Best of 3 games, one leg each of 301 or 501, Around the World and Cricket (whoever picks the X01 game chooses 301 or 501). The bull-up winner picks the first game and throws first, then the pick passes across. Game 3 is whatever's left."}

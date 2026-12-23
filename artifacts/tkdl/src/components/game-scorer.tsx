@@ -34,6 +34,8 @@ import { GauntletScorer } from "./gauntlet/GauntletScorer";
 import { useFeature } from "@/lib/useFeature";
 import * as Caller from "@/lib/caller-pack";
 import { sendShadowDarts, type ShadowFeed } from "@/lib/shadow-feed";
+import { TrainingScorer } from "@/lib/training-scorer";
+import { isTrainingKey } from "@/lib/training-games";
 import { useCurrentPlayerId } from "@/context/auth";
 export type { PracticeStats };
 
@@ -423,6 +425,11 @@ export function GameScorer({
 
     case "NearestBull":
       return <NearestBullScorer p1Name={ep1} p2Name={ep2} botConfig={botConfig} onWin={win} onAbandon={onAbandon} newScoringUI={party} />;
+
+    case "Training":
+      return isTrainingKey(gameType.key)
+        ? <TrainingScorer gameKey={gameType.key} soloMode={soloMode} p1Name={ep1} p2Name={ep2} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} />
+        : null;
 
     case "JDCChallenge41":
       return <JDCChallenge41Scorer p1Name={ep1} p2Name={ep2} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} newScoringUI={party} />;

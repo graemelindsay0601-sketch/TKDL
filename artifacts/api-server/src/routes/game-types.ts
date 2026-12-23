@@ -7,7 +7,7 @@ import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service"
 import { gameKeyFor, gamePopularity } from "../lib/game-popularity";
 
 const router = Router();
-const VALID_ENGINES=new Set(["X01","Cricket","Sequence","HalveIt","CountUp","Killer","Gotcha","NearestBull","Baseball","HighScore","NoBlack","HighLow","Custom","Gauntlet"]);
+const VALID_ENGINES=new Set(["X01","Cricket","Sequence","HalveIt","CountUp","Killer","Gotcha","NearestBull","Baseball","HighScore","NoBlack","HighLow","Custom","Gauntlet","Training"]);
 const VALID_CATEGORIES=new Set(["competitive","practice","party"]);
 const validConfig=(value:unknown)=>{if(typeof value!=="string")return false;try{const parsed=JSON.parse(value);return parsed!==null&&typeof parsed==="object"&&!Array.isArray(parsed);}catch{return false;}};
 
@@ -29,7 +29,9 @@ router.get("/game-types", async (req, res): Promise<void> => {
     .orderBy(asc(gameTypesTable.sortOrder));
   // The Gauntlet stays hidden until its switch is on (admins see it first).
   const gauntletOn = await isFeatureAvailable(FEATURES.GAUNTLET, (req.session as any)?.isAdmin === true).catch(() => false);
-  const rows = all.filter(g => g.key !== "gauntlet" || gauntletOn);
+  // The training games (Two Thirds, Big Fish...) likewise wait for the "training" switch.
+  const trainingOn = await isFeatureAvailable(FEATURES.TRAINING, (req.session as any)?.isAdmin === true).catch(() => false);
+  const rows = all.filter(g => (g.key !== "gauntlet" || gauntletOn) && (g.engine !== "Training" || trainingOn));
   const plays = gamePopularity(await playCounts(), rows);
   res.set("Cache-Control", "private, max-age=300");
   res.json(rows.map(g => ({ ...g, plays: plays[g.key] ?? 0 })));

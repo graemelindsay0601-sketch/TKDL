@@ -1,9 +1,11 @@
 import { X, BookOpen } from "lucide-react";
+import { TRAINING_INFO } from "@/lib/training-games";
 import type { GameTypeOption } from "./game-scorer";
 import { buildFallbackGameRules } from "@/lib/game-rules";
 
 // ── Static fallback rules for games without DB rules_text ─────────────────────
 const RULES: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(TRAINING_INFO).map(([k, v]) => [k, v.rules])),
   "501_double_out": "Both players start at 501 and take turns throwing 3 darts per visit. Subtract each visit's score from your total. You must finish on exactly 0, with your final dart being a double (or the bull's-eye, which counts as a double). Going below 0 or hitting exactly 0 with a non-double is a BUST — your score reverts to before that visit.",
   "501_straight_out": "Both players start at 501. Subtract scores each visit. First player to reach exactly 0 wins — any dart can be the winning dart, no double required. Still bust if you go below 0.",
   "501_double_in": "You must hit a double before your score starts counting. Any darts before your first double are wasted. Once in, play as standard 501 and finish on a double.",

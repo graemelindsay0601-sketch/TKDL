@@ -8,7 +8,7 @@ import { ShadowCoach } from "@/components/shadow/ShadowCoach";
 import { useState, useEffect, useRef } from "react";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { createPortal } from "react-dom";
-import { useSearch } from "wouter";
+import { useSearch, Link } from "wouter";
 import { useListPlayers } from "@workspace/api-client-react";
 import { useCurrentPlayer } from "@/context/auth";
 import { useCosmeticsCatalog, resultThemeColor, checkoutEffect, scorerThemeColor as scorerThemeColorHelper } from "@/lib/cosmetics";
@@ -72,7 +72,7 @@ const TABS = [
 
 /** Engines whose scorers support Solo Training (one player, no opponent). */
 const GROUP_COLORS = ["#22c55e", "#ee0a78", "#ffd24a", "#38bdf8", "#f97316", "#a78bfa", "#f43f5e", "#2dd4bf"];
-const SOLO_ENGINES = new Set(["X01", "Cricket", "Sequence", "CountUp", "HalveIt", "NinetyNine"]);
+const SOLO_ENGINES = new Set(["X01", "Cricket", "Sequence", "CountUp", "HalveIt", "NinetyNine", "Training"]);
 
 // Expandable, favouritable game card — click the body to select the game
 // for setup, click the star to favourite it (device-local, see
@@ -126,6 +126,7 @@ function GameCard({ gt, selected, expanded, isFav, onSelect, onToggleExpand, onT
 function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   const { data: playersData }   = useListPlayers();
   const currentPlayer           = useCurrentPlayer();
+  const trainingOn              = useFeature("training");
   const [gameTypes, setGameTypes] = useState<GameTypeOption[]>([]);
   const [mode, setMode]           = useState<"2p" | "bot" | "solo" | "group">("2p");
   // Group game: how many are playing and who (slot 0 mirrors Player 1).
@@ -738,6 +739,11 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
       <div className="pw-drill">
       <DailyDrill />
       </div>
+      {trainingOn && (
+        <Link href="/training" className="pw-training" data-testid="training-link">
+          <span><b>Training</b><small>Today's coach tasks, the ladder and this month's challenges</small></span><span aria-hidden>→</span>
+        </Link>
+      )}
 
 
       {/* Coach drill deep-link banner */}
