@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Zap, Target } from "lucide-react";
+import { whenLooking } from "@/lib/user-idle";
 
 interface Challenge {
   id: number;
@@ -27,7 +28,7 @@ export function ChallengesBar({ playerId }: ChallengesBarProps) {
 
   useEffect(() => {
     loadChallenges();
-    const interval = setInterval(loadChallenges, 60000); // Refresh every minute
+    const interval = setInterval(whenLooking(loadChallenges), 60000); // Refresh every minute
     return () => clearInterval(interval);
   }, [playerId]);
 

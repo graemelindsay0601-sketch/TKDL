@@ -1,6 +1,7 @@
 // Database side of the Boss Battle events: Daily and Weekly Boss runs and boards, the monthly
 // League Raid (damage worked out from what's already recorded), and Be the Boss challenges.
 // Rules in shared/darts-rules/boss-events.ts.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -281,7 +282,7 @@ export async function finishCustom(id: number, me: number, won: boolean, seconds
 
 export function initializeBossEventsScheduler() {
   const tick = async () => { try { await settleWeekly(); await raidState(null); } catch (err) { logger.warn({ err }, "Boss events tick failed"); } };
-  cron.schedule("25 * * * *", () => { void tick(); });
+  cron.schedule("25 * * * *", whenActive("boss-events", () => tick()));
   void tick();
 }
 

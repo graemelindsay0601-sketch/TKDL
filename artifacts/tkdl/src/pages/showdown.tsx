@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import "./play-wizard.css";
 import "@/styles/showdown.css";
+import { isUserIdle } from "@/lib/user-idle";
 
 /**
  * Showdown: a monthly team competition alongside the league. Two fair teams are drawn (older months: captains picked their teams
@@ -51,7 +52,7 @@ export default function ShowdownPage() {
   const reload = useCallback(() => api<Current>("/api/showdown/current").then(setData).catch(() => setData({ enabled: false })), []);
   useEffect(() => {
     void reload();
-    const t = window.setInterval(() => { if (document.visibilityState === "visible") void reload(); }, 15000);
+    const t = window.setInterval(() => { if (!isUserIdle()) void reload(); }, 15000);
     return () => window.clearInterval(t);
   }, [reload]);
 

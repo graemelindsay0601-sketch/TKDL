@@ -13,6 +13,7 @@ import { BoardVideo } from "@/components/board-video";
 import { useFeature } from "@/lib/useFeature";
 import "./play-wizard.css";
 import "@/styles/online.css";
+import { whenLooking } from "@/lib/user-idle";
 
 /**
  * Online play: two players on their own devices. Each types their own visits; the match lives on the server and
@@ -77,7 +78,7 @@ function OnlineLobby() {
     api<Me>("/api/online/me").then(setMe).catch(() => setMe({ allowed: false, loggedIn: false, matches: [] }));
     api<{ games: Match[] }>("/api/online/open").then(d => setWaiting(d.games)).catch(() => {});
   }, []);
-  useEffect(() => { void reload(); const t = window.setInterval(reload, 8000); return () => window.clearInterval(t); }, [reload]);
+  useEffect(() => { void reload(); const t = window.setInterval(whenLooking(reload), 8000); return () => window.clearInterval(t); }, [reload]);
 
   const join = useCallback(async (c: string) => {
     setBusy(true);

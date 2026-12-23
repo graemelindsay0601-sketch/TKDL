@@ -3,6 +3,7 @@
  * Handles creating, sending, and tracking notifications
  */
 
+import { MAX_PUSH_ATTEMPTS, notePushDue, setPushDue } from "../lib/push-due";
 import { rankChangeText } from "./rank-change-text";
 import { db } from "@workspace/db";
 import { sql, eq, and } from "drizzle-orm";
@@ -532,6 +533,7 @@ async function claimDuePushNotifications(limit = 200, pendingId?: number): Promi
       WHERE sent_at IS NULL
         AND send_after <= NOW()
         AND (last_attempt_at IS NULL OR last_attempt_at < NOW() - INTERVAL '10 minutes')
+        AND attempt_count < ${MAX_PUSH_ATTEMPTS}
         ${pendingId == null ? sql`` : sql`AND id = ${pendingId}`}
       ORDER BY send_after ASC
       LIMIT ${limit}
@@ -567,6 +569,7 @@ async function deliverClaimedPush(row: PendingPushRow): Promise<"delivered" | "f
     SET send_after = ${retryAt}, last_error = ${result.lastError ?? "Push service temporarily failed"}
     WHERE id = ${row.id}
   `);
+  if (row.attempt_count < MAX_PUSH_ATTEMPTS) notePushDue(retryAt.getTime());
   return "failed";
 }
 
@@ -597,6 +600,15 @@ export async function flushDuePushNotifications(): Promise<{ delivered: number; 
 
   if (delivered > 0 || failed > 0) {
     logger.info({ delivered, failed }, "Flushed deferred push notifications");
+  }
+  // Remember when the next one is due, so the push job only wakes the database then (lib/push-due.ts).
+  try {
+    const r = await db.execute(sql`SELECT (EXTRACT(EPOCH FROM MIN(GREATEST(send_after, COALESCE(last_attempt_at + INTERVAL '10 minutes', send_after)))) * 1000)::float8 AS due
+      FROM pending_push_notifications WHERE sent_at IS NULL AND attempt_count < ${MAX_PUSH_ATTEMPTS}`);
+    const due = (r.rows[0] as { due: number | null } | undefined)?.due;
+    setPushDue(due == null ? null : Number(due));
+  } catch (err) {
+    logger.error({ err }, "Couldn't read when the next push is due");
   }
 
   return { delivered, failed };

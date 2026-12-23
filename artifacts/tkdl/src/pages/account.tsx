@@ -33,6 +33,7 @@ import { SPOTLIGHT_STATS, SPOTLIGHT_STAT_KEYS, useSpotlightValues } from "@/lib/
 // keeps it from drifting again.
 import { TIER_COLORS } from "@/components/tier-badge";
 import { apiFetchJsonOr } from "@/lib/api-fetch";
+import { whenLooking } from "@/lib/user-idle";
 
 // These panels are substantial and only appear after selecting their tab.
 // Keeping them out of the initial Account chunk makes Overview faster while
@@ -880,7 +881,7 @@ export default function AccountPage() {
       if (document.visibilityState === "visible") void loadThread(activeConvId);
     };
     refresh();
-    const id = setInterval(refresh, 5_000);
+    const id = setInterval(whenLooking(refresh), 5_000);
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
       clearInterval(id);

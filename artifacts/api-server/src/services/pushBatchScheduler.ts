@@ -4,7 +4,7 @@
  * daily notification cap (see services/batchingService.ts and
  * flushDuePushNotifications() in services/notificationService.ts).
  *
- * Runs every 5 minutes — good enough for an "arrives around 8:00" promise,
+ * Checks every 5 minutes (touching the database only when needed) — good enough for an "arrives around 8:00" promise,
  * same cadence philosophy as coachTipsScheduler.ts/rankSnapshotScheduler.ts
  * elsewhere in this app. A precise per-row timer would be more exact but
  * is unnecessary complexity for a feature whose own UI copy already says
@@ -16,6 +16,8 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { logger } from "../lib/logger";
 import { flushDuePushNotifications } from "./notificationService";
+import { isActive } from "../lib/quiet-db";
+import { isPushDue } from "../lib/push-due";
 
 const DELIVERED_OUTBOX_RETENTION_DAYS = 30;
 
@@ -37,7 +39,10 @@ export async function pruneDeliveredPushOutbox(): Promise<number> {
 
 export function initializePushBatchScheduler(): void {
   try {
+    // Checks every 5 minutes, but only touches the database while the app is in use or when a queued
+    // push is actually due (lib/push-due.ts), so Neon can sleep in between (lib/quiet-db.ts).
     const job = cron.schedule("*/5 * * * *", () => {
+      if (!isActive() && !isPushDue()) return;
       flushDuePushNotifications().catch(err => logger.error({ err }, "Push batch flush failed"));
     }, {
       runOnInit: false,

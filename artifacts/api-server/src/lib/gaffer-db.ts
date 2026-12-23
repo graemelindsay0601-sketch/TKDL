@@ -9,6 +9,7 @@
  * Silent mode: everything runs, but unlocks are only granted for months settled while the `gaffer` flag is
  * switched on for everyone ("live").
  */
+import { whenActive } from "./quiet-db";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { logger } from "./logger";
@@ -275,7 +276,7 @@ export async function gafferNotices(now = new Date()): Promise<void> {
 export function initializeGafferScheduler() {
   const tick = () => void currentGaffer().then(() => settleGaffer()).then(() => gafferNotices()).catch(err => logger.error({ err }, "Gaffer tick failed"));
   tick();
-  setInterval(tick, 60 * 60 * 1000).unref?.();
+  setInterval(whenActive("gaffer", () => tick()), 60 * 60 * 1000).unref?.();
 }
 
 /** Admin: put a different player in charge this month. They get a fresh pick window. */

@@ -7,6 +7,7 @@
  * - Batching window: group similar notifications together
  */
 
+import { notePushDue } from "../lib/push-due";
 import { db } from "@workspace/db";
 import { sql, and, eq, gte } from "drizzle-orm";
 import { logger } from "../lib/logger";
@@ -223,6 +224,7 @@ export async function queueNotificationForBatching(
       RETURNING id
     `);
 
+    notePushDue(Date.now() + delaySeconds * 1000);
     logger.info({
       playerId,
       notificationId,

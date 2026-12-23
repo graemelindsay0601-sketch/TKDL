@@ -2,6 +2,7 @@
 // Every 30 minutes the peak overall for each player's four Player Cards is kept (it only goes up)
 // and any mastery unlocks it has earned are granted. The very first run grants quietly (no
 // notifications), so switching it on doesn't flood everyone's bell.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -57,7 +58,7 @@ export async function syncCardMastery() {
 
 export function initializeCardMasteryScheduler() {
   const tick = async () => { try { await syncCardMastery(); } catch (err) { logger.warn({ err }, "Card mastery sync failed"); } };
-  cron.schedule("11,41 * * * *", () => { void tick(); });
+  cron.schedule("11,41 * * * *", whenActive("card-mastery", () => tick()));
   void tick();
 }
 
