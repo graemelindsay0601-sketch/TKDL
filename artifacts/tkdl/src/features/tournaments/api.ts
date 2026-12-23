@@ -27,7 +27,8 @@ export type Fixture = {
   /** Nights in this tie (1 = a single match). */
   nights: number;
   /** Ties over several nights: what's next and the nights played so far. legsA/legsB then count nights won. */
-  tie?: { next: "night" | "decider" | null; nextNight: number; played: Night[] };
+  /** deadRubber: the tie is decided but nights are left; they can be played for the stats only. */
+  tie?: { next: "night" | "decider" | null; nextNight: number; played: Night[]; deadRubber?: boolean };
 };
 export type Trophy = { tournamentId: string; tournament: string; trophy: string; wonAt: string | null; runnerUp: string | null };
 export type Standing = { entryId: string; played: number; won: number; lost: number; legsFor: number; legsAgainst: number; points: number };

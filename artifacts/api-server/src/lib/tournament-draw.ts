@@ -133,9 +133,13 @@ export function tieState(nights: number, played: readonly NightResult[]) {
   const a = n.filter(p => p.winner === "a").length, b = n.length - a;
   const decider = played.find(p => p.kind === "decider") ?? null;
   const allPlayed = n.length >= nights;
-  const winner: "a" | "b" | null = !allPlayed ? null : a !== b ? (a > b ? "a" : "b") : decider ? decider.winner : null;
-  const next: "night" | "decider" | null = winner ? null : allPlayed ? "decider" : "night";
-  return { nightsA: a, nightsB: b, played: n.length, winner, next, nextNight: n.length + 1 };
+  // Decided as soon as one side has won more than half the nights: nobody can catch them (23 Dec 2026).
+  const clinched: "a" | "b" | null = a > nights / 2 ? "a" : b > nights / 2 ? "b" : null;
+  const winner: "a" | "b" | null = clinched ?? (!allPlayed ? null : a !== b ? (a > b ? "a" : "b") : decider ? decider.winner : null);
+  // Nights left after it's decided can still be played for the stats ("dead rubber"); they can't change the winner.
+  const deadRubber = !!winner && !allPlayed && !decider;
+  const next: "night" | "decider" | null = deadRubber ? "night" : winner ? null : allPlayed ? "decider" : "night";
+  return { nightsA: a, nightsB: b, played: n.length, winner, next, nextNight: n.length + 1, deadRubber };
 }
 
 export type GroupResult = { sideA: string; sideB: string; winner: string | null; legsA: number | null; legsB: number | null };

@@ -1873,6 +1873,8 @@ async function initSchemaAndData(): Promise<boolean> {
   await runMigrationStep("addShadowGameDarts", async () => (await import("./lib/shadow-practice-rows")).ensureShadowGameDarts());
   await runMigrationStep("addBackupRuns", async () => (await import("./lib/backup-export")).ensureBackupRuns());
   await runMigrationStep("addClientProblems", async () => (await import("./routes/problems")).ensureClientProblems());
+  // Ties already out of reach go through now (23 Dec 2026: a tie is decided once nobody can catch up).
+  await runMigrationStep("settleClinchedTies", async () => { const n = await (await import("./lib/tournament-service")).settleClinchedTies(); logger.info({ settled: n }, "Settled ties already out of reach"); });
   await runInitStep("seedPlayoffMatches", seedPlayoffMatches);
   await runInitStep("seedSessions", seedSessions);
   await runInitStep("seedUsers", seedUsers);

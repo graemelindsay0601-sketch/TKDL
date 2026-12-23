@@ -76,8 +76,16 @@ test("own pairings: 1st v 2nd, 3rd v 4th, and the final joins the two winners", 
 
 test("ties over nights: most nights wins, all nights are played, level needs a deciding leg", () => {
   const n = (w: "a" | "b") => ({ kind: "night" as const, winner: w });
-  assert.deepEqual(tieState(4, []), { nightsA: 0, nightsB: 0, played: 0, winner: null, next: "night", nextNight: 1 });
-  assert.equal(tieState(4, [n("a"), n("a"), n("a")]).winner, null, "3-0 still plays the 4th night");
+  assert.deepEqual(tieState(4, []), { nightsA: 0, nightsB: 0, played: 0, winner: null, next: "night", nextNight: 1, deadRubber: false });
+  // 23 Dec 2026: out of reach = through. The 4th night can still be played for the stats.
+  const clinched = tieState(4, [n("a"), n("a"), n("a")]);
+  assert.equal(clinched.winner, "a", "3-0 of 4 can't be caught");
+  assert.equal(clinched.deadRubber, true); assert.equal(clinched.next, "night"); assert.equal(clinched.nextNight, 4);
+  const rubberPlayed = tieState(4, [n("a"), n("a"), n("a"), n("b")]);
+  assert.equal(rubberPlayed.winner, "a", "losing the dead rubber changes nothing"); assert.equal(rubberPlayed.next, null); assert.equal(rubberPlayed.deadRubber, false);
+  assert.equal(tieState(4, [n("a"), n("a")]).winner, null, "2-0 of 4 can still be caught");
+  assert.equal(tieState(5, [n("b"), n("b"), n("b")]).winner, "b", "3-0 of 5 is out of reach");
+  assert.equal(tieState(5, [n("b"), n("a"), n("b")]).winner, null);
   assert.equal(tieState(4, [n("a"), n("b"), n("a"), n("a")]).winner, "a");
   const level = tieState(4, [n("a"), n("b"), n("b"), n("a")]);
   assert.equal(level.winner, null); assert.equal(level.next, "decider");

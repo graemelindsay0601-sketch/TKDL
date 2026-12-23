@@ -167,7 +167,9 @@ function tieStatus(f: Fixture, d: TournamentDetail): string {
 }
 
 function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: TournamentDetail; admin: boolean; busy: boolean; onEnter: () => void; onReset: () => void }) {
-  const ready = f.status === "ready" && d.tournament.lifecycle === "in_progress";
+  // A decided tie with nights left: they can still be played, for the stats only.
+  const rubber = !!f.tie?.deadRubber && d.tournament.lifecycle !== "cancelled";
+  const ready = (f.status === "ready" && d.tournament.lifecycle === "in_progress") || rubber;
   const done = f.status === "completed";
   const multi = f.nights > 1;
   const canClear = admin && (done || (multi && !!f.tie?.played.length));
@@ -177,8 +179,8 @@ function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: 
     <div className="tn-fx-foot">
       <small>{multi ? tieStatus(f, d) : done ? (f.source === "admin" ? "Entered by admin" : "Played on the scorer") : "Ready to play"}</small>
       <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-        {ready && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}`} className="tn-btn small"><Play size={12} /> {next ? `Play ${next.replace(/^Night/, "night").replace(/^Deciding/, "the deciding")}` : "Play"}</Link>}
-        {ready && admin && <button className="tn-btn ghost small" disabled={busy} onClick={onEnter}>Enter result</button>}
+        {ready && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}`} className={`tn-btn small${rubber ? " ghost" : ""}`}><Play size={12} /> {rubber ? `Play night ${f.tie!.nextNight} (for stats)` : next ? `Play ${next.replace(/^Night/, "night").replace(/^Deciding/, "the deciding")}` : "Play"}</Link>}
+        {ready && !rubber && admin && <button className="tn-btn ghost small" disabled={busy} onClick={onEnter}>Enter result</button>}
         {canClear && <button className="tn-btn ghost small" disabled={busy} onClick={() => { if (confirm(multi ? "Clear the last night played?" : "Clear this result so it can be played again?")) onReset(); }}>{multi ? "Clear last night" : "Clear result"}</button>}
       </span>
     </div>
@@ -234,10 +236,10 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
                     {side(f.sideA, f.legsA)}
                     {side(f.sideB, f.legsB)}
                     <NightList f={f} d={d} />
-                    {(f.status === "ready" || (admin && f.status === "completed")) && d.tournament.lifecycle !== "draft" && (
+                    {(f.status === "ready" || f.tie?.deadRubber || (admin && f.status === "completed")) && d.tournament.lifecycle !== "draft" && (
                       <div className="tn-tie-foot"><MatchActions f={f} d={d} admin={admin} busy={busy} onEnter={() => onEnter(f)} onReset={() => onReset(f)} /></div>
                     )}
-                    {f.nights > 1 && f.status === "completed" && !admin && <div className="tn-tie-foot"><small className="tn-note">{f.detail}</small></div>}
+                    {f.nights > 1 && f.status === "completed" && !admin && !f.tie?.deadRubber && <div className="tn-tie-foot"><small className="tn-note">{f.detail}</small></div>}
                     {f.nights <= 1 && f.gameName && d.tournament.playersChoice && <div className="tn-tie-foot"><small className="tn-note">Played as {f.gameName}</small></div>}
                     {f.nights <= 1 && f.status === "completed" && f.sideA && f.sideB && <div className="tn-tie-foot"><SeeMatch f={f} d={d} /></div>}
                   </div>

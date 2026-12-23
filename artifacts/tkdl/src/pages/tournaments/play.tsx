@@ -134,7 +134,7 @@ export default function TournamentMatch() {
   if (t.isError) return <div className="tn-saving"><div><p className="tn-err">{(t.error as Error).message}</p></div></div>;
   if (!d || !games.data) return <div className="tn-saving"><div>Loading…</div></div>;
   // Players' choice: before each night the two players agree what they're playing.
-  if (choice && f && nameA && nameB && f.status === "ready" && state === "playing" && !chosenKey) {
+  if (choice && f && nameA && nameB && (f.status === "ready" || f.tie?.deadRubber) && state === "playing" && !chosenKey) {
     const pool = d.choiceGames ?? [];
     return (
       <div className="tn-saving"><div style={{ width: "min(440px, 100%)" }}>
@@ -162,7 +162,7 @@ export default function TournamentMatch() {
     const keep = saved.current.gameFor === stage ? { gameKey: saved.current.gameKey, gameFor: stage } : {};
     clear(fixtureId); saved.current = { key: newKey(), snap: null, recovery: null, ...keep };
   }
-  if (f.status !== "ready" && state === "playing") {
+  if (f.status !== "ready" && !f.tie?.deadRubber && state === "playing") {
     clear(fixtureId);
     return <div className="tn-saving"><div><h2>{f.status === "completed" ? "Already played" : "Not ready yet"}</h2><p className="tn-note">{f.status === "completed" ? "This match already has a result." : "Both players aren't known yet."}</p>
       <button className="tn-btn ghost" style={{ marginTop: 14 }} onClick={() => go(`/tournaments/${id}`)}>Back to the tournament</button></div></div>;

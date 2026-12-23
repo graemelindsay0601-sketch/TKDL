@@ -306,15 +306,20 @@ async function nightsOf(tx: Tx, fixtureId: string): Promise<Row[]> {
 }
 const nightResults = (f: Row, rows: Row[]) => rows.map(n => ({ kind: n.kind as "night" | "decider", winner: (String(n.winner_entry_id) === String(f.side_a_entry_id) ? "a" : "b") as "a" | "b" }));
 
-/** One night of a tie played over several nights. The tie is decided once every night is in (and a deciding leg if level). */
+/**
+ * One night of a tie played over several nights. The tie is decided as soon as one side can't be
+ * caught (more than half the nights), or once every night is in (and a deciding leg if level). Nights
+ * left after that can still be played for the stats; they can't change who goes through.
+ */
 async function recordNight(tx: Tx, t: Row, f: Row, input: ResultInput, legsA: number | null, legsB: number | null): Promise<{ replayed: boolean }> {
   const done = (await tx.execute(sql`SELECT 1 FROM tournament_nights WHERE fixture_id = ${f.id} AND idem_key = ${input.key}`)).rows.length > 0;
   if (done) return { replayed: true };
-  if (t.lifecycle !== "in_progress") throw new TournamentError(409, "This tournament isn't running");
-  if (f.status !== "ready" || !f.side_a_entry_id || !f.side_b_entry_id) throw new TournamentError(409, f.status === "completed" ? "This tie is already decided" : "This tie isn't ready to play yet");
+  const before = tieState(Number(f.nights), nightResults(f, await nightsOf(tx, String(f.id))));
+  const rubber = f.status === "completed" && before.deadRubber;
+  if (t.lifecycle !== "in_progress" && !(rubber && t.lifecycle === "completed")) throw new TournamentError(409, "This tournament isn't running");
+  if (!rubber && (f.status !== "ready" || !f.side_a_entry_id || !f.side_b_entry_id)) throw new TournamentError(409, f.status === "completed" ? "This tie is already decided" : "This tie isn't ready to play yet");
   const bestOf = input.bestOf == null ? null : Number(input.bestOf);
   if (bestOf != null && !(Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= 25 && bestOf % 2 === 1)) throw new TournamentError(400, "That match length isn't allowed");
-  const before = tieState(Number(f.nights), nightResults(f, await nightsOf(tx, String(f.id))));
   if (!before.next) throw new TournamentError(409, "This tie is already decided");
   const kind = before.next, number = kind === "decider" ? 1 : before.nextNight;
   const winnerId = input.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id;
@@ -322,10 +327,12 @@ async function recordNight(tx: Tx, t: Row, f: Row, input: ResultInput, legsA: nu
     VALUES (${t.id}, ${f.id}, ${number}, ${kind}, ${winnerId}, ${legsA}, ${legsB}, ${kind === "decider" || input.setsBestOf ? (kind === "decider" ? 1 : null) : bestOf},
       ${input.detail ? String(input.detail).slice(0, 300) : null}, ${statsJson(input.stats)}::jsonb, ${input.source}, ${input.key}, ${input.gameKey ?? null}, ${kind === "decider" ? null : input.setsBestOf ?? null}, ${kind === "decider" ? null : input.legsPerSet ?? null})`);
   const after = tieState(Number(f.nights), nightResults(f, await nightsOf(tx, String(f.id))));
-  if (after.winner) {
-    const detail = after.nightsA === after.nightsB ? `${after.nightsA}–${after.nightsB} on nights, won the deciding leg` : `Won ${Math.max(after.nightsA, after.nightsB)}–${Math.min(after.nightsA, after.nightsB)} on nights`;
+  if (rubber) {
+    // Already decided: keep the winner, just bring the night count and wording up to date.
+    await tx.execute(sql`UPDATE tournament_fixtures SET legs_a = ${after.nightsA}, legs_b = ${after.nightsB}, result_detail = ${tieDetail(after, Number(f.nights))}, updated_at = NOW() WHERE id = ${f.id}`);
+  } else if (after.winner) {
     await tx.execute(sql`UPDATE tournament_fixtures SET winner_entry_id = ${after.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id}, status = 'completed',
-        legs_a = ${after.nightsA}, legs_b = ${after.nightsB}, result_detail = ${detail}, result_source = ${input.source},
+        legs_a = ${after.nightsA}, legs_b = ${after.nightsB}, result_detail = ${tieDetail(after, Number(f.nights))}, result_source = ${input.source},
         played_at = NOW(), result_linked_at = NOW(), updated_at = NOW() WHERE id = ${f.id}`);
     await advanceWinner(tx, String(t.id), Number(f.fixture_number));
   } else {
@@ -333,6 +340,40 @@ async function recordNight(tx: Tx, t: Row, f: Row, input: ResultInput, legsA: nu
   }
   await tx.execute(sql`UPDATE tournaments SET updated_at = NOW() WHERE id = ${t.id}`);
   return { replayed: false };
+}
+
+/** "Won 3–0 on nights", plus how many nights are left to play for the stats. */
+function tieDetail(st: ReturnType<typeof tieState>, nights: number): string {
+  const hi = Math.max(st.nightsA, st.nightsB), lo = Math.min(st.nightsA, st.nightsB);
+  const base = st.nightsA === st.nightsB ? `${st.nightsA}–${st.nightsB} on nights, won the deciding leg` : `Won ${hi}–${lo} on nights`;
+  const left = st.deadRubber ? nights - st.played : 0;
+  return left > 0 ? `${base} · ${left === 1 ? "last night" : `${left} nights`} still to play for the stats` : base;
+}
+
+/**
+ * Ties already out of reach when the early decision came in (23 Dec 2026) were still waiting for every
+ * night: settle them now, putting the winner through. Runs once, as a migration step.
+ */
+export async function settleClinchedTies(): Promise<number> {
+  const open = (await db.execute(sql`SELECT f.id, f.tournament_id FROM tournament_fixtures f JOIN tournaments t ON t.id = f.tournament_id
+    WHERE f.status = 'ready' AND f.nights > 1 AND t.lifecycle = 'in_progress'`)).rows as Row[];
+  let settled = 0;
+  for (const o of open) {
+    await db.transaction(async tx => {
+      const t = (await tx.execute(sql`SELECT * FROM tournaments WHERE id = ${o.tournament_id} FOR UPDATE`)).rows[0] as Row;
+      const f = (await tx.execute(sql`SELECT * FROM tournament_fixtures WHERE id = ${o.id} FOR UPDATE`)).rows[0] as Row;
+      if (!t || !f || f.status !== "ready" || t.lifecycle !== "in_progress") return;
+      const st = tieState(Number(f.nights), nightResults(f, await nightsOf(tx, String(f.id))));
+      if (!st.winner) return;
+      await tx.execute(sql`UPDATE tournament_fixtures SET winner_entry_id = ${st.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id}, status = 'completed',
+          legs_a = ${st.nightsA}, legs_b = ${st.nightsB}, result_detail = ${tieDetail(st, Number(f.nights))}, result_source = COALESCE(result_source, 'scorer'),
+          played_at = NOW(), result_linked_at = NOW(), updated_at = NOW() WHERE id = ${f.id}`);
+      await advanceWinner(tx, String(t.id), Number(f.fixture_number));
+      await tx.execute(sql`UPDATE tournaments SET updated_at = NOW() WHERE id = ${t.id}`);
+      settled++;
+    });
+  }
+  return settled;
 }
 
 /**
@@ -378,6 +419,17 @@ async function clearLastNight(tx: Tx, tournamentId: string, f: Row, all: Row[]):
   const rows = await nightsOf(tx, String(f.id));
   const last = rows.find(n => n.kind === "decider") ?? rows.filter(n => n.kind === "night").sort((a, b) => b.night_number - a.night_number)[0];
   if (!last) throw new TournamentError(409, "No nights have been played yet");
+  // A night played after the tie was already decided: removing it can't change who went through.
+  if (f.status === "completed") {
+    const rest = (await nightsOf(tx, String(f.id))).filter(n => String(n.id) !== String(last.id));
+    const st = tieState(Number(f.nights), nightResults(f, rest));
+    if (st.winner && (st.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id) === f.winner_entry_id) {
+      await tx.execute(sql`DELETE FROM tournament_nights WHERE id = ${last.id}`);
+      await tx.execute(sql`UPDATE tournament_fixtures SET legs_a = ${st.nightsA}, legs_b = ${st.nightsB}, result_detail = ${tieDetail(st, Number(f.nights))}, updated_at = NOW() WHERE id = ${f.id}`);
+      await tx.execute(sql`UPDATE tournaments SET updated_at = NOW() WHERE id = ${tournamentId}`);
+      return;
+    }
+  }
   if (f.status === "completed") {
     const next = f.next_fixture_number == null ? null : all.find(x => Number(x.fixture_number) === Number(f.next_fixture_number));
     if (next && (next.status === "completed" || Number(next.legs_a ?? 0) + Number(next.legs_b ?? 0) > 0)) throw new TournamentError(409, "The next round has started, so this tie can't change");
@@ -519,7 +571,9 @@ export async function getTournament(tournamentId: string, isAdmin: boolean) {
   const nightsFor = (f: Row) => {
     const rows = nightRows.filter(n => String(n.fixture_id) === String(f.id));
     const st = tieState(Number(f.nights ?? 1), nightResults(f, rows));
-    return { next: f.status === "ready" ? st.next : null, nextNight: st.nextNight,
+    // A decided tie with nights left can still play them for the stats (deadRubber).
+    const rubber = f.status === "completed" && st.deadRubber;
+    return { next: f.status === "ready" || rubber ? st.next : null, nextNight: st.nextNight, deadRubber: rubber,
       played: rows.map(n => ({ kind: n.kind, number: Number(n.night_number), winner: String(n.winner_entry_id), legsA: n.legs_a, legsB: n.legs_b, bestOf: n.best_of, source: n.source, playedAt: n.played_at,
         gameKey: n.game_key ?? null, gameName: n.game_key ? gameName(String(n.game_key)) : null,
         setsBestOf: n.sets_best_of ?? null, legsPerSet: n.legs_per_set ?? null })) };
