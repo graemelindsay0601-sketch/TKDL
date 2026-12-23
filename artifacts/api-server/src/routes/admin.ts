@@ -11,6 +11,8 @@ import { applyEloChange, calcTier } from "../lib/elo";
 import { requireAdminSession, adminPathGate } from "../middleware/requireAdminSession";
 import { bandwidthReport, flushBandwidth, DB_READ_KEY } from "../lib/bandwidth-meter";
 import { awakeReport } from "../lib/db-awake";
+import { clipsConfigured } from "../lib/clips-store";
+import { clipUsage } from "./clips";
 import { createAnnouncement, getNotificationAnalytics, sendTestNotification } from "../services/notificationService";
 import { createNotification as createCommunityNotification } from "../lib/communityNotify";
 import { drawDoublesTeams } from "../lib/doublesDraw";
@@ -967,7 +969,8 @@ router.get("/admin/neon-usage", async (_req, res): Promise<void> => {
   await flushBandwidth();
   const e = await db.execute(sql`SELECT COALESCE(SUM(bytes),0)::bigint b FROM bandwidth_daily WHERE route = ${DB_READ_KEY}
     AND date_trunc('month', day) = date_trunc('month', (NOW() AT TIME ZONE 'Europe/London')::date)`).catch(() => ({ rows: [{ b: 0 }] }));
-  res.json({ ...awake, egressBytes: Number((e.rows[0] as { b: string | number }).b), limits: { computeHours: 100, cu: 0.25, egressBytes: 5 * 1024 ** 3 } });
+  const clips = clipsConfigured() ? await clipUsage().catch(() => null) : null;
+  res.json({ ...awake, egressBytes: Number((e.rows[0] as { b: string | number }).b), limits: { computeHours: 100, cu: 0.25, egressBytes: 5 * 1024 ** 3 }, clips });
 });
 
 /** Database space: how full the free 1 GB is, the biggest tables, and what the daily tidy removes. */

@@ -8,7 +8,7 @@ import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { useQuery } from "@tanstack/react-query";
-import { Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
+import { Clapperboard, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-react";
 import { useAuth } from "@/context/auth";
@@ -288,6 +288,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const onlineAllowed = useOnlineAllowed();
   const showdownOn = useFeature("showdown");
   const wrappedOn = useFeature("wrapped");
+  const clipsOn = useFeature("clips");
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -420,6 +421,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { key: "records", label: "Records", color: "#ffd24a", show: true, items: [
       ...achievementsNav, ...recordsNav.filter(i => i.href === "/records" || i.href === "/hall-of-fame" || i.href === "/hall-of-shame"),
       ...(wrappedOn ? [{ href: "/wrapped", label: "Wrapped", icon: Sparkles }] : []),
+      ...(clipsOn ? [{ href: "/clips", label: "Clips", icon: Clapperboard }] : []),
     ] },
     { key: "admin", label: "Admin", color: "#8a8a94", show: isAdmin, items: [
       ...configNav, ...leagueNav.filter(i => i.href === "/broadcast"), ...recordsNav.filter(i => i.href === "/posters"), ...dynamicCardClashNav,

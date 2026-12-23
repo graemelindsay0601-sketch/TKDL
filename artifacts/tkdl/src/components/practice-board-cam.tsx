@@ -3,6 +3,7 @@ import { Camera, X, Share2, Minimize2, Maximize2, ArrowLeftRight } from "lucide-
 import { BoardCams, newCid, type Client } from "@/lib/online-rtc";
 import { BoardVideo } from "@/components/board-video";
 import "@/styles/online.css";
+import { ClipCam } from "@/features/clips/ClipCam";
 
 /**
  * Practice board camera: point a second phone at the board and see it on the device you're
@@ -78,7 +79,7 @@ export function PracticeBoardCam() {
       )}
       {remote && (
         <div className={`pbc-pip ${big ? "big" : ""} ${left ? "left" : ""}`}>
-          <BoardVideo stream={remote} title="Your board"><div className="ol-vlive"><i />BOARD</div></BoardVideo>
+          <BoardVideo stream={remote} title="Your board"><div className="ol-vlive"><i />BOARD</div><ClipCam stream={remote} context="Practice" /></BoardVideo>
           <div className="pbc-btns">
             {!big && <button type="button" onClick={flipSide} aria-label="Move to the other side"><ArrowLeftRight size={14} /></button>}
             <button type="button" onClick={() => setBig(b => !b)} aria-label={big ? "Smaller" : "Bigger"}>{big ? <Minimize2 size={14} /> : <Maximize2 size={14} />}</button>
