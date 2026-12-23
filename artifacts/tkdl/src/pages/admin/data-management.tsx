@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { decryptBackup } from "@/lib/backup-decrypt";
-import { AlertTriangle, CalendarClock, CheckCircle2, Database, Download, FileCheck2, KeyRound, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, CalendarClock, CheckCircle2, Database, Download, FileCheck2, KeyRound, ShieldCheck } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { CollapsibleAdminSection } from "./collapsible-section";
@@ -130,6 +130,7 @@ export function DataManagement() {
           </div>
         </div>
         <StorageCard />
+        <NeonUsageCard />
         <button
           onClick={handleExport}
           disabled={exporting}
@@ -242,6 +243,66 @@ function StorageCard() {
             {d.tidy.map(t => <p key={t.key} className="text-[11px] text-white/40">{t.label}: <b className="text-white/60">{t.rows.toLocaleString()}</b></p>)}
           </div>}
         </div>}
+      </div>
+    </div>
+  );
+}
+
+type NeonUsage = { days: { day: string; hours: number; wakes: number }[]; month: { hours: number; wakes: number; since: string | null };
+  egressBytes: number; limits: { computeHours: number; cu: number; egressBytes: number } };
+
+/**
+ * Neon this month (23 Dec 2026): how long the server kept the database awake and how much data Neon
+ * sent back, against the free plan's allowances. An estimate from the server's own records.
+ */
+function NeonUsageCard() {
+  const q = useQuery({ queryKey: ["admin-neon-usage"], queryFn: async () => {
+    const r = await fetch("/api/admin/neon-usage", { credentials: "include" });
+    if (!r.ok) throw new Error("Couldn't load");
+    return r.json() as Promise<NeonUsage>;
+  }, staleTime: 60_000 });
+  const d = q.data;
+  if (!d) return null;
+  const freeHours = d.limits.computeHours / d.limits.cu; // ~400 h at 0.25 CU
+  const now = new Date();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const firstDay = d.month.since ? Number(d.month.since.slice(8, 10)) : now.getDate();
+  const daysTracked = Math.max(1, now.getDate() - firstDay + 1);
+  const projected = daysTracked >= 3 ? (d.month.hours / daysTracked) * daysInMonth : null;
+  const pct = Math.min(100, ((projected ?? d.month.hours) / freeHours) * 100);
+  const colour = pct >= 90 ? "#ff6b6b" : pct >= 70 ? "#ffd24a" : "#22c55e";
+  const ePct = Math.min(100, (d.egressBytes / d.limits.egressBytes) * 100);
+  // Bars are measured against the daily share of the free hours, so a quiet day looks quiet.
+  const maxH = Math.max(freeHours / daysInMonth, ...d.days.map(x => x.hours));
+  const fmtH = (h: number) => (h >= 10 ? Math.round(h).toString() : h.toFixed(1));
+  return (
+    <div className="rounded-lg p-3 flex items-start gap-3" style={{ background: "rgba(255,255,255,.025)", border: "1px solid rgba(255,255,255,.1)" }}>
+      <Activity className="w-5 h-5 shrink-0" style={{ color: colour }} />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <strong className="text-sm text-white/85">Neon this month</strong>
+          <span className="text-xs tabular-nums" style={{ color: colour }}>{fmtH(d.month.hours)} h awake of ~{freeHours} h free</span>
+        </div>
+        <div className="h-2 rounded-full mt-1.5 overflow-hidden" style={{ background: "rgba(255,255,255,.07)" }}>
+          <div className="h-full rounded-full" style={{ width: `${Math.max(pct, 1.5)}%`, background: colour }} />
+        </div>
+        <p className="text-xs text-white/45 mt-1.5">
+          {projected != null ? `On course for about ${Math.round(projected)} h by the end of the month. ` : "Tracking started recently; a projection appears after 3 days. "}
+          Woken {d.month.wakes} time{d.month.wakes === 1 ? "" : "s"}. Free plan: {d.limits.computeHours} compute-hours ({freeHours} h at the smallest size, {d.limits.cu} CU).
+        </p>
+        {d.days.length > 1 && <div className="flex items-end gap-1 mt-2.5" style={{ height: 44 }} aria-label="Hours awake per day, last 14 days">
+          {d.days.map(x => <div key={x.day} title={`${x.day}: ${fmtH(x.hours)} h, woken ${x.wakes}×`} className="flex-1"
+            style={{ borderRadius: 2, height: `${Math.max(3, (x.hours / maxH) * 100)}%`, background: x.hours > freeHours / daysInMonth ? "#ffd24a" : "rgba(34,197,94,.7)" }} />)}
+        </div>}
+        {d.days.length > 1 && <p className="text-[11px] text-white/35 mt-1">Hours awake per day · gold = over the daily share (~{Math.round(freeHours / daysInMonth)} h)</p>}
+        <div className="flex items-baseline justify-between gap-2 mt-3">
+          <span className="text-xs text-white/60">Data sent back by Neon</span>
+          <span className="text-xs tabular-nums text-white/70">{(d.egressBytes / 1024 ** 2).toFixed(d.egressBytes < 10 * 1024 ** 2 ? 1 : 0)} MB of 5 GB</span>
+        </div>
+        <div className="h-1.5 rounded-full mt-1 overflow-hidden" style={{ background: "rgba(255,255,255,.07)" }}>
+          <div className="h-full rounded-full" style={{ width: `${Math.max(ePct, 1)}%`, background: ePct >= 80 ? "#ff6b6b" : "#5aa2ff" }} />
+        </div>
+        <p className="text-[11px] text-white/35 mt-1.5">Estimated from the server's own records. Neon's console has the exact figures.</p>
       </div>
     </div>
   );
