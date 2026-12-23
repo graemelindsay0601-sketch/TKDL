@@ -9,7 +9,8 @@ import crypto from "crypto";
 import { checkStatAchievements, checkMatchAchievements, retroactiveSweep } from "../lib/achievements";
 import { applyEloChange, calcTier } from "../lib/elo";
 import { requireAdminSession, adminPathGate } from "../middleware/requireAdminSession";
-import { bandwidthReport } from "../lib/bandwidth-meter";
+import { bandwidthReport, flushBandwidth, DB_READ_KEY } from "../lib/bandwidth-meter";
+import { awakeReport } from "../lib/db-awake";
 import { createAnnouncement, getNotificationAnalytics, sendTestNotification } from "../services/notificationService";
 import { createNotification as createCommunityNotification } from "../lib/communityNotify";
 import { drawDoublesTeams } from "../lib/doublesDraw";
@@ -958,6 +959,15 @@ router.post("/admin/backup/preview", async (req, res): Promise<void> => {
     unavailableTables:comparisons.filter(row=>!row.available).map(row=>row.table),
     restoreEnabled:false,
   });
+});
+
+/** Neon this month: estimated awake hours (free plan: 100 compute-hours, ~400 h at 0.25 CU) and data sent back by Neon (free: 5 GB). */
+router.get("/admin/neon-usage", async (_req, res): Promise<void> => {
+  const awake = await awakeReport(14);
+  await flushBandwidth();
+  const e = await db.execute(sql`SELECT COALESCE(SUM(bytes),0)::bigint b FROM bandwidth_daily WHERE route = ${DB_READ_KEY}
+    AND date_trunc('month', day) = date_trunc('month', (NOW() AT TIME ZONE 'Europe/London')::date)`).catch(() => ({ rows: [{ b: 0 }] }));
+  res.json({ ...awake, egressBytes: Number((e.rows[0] as { b: string | number }).b), limits: { computeHours: 100, cu: 0.25, egressBytes: 5 * 1024 ** 3 } });
 });
 
 /** Database space: how full the free 1 GB is, the biggest tables, and what the daily tidy removes. */

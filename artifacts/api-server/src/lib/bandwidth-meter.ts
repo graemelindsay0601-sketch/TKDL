@@ -2,6 +2,7 @@
 // admin can see what uses Render's outbound allowance (5 GB a month on the free plan). Totals are
 // kept in memory and added to a daily table every 15 minutes (one small write per route).
 import { whenActive } from "./quiet-db";
+import { noteQuery, saveAwake } from "./db-awake";
 import type { Request, Response, NextFunction } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -10,20 +11,29 @@ import { routeBucket } from "./bandwidth-buckets";
 type Tally = { bytes: number; n: number; notModified: number };
 let pending = new Map<string, Tally>();
 
-// Database: Neon is outside Render, so every byte the server sends to it is billed too. Each pool
-// connection's socket counts what it has written; the growth since the last look is added here.
+// Database: Neon is outside Render. Each pool connection's socket counts what it has written (sent to
+// Neon) and read (sent back by Neon: Neon's own free allowance is 5 GB a month of that); the growth since
+// the last look is added here. Every query is also noted for the awake-time estimate (lib/db-awake.ts).
 const DB_KEY = "[database] sent to Neon";
-type Sock = { bytesWritten: number; once(ev: "close", fn: () => void): unknown };
-const sockets = new Map<Sock, number>();
-const addDb = (bytes: number) => { if (bytes <= 0) return; const t = pending.get(DB_KEY) ?? { bytes: 0, n: 0, notModified: 0 }; t.bytes += bytes; pending.set(DB_KEY, t); };
-function collectDb() { for (const [s, seen] of sockets) { const now = s.bytesWritten; addDb(now - seen); sockets.set(s, now); } }
+export const DB_READ_KEY = "[database] received from Neon";
+type Sock = { bytesWritten: number; bytesRead: number; once(ev: "close", fn: () => void): unknown };
+const sockets = new Map<Sock, { w: number; r: number }>();
+const addKey = (key: string, bytes: number) => { if (bytes <= 0) return; const t = pending.get(key) ?? { bytes: 0, n: 0, notModified: 0 }; t.bytes += bytes; pending.set(key, t); };
+function collectSock(s: Sock, seen: { w: number; r: number }) { addKey(DB_KEY, s.bytesWritten - seen.w); addKey(DB_READ_KEY, (s.bytesRead ?? 0) - seen.r); }
+function collectDb() { for (const [s, seen] of sockets) { collectSock(s, seen); sockets.set(s, { w: s.bytesWritten, r: s.bytesRead ?? 0 }); } }
 /** Call once with the pg Pool, before it opens connections. */
 export function meterDatabase(pool: { on(ev: "connect", fn: (client: unknown) => void): unknown }) {
   pool.on("connect", client => {
-    const s = (client as { connection?: { stream?: Sock } }).connection?.stream;
+    const c = client as { query?: (...a: unknown[]) => unknown; connection?: { stream?: Sock } };
+    if (typeof c.query === "function" && !(c as { __awake?: boolean }).__awake) {
+      const q = c.query.bind(c);
+      c.query = (...a: unknown[]) => { noteQuery(); return q(...a); };
+      (c as { __awake?: boolean }).__awake = true;
+    }
+    const s = c.connection?.stream;
     if (!s || typeof s.bytesWritten !== "number" || sockets.has(s)) return;
-    sockets.set(s, 0);
-    s.once("close", () => { const seen = sockets.get(s); if (seen !== undefined) { addDb(s.bytesWritten - seen); sockets.delete(s); } });
+    sockets.set(s, { w: 0, r: 0 });
+    s.once("close", () => { const seen = sockets.get(s); if (seen !== undefined) { collectSock(s, seen); sockets.delete(s); } });
   });
 }
 
@@ -70,7 +80,7 @@ export async function flushBandwidth(): Promise<void> {
  * adding one would stop SIGTERM exiting the process.
  */
 export function startBandwidthFlush() {
-  const timer = setInterval(whenActive("bandwidth-flush", () => flushBandwidth()), 15 * 60_000);
+  const timer = setInterval(whenActive("bandwidth-flush", async () => { await flushBandwidth(); await saveAwake().catch(() => {}); }), 15 * 60_000);
   timer.unref();
 }
 
@@ -79,7 +89,7 @@ export async function bandwidthReport(days: number) {
   await flushBandwidth();
   const r = await db.execute(sql`SELECT route, SUM(bytes)::bigint bytes, SUM(requests)::int requests, SUM(not_modified)::int not_modified
     FROM bandwidth_daily WHERE day > (NOW() AT TIME ZONE 'Europe/London')::date - ${days}::int GROUP BY route ORDER BY 2 DESC`).catch(() => ({ rows: [] }));
-  const byDay = await db.execute(sql`SELECT day::text day, SUM(bytes)::bigint bytes, SUM(requests)::int requests FROM bandwidth_daily
+  const byDay = await db.execute(sql`SELECT day::text AS day, SUM(bytes)::bigint bytes, SUM(requests)::int requests FROM bandwidth_daily
     WHERE day > (NOW() AT TIME ZONE 'Europe/London')::date - ${days}::int GROUP BY day ORDER BY day`).catch(() => ({ rows: [] }));
   const month = await db.execute(sql`SELECT COALESCE(SUM(bytes), 0)::bigint bytes, MIN(day)::text first_day,
       (NOW() AT TIME ZONE 'Europe/London')::date - GREATEST(MIN(day), date_trunc('month', NOW() AT TIME ZONE 'Europe/London')::date) + 1 AS days_counted,
