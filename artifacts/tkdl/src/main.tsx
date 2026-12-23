@@ -4,6 +4,7 @@ import "./index.css";
 import "./styles/lite-motion.css";
 import { applyMotionMode, scheduleMotionCheck } from "./lib/motion-mode";
 import { installProblemReporting } from "./lib/problem-report";
+import { installIdleWatch } from "./lib/user-idle";
 
 // Lite mode for older devices: apply before the first paint, then check this device's frame rate in the background.
 applyMotionMode();
@@ -104,6 +105,7 @@ function renderApp() {
   const root = document.getElementById("root")!;
   root.replaceChildren();
   installProblemReporting();
+installIdleWatch();
   createRoot(root).render(<App />);
   removeSplash();
 }

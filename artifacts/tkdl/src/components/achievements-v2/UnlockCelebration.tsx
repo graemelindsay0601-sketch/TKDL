@@ -6,6 +6,7 @@ import { apiFetchJson } from "@/lib/api-fetch";
 import { useAchievementsV2Status, METAL_NAME, type Metal, type Area } from "./api";
 import { trackArt, featArt } from "./art";
 import "./unlock.css";
+import { whenLooking } from "@/lib/user-idle";
 
 type Unlock = { id: number; key: string; title: string; area: Area; kind: "TRACK" | "FEAT" | "SEASON"; level: number; levels: number; metal: Metal | null;
   reached: number | null; next: number | null; nextGoal: string | null; goal: string | null; showpiece: boolean; coins: number; at: string; reachedText?: string | null; cosmetic?: string | null };
@@ -33,7 +34,7 @@ export function UnlockCelebration() {
 
   useEffect(() => { const t = setTimeout(check, 1500); return () => clearTimeout(t); }, [check, location]);
   useEffect(() => {
-    const id = setInterval(check, 60_000); const onVis = () => { if (document.visibilityState === "visible") void check(); };
+    const id = setInterval(whenLooking(check), 60_000); const onVis = () => { if (document.visibilityState === "visible") void check(); };
     document.addEventListener("visibilitychange", onVis); return () => { clearInterval(id); document.removeEventListener("visibilitychange", onVis); };
   }, [check]);
 

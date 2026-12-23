@@ -1,6 +1,7 @@
 // Grudge matches (Rivalries part 3). Rules in shared/darts-rules/grudge.ts. These never touch the
 // matches table, league points or Elo: a grudge is called, accepted, played at the oche, reported by
 // either player and confirmed by the other (or automatically after GRUDGE_CONFIRM_HOURS).
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -75,7 +76,7 @@ export async function tidyGrudges() {
 
 export function initializeGrudgeScheduler() {
   const tick = async () => { try { await tidyGrudges(); } catch (err) { logger.warn({ err }, "Grudge tidy failed"); } };
-  cron.schedule("7,37 * * * *", () => { void tick(); });
+  cron.schedule("7,37 * * * *", whenActive("grudge", () => tick()));
   void tick();
 }
 

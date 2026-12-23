@@ -1,3 +1,4 @@
+import { whenActive } from "./quiet-db";
 import { titleAdjustments } from "./late-joiners";
 import cron from "node-cron";
 import { randomUUID } from "node:crypto";
@@ -640,13 +641,14 @@ export function initializeSeasonResetScheduler(): void {
     // for a whole day. This cheap idempotent check also handles a free Render
     // instance that wakes later in the morning: three indexed season reads
     // per hour are negligible, and only a stale month performs writes.
-    cron.schedule("5 * * * *", async () => {
+    // Only while the app is in use (lib/quiet-db.ts); a skipped check runs when the next person arrives.
+    cron.schedule("5 * * * *", whenActive("season-reset-recovery", async () => {
       try {
         await maybeAutoResetLeagueSeasons();
       } catch (error) {
         logger.error({ error }, "Season auto-reset: hourly recovery check failed");
       }
-    }, {
+    }), {
       runOnInit: false,
       timezone: "Europe/London",
     });

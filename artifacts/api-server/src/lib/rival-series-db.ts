@@ -1,6 +1,7 @@
 // Declared rivals + season series (Rivalries part 2). Rules in shared/darts-rules/rival-series.ts.
 // The score is never stored: it's counted from singles league matches between the pair since the
 // rival accepted, inside the season. Settling (grants, moment, notifications) happens once.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -81,7 +82,7 @@ export async function settleSeries() {
 
 export function initializeRivalSeriesScheduler() {
   const tick = async () => { try { await settleSeries(); } catch (err) { logger.warn({ err }, "Rival series settle failed"); } };
-  cron.schedule("*/15 * * * *", () => { void tick(); });
+  cron.schedule("*/15 * * * *", whenActive("rival-series", () => tick()));
   void tick();
 }
 

@@ -1,4 +1,5 @@
 // Database side of Moment of the Month, call-out streaks and bounties (rules in oche-extras.ts).
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -212,6 +213,6 @@ export function initializeOcheExtrasScheduler() {
     try { if (!(await on())) return; await ensureOcheExtras(); await openMotm(); await settleMotm(); await syncBounties(); }
     catch (err) { logger.warn({ err }, "Off the Oche extras tick failed"); }
   };
-  cron.schedule("10 * * * *", () => { void tick(); });
+  cron.schedule("10 * * * *", whenActive("oche-extras", () => tick()));
   void tick();
 }

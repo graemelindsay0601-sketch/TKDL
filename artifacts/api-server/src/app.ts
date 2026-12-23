@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import compression from "compression";
 import { bandwidthMeter, meterDatabase } from "./lib/bandwidth-meter";
+import { activityMeter } from "./lib/quiet-db";
 import rateLimit from "express-rate-limit";
 import path from "path";
 import pinoHttp from "pino-http";
@@ -217,6 +218,8 @@ const app: Express = express();
 // If the proxy compresses too it sees Content-Encoding and leaves the body alone.
 // Bandwidth meter first, so it counts the compressed bytes that actually go out (admin: /api/admin/bandwidth).
 app.use(bandwidthMeter);
+// Counts a person using the app, so background jobs run only then and Neon can sleep (lib/quiet-db.ts).
+app.use(activityMeter);
 app.use(compression({ threshold: 1024 }));
 const frontendDist = process.env.FRONTEND_DIST
   ?? path.resolve(process.cwd(), "artifacts/tkdl/dist/public");

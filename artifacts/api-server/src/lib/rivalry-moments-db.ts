@@ -2,6 +2,7 @@
 // time and post to Off the Oche when the overall lead flips, a 3+ win streak snaps, or the pairing
 // reaches a new level. Only pairings at Rivals or above count. The very first run just takes a
 // snapshot (posts nothing), so switching it on is silent. Also grants the level and flip unlocks.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -78,6 +79,6 @@ export async function backfillLevelUnlocks() {
 
 export function initializeRivalryMomentsScheduler() {
   const tick = async () => { try { await scanRivalryMoments(); } catch (err) { logger.warn({ err }, "Rivalry moments scan failed"); } };
-  cron.schedule("3,18,33,48 * * * *", () => { void tick(); });
+  cron.schedule("3,18,33,48 * * * *", whenActive("rivalry-moments", () => tick()));
   void (async () => { try { await backfillLevelUnlocks(); } catch (err) { logger.warn({ err }, "Rivalry level backfill failed"); } await tick(); })();
 }

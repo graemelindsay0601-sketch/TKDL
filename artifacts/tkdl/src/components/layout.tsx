@@ -16,6 +16,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { NotificationOptInPrompt } from "@/components/NotificationOptInPrompt";
 import { isFeatureOn } from "@/lib/useFeature";
 import { useToast } from "@/hooks/use-toast";
+import { isUserIdle, onUserBack } from "@/lib/user-idle";
 
 interface InstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -114,7 +115,7 @@ function useVisiblePolling(load: () => void | Promise<void>, intervalMs: number,
     if (!enabled) return;
     let running = false;
     const refresh = async () => {
-      if (document.visibilityState !== "visible" || running) return;
+      if (isUserIdle() || running) return;
       running = true;
       try { await loadRef.current(); } catch { /* retain the last successful value */ } finally { running = false; }
     };
@@ -124,7 +125,9 @@ function useVisiblePolling(load: () => void | Promise<void>, intervalMs: number,
     const initialId = window.setTimeout(() => void refresh(), initialDelayMs);
     const id = window.setInterval(() => void refresh(), intervalMs);
     document.addEventListener("visibilitychange", onVisibilityChange);
+    const offBack = onUserBack(() => void refresh());
     return () => {
+      offBack();
       window.clearInterval(id);
       window.clearTimeout(initialId);
       document.removeEventListener("visibilitychange", onVisibilityChange);

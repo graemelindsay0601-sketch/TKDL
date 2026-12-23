@@ -1,5 +1,6 @@
 // Board Curse part 2, server side: Curse a Friend challenges, the Weekly Curse League
 // (Apprentice → Hexer → Warlock) and the Curse Hall of records.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -136,7 +137,7 @@ export async function settleLastWeek() {
 
 export function initializeCurseLeagueScheduler() {
   const tick = async () => { try { await settleLastWeek(); } catch (err) { logger.warn({ err }, "Curse League settle failed"); } };
-  cron.schedule("45 * * * *", () => { void tick(); });
+  cron.schedule("45 * * * *", whenActive("board-curse-social", () => tick()));
   void tick();
 }
 

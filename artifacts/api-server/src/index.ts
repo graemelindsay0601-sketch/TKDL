@@ -7,6 +7,7 @@ import { markStartupFailed, markStartupReady, setStartupPhase } from "./lib/star
 import { getFeatureFlag, FEATURES } from "./services/feature-flags-service";
 import { assertSafeDevelopmentDatabase } from "./lib/local-db-guard";
 import { runTidy } from "./lib/storage-tidy";
+import { isActive, setQuietLogger, whenActive } from "./lib/quiet-db";
 import { startKeepAwake } from "./lib/keep-awake";
 
 assertSafeDevelopmentDatabase({
@@ -29,7 +30,8 @@ const BROADCAST_SCHEDULER_INTERVAL_MS = 60_000;
 function startBroadcastScheduler() {
   let running = false;
   const check = async () => {
-    if (running) return;
+    // Only while the app is in use: on a bare 60s timer this kept Neon awake all day (lib/quiet-db.ts).
+    if (running || !isActive()) return;
     running = true;
     try {
       // Every HTTP route in routes/broadcast.ts gates behind
@@ -60,8 +62,9 @@ function startBroadcastScheduler() {
 /** Clears clutter (old read notifications, long-finished online matches) once a day so the free 1 GB lasts. */
 function startDailyTidy() {
   const run = () => void runTidy().then(r => logger.info({ removed: r }, "Daily tidy")).catch(err => logger.error({ err }, "Daily tidy failed"));
-  setTimeout(run, 5 * 60_000).unref();
-  setInterval(run, 24 * 60 * 60_000).unref();
+  // Waits for someone to be using the app, so it never wakes the database on its own (lib/quiet-db.ts).
+  setTimeout(whenActive("daily-tidy", run), 5 * 60_000).unref();
+  setInterval(whenActive("daily-tidy", run), 24 * 60 * 60_000).unref();
 }
 
 if (Number.isNaN(port) || port <= 0) {
@@ -113,6 +116,7 @@ async function initializeApplication() {
 // of timing out on its generic loading screen. Database-backed API routes are
 // held behind app.ts's readiness middleware until initializeApplication has
 // made scoring and standings safe to use.
+setQuietLogger(logger);
 const server = app.listen(port, () => {
   logger.info({ port }, "Server listening; phased initialization starting");
   void initializeApplication();

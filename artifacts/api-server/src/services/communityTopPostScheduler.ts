@@ -23,6 +23,7 @@
  * following week becomes the new "most recently completed" one.
  */
 
+import { whenActive } from "../lib/quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -105,7 +106,7 @@ export function initializeCommunityTopPostScheduler(): void {
     // Cron pattern: 12 * * * * = every hour, at :12 — an arbitrary offset
     // away from the top of the hour, same reasoning as this codebase's
     // other non-daily schedulers spacing themselves out.
-    cron.schedule("12 * * * *", async () => {
+    cron.schedule("12 * * * *", whenActive("community-top-post", async () => {
       try {
         const result = await checkAndPayCommunityTopPost();
         if (result.paid) {
@@ -114,7 +115,7 @@ export function initializeCommunityTopPostScheduler(): void {
       } catch (err) {
         logger.error({ err }, "Community top-post reward check failed");
       }
-    }, {
+    }), {
       runOnInit: false,
     });
 

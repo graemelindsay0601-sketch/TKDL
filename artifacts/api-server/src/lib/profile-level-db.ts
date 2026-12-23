@@ -2,6 +2,7 @@
 // XP is worked out from each player's records, so the full history counts. Every 30 minutes levels
 // are refreshed, level rewards granted and level-ups announced. The very first run is quiet (no
 // notifications), so switching it on doesn't flood everyone's bell.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -102,7 +103,7 @@ export async function syncProfileLevels() {
 
 export function initializeProfileLevelScheduler() {
   const tick = async () => { try { await syncProfileLevels(); } catch (err) { logger.warn({ err }, "Profile level sync failed"); } };
-  cron.schedule("17,47 * * * *", () => { void tick(); });
+  cron.schedule("17,47 * * * *", whenActive("profile-level", () => tick()));
   void tick();
 }
 

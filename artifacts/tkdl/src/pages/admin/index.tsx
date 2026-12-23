@@ -51,6 +51,7 @@ import { ShowdownAdmin } from "./showdown";
 import { useFeature } from "@/lib/useFeature";
 import { ShadowTestingGrounds } from "./shadow-testing-grounds";
 import { ShadowGamesAdmin } from "./shadow-games";
+import { isUserIdle } from "@/lib/user-idle";
 
 const AdminCardClashPanel = lazy(() => import("@/components/admin-card-clash-panel"));
 const AdminChallengesPanel = lazy(() => import("@/components/admin-challenges-panel"));
@@ -115,7 +116,7 @@ export default function Admin() {
       }
     }).catch(() => {});
     void checkSession();
-    const timer = window.setInterval(() => { if (!document.hidden) void checkSession(); }, 60_000);
+    const timer = window.setInterval(() => { if (!isUserIdle()) void checkSession(); }, 60_000);
     const onVisibility = () => { if (!document.hidden) void checkSession(); };
     document.addEventListener("visibilitychange", onVisibility);
     const relock = () => {

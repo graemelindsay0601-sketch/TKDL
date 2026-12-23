@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { whenLooking } from "@/lib/user-idle";
 
 interface FreePackDisplayProps {
   playerId: number;
@@ -44,7 +45,7 @@ export function FreePackDisplay({ playerId, onClaimPack }: FreePackDisplayProps)
     };
 
     checkPackAvailability();
-    const interval = setInterval(checkPackAvailability, 60000); // Check every minute
+    const interval = setInterval(whenLooking(checkPackAvailability), 60000); // Check every minute
     return () => clearInterval(interval);
   }, [playerId]);
 

@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { Globe, ChevronRight } from "lucide-react";
 import { useOnlineAllowed } from "@/lib/online-access";
 import "@/styles/online.css";
+import { whenLooking } from "@/lib/user-idle";
 
 /**
  * Links into online play from the rest of the app (Scorer, Submit, profiles). Hidden unless online
@@ -32,7 +33,7 @@ export function JoinGameCard() {
   useEffect(() => {
     if (!allowed) return;
     const load = () => fetch("/api/online/open", { credentials: "include" }).then(r => r.json()).then(d => setWaiting(d.games ?? [])).catch(() => {});
-    load(); const t = window.setInterval(load, 20000); return () => window.clearInterval(t);
+    load(); const t = window.setInterval(whenLooking(load), 20000); return () => window.clearInterval(t);
   }, [allowed]);
   if (!allowed) return null;
   return (

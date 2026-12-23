@@ -2,6 +2,7 @@
 // scheduler settles its awards (winners and nominees are kept, so the ceremony on TKDL LIVE always
 // shows the same result), grants the exclusive rewards and tells the winners. The first run backfills
 // every past season quietly (no notifications). The season in progress shows a live "awards race".
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -123,7 +124,7 @@ export async function refreshSeasonAwardWording() {
 
 export function initializeSeasonAwardsScheduler() {
   const tick = async () => { try { await settleSeasonAwards(); } catch (err) { logger.warn({ err }, "Season awards settle failed"); } };
-  cron.schedule("23 * * * *", () => { void tick(); });
+  cron.schedule("23 * * * *", whenActive("season-awards", () => tick()));
   void tick();
 }
 

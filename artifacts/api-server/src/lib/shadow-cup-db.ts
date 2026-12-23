@@ -1,4 +1,5 @@
 // Database side of the weekly Shadow Cup (rules and simulation in shadow-cup.ts).
+import { whenActive } from "./quiet-db";
 import { shadowForPlay } from "../shadow/live-switch-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
@@ -156,6 +157,6 @@ export function initializeShadowCupScheduler() {
   const tick = async () => {
     try { await createCup(); await settleCups(); } catch (err) { logger.warn({ err }, "Shadow Cup tick failed"); }
   };
-  cron.schedule("20 * * * *", () => { void tick(); });
+  cron.schedule("20 * * * *", whenActive("shadow-cup", () => tick()));
   void tick();
 }

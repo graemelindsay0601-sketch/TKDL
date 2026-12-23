@@ -5,6 +5,7 @@
  * Silent mode: tracking and settling always run. Unlocks are only granted for months settled while the
  * `league_target` flag is switched on for everyone ("live"), so a background trial run never hands anything out.
  */
+import { whenActive } from "./quiet-db";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { londonMidnightUtc } from "./londonDate";
@@ -207,7 +208,7 @@ export async function leagueTargetNotices(now = new Date()): Promise<void> {
 export function initializeLeagueTargetScheduler() {
   const tick = () => void currentTarget().then(() => settleLeagueTargets()).then(() => leagueTargetNotices()).catch(err => logger.error({ err }, "League Target tick failed"));
   tick();
-  setInterval(tick, 60 * 60 * 1000).unref?.();
+  setInterval(whenActive("league-target", () => tick()), 60 * 60 * 1000).unref?.();
 }
 
 export { KIND_INFO };

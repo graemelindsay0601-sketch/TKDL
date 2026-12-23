@@ -4,6 +4,7 @@
  * check, so a server asleep at 08:00 still posts later; keyed by the week's
  * Monday so it can only ever post once.
  */
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -103,6 +104,6 @@ export async function postRoundup(now = new Date(), force = false): Promise<numb
 }
 
 export function initializeRoundupScheduler() {
-  cron.schedule("5 * * * *", () => { void postRoundup(); });
+  cron.schedule("5 * * * *", whenActive("community-roundup", () => postRoundup()));
   void postRoundup();
 }

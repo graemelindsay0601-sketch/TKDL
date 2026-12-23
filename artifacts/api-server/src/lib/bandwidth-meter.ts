@@ -1,6 +1,7 @@
 // Bandwidth meter: counts the bytes each kind of request sends back (after compression), so the
 // admin can see what uses Render's outbound allowance (5 GB a month on the free plan). Totals are
 // kept in memory and added to a daily table every 15 minutes (one small write per route).
+import { whenActive } from "./quiet-db";
 import type { Request, Response, NextFunction } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -63,9 +64,13 @@ export async function flushBandwidth(): Promise<void> {
   }
 }
 
-/** Saved every 15 minutes (a restart loses at most that). No signal handlers: adding one would stop SIGTERM exiting the process. */
+/**
+ * Saved every 15 minutes while the app is in use (a restart loses at most that). Health-check pings
+ * alone don't trigger a save, so they can't wake the database (lib/quiet-db.ts). No signal handlers:
+ * adding one would stop SIGTERM exiting the process.
+ */
 export function startBandwidthFlush() {
-  const timer = setInterval(() => void flushBandwidth(), 15 * 60_000);
+  const timer = setInterval(whenActive("bandwidth-flush", () => flushBandwidth()), 15 * 60_000);
   timer.unref();
 }
 

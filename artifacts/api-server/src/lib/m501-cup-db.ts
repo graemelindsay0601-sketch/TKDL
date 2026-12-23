@@ -1,4 +1,5 @@
 // Database side of the weekly Master 501 Cup (rules in m501-cup.ts). Behind m501_cup.
+import { whenActive } from "./quiet-db";
 import cron from "node-cron";
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
@@ -75,6 +76,6 @@ export async function m501Shelf(playerId: number) {
 
 export function initializeM501CupScheduler() {
   const tick = async () => { try { await settleM501Cups(); } catch (err) { logger.warn({ err }, "Master 501 Cup tick failed"); } };
-  cron.schedule("25 * * * *", () => { void tick(); });
-  setTimeout(() => void tick(), 60_000);
+  cron.schedule("25 * * * *", whenActive("m501-cup", () => tick()));
+  setTimeout(whenActive("m501-cup", () => tick()), 60_000);
 }
