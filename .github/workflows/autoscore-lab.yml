@@ -1,0 +1,24 @@
+name: autoscore-lab
+on:
+  push:
+    branches: [autoscore-lab]
+    paths: ["autoscore-lab/run.txt"]
+permissions:
+  contents: write
+jobs:
+  lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -q huggingface_hub pyyaml pillow numpy
+      - run: bash autoscore-lab/run.sh
+      - if: always()
+        run: |
+          git config user.name "autoscore-lab"; git config user.email "autoscore-lab@users.noreply.github.com"
+          git checkout -B autoscore-lab-out
+          git add -f autoscore-lab/out && git commit -qm "lab results $(date -u +%FT%TZ)" && git push -qf origin autoscore-lab-out
