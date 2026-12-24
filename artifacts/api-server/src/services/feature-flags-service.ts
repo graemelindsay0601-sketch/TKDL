@@ -41,6 +41,7 @@ export const FEATURES = {
   WRAPPED: "wrapped",
   CLIPS: "clips",
   TRAINING: "training",
+  AUTOSCORE_LAB: "autoscore_lab",
 } as const;
 
 /**
@@ -233,6 +234,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Clips - the board camera saves 180s, 100+ finishes and moments people clip to a league gallery (Neon storage, hard-capped to stay free). Admin preview until switched live",
+      },
+      {
+        featureName: FEATURES.AUTOSCORE_LAB,
+        enabled: false,
+        adminTestMode: true,
+        description: "Autoscore Lab - camera auto-scoring test bench: several detectors run on every dart, players confirm, results show which detector to keep. Admin preview",
       },
       {
         featureName: FEATURES.TRAINING,

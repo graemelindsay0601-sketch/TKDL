@@ -1,0 +1,351 @@
+/**
+ * Autoscore Lab (24 Dec 2026): a test bench for camera auto-scoring with one phone. Set the phone to the side of the
+ * board, tap four points to calibrate, and throw. Every detector (features/autoscore/engines.ts) guesses each dart;
+ * you say what it really was, and that's saved with small before/after pictures. The Results tab shows which detector
+ * is right most often, so the numbers decide which one goes into the scorer. Behind the "autoscore_lab" switch.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Check, RotateCcw, Trash2, Download } from "lucide-react";
+import { useFeature } from "@/lib/useFeature";
+import { useAuth } from "@/context/auth";
+import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
+import { boardRegion, ENGINES, type Gray, type Guess } from "@/features/autoscore/engines";
+import { Watcher } from "@/features/autoscore/watcher";
+import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/model";
+import type { Rgb } from "@/features/autoscore/model-crop";
+import "@/features/autoscore/lab.css";
+
+const W = 640;
+const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878", "diff-model": "#ff6ad5", "where+tip": "#ff8a3d" };
+type Frame = { gray: Gray; rgba: ImageData };
+type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
+type Stage = "intro" | "calibrate" | "check" | "play";
+const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? (id === "diff-model" ? "Compare + trained model" : id === "where+tip" ? "Two trained models" : id);
+const HI = 1280;
+/** The full picture (up to 1280 wide) for the trained model. */
+function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null {
+  if (!video.videoWidth) return null;
+  const w = Math.min(HI, video.videoWidth), h = Math.round((w * video.videoHeight) / video.videoWidth);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(video, 0, 0, w, h);
+  return { w, h, data: ctx.getImageData(0, 0, w, h).data, channels: 4 };
+}
+
+export default function AutoscoreLab() {
+  const on = useFeature("autoscore_lab");
+  const [tab, setTab] = useState<"lab" | "results">("lab");
+  if (!on) return <div className="asl"><p className="asl-empty">The Autoscore Lab isn't switched on.</p></div>;
+  return (
+    <div className="asl">
+      <div className="asl-kick">CAMERA SCORING · TEST BENCH</div>
+      <h1>Autoscore Lab</h1>
+      <p className="asl-sub">One phone at the side of the board. Every detector guesses each dart, you say what it really was, and the results show which one to keep.</p>
+      <div className="asl-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === "lab"} className={tab === "lab" ? "on" : ""} onClick={() => setTab("lab")}>Lab</button>
+        <button role="tab" aria-selected={tab === "results"} className={tab === "results" ? "on" : ""} onClick={() => setTab("results")}>Results</button>
+      </div>
+      {tab === "lab" ? <Lab /> : <Results />}
+    </div>
+  );
+}
+
+function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): Frame | null {
+  if (!video.videoWidth) return null;
+  const h = Math.round((W * video.videoHeight) / video.videoWidth);
+  if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(video, 0, 0, W, h);
+  const rgba = ctx.getImageData(0, 0, W, h), d = rgba.data, g = new Uint8Array(W * h);
+  for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+  return { gray: { w: W, h, data: g }, rgba };
+}
+function jpeg(f: Frame | null): string | undefined {
+  if (!f) return undefined;
+  const c = document.createElement("canvas"); c.width = f.rgba.width; c.height = f.rgba.height;
+  c.getContext("2d")!.putImageData(f.rgba, 0, 0);
+  return c.toDataURL("image/jpeg", 0.72);
+}
+
+/** Board rings and wires, drawn through the calibration. */
+function drawBoard(ctx: CanvasRenderingContext2D, cal: Calibration, k: number) {
+  ctx.save(); ctx.scale(k, k);
+  ctx.strokeStyle = "rgba(255,210,74,.85)"; ctx.lineWidth = 1.4 / k;
+  for (const r of [R.bull, R.outer, R.trebleIn, R.trebleOut, R.doubleIn, R.doubleOut]) {
+    ctx.beginPath();
+    for (let a = 0; a <= 72; a++) { const p = apply(cal.toImg, { x: r * Math.sin(a * Math.PI / 36), y: -r * Math.cos(a * Math.PI / 36) }); a ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); }
+    ctx.stroke();
+  }
+  for (let s = 0; s < 20; s++) {
+    const a = ((s * 18 + 9) * Math.PI) / 180, p0 = apply(cal.toImg, { x: R.outer * Math.sin(a), y: -R.outer * Math.cos(a) }), p1 = apply(cal.toImg, { x: R.doubleOut * Math.sin(a), y: -R.doubleOut * Math.cos(a) });
+    ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.stroke();
+  }
+  ctx.fillStyle = "#fff"; ctx.font = `bold ${13 / k}px Oswald, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ORDER.forEach((n, s) => { const a = (s * 18 * Math.PI) / 180, p = apply(cal.toImg, { x: 188 * Math.sin(a), y: -188 * Math.cos(a) }); ctx.fillText(String(n), p.x, p.y); });
+  ctx.restore();
+}
+
+function Lab() {
+  const { user } = useAuth();
+  const videoRef = useRef<HTMLVideoElement>(null), workRef = useRef<HTMLCanvasElement>(document.createElement("canvas")), overRef = useRef<HTMLCanvasElement>(null);
+  const [stage, setStage] = useState<Stage>("intro");
+  const [err, setErr] = useState<string | null>(null);
+  const [still, setStill] = useState<Frame | null>(null);
+  const [taps, setTaps] = useState<Pt[]>([]);
+  const [loupe, setLoupe] = useState<{ x: number; y: number; cx: number; cy: number } | null>(null);
+  const [cal, setCal] = useState<Calibration | null>(null);
+  const [darts, setDarts] = useState<LabDart[]>([]);
+  const [status, setStatus] = useState("");
+  const [pad, setPad] = useState<number | null>(null);
+  const [mult, setMult] = useState<1 | 2 | 3>(1);
+  const watcher = useRef<Watcher | null>(null);
+  const hiCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
+  const hiRef = useRef<Rgb | null>(null);
+  const [model, setModel] = useState<"loading" | "on" | "none">("loading");
+  useEffect(() => { void loadTipModel().then(m => setModel(m ? "on" : "none")); }, []);
+  const frames = useRef(new WeakMap<Gray, Frame>());
+  const nextId = useRef(1);
+  const place = useMemo(() => (cal && still ? placement(cal, still.gray.w, still.gray.h) : null), [cal, still]);
+
+  const startCamera = async () => {
+    setErr(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      const v = videoRef.current!; v.srcObject = stream; await v.play();
+      setStage("calibrate"); setTaps([]); setCal(null);
+      setTimeout(() => setStill(grab(v, workRef.current)), 600);
+    } catch (e) { setErr(`Couldn't open the camera: ${(e as Error).message}`); }
+  };
+  useEffect(() => () => { const s = videoRef.current?.srcObject as MediaStream | null; s?.getTracks().forEach(t => t.stop()); }, []);
+
+  // Draw the still (calibrating) or the overlay (checking / playing).
+  const paint = useCallback(() => {
+    const c = overRef.current, v = videoRef.current; if (!c || !v) return;
+    const box = c.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1;
+    c.width = Math.round(box.width * dpr); c.height = Math.round(box.height * dpr);
+    const ctx = c.getContext("2d")!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, box.width, box.height);
+    const k = box.width / W;
+    if (stage === "calibrate" && still) {
+      const tmp = document.createElement("canvas"); tmp.width = still.rgba.width; tmp.height = still.rgba.height; tmp.getContext("2d")!.putImageData(still.rgba, 0, 0);
+      ctx.drawImage(tmp, 0, 0, box.width, box.height);
+      taps.forEach((p, i) => { ctx.fillStyle = "#ffd24a"; ctx.beginPath(); ctx.arc(p.x * k, p.y * k, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#000"; ctx.font = "bold 10px Inter"; ctx.textAlign = "center"; ctx.fillText(CAL_NAMES[i], p.x * k, p.y * k + 3.5); });
+    }
+    if ((stage === "check" || stage === "play") && cal) {
+      drawBoard(ctx, cal, k);
+      for (const d of darts.filter(x => x.status === "open" || x.status === "saved")) for (const g of d.guesses) {
+        ctx.strokeStyle = COLOURS[g.engine] ?? "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(g.tip.x * k, g.tip.y * k, 6, 0, 7); ctx.stroke();
+      }
+    }
+  }, [stage, still, taps, cal, darts]);
+  useEffect(() => { paint(); const r = () => paint(); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, [paint]);
+
+  const toFrame = (e: React.PointerEvent): Pt => {
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return { x: ((e.clientX - b.left) / b.width) * W, y: ((e.clientY - b.top) / b.height) * (still?.gray.h ?? 360) };
+  };
+  const onDown = (e: React.PointerEvent) => { if (stage !== "calibrate" || taps.length >= 4) return; (e.target as Element).setPointerCapture?.(e.pointerId); const p = toFrame(e); setLoupe({ ...p, cx: e.clientX, cy: e.clientY }); };
+  const onMove = (e: React.PointerEvent) => { if (loupe) { const p = toFrame(e); setLoupe({ ...p, cx: e.clientX, cy: e.clientY }); } };
+  const onUp = () => {
+    if (!loupe) return;
+    const next = [...taps, { x: loupe.x, y: loupe.y }]; setTaps(next); setLoupe(null);
+    if (next.length === 4) { try { setCal(calibrate(next)); setStage("check"); } catch { setErr("Those points don't make a board shape. Try again."); setTaps([]); } }
+  };
+
+  const startPlay = () => {
+    if (!cal) return;
+    const v = videoRef.current!, f = grab(v, workRef.current); if (!f) return;
+    const region = boardRegion(cal, f.gray.w, f.gray.h);
+    watcher.current = new Watcher(cal, region);
+    watcher.current.reset(f.gray); frames.current.set(f.gray, f);
+    hiRef.current = grabHi(v, hiCanvas.current);
+    setDarts([]); setStage("play"); setStatus("Throw when you're ready");
+  };
+
+  // The loop: a frame every 125 ms while playing.
+  useEffect(() => {
+    if (stage !== "play") return;
+    const t = window.setInterval(() => {
+      const f = grab(videoRef.current!, workRef.current); if (!f || !watcher.current) return;
+      frames.current.set(f.gray, f);
+      const ev = watcher.current.push(f.gray);
+      if (!ev) return;
+      if (ev.kind === "dart") {
+        const id = nextId.current++, hiBefore = hiRef.current, hiAfter = grabHi(videoRef.current!, hiCanvas.current);
+        hiRef.current = hiAfter;
+        setDarts(ds => [...ds, { id, guesses: ev.guesses, before: frames.current.get(ev.before) ?? null, after: frames.current.get(ev.after) ?? null, status: "open" }]);
+        setStatus(`Dart ${watcher.current.darts}: ${ev.guesses[0]?.hit.label ?? "?"}`);
+        // The trained model runs alongside, when it's installed; its guess joins the others when it's ready.
+        if (hiBefore && hiAfter && cal) void modelGuess(hiBefore, hiAfter, ev.guesses, ev.prep, cal, ev.after.w, hiAfter.w / ev.after.w)
+          .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
+        if (hiBefore && hiAfter && cal) void whereTipGuess(hiBefore, hiAfter, cal, hiAfter.w / ev.after.w)
+          .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
+      } else if (ev.kind === "takeout") {
+        hiRef.current = grabHi(videoRef.current!, hiCanvas.current);
+        setDarts(ds => ds.filter(d => d.status === "open"));
+        setStatus("Darts out: next visit");
+      } else { hiRef.current = grabHi(videoRef.current!, hiCanvas.current); setStatus("Big change: if the phone moved, recalibrate"); }
+    }, 125);
+    return () => window.clearInterval(t);
+  }, [stage]);
+
+  const save = async (d: LabDart, confirmed: { segment: number; multiplier: 1 | 2 | 3; label: string }) => {
+    setDarts(ds => ds.map(x => (x.id === d.id ? { ...x, status: "saved", confirmed: confirmed.label } : x)));
+    setPad(null);
+    if (!user) return;
+    const body = {
+      confirmed, width: d.after?.gray.w ?? W, height: d.after?.gray.h ?? 0, calibration: cal!.img,
+      placement: place ? { angle: place.angle, fill: Math.round(place.fill * 100) / 100 } : undefined,
+      device: navigator.userAgent.slice(0, 120),
+      guesses: d.guesses.map(g => ({ engine: g.engine, segment: g.hit.segment, multiplier: g.hit.multiplier, label: g.hit.label, confidence: Math.round(g.confidence * 100) / 100, tip: g.tip, board: g.board })),
+      before: jpeg(d.before), after: jpeg(d.after),
+    };
+    await fetch("/api/autoscore/captures", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+  };
+  const missed = () => { const d: LabDart = { id: nextId.current++, guesses: [], before: null, after: null, status: "open" }; setDarts(ds => [...ds, d]); setPad(d.id); };
+
+  const open = darts.filter(d => d.status === "open");
+  const label = (seg: number, m: 1 | 2 | 3) => seg === 0 ? "Miss" : seg === 25 ? (m === 2 ? "DB" : "25") : m === 1 ? String(seg) : `${m === 2 ? "D" : "T"}${seg}`;
+
+  return (
+    <div className="asl-lab">
+      {err && <p className="asl-err">{err}</p>}
+      {!user && <p className="asl-warn">Log in to save your test darts to the results.</p>}
+      {stage === "intro" && (
+        <section className="asl-card">
+          <h2>Set the phone up</h2>
+          <ol className="asl-steps">
+            <li><b>Off to the side, 30–45°.</b> The camera has to see the dart's barrel from the side; straight on it only sees the flight.</li>
+            <li><b>Level with the bull, 50–100 cm away,</b> with the whole double ring in the picture.</li>
+            <li><b>Keep it still:</b> a tripod, a board clamp or a shelf. If it moves, recalibrate.</li>
+            <li><b>Even light.</b> A light ring helps most; avoid hard shadows and changing daylight.</li>
+          </ol>
+          <button className="asl-go" onClick={startCamera}><Camera size={18} /> Open the camera</button>
+        </section>
+      )}
+
+      <div className={`asl-view${stage === "intro" ? " hidden" : ""}`}>
+        <video ref={videoRef} playsInline muted className={stage === "calibrate" ? "under" : ""} />
+        <canvas ref={overRef} className="asl-over" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setLoupe(null)} />
+        {loupe && still && <Loupe frame={still} at={loupe} />}
+      </div>
+
+      {stage === "calibrate" && (
+        <section className="asl-card">
+          <p className="asl-prompt">{taps.length < 4 ? <>Tap the <b>outside edge of the double ring</b>, in the middle of the <b>{CAL_NAMES[taps.length]}</b>. Hold and drag to fine-tune.</> : "Working it out…"}</p>
+          <div className="asl-row">
+            <button onClick={() => { setTaps([]); setStill(grab(videoRef.current!, workRef.current)); }}><RotateCcw size={16} /> New picture</button>
+            {taps.length > 0 && <button onClick={() => setTaps(t => t.slice(0, -1))}>Undo tap</button>}
+          </div>
+        </section>
+      )}
+
+      {stage === "check" && place && (
+        <section className="asl-card">
+          <p className="asl-prompt">Do the gold lines sit on the board's wires?</p>
+          <div className={`asl-place${place.ok ? " ok" : ""}`}><b>{place.advice}</b><small>About {place.angle}° to the side · board fills {Math.round(place.fill * 100)}% of the picture</small></div>
+          <div className="asl-row">
+            <button onClick={() => { setTaps([]); setStage("calibrate"); setStill(grab(videoRef.current!, workRef.current)); }}><RotateCcw size={16} /> Redo</button>
+            <button className="asl-go" onClick={startPlay}><Check size={18} /> Lines look right: start</button>
+          </div>
+          <p className="asl-note">Start with the board empty: it takes its first picture when you press start.</p>
+          <div className="asl-row">
+          </div>
+        </section>
+      )}
+
+      {stage === "play" && (
+        <section className="asl-card">
+          <div className="asl-status"><span>{status}</span><button onClick={() => { setStage("check"); setStatus(""); }}>Recalibrate</button></div>
+          <div className="asl-legend">{ENGINES.map(e => <span key={e.id}><i style={{ background: COLOURS[e.id] }} />{e.name}</span>)}
+            <span><i style={{ background: COLOURS["diff-model"], opacity: model === "on" ? 1 : 0.3 }} />{nameOf("diff-model")}{model === "none" ? " (not installed yet)" : model === "loading" ? " (loading)" : ""}</span></div>
+          {open.length === 0 && <p className="asl-empty sm">Throw a dart. When it settles, each detector's guess appears here for you to check.</p>}
+          {open.map(d => {
+            const opts = [...new Set(d.guesses.map(g => g.hit.label))];
+            return (
+              <div key={d.id} className="asl-dart">
+                <div className="gs">{d.guesses.length ? d.guesses.map(g => <span key={g.engine} style={{ borderColor: COLOURS[g.engine] }}>{g.hit.label}<small>{nameOf(g.engine)}</small></span>) : <em>Missed by the camera</em>}</div>
+                <div className="q">What was it?</div>
+                <div className="asl-row">
+                  {opts.map(l => { const g = d.guesses.find(x => x.hit.label === l)!; return <button key={l} className="asl-go sm" onClick={() => save(d, { segment: g.hit.segment, multiplier: g.hit.multiplier, label: l })}>{l}</button>; })}
+                  <button onClick={() => { setPad(d.id); setMult(1); }}>Something else</button>
+                  {d.guesses.length > 0 && <button onClick={() => setDarts(ds => ds.map(x => (x.id === d.id ? { ...x, status: "skipped" } : x)))}>Not a dart</button>}
+                </div>
+                {pad === d.id && (
+                  <div className="asl-pad">
+                    <div className="m">{([1, 2, 3] as const).map(m => <button key={m} className={mult === m ? "on" : ""} onClick={() => setMult(m)}>{m === 1 ? "Single" : m === 2 ? "Double" : "Treble"}</button>)}</div>
+                    <div className="n">{Array.from({ length: 20 }, (_, k) => 20 - k).map(n => <button key={n} onClick={() => save(d, { segment: n, multiplier: mult, label: label(n, mult) })}>{n}</button>)}</div>
+                    <div className="b">
+                      <button onClick={() => save(d, { segment: 25, multiplier: 1, label: "25" })}>25</button>
+                      <button onClick={() => save(d, { segment: 25, multiplier: 2, label: "DB" })}>Bull</button>
+                      <button onClick={() => save(d, { segment: 0, multiplier: 1, label: "Miss" })}>Miss</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div className="asl-row"><button onClick={missed}>The camera missed a dart</button></div>
+          <p className="asl-note">Saved: {darts.filter(d => d.status === "saved").length} this session. Pull your darts out to start the next visit.</p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Loupe({ frame, at }: { frame: Frame; at: { x: number; y: number; cx: number; cy: number } }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const ctx = c.getContext("2d")!; const tmp = document.createElement("canvas"); tmp.width = frame.rgba.width; tmp.height = frame.rgba.height;
+    tmp.getContext("2d")!.putImageData(frame.rgba, 0, 0);
+    ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, 130, 130);
+    ctx.drawImage(tmp, at.x - 16, at.y - 16, 32, 32, 0, 0, 130, 130);
+    ctx.strokeStyle = "#ffd24a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(65, 0); ctx.lineTo(65, 130); ctx.moveTo(0, 65); ctx.lineTo(130, 65); ctx.stroke();
+  }, [frame, at]);
+  return <canvas ref={ref} width={130} height={130} className="asl-loupe" style={{ left: at.cx - 65, top: at.cy - 170 }} />;
+}
+
+type ResultData = { darts: number; engines: { engine: string; darts: number; right: number; numberRight: number; missed: number; byAngle: Record<string, { darts: number; right: number }> }[];
+  recent: { id: number; at: string; confirmed: string; guesses: { engine: string; label: string }[]; angle: number | null; pics: boolean }[] };
+
+function Results() {
+  const { user } = useAuth();
+  const [d, setD] = useState<ResultData | null>(null);
+  const load = () => void fetch("/api/autoscore/results", { credentials: "include" }).then(r => (r.ok ? r.json() : null)).then(setD).catch(() => {});
+  useEffect(load, []);
+  const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
+  if (!d) return <p className="asl-empty">Loading…</p>;
+  return (
+    <div className="asl-res">
+      <p className="asl-note">{d.darts} test darts confirmed so far. A detector is "right" when it got the number and the ring.</p>
+      <div className="asl-table">
+        <div className="hd"><span>Detector</span><span>Right</span><span>Number right</span><span>Missed</span></div>
+        {d.engines.map((e, k) => (
+          <div key={e.engine} className={k === 0 && e.darts >= 30 ? "lead" : ""}>
+            <span><i style={{ background: COLOURS[e.engine] ?? "#888" }} />{nameOf(e.engine)}</span>
+            <b>{pct(e.right, e.darts)}</b><span>{pct(e.numberRight, e.darts)}</span><span>{e.missed}</span>
+          </div>
+        ))}
+      </div>
+      {d.engines.length > 0 && <div className="asl-angles">{Object.keys(d.engines[0].byAngle).sort().map(a => (
+        <div key={a}><small>Phone {a}</small>{d.engines.map(e => <span key={e.engine}><i style={{ background: COLOURS[e.engine] ?? "#888" }} />{pct(e.byAngle[a]?.right ?? 0, e.byAngle[a]?.darts ?? 0)}</span>)}</div>
+      ))}</div>}
+      {d.darts < 30 && <p className="asl-note">Around 100 darts gives a fair verdict; under 30 it's too early to call.</p>}
+      <p className="asl-note">Trained models: TKDL's own, trained on the dartscribe dataset by Ercan Akyurek (CC BY-SA 4.0). On 1,941 real test darts the two models together scored 83% exactly right.</p>
+      <h2 className="asl-h">Latest darts</h2>
+      <div className="asl-recent">{d.recent.map(r => (
+        <div key={r.id}>
+          {r.pics ? <img src={`/api/autoscore/captures/${r.id}/after`} alt="" loading="lazy" /> : <span className="ph" />}
+          <div><b>{r.confirmed}</b><small>{r.guesses.map(g => `${nameOf(g.engine)}: ${g.label}`).join(" · ") || "Missed"}</small></div>
+          <span className={r.guesses.length && r.guesses.every(g => g.label === r.confirmed) ? "ok" : "no"}>{r.guesses.length && r.guesses.every(g => g.label === r.confirmed) ? <Check size={14} /> : "✕"}</span>
+        </div>
+      ))}</div>
+      {user?.isAdmin && <div className="asl-row">
+        <a className="asl-btn" href="/api/autoscore/export"><Download size={16} /> Download all test darts</a>
+        <button onClick={() => { if (confirm("Delete every saved test dart?")) void fetch("/api/autoscore/captures", { method: "DELETE", credentials: "include" }).then(load); }}><Trash2 size={16} /> Clear</button>
+      </div>}
+    </div>
+  );
+}
+
+void CAL_BOARD;
