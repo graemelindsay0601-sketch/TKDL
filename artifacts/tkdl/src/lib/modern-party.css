@@ -100,3 +100,13 @@
 .mp-list.dense .mp-row-line { grid-column: 2; grid-row: 1; font-size: 10.5px; }
 .mp-list.dense .mp-badge { grid-column: 3; grid-row: 1; }
 .mp-list.dense .mp-row-score { grid-column: 4; grid-row: 1; font-size: 24px !important; min-width: 52px; justify-content: flex-end; }
+
+/* Training games (Two Thirds, Big Fish, Doubles Lock, Catch 40, 121, Matchplay Checkouts) */
+.tg-panel { display: flex; align-items: center; gap: 12px; }
+.tg-target { flex: none; min-width: 96px; text-align: center; }
+.tg-target small { display: block; font-size: 10px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: #8e8aa0; }
+.tg-target b { font-family: Oswald, sans-serif; font-weight: 700; font-size: 40px; line-height: 1.05; background: linear-gradient(180deg, #fff6cf 0%, #ffd24a 44%, #b67f00 54%, #ffe28a 80%, #fff1b8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.tg-trail { flex: 1 1 auto; display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+.tg-trail span { min-width: 30px; height: 26px; padding: 0 6px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-family: Oswald, sans-serif; font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,.08); }
+.tg-trail .ok { color: #6fe0a0; border-color: rgba(60,200,120,.4); background: rgba(60,200,120,.08); }
+.tg-trail .no { color: #ff8a8a; border-color: rgba(255,90,90,.3); background: rgba(255,90,90,.06); }

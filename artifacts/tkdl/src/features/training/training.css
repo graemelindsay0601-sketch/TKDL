@@ -1,0 +1,77 @@
+/* Training (23 Dec 2026): Coach tasks, the Practice Ladder and Monthly Challenges. */
+.trn { max-width: 760px; margin: 0 auto; padding: 6px 4px 34px; color: #fff; }
+.trn-kick { font: 700 11px/1 Oswald, sans-serif; letter-spacing: .3em; color: #ffd24a; }
+.trn h1 { font: 700 34px/1 Oswald, sans-serif; text-transform: uppercase; margin-top: 8px; }
+.trn-sub { font-size: 12.5px; color: rgba(255,255,255,.55); margin-top: 6px; line-height: 1.45; }
+.trn-empty { font-size: 13px; color: rgba(255,255,255,.5); padding: 18px 4px; text-align: center; }
+.trn-empty.sm { padding: 10px 4px; font-size: 12px; }
+.trn-note { font-size: 11px; color: rgba(255,255,255,.4); margin-top: 12px; text-align: center; }
+
+.trn-who { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 12px; color: rgba(255,255,255,.6); }
+.trn-who select { flex: 1; max-width: 260px; padding: 9px 10px; border-radius: 12px; background: rgba(255,255,255,.05); color: #fff; border: 1px solid rgba(255,255,255,.14); font: 600 14px/1 Inter, sans-serif; }
+
+.trn-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 14px 0 14px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.trn-tabs button { padding: 10px 0; border-radius: 10px; font: 700 13px/1 Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.trn-tabs button.on { color: #1a1205; background: linear-gradient(180deg, #ffe07a, #f2b521); box-shadow: 0 4px 16px rgba(242,181,33,.25); }
+
+.trn-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 700 15px/1.2 Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; margin: 18px 2px 8px; }
+.trn-h span { font: 500 11px/1.3 Inter, sans-serif; letter-spacing: 0; text-transform: none; color: rgba(255,255,255,.5); }
+
+.trn-level { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 18px;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(255,210,74,.16), transparent 60%), linear-gradient(180deg, rgba(23,20,31,.95), rgba(12,10,18,.96)); border: 1px solid rgba(255,210,74,.3); }
+.trn-level .lv { text-align: center; min-width: 64px; }
+.trn-level .lv small, .trn-level .st small { display: block; font-size: 9.5px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; color: #8e8aa0; }
+.trn-level .lv b { font: 700 44px/1 Oswald, sans-serif; background: linear-gradient(180deg, #fff6cf 0%, #ffd24a 44%, #b67f00 54%, #ffe28a 80%, #fff1b8 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.trn-level .xp { flex: 1; min-width: 0; }
+.trn-level .xp .r { display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: rgba(255,255,255,.7); }
+.trn-level .xp .b, .trn-climb .b { height: 7px; border-radius: 9px; background: rgba(255,255,255,.08); margin-top: 7px; overflow: hidden; }
+.trn-level .xp .b i, .trn-climb .b i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #f2b521, #ffe07a); box-shadow: 0 0 12px rgba(255,210,74,.4); }
+.trn-level .st { display: flex; flex-direction: column; align-items: center; color: #ff9a3c; min-width: 44px; }
+.trn-level .st b { font: 700 22px/1 Oswald, sans-serif; color: #fff; margin-top: 2px; }
+
+.trn-tasks { display: flex; flex-direction: column; gap: 8px; }
+.trn-task, .trn-step { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+.trn-task .tick { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; border: 2px solid rgba(255,255,255,.2); }
+.trn-task.done { border-color: rgba(60,200,120,.4); background: rgba(60,200,120,.07); }
+.trn-task.done .tick { border-color: #3cc878; background: #3cc878; color: #06210f; }
+.trn-task .tx, .trn-step .tx { flex: 1; min-width: 0; }
+.trn-task .tx b, .trn-step .tx b { display: block; font-size: 14px; line-height: 1.3; font-weight: 600; }
+.trn-task.done .tx b { color: rgba(255,255,255,.7); }
+.trn-task .tx small, .trn-step .tx small { display: block; margin-top: 3px; font-size: 11.5px; color: #ffd24a; }
+.trn-step .tx small { color: rgba(255,255,255,.55); }
+.trn .go { flex: none; padding: 9px 14px; border-radius: 11px; font: 700 12px/1 Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #1a1205; background: linear-gradient(180deg, #ffe07a, #f2b521); }
+
+.trn-climb { padding: 14px; border-radius: 18px; background: linear-gradient(180deg, rgba(23,20,31,.95), rgba(12,10,18,.96)); border: 1px solid rgba(255,210,74,.3); }
+.trn-climb b { font: 700 20px/1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
+.trn-climb small { display: block; margin-top: 8px; font-size: 11.5px; color: rgba(255,255,255,.5); }
+.trn-tier { display: flex; flex-direction: column; gap: 7px; }
+.trn-tier.bronze .trn-h { color: #e0a070; } .trn-tier.silver .trn-h { color: #cfd6e4; } .trn-tier.gold .trn-h { color: #ffd24a; }
+.trn-step .n { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 700 13px/1 Oswald, sans-serif; background: rgba(255,255,255,.06); color: rgba(255,255,255,.7); }
+.trn-step.done .n { background: #3cc878; color: #06210f; }
+.trn-step.done .tx b { color: rgba(255,255,255,.7); }
+.trn-step.cur { border-color: rgba(255,210,74,.55); background: radial-gradient(120% 120% at 0% 0%, rgba(255,210,74,.12), transparent 60%), rgba(255,255,255,.035); box-shadow: 0 0 20px rgba(255,210,74,.1); }
+.trn-step.cur .n { background: linear-gradient(180deg, #ffe07a, #f2b521); color: #1a1205; }
+.trn-step.locked { opacity: .45; }
+
+.trn-month { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 16px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+.trn-month > div { flex: 1; text-align: center; }
+.trn-month b { display: block; font: 700 18px/1.1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .08em; }
+.trn-month small { font-size: 11.5px; color: rgba(255,255,255,.55); }
+.trn-month button { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(255,255,255,.05); color: #fff; }
+.trn-month button:disabled { opacity: .25; }
+.trn-boards { display: grid; gap: 10px; margin-top: 10px; }
+@media (min-width: 900px) { .trn { max-width: 1100px; } .trn-boards { grid-template-columns: repeat(3, 1fr); } }
+.trn-board { padding: 12px; border-radius: 18px; background: linear-gradient(180deg, rgba(23,20,31,.95), rgba(12,10,18,.96)); border: 1px solid rgba(255,210,74,.22); }
+.trn-board header { display: grid; grid-template-columns: 1fr auto; column-gap: 8px; align-items: center; margin-bottom: 8px; }
+.trn-board header b { font: 700 17px/1.1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: #ffd24a; }
+.trn-board header small { grid-column: 1; font-size: 11.5px; color: rgba(255,255,255,.55); }
+.trn-board header .go { grid-column: 2; grid-row: 1 / span 2; }
+.trn-board ol, .trn-year { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.trn-board li, .trn-year li { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border-radius: 10px; background: rgba(255,255,255,.03); font-size: 13px; }
+.trn-board li.me, .trn-year li.me { background: rgba(255,210,74,.12); outline: 1px solid rgba(255,210,74,.4); }
+.trn .p { width: 22px; text-align: center; font: 700 13px/1 Oswald, sans-serif; color: rgba(255,255,255,.55); }
+.trn li:nth-child(1) .p { color: #ffd24a; } .trn li:nth-child(2) .p { color: #cfd6e4; } .trn li:nth-child(3) .p { color: #e0a070; }
+.trn .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.trn .v { font: 700 15px/1 Oswald, sans-serif; } .trn .v small { font: 500 10px/1 Inter, sans-serif; color: rgba(255,255,255,.45); }
+.trn .pt { min-width: 34px; text-align: right; font: 700 14px/1 Oswald, sans-serif; color: #ffd24a; }
+.trn .w { font-size: 10.5px; color: rgba(255,255,255,.5); }

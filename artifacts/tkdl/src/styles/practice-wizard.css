@@ -63,3 +63,8 @@
 .pw-lb > div:first-child span { color: #8e88a6 !important; font-size: 10px !important; letter-spacing: .2em; }
 .pw-lb .font-black { color: #00e5a0 !important; }
 .pw-lb > div:not(:first-child) { padding-top: 8px !important; padding-bottom: 8px !important; }
+.pw-training { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 14px 16px; border-radius: 18px; color: #fff;
+  background: radial-gradient(120% 90% at 0% 0%, rgba(255,210,74,.16), transparent 60%), linear-gradient(180deg, rgba(23,20,31,.95), rgba(12,10,18,.96)); border: 1px solid rgba(255,210,74,.35); }
+.pw-training b { display: block; font: 700 18px/1.1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: #ffd24a; }
+.pw-training small { display: block; margin-top: 3px; font-size: 12px; color: rgba(255,255,255,.6); }
+.pw-training > span:last-child { font: 700 22px/1 Oswald, sans-serif; color: #ffd24a; }

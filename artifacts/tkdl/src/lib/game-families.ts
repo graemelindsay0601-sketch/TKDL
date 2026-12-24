@@ -69,7 +69,9 @@ const SINGLE_COLORS: Record<Tab, string[]> = {
   party: ["#ec4899", "#f97316", "#eab308", "#a855f7"],
   mini: ["#3b82f6", "#14b8c4", "#f43f5e", "#22c55e"],
 };
-const SINGLE_BLURB: Record<string, string> = { three_darts: "Highest visit wins", gauntlet: "Best of 3 games" };
+const SINGLE_BLURB: Record<string, string> = { three_darts: "Highest visit wins", gauntlet: "Best of 3 games",
+  two_thirds: "2 of 3 darts in the double", big_fish: "Two to score, one at the bull", doubles_lock: "D20 down, like a checkout",
+  catch_40: "Finish 61 to 100", nine_dart_121: "Nine darts, then up one", matchplay_checkouts: "Random 61–120 finishes" };
 
 /** Group the game types the page can offer (already filtered for the mode) into families. */
 export function buildFamilies(games: GameTypeOption[]): Family[] {

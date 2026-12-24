@@ -40,6 +40,7 @@ export const FEATURES = {
   TOURNAMENT_CREATOR: "tournament_creator",
   WRAPPED: "wrapped",
   CLIPS: "clips",
+  TRAINING: "training",
 } as const;
 
 /**
@@ -232,6 +233,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Clips - the board camera saves 180s, 100+ finishes and moments people clip to a league gallery (Neon storage, hard-capped to stay free). Admin preview until switched live",
+      },
+      {
+        featureName: FEATURES.TRAINING,
+        enabled: false,
+        adminTestMode: true,
+        description: "Training - six new practice games (Two Thirds, Big Fish, Doubles Lock, Catch 40, 121, Matchplay Checkouts), Daily Coach tasks, the Practice Ladder and Monthly Challenges. Admin preview until switched live",
       },
       {
         featureName: FEATURES.WRAPPED,

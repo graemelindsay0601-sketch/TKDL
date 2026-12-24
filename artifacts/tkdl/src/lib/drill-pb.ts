@@ -12,7 +12,7 @@
  * - Cricket: marks per round
  * Pure, so it can be tested on its own.
  */
-export type PB = { value: number; better: "high" | "low"; unit: "darts" | "visits" | "pts" | "avg" | "MPR" };
+export type PB = { value: number; better: "high" | "low"; unit: "darts" | "visits" | "pts" | "avg" | "MPR" | "doubles" | "locked" | "finishes" };
 
 type Stats = { p1Darts?: number; p1Score?: number; sessionData?: Record<string, unknown> } | null | undefined;
 
@@ -30,6 +30,12 @@ export function drillScore(engine: string, stats: Stats, detail: string | undefi
       if (visits !== null) return { value: visits, better: "low", unit: "visits" };
       const v = num(sd.p1Score);
       return v === null ? null : { value: v, better: "high", unit: "pts" };
+    }
+    case "Training": {
+      // Two Thirds, Big Fish, Doubles Lock, Catch 40, 121, Matchplay Checkouts: the game's score.
+      const v = num(sd.p1Score);
+      const unit = sd.mode === "big_fish" || sd.mode === "catch_40" || sd.mode === "matchplay_checkouts" ? "pts" : sd.mode === "nine_dart_121" ? "finishes" : sd.mode === "doubles_lock" ? "locked" : "doubles";
+      return v === null ? null : { value: v, better: "high", unit };
     }
     case "HalveIt": {
       const v = num(sd.p1Score);
