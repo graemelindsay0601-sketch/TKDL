@@ -7,10 +7,10 @@ import type { TournamentDetail } from "./api";
 import { Report } from "./NightView";
 
 type Line = { entryId: string; nights: number; nightsWithDarts: number; legsWon: number; legsLost: number; darts: number; average: number;
-  tons: number; ton40s: number; s180: number; checkoutHits: number; checkoutAttempts: number; highestCheckout: number; bestLeg: number | null; bestNightAverage: number };
+  tons: number; ton40s: number; s180: number; checkoutHits: number; checkoutAttempts: number; highestCheckout: number; bestLeg: number | null; bestNightAverage: number; bestSetAverage?: number; sets?: number };
 type Stats = { finished: boolean; nightsPlayed: number; nightsWithDarts: number; players: Line[]; awards: { key: string; label: string; entryId: string; value: string }[];
   report: { headline: string; standfirst: string; paragraphs: string[] } | null };
-const ICON = { average: Gauge, s180: Flame, checkout: Crosshair, bestLeg: Sparkles, bestNight: Trophy } as Record<string, typeof Gauge>;
+const ICON = { average: Gauge, s180: Flame, checkout: Crosshair, bestLeg: Sparkles, bestNight: Trophy, bestSet: Gauge } as Record<string, typeof Gauge>;
 
 export function TournamentStats({ d, preview }: { d: TournamentDetail; preview?: boolean }) {
   const id = d.tournament.id;
@@ -22,6 +22,7 @@ export function TournamentStats({ d, preview }: { d: TournamentDetail; preview?:
   const s = q.data;
   if (!s) return null;
   const withDarts = s.players.filter(p => p.nightsWithDarts > 0);
+  const hasSets = withDarts.some(p => (p.sets ?? 0) > 0);
   return (
     <section className="tn-ts">
       <Chapter title="Tournament stats" accent="#ffd24a" aside={preview ? <span className="tn-note">Admin preview · players see this when it's over</span> : undefined} />
@@ -44,12 +45,13 @@ export function TournamentStats({ d, preview }: { d: TournamentDetail; preview?:
         </div>
       )}
       {withDarts.length > 0 && (
-        <div className="tn-ts-table" role="table" aria-label="Player stats">
-          <div className="hd" role="row"><span>Player</span><span>Avg</span><span>180s</span><span className="wide">140+</span><span className="wide">100+</span><span className="wide">Checkout</span><span>High</span><span>Best leg</span><span>Legs</span></div>
+        <div className={`tn-ts-table${hasSets ? " sets" : ""}`} role="table" aria-label="Player stats">
+          <div className="hd" role="row"><span>Player</span><span>Avg</span>{hasSets && <span>Best set</span>}<span>180s</span><span className="wide">140+</span><span className="wide">100+</span><span className="wide">Checkout</span><span>High</span><span>Best leg</span><span>Legs</span></div>
           {withDarts.map((p, i) => (
             <div key={p.entryId} className={i === 0 ? "r top" : "r"} role="row">
               <span className="n">{name(p.entryId)}<small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"}</small></span>
               <span className="avg">{p.average.toFixed(1)}</span>
+              {hasSets && <span>{p.bestSetAverage ? p.bestSetAverage.toFixed(1) : "–"}</span>}
               <span>{p.s180}</span><span className="wide">{p.ton40s}</span><span className="wide">{p.tons}</span>
               <span className="wide">{p.checkoutAttempts ? `${Math.round((p.checkoutHits / p.checkoutAttempts) * 100)}%` : "–"}</span>
               <span>{p.highestCheckout || "–"}</span>

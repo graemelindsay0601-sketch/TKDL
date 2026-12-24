@@ -29,3 +29,20 @@ test("no darts at all: no awards, no averages", () => {
   const s = tournamentStats([{ sideA: "g", sideB: "r", winner: "g", stats: null }]);
   assert.equal(s.awards.length, 0); assert.equal(s.nightsWithDarts, 0);
 });
+
+test("set play: each player's best set average, sets counted, Best set award", () => {
+  const leg = (set: number, w: 0 | 1, a: number[], b: number[]) => ({ set, leg: 1, w, v: [...a.map(s => [0, s, 0, 3]), ...b.map(s => [1, s, 0, 3])] as [0 | 1, number, number, number][] });
+  const s = tournamentStats([{ sideA: "A", sideB: "B", winner: "A", stats: { legs: [
+    leg(1, 0, [60, 60], [45, 45]),           // set 1: A 60.0, B 45.0
+    leg(2, 0, [100, 80], [40, 20]),          // set 2: A 90.0, B 30.0
+    leg(2, 1, [20], [140]),                  // set 2 continued: A (200/9*3)=... B (200/9*3)
+  ] } }]);
+  const a = s.players.find(p => p.entryId === "A")!, b = s.players.find(p => p.entryId === "B")!;
+  assert.equal(a.sets, 2); assert.equal(b.sets, 2);
+  assert.equal(a.bestSetAverage, 66.7); // set 2: 200 in 9 darts
+  assert.equal(b.bestSetAverage, 66.7); // set 2: 200 in 9 darts
+  assert.ok(s.awards.some(w => w.key === "bestSet" && w.value === "66.7 avg"));
+  const plain = tournamentStats([{ sideA: "A", sideB: "B", winner: "A", stats: { legs: [{ leg: 1, w: 0, v: [[0, 100, 0, 3], [1, 50, 0, 3]] }] } }]);
+  assert.equal(plain.players[0].sets, 0);
+  assert.ok(!plain.awards.some(w => w.key === "bestSet"));
+});

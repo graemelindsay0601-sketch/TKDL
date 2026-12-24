@@ -224,3 +224,10 @@
   .tn-ts-table .wide{display:none}
   .tn-ts-table .hd span{font-size:.54rem;letter-spacing:.1em}
 }
+/* Set averages (24 Dec 2026) */
+.tn-nv-savg{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:7px 14px;border-bottom:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.02)}
+.tn-nv-savg span{font:700 .95rem Oswald,sans-serif;color:rgba(255,255,255,.75)}
+.tn-nv-savg span:last-child{text-align:right}
+.tn-nv-savg span.w{color:#ffd24a}
+.tn-nv-savg small{font:700 .58rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.4)}
+.tn-ts-table.sets .hd,.tn-ts-table.sets .r{grid-template-columns:minmax(110px,1.6fr) repeat(9,minmax(46px,1fr));min-width:610px}
