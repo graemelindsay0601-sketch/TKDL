@@ -63,10 +63,15 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   late_joiners: "Late Joiners",
   online_play: "Online Play (with board camera)",
   showdown: "Showdown (monthly picked teams)",
+  autoscore_lab: "Autoscore Lab (camera scoring test)",
+  training: "Training (coach, ladder, new games)",
+  clips: "Clips (board camera highlights)",
+  wrapped: "2026 Wrapped",
 };
 const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2",
   "gauntlet", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
-  "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice", "late_joiners", "online_play", "showdown"];
+  "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice", "late_joiners", "online_play", "showdown",
+  "autoscore_lab", "training", "clips", "wrapped"];
 
 interface StagedFlag {
   featureName: string;
