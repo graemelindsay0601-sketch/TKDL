@@ -1,5 +1,5 @@
 /** A crude synthetic camera view of a dartboard (from the side) and darts, for the autoscore tests. */
-import { apply, calibrate, scoreAt, R, type Calibration, type Pt } from "../../features/autoscore/geometry.ts";
+import { apply, calibrate, scoreAt, outDirection, R, type Calibration, type Pt } from "../../features/autoscore/geometry.ts";
 import type { Gray } from "../../features/autoscore/engines.ts";
 
 export type Scene = { w: number; h: number; cal: Calibration; deg: number };
@@ -31,7 +31,9 @@ export function renderBoard(s: Scene): Gray {
 export function addDart(img: Gray, s: Scene, tipMm: Pt, k: number): Gray {
   const out = new Uint8Array(img.data);
   const tip = apply(s.cal.toImg, tipMm);
-  const ang = (-120 + (k % 3) * 25) * Math.PI / 180, ux = Math.cos(ang), uy = Math.sin(ang);
+  // Out of the board towards the camera, give or take a few degrees (darts land at an angle).
+  const o = outDirection(s.cal, s.w, s.h, tipMm)!, wob = ((k % 5) - 2) * 0.06;
+  const ux = o.x * Math.cos(wob) - o.y * Math.sin(wob), uy = o.x * Math.sin(wob) + o.y * Math.cos(wob);
   const seg = (t0: number, t1: number, half: number, val: number, off = { x: 0, y: 0 }, mix = 1) => {
     const done = new Set<number>();
     for (let t = t0; t <= t1; t += 0.5) for (let s2 = -half; s2 <= half; s2 += 0.5) {

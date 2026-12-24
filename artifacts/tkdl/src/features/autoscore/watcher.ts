@@ -6,11 +6,11 @@
  *  - something big (the phone moved, the light changed, someone stood in front) → just take the new picture as settled.
  * Pure, so it can be tested on its own.
  */
-import { changeFraction, detectAll, type Gray, type Guess } from "./engines.ts";
+import { changeFraction, detectAll, type Gray, type Guess, type Prepared } from "./engines.ts";
 import type { Calibration } from "./geometry.ts";
 
 export type WatchEvent =
-  | { kind: "dart"; before: Gray; after: Gray; guesses: Guess[]; blobArea: number }
+  | { kind: "dart"; before: Gray; after: Gray; guesses: Guess[]; blobArea: number; prep: Prepared }
   | { kind: "takeout" }
   | { kind: "big-change"; fraction: number };
 
@@ -53,6 +53,6 @@ export class Watcher {
     const { guesses, prep } = detectAll(before, f, this.cal, this.region);
     if (!guesses.length) return null;
     this.darts++;
-    return { kind: "dart", before, after: f, guesses, blobArea: prep.blob?.area ?? 0 };
+    return { kind: "dart", before, after: f, guesses, blobArea: prep.blob?.area ?? 0, prep };
   }
 }

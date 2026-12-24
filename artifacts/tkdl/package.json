@@ -80,6 +80,7 @@
     "@uppy/core": "^5.2.0",
     "@uppy/dashboard": "^5.1.1",
     "@uppy/react": "^5.2.0",
+    "onnxruntime-web": "^1.31.1",
     "three": "0.170.0"
   }
 }

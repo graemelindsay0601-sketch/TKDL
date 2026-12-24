@@ -12,7 +12,7 @@
  *
  * A model engine can sit alongside these later (same inputs, same output). Pure: no DOM, so it can be tested on its own.
  */
-import { apply, scoreAt, R, type Calibration, type Hit, type Pt } from "./geometry.ts";
+import { apply, scoreAt, outDirection, R, type Calibration, type Hit, type Pt } from "./geometry.ts";
 
 export type Gray = { w: number; h: number; data: Uint8Array };
 export type Guess = { engine: string; tip: Pt; board: Pt; hit: Hit; confidence: number; note?: string };
@@ -153,6 +153,17 @@ function profile(px: number[], w: number, a: Axis, bin = 2) {
   return [...rows.entries()].sort((x, y) => x[0] - y[0]).map(([t, ss]) => ({ t: t * bin, width: Math.max(...ss) - Math.min(...ss) + 1, mid: (Math.max(...ss) + Math.min(...ss)) / 2, n: ss.length }));
 }
 
+/** Which way darts stick out towards the camera at this patch (from the calibration), or null. */
+function outAt(prep: Prepared, cal: Calibration, w: number, h: number, a: Axis): Pt | null {
+  return outDirection(cal, w, h, apply(cal.toBoard, { x: a.cx, y: a.cy }));
+}
+/** Is the low-t end of the axis the tip? By the camera pose when it's clear, else null. */
+function lowEndIsTipByPose(a: Axis, out: Pt | null): boolean | null {
+  if (!out) return null;
+  const c = a.ux * out.x + a.uy * out.y;
+  return Math.abs(c) < 0.25 ? null : c > 0; // the axis points out of the board, so its low end is on the board
+}
+
 const conf = (elong: number, area: number) => Math.max(0, Math.min(1, (elong - 1.5) / 4)) * Math.min(1, area / 120);
 
 export function diffPca(prep: Prepared, cal: Calibration, w: number, h: number): Guess | null {
@@ -163,7 +174,7 @@ export function diffPca(prep: Prepared, cal: Calibration, w: number, h: number):
     const rows = prof.filter(r => fromLow ? r.t <= prof[0].t + edge : r.t >= prof[prof.length - 1].t - edge);
     return rows.reduce((s, r) => s + r.width, 0) / Math.max(1, rows.length);
   };
-  const lowIsTip = widthNear(true) < widthNear(false);
+  const lowIsTip = lowEndIsTipByPose(a, outAt(prep, cal, w, h, a)) ?? widthNear(true) < widthNear(false);
   const end = lowIsTip ? prof[0] : prof[prof.length - 1];
   const sgn = lowIsTip ? -1 : 1;
   const start = { x: a.cx + end.t * a.ux - end.mid * a.uy, y: a.cy + end.t * a.uy + end.mid * a.ux };
@@ -178,7 +189,7 @@ export function diffShaft(prep: Prepared, cal: Calibration, w: number, h: number
   if (prof.length < 4) return diffPca(prep, cal, w, h);
   // The flight is the widest part; the tip is at the far end from it. Keep the thin rows on the tip side.
   const widest = prof.reduce((b, r) => (r.width > b.width ? r : b), prof[0]);
-  const lowIsTip = Math.abs(prof[0].t - widest.t) > Math.abs(prof[prof.length - 1].t - widest.t);
+  const lowIsTip = lowEndIsTipByPose(a, outAt(prep, cal, w, h, a)) ?? Math.abs(prof[0].t - widest.t) > Math.abs(prof[prof.length - 1].t - widest.t);
   const side = prof.filter(r => (lowIsTip ? r.t < widest.t : r.t > widest.t));
   const minW = Math.min(...side.map(r => r.width), widest.width);
   const thin = side.filter(r => r.width <= Math.max(2, minW * 1.8));
@@ -188,9 +199,8 @@ export function diffShaft(prep: Prepared, cal: Calibration, w: number, h: number
   let xx = 0, yy = 0, xy = 0; for (const p of pts) { xx += (p.x - mx) ** 2; yy += (p.y - my) ** 2; xy += (p.x - mx) * (p.y - my); }
   const th = 0.5 * Math.atan2(2 * xy, xx - yy);
   let ux = Math.cos(th), uy = Math.sin(th);
-  // Point the line away from the flight.
-  const fx = a.cx + widest.t * a.ux, fy = a.cy + widest.t * a.uy;
-  if ((mx - fx) * ux + (my - fy) * uy < 0) { ux = -ux; uy = -uy; }
+  // Point the line towards the tip end.
+  if ((ux * a.ux + uy * a.uy) * (lowIsTip ? -1 : 1) < 0) { ux = -ux; uy = -uy; }
   const far = pts.reduce((b, p) => ((p.x - mx) * ux + (p.y - my) * uy > (b.x - mx) * ux + (b.y - my) * uy ? p : b), pts[0]);
   const proj = (far.x - mx) * ux + (far.y - my) * uy;
   const tip = walk({ x: mx + proj * ux, y: my + proj * uy }, ux, uy, prep, w, h);
@@ -198,9 +208,32 @@ export function diffShaft(prep: Prepared, cal: Calibration, w: number, h: number
   return { engine: "diff-shaft", tip, board, hit: scoreAt(board), confidence: conf(a.elong, prep.blob.area) * (thin.length >= 3 ? 1 : 0.6) };
 }
 
+/**
+ * "diff-pose": uses the camera's position (from the calibration) to know which way darts stick out in the picture.
+ * The tip is the part of the patch furthest back towards the board along that direction; then walk on over the faint
+ * difference to the steel point.
+ */
+export function diffPose(prep: Prepared, cal: Calibration, w: number, h: number): Guess | null {
+  if (!prep.blob) return null;
+  const a = axisOf(prep.blob.pixels, w);
+  const out = outAt(prep, cal, w, h, a);
+  if (!out) return null;
+  let lo = Infinity;
+  for (const i of prep.blob.pixels) lo = Math.min(lo, (i % w) * out.x + ((i / w) | 0) * out.y);
+  let sx = 0, sy = 0, n = 0;
+  for (const i of prep.blob.pixels) { const x = i % w, y = (i / w) | 0; if (x * out.x + y * out.y <= lo + 2) { sx += x; sy += y; n++; } }
+  // Walk along the dart's own line (its long axis, pointed back towards the board).
+  let ux = a.ux, uy = a.uy; if (ux * out.x + uy * out.y > 0) { ux = -ux; uy = -uy; }
+  if (a.elong < 2.2) { ux = -out.x; uy = -out.y; }
+  const tip = walk({ x: sx / n, y: sy / n }, ux, uy, prep, w, h, 25);
+  const board = apply(cal.toBoard, tip);
+  return { engine: "diff-pose", tip, board, hit: scoreAt(board), confidence: conf(a.elong, prep.blob.area) };
+}
+
 export const ENGINES = [
   { id: "diff-pca", name: "Compare + long axis", run: diffPca },
   { id: "diff-shaft", name: "Compare + shaft line", run: diffShaft },
+  { id: "diff-pose", name: "Compare + camera angle", run: diffPose },
 ] as const;
 
 /** Run every engine on one dart. */

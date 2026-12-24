@@ -11,14 +11,26 @@ import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
 import { boardRegion, ENGINES, type Gray, type Guess } from "@/features/autoscore/engines";
 import { Watcher } from "@/features/autoscore/watcher";
+import { loadTipModel, modelGuess } from "@/features/autoscore/model";
+import type { Rgb } from "@/features/autoscore/model-crop";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
-const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff" };
+const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878", "diff-model": "#ff6ad5" };
 type Frame = { gray: Gray; rgba: ImageData };
 type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
 type Stage = "intro" | "calibrate" | "check" | "play";
-const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? id;
+const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? (id === "diff-model" ? "Compare + trained model" : id);
+const HI = 1280;
+/** The full picture (up to 1280 wide) for the trained model. */
+function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null {
+  if (!video.videoWidth) return null;
+  const w = Math.min(HI, video.videoWidth), h = Math.round((w * video.videoHeight) / video.videoWidth);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.drawImage(video, 0, 0, w, h);
+  return { w, h, data: ctx.getImageData(0, 0, w, h).data, channels: 4 };
+}
 
 export default function AutoscoreLab() {
   const on = useFeature("autoscore_lab");
@@ -87,6 +99,10 @@ function Lab() {
   const [pad, setPad] = useState<number | null>(null);
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const watcher = useRef<Watcher | null>(null);
+  const hiCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
+  const hiRef = useRef<Rgb | null>(null);
+  const [model, setModel] = useState<"loading" | "on" | "none">("loading");
+  useEffect(() => { void loadTipModel().then(m => setModel(m ? "on" : "none")); }, []);
   const frames = useRef(new WeakMap<Gray, Frame>());
   const nextId = useRef(1);
   const place = useMemo(() => (cal && still ? placement(cal, still.gray.w, still.gray.h) : null), [cal, still]);
@@ -141,6 +157,7 @@ function Lab() {
     const region = boardRegion(cal, f.gray.w, f.gray.h);
     watcher.current = new Watcher(cal, region);
     watcher.current.reset(f.gray); frames.current.set(f.gray, f);
+    hiRef.current = grabHi(v, hiCanvas.current);
     setDarts([]); setStage("play"); setStatus("Throw when you're ready");
   };
 
@@ -153,12 +170,18 @@ function Lab() {
       const ev = watcher.current.push(f.gray);
       if (!ev) return;
       if (ev.kind === "dart") {
-        setDarts(ds => [...ds, { id: nextId.current++, guesses: ev.guesses, before: frames.current.get(ev.before) ?? null, after: frames.current.get(ev.after) ?? null, status: "open" }]);
+        const id = nextId.current++, hiBefore = hiRef.current, hiAfter = grabHi(videoRef.current!, hiCanvas.current);
+        hiRef.current = hiAfter;
+        setDarts(ds => [...ds, { id, guesses: ev.guesses, before: frames.current.get(ev.before) ?? null, after: frames.current.get(ev.after) ?? null, status: "open" }]);
         setStatus(`Dart ${watcher.current.darts}: ${ev.guesses[0]?.hit.label ?? "?"}`);
+        // The trained model runs alongside, when it's installed; its guess joins the others when it's ready.
+        if (hiBefore && hiAfter && cal) void modelGuess(hiBefore, hiAfter, ev.guesses, ev.prep, cal, ev.after.w, hiAfter.w / ev.after.w)
+          .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
       } else if (ev.kind === "takeout") {
+        hiRef.current = grabHi(videoRef.current!, hiCanvas.current);
         setDarts(ds => ds.filter(d => d.status === "open"));
         setStatus("Darts out: next visit");
-      } else setStatus("Big change: if the phone moved, recalibrate");
+      } else { hiRef.current = grabHi(videoRef.current!, hiCanvas.current); setStatus("Big change: if the phone moved, recalibrate"); }
     }, 125);
     return () => window.clearInterval(t);
   }, [stage]);
@@ -231,7 +254,8 @@ function Lab() {
       {stage === "play" && (
         <section className="asl-card">
           <div className="asl-status"><span>{status}</span><button onClick={() => { setStage("check"); setStatus(""); }}>Recalibrate</button></div>
-          <div className="asl-legend">{ENGINES.map(e => <span key={e.id}><i style={{ background: COLOURS[e.id] }} />{e.name}</span>)}</div>
+          <div className="asl-legend">{ENGINES.map(e => <span key={e.id}><i style={{ background: COLOURS[e.id] }} />{e.name}</span>)}
+            <span><i style={{ background: COLOURS["diff-model"], opacity: model === "on" ? 1 : 0.3 }} />{nameOf("diff-model")}{model === "none" ? " (not installed yet)" : model === "loading" ? " (loading)" : ""}</span></div>
           {open.length === 0 && <p className="asl-empty sm">Throw a dart. When it settles, each detector's guess appears here for you to check.</p>}
           {open.map(d => {
             const opts = [...new Set(d.guesses.map(g => g.hit.label))];
