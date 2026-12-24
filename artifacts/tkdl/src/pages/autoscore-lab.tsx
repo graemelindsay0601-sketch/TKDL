@@ -5,7 +5,7 @@
  * is right most often, so the numbers decide which one goes into the scorer. Behind the "autoscore_lab" switch.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, RotateCcw, Trash2, Download } from "lucide-react";
+import { Camera, Check, RotateCcw, Trash2, Download, MonitorSmartphone, Link2 } from "lucide-react";
 import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
@@ -13,6 +13,8 @@ import { boardRegion, ENGINES, type Gray, type Guess } from "@/features/autoscor
 import { Watcher } from "@/features/autoscore/watcher";
 import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/model";
 import type { Rgb } from "@/features/autoscore/model-crop";
+import { LabLink, joinRoom, type LinkMsg, type LinkState } from "@/features/autoscore/link";
+import { DisplayScreen } from "@/features/autoscore/DisplayScreen";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
@@ -35,6 +37,8 @@ function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null 
 export default function AutoscoreLab() {
   const on = useFeature("autoscore_lab");
   const [tab, setTab] = useState<"lab" | "results">("lab");
+  // This device: the camera phone (or the only device), or the screen that shows the scores.
+  const [role, setRole] = useState<"camera" | "display">("camera");
   if (!on) return <div className="asl"><p className="asl-empty">The Autoscore Lab isn't switched on.</p></div>;
   return (
     <div className="asl">
@@ -45,7 +49,7 @@ export default function AutoscoreLab() {
         <button role="tab" aria-selected={tab === "lab"} className={tab === "lab" ? "on" : ""} onClick={() => setTab("lab")}>Lab</button>
         <button role="tab" aria-selected={tab === "results"} className={tab === "results" ? "on" : ""} onClick={() => setTab("results")}>Results</button>
       </div>
-      {tab === "lab" ? <Lab /> : <Results />}
+      {tab === "results" ? <Results /> : role === "display" ? <DisplayScreen onBack={() => setRole("camera")} /> : <Lab onDisplay={() => setRole("display")} />}
     </div>
   );
 }
@@ -85,7 +89,7 @@ function drawBoard(ctx: CanvasRenderingContext2D, cal: Calibration, k: number) {
   ctx.restore();
 }
 
-function Lab() {
+function Lab({ onDisplay }: { onDisplay: () => void }) {
   const { user } = useAuth();
   const videoRef = useRef<HTMLVideoElement>(null), workRef = useRef<HTMLCanvasElement>(document.createElement("canvas")), overRef = useRef<HTMLCanvasElement>(null);
   const [stage, setStage] = useState<Stage>("intro");
@@ -105,6 +109,18 @@ function Lab() {
   useEffect(() => { void loadTipModel().then(m => setModel(m ? "on" : "none")); }, []);
   const frames = useRef(new WeakMap<Gray, Frame>());
   const nextId = useRef(1);
+  // Two devices: the display screen's code (from the box below or a ?pair= link), and how many screens are linked.
+  const [code, setCode] = useState(() => new URLSearchParams(location.search).get("pair") ?? "");
+  const [link, setLink] = useState<LabLink | null>(null);
+  const [linked, setLinked] = useState(0);
+  const [linkErr, setLinkErr] = useState("");
+  const dartsRef = useRef<LabDart[]>([]); dartsRef.current = darts;
+  const pair = async () => {
+    setLinkErr("");
+    try { const room = await joinRoom(code); link?.close(); setLink(new LabLink(room, true)); }
+    catch (e) { setLinkErr((e as Error).message); }
+  };
+  useEffect(() => () => link?.close(), [link]);
   const place = useMemo(() => (cal && still ? placement(cal, still.gray.w, still.gray.h) : null), [cal, still]);
 
   const startCamera = async () => {
@@ -203,6 +219,29 @@ function Lab() {
   };
   const missed = () => { const d: LabDart = { id: nextId.current++, guesses: [], before: null, after: null, status: "open" }; setDarts(ds => [...ds, d]); setPad(d.id); };
 
+  // The display screen's buttons act here, as if tapped on this phone.
+  const actRef = useRef<(m: LinkMsg) => void>(() => {});
+  actRef.current = (m: LinkMsg) => {
+    if (m.t === "confirm") { const d = dartsRef.current.find(x => x.id === m.id && x.status === "open"); if (d) void save(d, m.confirmed); }
+    else if (m.t === "skip") setDarts(ds => ds.map(x => (x.id === m.id ? { ...x, status: "skipped" } : x)));
+    else if (m.t === "missed") { const d: LabDart = { id: nextId.current++, guesses: [], before: null, after: null, status: "open" }; setDarts(ds => [...ds, d]); }
+  };
+  useEffect(() => {
+    if (!link) return;
+    link.onMsg = m => actRef.current(m);
+    link.onPeers = n => setLinked(n);
+    const s = videoRef.current?.srcObject as MediaStream | null;
+    if (s) link.shareVideo(s);
+  }, [link, stage]);
+  // Keep the display screen up to date.
+  useEffect(() => {
+    if (!link || !linked) return;
+    const s: LinkState = { stage, status, saved: darts.filter(d => d.status === "saved").length, advice: place?.advice, model,
+      darts: darts.filter(d => d.status !== "skipped").slice(-6).map(d => ({ id: d.id, status: d.status, confirmed: d.confirmed,
+        guesses: d.guesses.map(g => ({ engine: g.engine, label: g.hit.label, segment: g.hit.segment, multiplier: g.hit.multiplier })) })) };
+    link.send({ kind: "as", t: "state", s });
+  }, [link, linked, darts, status, stage, place, model]);
+
   const open = darts.filter(d => d.status === "open");
   const label = (seg: number, m: 1 | 2 | 3) => seg === 0 ? "Miss" : seg === 25 ? (m === 2 ? "DB" : "25") : m === 1 ? String(seg) : `${m === 2 ? "D" : "T"}${seg}`;
 
@@ -222,6 +261,22 @@ function Lab() {
           <button className="asl-go" onClick={startCamera}><Camera size={18} /> Open the camera</button>
         </section>
       )}
+      {stage === "intro" || stage === "check" ? (
+        <section className="asl-card asl-pair">
+          <h2><MonitorSmartphone size={16} /> Scores on another screen</h2>
+          {linked ? <p className="asl-place ok"><b>Linked to {linked === 1 ? "a display screen" : `${linked} screens`}</b><small>Each dart and the buttons show there too; this phone keeps watching the board.</small></p> : <>
+            <p className="asl-prompt">Want to read the scores by the oche? On the tablet or TV, open the Autoscore Lab and pick <b>Show the scores on this screen</b>, then type its code here.</p>
+            <div className="asl-row">
+              <input className="asl-code" value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="Code" maxLength={8} aria-label="Display screen code" />
+              <button onClick={() => void pair()} disabled={code.trim().length < 4}><Link2 size={16} /> Link</button>
+            </div>
+            {link && !linked && <p className="asl-note">Waiting for the screen…</p>}
+            {linkErr && <p className="asl-err">{linkErr}</p>}
+            {stage === "intro" && <div className="asl-row"><button onClick={onDisplay}><MonitorSmartphone size={16} /> This device shows the scores</button></div>}
+          </>}
+          <p className="asl-note">One device on its own works too: everything shows on this phone.</p>
+        </section>
+      ) : null}
 
       <div className={`asl-view${stage === "intro" ? " hidden" : ""}`}>
         <video ref={videoRef} playsInline muted className={stage === "calibrate" ? "under" : ""} />
@@ -256,6 +311,7 @@ function Lab() {
       {stage === "play" && (
         <section className="asl-card">
           <div className="asl-status"><span>{status}</span><button onClick={() => { setStage("check"); setStatus(""); }}>Recalibrate</button></div>
+          {linked > 0 && <p className="asl-note" style={{ textAlign: "left", marginTop: 4 }}>Linked: scores and buttons are on your display screen too.</p>}
           <div className="asl-legend">{ENGINES.map(e => <span key={e.id}><i style={{ background: COLOURS[e.id] }} />{e.name}</span>)}
             <span><i style={{ background: COLOURS["diff-model"], opacity: model === "on" ? 1 : 0.3 }} />{nameOf("diff-model")}{model === "none" ? " (not installed yet)" : model === "loading" ? " (loading)" : ""}</span></div>
           {open.length === 0 && <p className="asl-empty sm">Throw a dart. When it settles, each detector's guess appears here for you to check.</p>}

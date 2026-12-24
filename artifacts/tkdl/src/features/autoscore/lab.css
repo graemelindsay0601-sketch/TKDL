@@ -62,3 +62,19 @@
 .asl-recent > div > div { flex: 1; min-width: 0; }
 .asl-recent b { font: 700 16px/1 Oswald, sans-serif; } .asl-recent small { display: block; margin-top: 3px; font-size: 11px; color: rgba(255,255,255,.5); }
 .asl-recent .ok { color: #3cc878; } .asl-recent .no { color: #ff7a8a; font-weight: 700; }
+
+/* Two devices (24 Dec 2026) */
+.asl-pair h2 { display: flex; align-items: center; gap: 8px; }
+.asl-code { flex: 1; min-width: 120px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.18); color: #fff; font: 700 20px/1 Oswald, sans-serif; letter-spacing: .3em; text-transform: uppercase; }
+.asl-disp-top { display: grid; gap: 10px; margin-top: 10px; }
+@media (min-width: 820px) { .asl-disp-top { grid-template-columns: 1.4fr 1fr; align-items: start; } .asl:has(.asl-disp) { max-width: 1100px; } }
+.asl-disp-video { margin-top: 0; min-height: 120px; display: grid; place-items: center; }
+.asl-disp-video video { width: 100%; display: block; }
+.asl-disp-visit { margin-top: 0; }
+.asl-disp-visit > small { font: 700 11px/1 Oswald, sans-serif; letter-spacing: .24em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+.asl-disp-visit .ds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+.asl-disp-visit .ds > div { padding: 12px 6px; border-radius: 14px; text-align: center; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); }
+.asl-disp-visit .ds > div.on { border-color: rgba(255,210,74,.6); background: rgba(255,210,74,.08); }
+.asl-disp-visit .ds > div.ok { border-color: rgba(60,200,120,.5); background: rgba(60,200,120,.08); }
+.asl-disp-visit .ds span { display: block; font: 700 10px/1 Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.5); }
+.asl-disp-visit .ds b { display: block; margin-top: 6px; font: 700 clamp(30px, 6vw, 52px)/1 Oswald, sans-serif; color: #fff; }
