@@ -504,8 +504,11 @@ router.post("/practice-cam", async (req, res) => {
   tidyRooms();
   const A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
   const pick = (n: number) => Array.from({ length: n }, () => A[Math.floor(Math.random() * A.length)]).join("");
-  let key = pick(6);
-  while ([...camRooms.values()].some(r => r.key === key)) key = pick(6);
+  // A screen reconnecting after the server restarted can ask for its old code back, so the camera phone finds it again.
+  const want = String((req.body as { key?: unknown } | undefined)?.key ?? "").toUpperCase();
+  const free = (k: string) => ![...camRooms.values()].some(r => r.key === k);
+  let key = /^[A-HJ-NP-Z2-9]{6}$/.test(want) && free(want) ? want : pick(6);
+  while (!free(key)) key = pick(6);
   const room: CamRoom = { id: -(nextRoom++), token: pick(24), key, at: Date.now() };
   camRooms.set(room.id, room);
   res.json({ room: room.id, token: room.token, key: room.key });

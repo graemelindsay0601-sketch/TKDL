@@ -28,6 +28,8 @@ export class LabLink {
   /** Told how many screens are on the other end, now and whenever it changes. */
   set onPeers(cb: (n: number) => void) { this.peersCb = cb; cb(this.peers.length); }
   onVideo: (s: MediaStream | null) => void = () => {};
+  /** The room's gone (the server restarted): the caller makes a new link. A Wi-Fi blip just reconnects by itself. */
+  onLost: () => void = () => {};
   private room: Room; private camera: boolean;
 
   constructor(room: Room, camera: boolean) {
@@ -47,6 +49,7 @@ export class LabLink {
       if (m && (m as { kind?: string }).kind === "as") this.onMsg(m);
       else void this.cams.handle(d.from, d.data as never);
     });
+    es.onerror = () => { if (es.readyState === EventSource.CLOSED) this.onLost(); };
     this.es = es;
   }
 
@@ -62,8 +65,8 @@ export class LabLink {
 }
 
 /** Display screen: open a room. */
-export async function openRoom(): Promise<{ room: Room; key: string }> {
-  const r = await fetch("/api/practice-cam", { method: "POST", credentials: "include" });
+export async function openRoom(sameKey?: string): Promise<{ room: Room; key: string }> {
+  const r = await fetch("/api/practice-cam", { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(sameKey ? { key: sameKey } : {}) });
   const d = await r.json();
   if (!r.ok) throw new Error(d.error ?? "Couldn't open a link");
   return { room: { room: d.room, auth: d.token }, key: d.key };
@@ -75,4 +78,26 @@ export async function joinRoom(code: string): Promise<Room> {
   const d = await r.json();
   if (!r.ok) throw new Error(d.error ?? "No screen with that code");
   return { room: d.room, auth: key };
+}
+
+/** Keep the screen awake while the lab is running (the camera stops if the phone locks). Returns a release function. */
+export function keepAwake(): () => void {
+  let lock: { release: () => Promise<void> } | null = null, stopped = false;
+  const get = async () => { try { lock = await (navigator as unknown as { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock?.request("screen") ?? null; } catch { lock = null; } };
+  const back = () => { if (!stopped && document.visibilityState === "visible") void get(); };
+  void get(); document.addEventListener("visibilitychange", back);
+  return () => { stopped = true; document.removeEventListener("visibilitychange", back); void lock?.release().catch(() => {}); };
+}
+
+let ctx: AudioContext | null = null;
+/** A short beep and buzz when a dart is read. */
+export function dartBeep() {
+  try { navigator.vibrate?.(60); } catch { /* not supported */ }
+  try {
+    ctx ??= new AudioContext();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = 880; g.gain.setValueAtTime(0.0001, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.16);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.18);
+  } catch { /* no audio */ }
 }
