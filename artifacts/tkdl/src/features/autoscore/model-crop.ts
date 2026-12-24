@@ -34,3 +34,37 @@ export function squares(before: Rgb, after: Rgb, c: Pt, side: number): Float32Ar
 }
 /** The model's answer (0–1 inside the square) back to a picture point. */
 export const fromSquare = (c: Pt, side: number, t: [number, number]): Pt => ({ x: c.x - side / 2 + t[0] * side, y: c.y - side / 2 + t[1] * side });
+
+/** Where the model should look: each detector's tip and both ends and the middle of the changed patch (picture px). */
+export function candidateSpots(guesses: { engine: string; tip: Pt }[], blob: { pixels: number[]; area: number } | null, w: number, minGap: number): Pt[] {
+  const out: Pt[] = [];
+  const add = (p: Pt) => { if (!out.some(c => Math.hypot(c.x - p.x, c.y - p.y) < minGap)) out.push(p); };
+  for (const id of ["diff-pose", "diff-pca", "diff-shaft"]) { const g = guesses.find(x => x.engine === id); if (g) add(g.tip); }
+  if (blob && blob.area) {
+    let sx = 0, sy = 0; for (const i of blob.pixels) { sx += i % w; sy += (i / w) | 0; }
+    const cx = sx / blob.area, cy = sy / blob.area; let xx = 0, yy = 0, xy = 0;
+    for (const i of blob.pixels) { const dx = (i % w) - cx, dy = ((i / w) | 0) - cy; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
+    const th = 0.5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(th), uy = Math.sin(th);
+    let lo = Infinity, hi = -Infinity; for (const i of blob.pixels) { const t = ((i % w) - cx) * ux + (((i / w) | 0) - cy) * uy; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+    add({ x: cx + lo * ux, y: cy + lo * uy }); add({ x: cx + hi * ux, y: cy + hi * uy }); add({ x: cx, y: cy });
+  }
+  return out;
+}
+
+/** The face-on board view for the "where" model: 256 × 256 covering 1.25× the double ring (as train_common.py). */
+export const VIEW = 256, VIEW_R = 170 * 1.25;
+export function boardView(img: Rgb, toImg: number[]): Float32Array {
+  const out = new Float32Array(3 * VIEW * VIEW), k = (2 * VIEW_R) / VIEW, H = toImg;
+  for (let y = 0; y < VIEW; y++) for (let x = 0; x < VIEW; x++) {
+    const bx = k * x + k / 2 - VIEW_R, by = k * y + k / 2 - VIEW_R;
+    const w = H[6] * bx + H[7] * by + H[8], sx = (H[0] * bx + H[1] * by + H[2]) / w, sy = (H[3] * bx + H[4] * by + H[5]) / w;
+    const ix = Math.floor(sx), iy = Math.floor(sy), fx = sx - ix, fy = sy - iy;
+    for (let ch = 0; ch < 3; ch++) {
+      const px = (xx: number, yy: number) => (xx < 0 || yy < 0 || xx >= img.w || yy >= img.h ? 0 : img.data[(yy * img.w + xx) * img.channels + ch]);
+      out[ch * VIEW * VIEW + y * VIEW + x] = ((px(ix, iy) * (1 - fx) + px(ix + 1, iy) * fx) * (1 - fy) + (px(ix, iy + 1) * (1 - fx) + px(ix + 1, iy + 1) * fx) * fy) / 255;
+    }
+  }
+  return out;
+}
+/** The "where" model's answer (0–1 of the view) as a board point in mm. */
+export const viewToBoard = (u: number, v: number): Pt => ({ x: (u * 2 - 1) * VIEW_R, y: (v * 2 - 1) * VIEW_R });

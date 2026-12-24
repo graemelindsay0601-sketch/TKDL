@@ -1,1 +1,1 @@
-bench 3: model checks several spots, reports how sure it is
+bench 4: where model on the straightened board + tip model

@@ -11,13 +11,14 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { ORDER, fitHomography, invert, apply, scoreAt, type Pt, type Calibration } from "../artifacts/tkdl/src/features/autoscore/geometry.ts";
 import { boardRegion, detectAll, type Gray } from "../artifacts/tkdl/src/features/autoscore/engines.ts";
-import { boardRadiusPx, squares, fromSquare, MODEL_SIDE, type Rgb } from "../artifacts/tkdl/src/features/autoscore/model-crop.ts";
+import { boardRadiusPx, squares, fromSquare, boardView, viewToBoard, VIEW, MODEL_SIDE, type Rgb } from "../artifacts/tkdl/src/features/autoscore/model-crop.ts";
 
 const require = createRequire(process.env.BENCH_DEPS ? join(process.env.BENCH_DEPS, "x.js") : import.meta.url);
 const sharp = require("sharp");
 const ort = process.env.MODEL ? require("onnxruntime-node") : null;
 const session = ort ? await ort.InferenceSession.create(process.env.MODEL) : null;
-const ENGINE_IDS = ["diff-pca", "diff-shaft", "diff-pose", ...(session ? ["diff-model", "diff-model-1spot"] : [])];
+const where = ort && process.env.WHERE ? await ort.InferenceSession.create(process.env.WHERE) : null;
+const ENGINE_IDS = ["diff-pca", "diff-shaft", "diff-pose", ...(session ? ["diff-model", "diff-model-1spot"] : []), ...(where ? ["where-only", "where+tip"] : [])];
 async function rgb(path: string): Promise<Rgb> { const { data, info } = await sharp(path).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { w: info.width, h: info.height, data: new Uint8Array(data), channels: 3 }; }
 const YAML = require("yaml");
 
@@ -111,6 +112,22 @@ outer: for (const s of sessions) {
             const k0 = 0, tip0 = fromSquare(cands[k0], side, [t[k0 * per], t[k0 * per + 1]]), b0 = apply(fullCal.toBoard, tip0);
             guesses.push({ engine: "diff-model-1spot", tip: { x: tip0.x * sc, y: tip0.y * sc }, board: b0, hit: scoreAt(b0), confidence: 0 });
           }
+        }
+        // Two models: "where" finds the new dart on the straightened board; the tip model pinpoints it in the picture.
+        if (where && session) {
+          const [B, A] = [await rgb(bf), await rgb(af)];
+          const sc = a.scale, Hs = cal.toBoard;
+          const toBoardFull = [Hs[0] * sc, Hs[1] * sc, Hs[2], Hs[3] * sc, Hs[4] * sc, Hs[5], Hs[6] * sc, Hs[7] * sc, Hs[8]];
+          const toImgFull = invert(toBoardFull);
+          const V = VIEW * VIEW * 3, inp = new Float32Array(2 * V);
+          inp.set(boardView(B, toImgFull), 0); inp.set(boardView(A, toImgFull), V);
+          const w = (await where.run({ views: new ort.Tensor("float32", inp, [1, 6, VIEW, VIEW]) })).where.data as Float32Array;
+          const bp = viewToBoard(w[0], w[1]);
+          guesses.push({ engine: "where-only", tip: apply(cal.toImg, bp), board: bp, hit: scoreAt(bp), confidence: w[2] });
+          const c = apply(toImgFull, bp), side = MODEL_SIDE * boardRadiusPx({ img: [], toBoard: toBoardFull, toImg: toImgFull } as any);
+          const t = (await session.run({ squares: new ort.Tensor("float32", squares(B, A, c, side), [1, 6, 128, 128]) })).tip.data as Float32Array;
+          const tip = fromSquare(c, side, [t[0], t[1]]), board = apply(toBoardFull, tip);
+          guesses.push({ engine: "where+tip", tip: { x: tip.x * sc, y: tip.y * sc }, board, hit: scoreAt(board), confidence: t[2] ?? 0 });
         }
         const truth = { segment: Number(t.hit.segment), multiplier: Number(t.hit.multiplier) };
         const truthMm = t.hit.board_position ? { x: t.hit.board_position.x * 170, y: -t.hit.board_position.y * 170 } : null;

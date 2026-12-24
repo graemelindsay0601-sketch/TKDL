@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -q huggingface_hub pyyaml pillow numpy onnx onnxruntime
+      - run: pip install -q huggingface_hub pyyaml pillow numpy onnx onnxruntime opencv-python-headless
       - run: bash autoscore-lab/run.sh
       - if: always()
         uses: actions/upload-artifact@v4
