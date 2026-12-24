@@ -1,0 +1,64 @@
+/* Autoscore Lab (24 Dec 2026) */
+.asl { max-width: 760px; margin: 0 auto; padding: 6px 4px 34px; color: #fff; }
+.asl-kick { font: 700 11px/1 Oswald, sans-serif; letter-spacing: .3em; color: #ffd24a; }
+.asl h1 { font: 700 34px/1 Oswald, sans-serif; text-transform: uppercase; margin-top: 8px; }
+.asl-sub { font-size: 12.5px; color: rgba(255,255,255,.55); margin-top: 6px; line-height: 1.45; }
+.asl-empty { font-size: 13px; color: rgba(255,255,255,.5); padding: 16px 4px; text-align: center; }
+.asl-empty.sm { padding: 8px 0; font-size: 12px; }
+.asl-note { font-size: 11.5px; color: rgba(255,255,255,.45); margin-top: 10px; text-align: center; }
+.asl-err, .asl-warn { margin: 10px 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+.asl-err { background: rgba(255,80,100,.12); border: 1px solid rgba(255,80,100,.4); color: #ff9aa8; }
+.asl-warn { background: rgba(255,210,74,.08); border: 1px solid rgba(255,210,74,.3); color: #ffd24a; }
+.asl-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); }
+.asl-tabs button { padding: 10px 0; border-radius: 10px; font: 700 13px/1 Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.55); }
+.asl-tabs button.on { color: #1a1205; background: linear-gradient(180deg, #ffe07a, #f2b521); }
+.asl-card { margin-top: 10px; padding: 14px; border-radius: 18px; background: linear-gradient(180deg, rgba(23,20,31,.95), rgba(12,10,18,.96)); border: 1px solid rgba(255,210,74,.25); }
+.asl-card h2, .asl-h { font: 700 18px/1.1 Oswald, sans-serif; text-transform: uppercase; letter-spacing: .08em; color: #ffd24a; margin: 0 0 10px; }
+.asl-h { margin: 18px 2px 8px; font-size: 15px; }
+.asl-steps { margin: 0 0 14px; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.45; color: rgba(255,255,255,.8); }
+.asl-steps b { color: #fff; }
+.asl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.asl-row button, .asl-btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; border-radius: 12px; font: 700 12px/1 Oswald, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.85); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); }
+.asl-go, .asl-row .asl-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 18px; border-radius: 13px; font: 700 14px/1 Oswald, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #1a1205; background: linear-gradient(180deg, #ffe07a, #f2b521); border: 0; }
+.asl-go.sm { padding: 10px 16px; font-size: 16px; letter-spacing: .06em; }
+.asl-view { position: relative; margin-top: 10px; border-radius: 16px; overflow: hidden; background: #000; border: 1px solid rgba(255,255,255,.1); touch-action: none; }
+.asl-view.hidden { display: none; }
+.asl-view video { display: block; width: 100%; height: auto; }
+.asl-view video.under { visibility: hidden; }
+.asl-over { position: absolute; inset: 0; width: 100%; height: 100%; }
+.asl-loupe { position: fixed; z-index: 50; width: 130px; height: 130px; border-radius: 50%; border: 2px solid #ffd24a; box-shadow: 0 8px 24px rgba(0,0,0,.6); pointer-events: none; background: #000; }
+.asl-prompt { font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.85); }
+.asl-prompt b { color: #ffd24a; }
+.asl-place { margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,140,60,.1); border: 1px solid rgba(255,140,60,.4); }
+.asl-place.ok { background: rgba(60,200,120,.08); border-color: rgba(60,200,120,.45); }
+.asl-place b { display: block; font-size: 14px; } .asl-place small { display: block; margin-top: 3px; font-size: 11.5px; color: rgba(255,255,255,.55); }
+.asl-status { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 700 15px/1.2 Oswald, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #ffd24a; }
+.asl-status button { font: 600 11px/1 Inter, sans-serif; color: rgba(255,255,255,.6); text-decoration: underline; text-transform: none; letter-spacing: 0; }
+.asl-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 8px 0 4px; font-size: 11.5px; color: rgba(255,255,255,.6); }
+.asl-legend i, .asl-table i, .asl-angles i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.asl-dart { margin-top: 10px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.035); border: 1px solid rgba(255,255,255,.08); }
+.asl-dart .gs { display: flex; flex-wrap: wrap; gap: 8px; }
+.asl-dart .gs span { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 10px; border-radius: 11px; border: 2px solid; font: 700 22px/1 Oswald, sans-serif; }
+.asl-dart .gs small { margin-top: 3px; font: 500 9.5px/1 Inter, sans-serif; color: rgba(255,255,255,.55); }
+.asl-dart .gs em { font-size: 13px; color: rgba(255,255,255,.55); }
+.asl-dart .q { margin-top: 10px; font-size: 12px; color: rgba(255,255,255,.55); }
+.asl-pad { margin-top: 10px; }
+.asl-pad .m, .asl-pad .b { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.asl-pad .n { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 6px 0; }
+.asl-pad button { padding: 11px 0; border-radius: 10px; font: 700 16px/1 Oswald, sans-serif; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); color: #fff; }
+.asl-pad .m button { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+.asl-pad .m button.on { background: linear-gradient(180deg, #ffe07a, #f2b521); color: #1a1205; border: 0; }
+.asl-table { margin-top: 10px; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.1); }
+.asl-table > div { display: grid; grid-template-columns: 1.8fr 1fr 1fr .8fr; gap: 6px; align-items: center; padding: 10px 12px; font-size: 13px; background: rgba(255,255,255,.03); border-top: 1px solid rgba(255,255,255,.06); }
+.asl-table .hd { font: 700 10px/1 Inter, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); border-top: 0; background: rgba(255,255,255,.05); }
+.asl-table b { font: 700 20px/1 Oswald, sans-serif; color: #ffd24a; }
+.asl-table .lead { background: rgba(255,210,74,.08); }
+.asl-angles { display: grid; gap: 6px; margin-top: 10px; }
+.asl-angles > div { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.03); font-size: 12.5px; }
+.asl-angles small { min-width: 110px; color: rgba(255,255,255,.55); }
+.asl-recent { display: flex; flex-direction: column; gap: 6px; }
+.asl-recent > div { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: rgba(255,255,255,.03); }
+.asl-recent img, .asl-recent .ph { width: 72px; height: 48px; object-fit: cover; border-radius: 8px; background: #111; flex: none; }
+.asl-recent > div > div { flex: 1; min-width: 0; }
+.asl-recent b { font: 700 16px/1 Oswald, sans-serif; } .asl-recent small { display: block; margin-top: 3px; font-size: 11px; color: rgba(255,255,255,.5); }
+.asl-recent .ok { color: #3cc878; } .asl-recent .no { color: #ff7a8a; font-weight: 700; }
