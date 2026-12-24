@@ -5,7 +5,9 @@
  * served by TKDL itself:
  *   board.onnx   the whole picture (letterboxed to 256 x 256) → rough spots for the bull and the outside of the double
  *                ring in the middle of the 20, 6, 3 and 11 (the four points people used to tap);
- *   refine.onnx  a 64 x 64 close-up around each rough spot → the exact spot.
+ *   orient.onnx  the board straightened through those spots → which way the 20 points (the hard part when the phone
+ *                is turned; the ring itself is easy);
+ *   refine.onnx  a 64 x 64 close-up around each spot → the exact spot.
  * A board-shaped fit through all five gives the calibration. If the bull doesn't agree with the four ring points the
  * board wasn't found cleanly, and the lab falls back to tapping.
  */
@@ -13,23 +15,24 @@ import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import { apply, fitHomography, invert, CAL_BOARD, type Calibration, type Pt } from "./geometry";
 
-const S = 256, C = 64, SIDE = 512;
+const S = 256, C = 64, SIDE = 512, O = 192, O_R = 170 * 1.3;
+const FILES = ["/autoscore/board.onnx", "/autoscore/orient.onnx", "/autoscore/refine.onnx"];
 /** Board mm (y down) of the five points, in the models' order: bull, 20, 6, 3, 11. */
 export const FIND_BOARD: Pt[] = [{ x: 0, y: 0 }, ...CAL_BOARD];
 
 type Ort = typeof import("onnxruntime-web/wasm");
 type Sess = import("onnxruntime-web/wasm").InferenceSession;
-let loading: Promise<{ ort: Ort; board: Sess; refine: Sess } | null> | null = null;
+let loading: Promise<{ ort: Ort; board: Sess; orient: Sess; refine: Sess } | null> | null = null;
 
 export function loadBoardFinder() {
   return loading ??= (async () => {
-    const ok = await Promise.all(["/autoscore/board.onnx", "/autoscore/refine.onnx"].map(u => fetch(u, { method: "HEAD" }).then(r => r.ok).catch(() => false)));
+    const ok = await Promise.all(FILES.map(u => fetch(u, { method: "HEAD" }).then(r => r.ok).catch(() => false)));
     if (!ok.every(Boolean)) return null;
     const ort = await import("onnxruntime-web/wasm");
     ort.env.wasm.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
     ort.env.wasm.numThreads = 1;
-    const [board, refine] = await Promise.all(["/autoscore/board.onnx", "/autoscore/refine.onnx"].map(u => ort.InferenceSession.create(u, { executionProviders: ["wasm"] })));
-    return { ort, board, refine };
+    const [board, orient, refine] = await Promise.all(FILES.map(u => ort.InferenceSession.create(u, { executionProviders: ["wasm"] })));
+    return { ort, board, orient, refine };
   })().catch(() => { loading = null; return null; });
 }
 
@@ -60,6 +63,12 @@ function sample(img: ImageData, n: number, toPic: (x: number, y: number) => Pt, 
   return out;
 }
 
+function mul(a: number[], b: number[]): number[] {
+  const r = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) r[i * 3 + j] += a[i * 3 + k] * b[k * 3 + j];
+  return r;
+}
+
 export type Found = { points: Pt[]; cal: Calibration; bullOffMm: number; sure: boolean };
 
 /**
@@ -73,7 +82,16 @@ export async function findBoard(img: ImageData, labW: number): Promise<Found | n
   const x = sample(img, S, (u, v) => ({ x: (u - ox) / k, y: (v - oy) / k }), 0);
   const out = await m.board.run({ image: new m.ort.Tensor("float32", x, [1, 3, S, S]) });
   const p = out.points.data as Float32Array;
-  const rough: Pt[] = Array.from({ length: 5 }, (_, i) => ({ x: (p[i * 2] * S - ox) / k, y: (p[i * 2 + 1] * S - oy) / k }));
+  let rough: Pt[] = Array.from({ length: 5 }, (_, i) => ({ x: (p[i * 2] * S - ox) / k, y: (p[i * 2 + 1] * S - oy) / k }));
+  // Which way up: look at the board straightened through those spots, and turn the board to match.
+  let H0: number[];
+  try { H0 = fitHomography(FIND_BOARD, rough); } catch { return null; }
+  const vk = (2 * O_R) / O;
+  const view = sample(img, O, (u, v) => apply(H0, { x: (u - 0.5) * vk - O_R, y: (v - 0.5) * vk - O_R }), 0);
+  const d = (await m.orient.run({ view: new m.ort.Tensor("float32", view, [1, 3, O, O]) })).dir.data as Float32Array;
+  const phi = Math.atan2(d[0], d[1]), c = Math.cos(phi), sn = Math.sin(phi);
+  const H1 = mul(H0, [c, -sn, 0, sn, c, 0, 0, 0, 1]);
+  rough = FIND_BOARD.map(b => apply(H1, b));
   // Sharpen each spot from a close-up about 70 mm across.
   const size = 0.4 * (rough.slice(1).reduce((s, q) => s + Math.hypot(q.x - rough[0].x, q.y - rough[0].y), 0) / 4);
   if (!(size > 4)) return null;
