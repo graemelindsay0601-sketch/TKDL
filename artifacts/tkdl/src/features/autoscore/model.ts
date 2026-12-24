@@ -6,11 +6,12 @@
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import { apply, scoreAt, invert, type Calibration, type Pt } from "./geometry";
-import { boardRadiusPx, candidateSpots, squares, fromSquare, MODEL_SIDE, MODEL_IN, type Rgb } from "./model-crop";
+import { boardRadiusPx, candidateSpots, squares, fromSquare, boardView, viewToBoard, VIEW, MODEL_SIDE, MODEL_IN, type Rgb } from "./model-crop";
 import type { Guess, Prepared } from "./engines";
 
 type Ort = typeof import("onnxruntime-web/wasm");
-let loading: Promise<{ ort: Ort; s: import("onnxruntime-web/wasm").InferenceSession } | null> | null = null;
+type Sess = import("onnxruntime-web/wasm").InferenceSession;
+let loading: Promise<{ ort: Ort; s: Sess; where: Sess | null } | null> | null = null;
 
 export function loadTipModel() {
   return loading ??= (async () => {
@@ -20,7 +21,9 @@ export function loadTipModel() {
     ort.env.wasm.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
     ort.env.wasm.numThreads = 1;
     const s = await ort.InferenceSession.create("/autoscore/tip.onnx", { executionProviders: ["wasm"] });
-    return { ort, s };
+    const hasWhere = (await fetch("/autoscore/where.onnx", { method: "HEAD" }).catch(() => null))?.ok;
+    const where = hasWhere ? await ort.InferenceSession.create("/autoscore/where.onnx", { executionProviders: ["wasm"] }) : null;
+    return { ort, s, where };
   })().catch(() => null);
 }
 
@@ -44,4 +47,22 @@ export async function modelGuess(before: Rgb, after: Rgb, guesses: Guess[], prep
   const tipHi: Pt = fromSquare(spots[best], side, [t[best * per], t[best * per + 1]]);
   const board = apply(toBoardHi, tipHi);
   return { engine: "diff-model", tip: { x: tipHi.x / scale, y: tipHi.y / scale }, board, hit: scoreAt(board), confidence: per > 2 ? t[best * per + 2] : 0.5 };
+}
+
+/**
+ * The two-model detector: the "where" model finds the new dart on the straightened, face-on board (both pictures),
+ * then the tip model pinpoints it in the real picture. Needs no picture comparison at all.
+ */
+export async function whereTipGuess(before: Rgb, after: Rgb, cal: Calibration, scale: number): Promise<Guess | null> {
+  const m = await loadTipModel(); if (!m?.where) return null;
+  const H = cal.toBoard, s = 1 / scale;
+  const toBoardHi = [H[0] * s, H[1] * s, H[2], H[3] * s, H[4] * s, H[5], H[6] * s, H[7] * s, H[8]], toImgHi = invert(toBoardHi);
+  const V = 3 * VIEW * VIEW, inp = new Float32Array(2 * V);
+  inp.set(boardView(before, toImgHi), 0); inp.set(boardView(after, toImgHi), V);
+  const w = (await m.where.run({ views: new m.ort.Tensor("float32", inp, [1, 6, VIEW, VIEW]) })).where.data as Float32Array;
+  const c = apply(toImgHi, viewToBoard(w[0], w[1]));
+  const side = MODEL_SIDE * boardRadiusPx({ img: [], toBoard: toBoardHi, toImg: toImgHi } as Calibration);
+  const t = (await m.s.run({ squares: new m.ort.Tensor("float32", squares(before, after, c, side), [1, 6, MODEL_IN, MODEL_IN]) })).tip.data as Float32Array;
+  const tipHi = fromSquare(c, side, [t[0], t[1]]), board = apply(toBoardHi, tipHi);
+  return { engine: "where+tip", tip: { x: tipHi.x / scale, y: tipHi.y / scale }, board, hit: scoreAt(board), confidence: t[2] ?? 0.5 };
 }

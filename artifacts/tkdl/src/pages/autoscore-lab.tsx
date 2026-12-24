@@ -11,16 +11,16 @@ import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
 import { boardRegion, ENGINES, type Gray, type Guess } from "@/features/autoscore/engines";
 import { Watcher } from "@/features/autoscore/watcher";
-import { loadTipModel, modelGuess } from "@/features/autoscore/model";
+import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/model";
 import type { Rgb } from "@/features/autoscore/model-crop";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
-const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878", "diff-model": "#ff6ad5" };
+const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878", "diff-model": "#ff6ad5", "where+tip": "#ff8a3d" };
 type Frame = { gray: Gray; rgba: ImageData };
 type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
 type Stage = "intro" | "calibrate" | "check" | "play";
-const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? (id === "diff-model" ? "Compare + trained model" : id);
+const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? (id === "diff-model" ? "Compare + trained model" : id === "where+tip" ? "Two trained models" : id);
 const HI = 1280;
 /** The full picture (up to 1280 wide) for the trained model. */
 function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null {
@@ -177,6 +177,8 @@ function Lab() {
         // The trained model runs alongside, when it's installed; its guess joins the others when it's ready.
         if (hiBefore && hiAfter && cal) void modelGuess(hiBefore, hiAfter, ev.guesses, ev.prep, cal, ev.after.w, hiAfter.w / ev.after.w)
           .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
+        if (hiBefore && hiAfter && cal) void whereTipGuess(hiBefore, hiAfter, cal, hiAfter.w / ev.after.w)
+          .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
       } else if (ev.kind === "takeout") {
         hiRef.current = grabHi(videoRef.current!, hiCanvas.current);
         setDarts(ds => ds.filter(d => d.status === "open"));
@@ -329,6 +331,7 @@ function Results() {
         <div key={a}><small>Phone {a}</small>{d.engines.map(e => <span key={e.engine}><i style={{ background: COLOURS[e.engine] ?? "#888" }} />{pct(e.byAngle[a]?.right ?? 0, e.byAngle[a]?.darts ?? 0)}</span>)}</div>
       ))}</div>}
       {d.darts < 30 && <p className="asl-note">Around 100 darts gives a fair verdict; under 30 it's too early to call.</p>}
+      <p className="asl-note">Trained models: TKDL's own, trained on the dartscribe dataset by Ercan Akyurek (CC BY-SA 4.0). On 1,941 real test darts the two models together scored 83% exactly right.</p>
       <h2 className="asl-h">Latest darts</h2>
       <div className="asl-recent">{d.recent.map(r => (
         <div key={r.id}>

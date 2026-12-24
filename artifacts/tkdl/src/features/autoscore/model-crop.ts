@@ -50,3 +50,21 @@ export function candidateSpots(guesses: { engine: string; tip: Pt }[], blob: { p
   }
   return out;
 }
+
+/** The face-on board view for the "where" model: 256 × 256 covering 1.25× the double ring (as train_common.py). */
+export const VIEW = 256, VIEW_R = 170 * 1.25;
+export function boardView(img: Rgb, toImg: number[]): Float32Array {
+  const out = new Float32Array(3 * VIEW * VIEW), k = (2 * VIEW_R) / VIEW, H = toImg;
+  for (let y = 0; y < VIEW; y++) for (let x = 0; x < VIEW; x++) {
+    const bx = k * x + k / 2 - VIEW_R, by = k * y + k / 2 - VIEW_R;
+    const w = H[6] * bx + H[7] * by + H[8], sx = (H[0] * bx + H[1] * by + H[2]) / w, sy = (H[3] * bx + H[4] * by + H[5]) / w;
+    const ix = Math.floor(sx), iy = Math.floor(sy), fx = sx - ix, fy = sy - iy;
+    for (let ch = 0; ch < 3; ch++) {
+      const px = (xx: number, yy: number) => (xx < 0 || yy < 0 || xx >= img.w || yy >= img.h ? 0 : img.data[(yy * img.w + xx) * img.channels + ch]);
+      out[ch * VIEW * VIEW + y * VIEW + x] = ((px(ix, iy) * (1 - fx) + px(ix + 1, iy) * fx) * (1 - fy) + (px(ix, iy + 1) * (1 - fx) + px(ix + 1, iy + 1) * fx) * fy) / 255;
+    }
+  }
+  return out;
+}
+/** The "where" model's answer (0–1 of the view) as a board point in mm. */
+export const viewToBoard = (u: number, v: number): Pt => ({ x: (u * 2 - 1) * VIEW_R, y: (v * 2 - 1) * VIEW_R });
