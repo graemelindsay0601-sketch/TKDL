@@ -1,1 +1,2 @@
-bench 4b: where model on the straightened board + tip model
+Thu Dec 24 20:04:10 UTC 2026
+board-finder
