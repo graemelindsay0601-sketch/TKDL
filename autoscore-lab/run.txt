@@ -1,1 +1,1 @@
-bench 4: where model on the straightened board + tip model
+bench 4b: where model on the straightened board + tip model
