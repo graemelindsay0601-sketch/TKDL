@@ -19,7 +19,13 @@ jobs:
       - run: pip install -q huggingface_hub pyyaml pillow numpy onnx onnxruntime
       - run: bash autoscore-lab/run.sh
       - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: lab-out, path: autoscore-lab/out, retention-days: 30 }
+      - if: always()
         run: |
+          # Results only (no workflow files) on their own branch.
+          mkdir -p /tmp/res && cp -r autoscore-lab/out /tmp/res/
           git config user.name "autoscore-lab"; git config user.email "autoscore-lab@users.noreply.github.com"
-          git checkout -B autoscore-lab-out
+          git checkout --orphan autoscore-lab-out && git rm -rqf . && rm -rf autoscore-lab .github
+          mkdir -p autoscore-lab && cp -r /tmp/res/out autoscore-lab/out
           git add -f autoscore-lab/out && git commit -qm "lab results $(date -u +%FT%TZ)" && git push -qf origin autoscore-lab-out
