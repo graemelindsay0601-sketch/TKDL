@@ -8,7 +8,7 @@ import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { useQuery } from "@tanstack/react-query";
-import { Clapperboard, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
+import { Camera, Clapperboard, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-react";
 import { useAuth } from "@/context/auth";
@@ -290,6 +290,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const wrappedOn = useFeature("wrapped");
   const clipsOn = useFeature("clips");
   const trainingOn = useFeature("training");
+  const autoscoreOn = useFeature("autoscore_lab");
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -415,7 +416,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ...leagueNav.filter(i => i.href === "/rules"),
     ] },
     { key: "practice", label: "Practice & Arcade", color: "#00e5a0", show: true, items: [
-      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
+      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...(autoscoreOn ? [{ href: "/autoscore-lab", label: "Autoscore Lab", icon: Camera }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
     ] },
     // Career (A6) is listed only when the tour_career_2 flag makes it available to this account.
     { key: "tour", label: "Tour", color: "#6366f1", show: true, items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career") },
