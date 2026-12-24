@@ -21,7 +21,7 @@ ROOT = "autoscore-lab/data/throws"; OUT = "autoscore-lab/out"; os.makedirs(OUT, 
 ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5]
 IN = 128; BIG = 176          # stored square (bigger, so training can shift it), model square
 SIDE = 0.55                  # square side as a fraction of the board's radius in the picture
-JIT = 0.22                   # random offset, as a fraction of the square side
+JIT = 0.36                   # random offset, as a fraction of the square side
 MAX_PER_SESSION = int(os.environ.get("MAX_PER_SESSION", "100000"))
 
 def ring_r(b):
@@ -126,10 +126,13 @@ class Tip(nn.Module):
     def forward(s, x):
         h = s.head(s.up(s.enc(x))).flatten(1)   # [N, 1024]
         p = F.softmax(h, dim=1)
-        return torch.stack([(p * s.gx).sum(1), (p * s.gy).sum(1)], dim=1)
+        # x, y of the tip (0..1) and how sure: the share of the heat within 2 cells of the peak.
+        xy = torch.stack([(p * s.gx).sum(1), (p * s.gy).sum(1)], dim=1)
+        near = ((s.gx - xy[:, :1]) ** 2 + (s.gy - xy[:, 1:2]) ** 2) <= (2.5 / 32) ** 2
+        return torch.cat([xy, (p * near).sum(1, keepdim=True)], dim=1)
 
 model = Tip(); opt = torch.optim.AdamW(model.parameters(), lr=2e-3, weight_decay=1e-4)
-EPOCHS = int(os.environ.get("EPOCHS", "30")); BS = 64
+EPOCHS = int(os.environ.get("EPOCHS", "36")); BS = 64
 steps = EPOCHS * math.ceil(len(train) / BS); sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-3, total_steps=steps)
 torch.set_num_threads(os.cpu_count() or 4)
 
@@ -142,7 +145,7 @@ def evaluate(items, jitter):
             # Fixed offsets for a fair, repeatable test.
             np.random.seed(i)
             x, y = batch(chunk, jitter=jitter)
-            p = model(x).numpy()
+            p = model(x)[:, :2].numpy()
             for (_, _, _, m), pp, yy in zip(chunk, p, y.numpy()):
                 # Back to the full picture, then onto the board.
                 side = m["side"] * IN / BIG
@@ -158,7 +161,7 @@ hist = []
 for ep in range(EPOCHS):
     random.shuffle(train); tot = 0
     for i in range(0, len(train), BS):
-        x, y = batch(train[i:i + BS]); loss = F.smooth_l1_loss(model(x), y, beta=0.02)
+        x, y = batch(train[i:i + BS]); loss = F.smooth_l1_loss(model(x)[:, :2], y, beta=0.02)
         opt.zero_grad(); loss.backward(); opt.step(); sched.step(); tot += loss.item() * len(x)
     r = evaluate(test, jitter=True)
     hist.append({"epoch": ep + 1, "loss": round(tot / len(train), 5), **r}); print(hist[-1], flush=True)

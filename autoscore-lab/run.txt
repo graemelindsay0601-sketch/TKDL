@@ -1,1 +1,1 @@
-bench 2: comparison, tip model, hybrid
+bench 3: model checks several spots, reports how sure it is

@@ -17,7 +17,7 @@ const require = createRequire(process.env.BENCH_DEPS ? join(process.env.BENCH_DE
 const sharp = require("sharp");
 const ort = process.env.MODEL ? require("onnxruntime-node") : null;
 const session = ort ? await ort.InferenceSession.create(process.env.MODEL) : null;
-const ENGINE_IDS = ["diff-pca", "diff-shaft", "diff-pose", ...(session ? ["diff-model"] : [])];
+const ENGINE_IDS = ["diff-pca", "diff-shaft", "diff-pose", ...(session ? ["diff-model", "diff-model-1spot"] : [])];
 async function rgb(path: string): Promise<Rgb> { const { data, info } = await sharp(path).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { w: info.width, h: info.height, data: new Uint8Array(data), channels: 3 }; }
 const YAML = require("yaml");
 
@@ -78,23 +78,38 @@ outer: for (const s of sessions) {
         const [b, a] = [await gray(bf), await gray(af)];
         const cal = calFor(cam, a.scale); if (!cal) continue;
         const region = boardRegion(cal, a.g.w, a.g.h);
-        const { guesses } = detectAll(b.g, a.g, cal, region);
-        // The hybrid: the comparison's tip (camera-angle detector) says where to look; the model finds the tip there.
+        const { guesses, prep } = detectAll(b.g, a.g, cal, region);
+        // The hybrid: the comparison says roughly where the new dart is; the model looks at a few spots there (each
+        // detector's tip and both ends of the changed patch) and the spot it's surest about wins.
         if (session) {
-          const seed = guesses.find(x => x.engine === "diff-pose") ?? guesses[0];
-          if (seed) {
+          const sc = a.scale, Hs = cal.toBoard;
+          const toBoardFull = [Hs[0] * sc, Hs[1] * sc, Hs[2], Hs[3] * sc, Hs[4] * sc, Hs[5], Hs[6] * sc, Hs[7] * sc, Hs[8]];
+          const fullCal = { img: [], toBoard: toBoardFull, toImg: invert(toBoardFull) };
+          const side = MODEL_SIDE * boardRadiusPx(fullCal as any);
+          const cands: { x: number; y: number }[] = [];
+          const add = (p: { x: number; y: number }) => { const q = { x: p.x / sc, y: p.y / sc }; if (!cands.some(c => Math.hypot(c.x - q.x, c.y - q.y) < side * 0.15)) cands.push(q); };
+          for (const id of ["diff-pose", "diff-pca", "diff-shaft"]) { const g = guesses.find(x => x.engine === id); if (g) add(g.tip); }
+          if (prep.blob) {
+            let sx = 0, sy = 0; for (const i of prep.blob.pixels) { sx += i % a.g.w; sy += (i / a.g.w) | 0; }
+            const cx = sx / prep.blob.area, cy = sy / prep.blob.area; let xx = 0, yy = 0, xy = 0;
+            for (const i of prep.blob.pixels) { const dx = (i % a.g.w) - cx, dy = ((i / a.g.w) | 0) - cy; xx += dx * dx; yy += dy * dy; xy += dx * dy; }
+            const th = 0.5 * Math.atan2(2 * xy, xx - yy), ux = Math.cos(th), uy = Math.sin(th);
+            let lo = Infinity, hi = -Infinity; for (const i of prep.blob.pixels) { const t = ((i % a.g.w) - cx) * ux + (((i / a.g.w) | 0) - cy) * uy; lo = Math.min(lo, t); hi = Math.max(hi, t); }
+            add({ x: cx + lo * ux, y: cy + lo * uy }); add({ x: cx + hi * ux, y: cy + hi * uy }); add({ x: cx, y: cy });
+          }
+          if (cands.length) {
             const [B, A] = [await rgb(bf), await rgb(af)];
-            const full = 1 / a.scale, c = { x: seed.tip.x * full, y: seed.tip.y * full };
-            // The calibration in full-size pixels: board = H · (p · scale).
-            const Hs = cal.toBoard, sc = a.scale;
-            const toBoardFull = [Hs[0] * sc, Hs[1] * sc, Hs[2], Hs[3] * sc, Hs[4] * sc, Hs[5], Hs[6] * sc, Hs[7] * sc, Hs[8]];
-            const fullCal = { img: [], toBoard: toBoardFull, toImg: invert(toBoardFull) };
-            const side = MODEL_SIDE * boardRadiusPx(fullCal as any);
-            const out = await session.run({ squares: new ort.Tensor("float32", squares(B, A, c, side), [1, 6, 128, 128]) });
-            const t = out.tip.data as Float32Array;
-            const tip = fromSquare(c, side, [t[0], t[1]]);
+            const N = 6 * 128 * 128, inp = new Float32Array(cands.length * N);
+            cands.forEach((c, k) => inp.set(squares(B, A, c, side), k * N));
+            const out = await session.run({ squares: new ort.Tensor("float32", inp, [cands.length, 6, 128, 128]) });
+            const t = out.tip.data as Float32Array, per = out.tip.dims[1];
+            let best = 0; for (let k = 1; k < cands.length; k++) if (t[k * per + 2] > t[best * per + 2]) best = k;
+            const tip = fromSquare(cands[best], side, [t[best * per], t[best * per + 1]]);
             const board = apply(fullCal.toBoard, tip);
-            guesses.push({ engine: "diff-model", tip: { x: tip.x * sc, y: tip.y * sc }, board, hit: scoreAt(board), confidence: seed.confidence });
+            guesses.push({ engine: "diff-model", tip: { x: tip.x * sc, y: tip.y * sc }, board, hit: scoreAt(board), confidence: per > 2 ? t[best * per + 2] : 0 });
+            // For comparison: the model at the camera-angle detector's spot only.
+            const k0 = 0, tip0 = fromSquare(cands[k0], side, [t[k0 * per], t[k0 * per + 1]]), b0 = apply(fullCal.toBoard, tip0);
+            guesses.push({ engine: "diff-model-1spot", tip: { x: tip0.x * sc, y: tip0.y * sc }, board: b0, hit: scoreAt(b0), confidence: 0 });
           }
         }
         const truth = { segment: Number(t.hit.segment), multiplier: Number(t.hit.multiplier) };
