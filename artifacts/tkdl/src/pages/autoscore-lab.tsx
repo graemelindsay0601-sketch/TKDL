@@ -13,7 +13,7 @@ import { boardRegion, ENGINES, type Gray, type Guess } from "@/features/autoscor
 import { Watcher } from "@/features/autoscore/watcher";
 import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/model";
 import type { Rgb } from "@/features/autoscore/model-crop";
-import { LabLink, joinRoom, type LinkMsg, type LinkState } from "@/features/autoscore/link";
+import { LabLink, joinRoom, keepAwake, dartBeep, type LinkMsg, type LinkState } from "@/features/autoscore/link";
 import { DisplayScreen } from "@/features/autoscore/DisplayScreen";
 import "@/features/autoscore/lab.css";
 
@@ -22,6 +22,11 @@ const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "
 type Frame = { gray: Gray; rgba: ImageData };
 type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
 type Stage = "intro" | "calibrate" | "check" | "play";
+/** The last calibration on this device, so a phone that hasn't moved needn't be tapped again. */
+const CAL_KEY = "tkdl:asl-cal";
+type SavedCal = { img: Pt[]; w: number; h: number; at: string };
+const loadCal = (): SavedCal | null => { try { const v = JSON.parse(localStorage.getItem(CAL_KEY) ?? "null"); return v?.img?.length === 4 ? v : null; } catch { return null; } };
+const saveCal = (c: SavedCal) => { try { localStorage.setItem(CAL_KEY, JSON.stringify(c)); } catch { /* private mode */ } };
 const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? (id === "diff-model" ? "Compare + trained model" : id === "where+tip" ? "Two trained models" : id);
 const HI = 1280;
 /** The full picture (up to 1280 wide) for the trained model. */
@@ -115,11 +120,26 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const [linked, setLinked] = useState(0);
   const [linkErr, setLinkErr] = useState("");
   const dartsRef = useRef<LabDart[]>([]); dartsRef.current = darts;
+  const linkedRef = useRef(0); linkedRef.current = linked;
   const pair = async () => {
     setLinkErr("");
     try { const room = await joinRoom(code); link?.close(); setLink(new LabLink(room, true)); }
     catch (e) { setLinkErr((e as Error).message); }
   };
+  // If the link's room goes (the server restarted), keep trying the same code: the screen asks for it back.
+  useEffect(() => {
+    if (!link) return;
+    let t = 0;
+    link.onLost = () => {
+      setLinked(0);
+      const retry = () => { t = window.setTimeout(() => { void joinRoom(code).then(room => { link.close(); setLink(new LabLink(room, true)); }).catch(retry); }, 3000); };
+      retry();
+    };
+    return () => window.clearTimeout(t);
+  }, [link, code]);
+  // Keep the phone awake while the camera's on: the camera stops if the screen locks.
+  useEffect(() => { if (stage === "intro") return; return keepAwake(); }, [stage]);
+  const [savedCal, setSavedCal] = useState<SavedCal | null>(() => loadCal());
   useEffect(() => () => link?.close(), [link]);
   const place = useMemo(() => (cal && still ? placement(cal, still.gray.w, still.gray.h) : null), [cal, still]);
 
@@ -175,6 +195,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     watcher.current.reset(f.gray); frames.current.set(f.gray, f);
     hiRef.current = grabHi(v, hiCanvas.current);
     setDarts([]); setStage("play"); setStatus("Throw when you're ready");
+    const sc = { img: cal.img, w: f.gray.w, h: f.gray.h, at: new Date().toISOString() }; saveCal(sc); setSavedCal(sc);
   };
 
   // The loop: a frame every 125 ms while playing.
@@ -190,6 +211,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
         hiRef.current = hiAfter;
         setDarts(ds => [...ds, { id, guesses: ev.guesses, before: frames.current.get(ev.before) ?? null, after: frames.current.get(ev.after) ?? null, status: "open" }]);
         setStatus(`Dart ${watcher.current.darts}: ${ev.guesses[0]?.hit.label ?? "?"}`);
+        if (!linkedRef.current) dartBeep();
         // The trained model runs alongside, when it's installed; its guess joins the others when it's ready.
         if (hiBefore && hiAfter && cal) void modelGuess(hiBefore, hiAfter, ev.guesses, ev.prep, cal, ev.after.w, hiAfter.w / ev.after.w)
           .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
@@ -290,6 +312,9 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
           <div className="asl-row">
             <button onClick={() => { setTaps([]); setStill(grab(videoRef.current!, workRef.current)); }}><RotateCcw size={16} /> New picture</button>
             {taps.length > 0 && <button onClick={() => setTaps(t => t.slice(0, -1))}>Undo tap</button>}
+            {taps.length === 0 && savedCal && still && savedCal.w === still.gray.w && savedCal.h === still.gray.h && (
+              <button className="asl-go sm" onClick={() => { setTaps(savedCal.img); setCal(calibrate(savedCal.img)); setStage("check"); }}>Use last calibration</button>
+            )}
           </div>
         </section>
       )}

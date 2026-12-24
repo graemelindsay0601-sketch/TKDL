@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Share2, ArrowLeft } from "lucide-react";
-import { LabLink, openRoom, type LinkState, type LinkDart } from "./link";
+import { LabLink, openRoom, keepAwake, dartBeep, type LinkState, type LinkDart } from "./link";
 import "@/styles/online.css";
 
 const NAMES: Record<string, string> = { "diff-pca": "Compare + long axis", "diff-shaft": "Compare + shaft line", "diff-pose": "Compare + camera angle",
@@ -26,16 +26,27 @@ export function DisplayScreen({ onBack }: { onBack: () => void }) {
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const vRef = useRef<HTMLVideoElement>(null);
 
+  // Beep and buzz when a new dart is read, so you know without looking.
+  const seen = useRef(new Set<number>());
   useEffect(() => {
-    let l: LabLink | null = null, gone = false;
-    void openRoom().then(({ room, key }) => {
+    let l: LabLink | null = null, gone = false, t = 0;
+    const connect = (sameKey?: string) => void openRoom(sameKey).then(({ room, key }) => {
       if (gone) return;
+      l?.close();
       l = new LabLink(room, false);
       l.onPeers = setPeers; l.onVideo = setVideo;
-      l.onMsg = m => { if (m.t === "state") setState(m.s); };
-      setLink(l); setKey(key);
-    }).catch(e => setErr((e as Error).message));
-    return () => { gone = true; l?.close(); };
+      l.onMsg = m => {
+        if (m.t !== "state") return;
+        for (const d of m.s.darts) if (d.status === "open" && d.guesses.length && !seen.current.has(d.id)) { seen.current.add(d.id); dartBeep(); }
+        setState(m.s);
+      };
+      // The server restarted: ask for the same code back, so the camera phone finds this screen again.
+      l.onLost = () => { setPeers(0); seen.current.clear(); t = window.setTimeout(() => connect(key), 3000); };
+      setLink(l); setKey(key); setErr("");
+    }).catch(e => { setErr((e as Error).message); t = window.setTimeout(() => connect(sameKey), 5000); });
+    connect();
+    const release = keepAwake();
+    return () => { gone = true; window.clearTimeout(t); l?.close(); release(); };
   }, []);
   useEffect(() => { if (vRef.current) vRef.current.srcObject = video; }, [video]);
 
