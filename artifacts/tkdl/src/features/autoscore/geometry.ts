@@ -71,6 +71,17 @@ function solve(A: number[][], b: number[]): number[] {
   }
   return M.map((row, i) => row[n] / row[i]);
 }
+/** Least-squares homography from many point pairs (src → dst), for calibrating from lots of board points at once. */
+export function fitHomography(src: Pt[], dst: Pt[]): H {
+  const N = Array.from({ length: 8 }, () => new Array(8).fill(0)), v = new Array(8).fill(0);
+  for (let i = 0; i < src.length; i++) {
+    const { x, y } = src[i], { x: u, y: w } = dst[i];
+    for (const [row, rhs] of [[[x, y, 1, 0, 0, 0, -u * x, -u * y], u], [[0, 0, 0, x, y, 1, -w * x, -w * y], w]] as [number[], number][]) {
+      for (let a = 0; a < 8; a++) { v[a] += row[a] * rhs; for (let b = 0; b < 8; b++) N[a][b] += row[a] * row[b]; }
+    }
+  }
+  return [...solve(N, v), 1];
+}
 export function apply(h: H, p: Pt): Pt {
   const w = h[6] * p.x + h[7] * p.y + h[8];
   return { x: (h[0] * p.x + h[1] * p.y + h[2]) / w, y: (h[3] * p.x + h[4] * p.y + h[5]) / w };
@@ -112,4 +123,40 @@ export function placement(cal: Calibration, w: number, h: number) {
     : fill < 0.12 ? "Move closer, or the darts will be too small"
     : "Good position";
   return { roundness, angle, fill, inside, ok: advice === "Good position", advice };
+}
+
+/**
+ * The camera's position from the calibration (a pinhole camera with its centre in the middle of the picture). From it,
+ * which way a dart sticking straight out of the board points in the picture: the tip is the end nearest the board, the
+ * flight the end furthest along this direction. Null if the calibration doesn't give a sensible camera.
+ */
+export function cameraPose(cal: Calibration, w: number, h: number): { f: number; R: number[][]; t: number[] } | null {
+  const cx = w / 2, cy = h / 2, H = cal.toImg;
+  // Move the principal point to the origin.
+  const h1 = [H[0] - cx * H[6], H[3] - cy * H[6], H[6]], h2 = [H[1] - cx * H[7], H[4] - cy * H[7], H[7]], h3 = [H[2] - cx * H[8], H[5] - cy * H[8], H[8]];
+  const fa = -(h1[0] * h2[0] + h1[1] * h2[1]) / (h1[2] * h2[2]);
+  const fb = (h1[0] ** 2 + h1[1] ** 2 - h2[0] ** 2 - h2[1] ** 2) / (h2[2] ** 2 - h1[2] ** 2);
+  const cands = [fa, fb].filter(x => Number.isFinite(x) && x > 0);
+  const f = cands.length ? Math.sqrt(cands.reduce((s, x) => s + x, 0) / cands.length) : w; // straight-on: any focal length will do
+  const k = (v: number[]) => [v[0] / f, v[1] / f, v[2]];
+  let r1 = k(h1), r2 = k(h2), t = k(h3);
+  const lam = (Math.hypot(...r1) + Math.hypot(...r2)) / 2;
+  r1 = r1.map(x => x / lam); r2 = r2.map(x => x / lam); t = t.map(x => x / lam);
+  if (t[2] < 0) { r1 = r1.map(x => -x); r2 = r2.map(x => -x); t = t.map(x => -x); }
+  const r3 = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]];
+  const R = [[r1[0], r2[0], r3[0]], [r1[1], r2[1], r3[1]], [r1[2], r2[2], r3[2]]];
+  if (![f, ...t, ...r3].every(Number.isFinite)) return null;
+  return { f, R, t };
+}
+/** Unit direction in the picture, at board point p, that a dart sticking out towards the camera points along. */
+export function outDirection(cal: Calibration, w: number, h: number, p: Pt): Pt | null {
+  const pose = cameraPose(cal, w, h); if (!pose) return null;
+  const { f, R, t } = pose;
+  const proj = (X: number[]) => { const c = R.map((row, i) => row[0] * X[0] + row[1] * X[1] + row[2] * X[2] + t[i]); return { x: (f * c[0]) / c[2] + w / 2, y: (f * c[1]) / c[2] + h / 2 }; };
+  // The camera is on the side the normal points to when it faces the camera.
+  const C = [0, 1, 2].map(i => -(R[0][i] * t[0] + R[1][i] * t[1] + R[2][i] * t[2]));
+  const sgn = C[2] >= 0 ? 1 : -1;
+  const a = proj([p.x, p.y, 0]), b = proj([p.x, p.y, sgn * 40]);
+  const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy);
+  return n > 1e-6 ? { x: dx / n, y: dy / n } : null;
 }

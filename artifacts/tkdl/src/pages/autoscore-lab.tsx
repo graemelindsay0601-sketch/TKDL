@@ -14,7 +14,7 @@ import { Watcher } from "@/features/autoscore/watcher";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
-const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff" };
+const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878" };
 type Frame = { gray: Gray; rgba: ImageData };
 type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
 type Stage = "intro" | "calibrate" | "check" | "play";

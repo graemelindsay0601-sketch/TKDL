@@ -1,0 +1,111 @@
+/**
+ * Autoscore lab benchmark: run TKDL's detectors (artifacts/tkdl/src/features/autoscore) on real labelled throws from
+ * the dartscribe dataset (Ercan Akyurek, CC BY-SA 4.0). For every dart and every camera: before = the picture before
+ * the dart, after = the picture after it, calibration = the 81 labelled board points (so only the detector is tested).
+ * Writes results.json (accuracy per engine, per camera type) and a few annotated pictures of misses.
+ *
+ * Usage: node bench.ts <dataset dir> <out dir> [max groups]
+ */
+import { readdirSync, readFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createRequire } from "node:module";
+import { ORDER, fitHomography, invert, apply, scoreAt, type Pt, type Calibration } from "../artifacts/tkdl/src/features/autoscore/geometry.ts";
+import { boardRegion, detectAll, type Gray } from "../artifacts/tkdl/src/features/autoscore/engines.ts";
+
+const require = createRequire(process.env.BENCH_DEPS ? join(process.env.BENCH_DEPS, "x.js") : import.meta.url);
+const sharp = require("sharp");
+const YAML = require("yaml");
+
+const [root, out, maxArg] = process.argv.slice(2);
+const MAX = Number(maxArg || 1e9);
+const W = 640;
+mkdirSync(join(out, "misses"), { recursive: true });
+
+async function gray(path: string): Promise<{ g: Gray; scale: number }> {
+  const img = sharp(path); const meta = await img.metadata();
+  const h = Math.round((W * meta.height) / meta.width);
+  const data = await img.resize(W, h).greyscale().raw().toBuffer();
+  return { g: { w: W, h, data: new Uint8Array(data) }, scale: W / meta.width };
+}
+
+const RING_R: Record<string, number> = {};
+function radii(board: any) {
+  RING_R.DoubleOuter = board.double_outer_diameter / 2; RING_R.DoubleInner = board.double_outer_diameter / 2 - board.double_bed_size;
+  RING_R.TrebleOuter = board.treble_outer_diameter / 2; RING_R.TrebleInner = board.treble_outer_diameter / 2 - board.treble_bed_size;
+}
+/** Board mm (our convention: y down, 20 at the top) for a labelled crossing. */
+function crossingMm(ring: string, radial: string): Pt | null {
+  const m = /^Between(\d+)And(\d+)$/.exec(radial); if (!m) return null;
+  const i = ORDER.indexOf(Number(m[1])); if (i < 0 || ORDER[(i + 1) % 20] !== Number(m[2])) return null;
+  const a = ((i * 18 + 9) * Math.PI) / 180, r = RING_R[ring]; if (!r) return null;
+  return { x: r * Math.sin(a), y: -r * Math.cos(a) };
+}
+function calFor(cam: any, scale: number): Calibration | null {
+  const src: Pt[] = [], dst: Pt[] = [];
+  const bp = cam.board_points; if (!bp) return null;
+  if (bp.bull) { src.push({ x: bp.bull.x * scale, y: bp.bull.y * scale }); dst.push({ x: 0, y: 0 }); }
+  for (const c of bp.crossings ?? []) { const mm = crossingMm(c.ring_wire, c.radial_wire); if (mm) { src.push({ x: c.position.x * scale, y: c.position.y * scale }); dst.push(mm); } }
+  if (src.length < 8) return null;
+  const toBoard = fitHomography(src, dst);
+  return { img: [], toBoard, toImg: invert(toBoard) };
+}
+
+type Rec = { cam: string; kind: string; engine: string; right: boolean; numberRight: boolean; errMm: number | null; found: boolean };
+const recs: Rec[] = [];
+let groupsDone = 0, darts = 0;
+const missesSaved: Record<string, number> = {};
+
+const sessions = readdirSync(root).filter(s => !s.startsWith("."));
+outer: for (const s of sessions) {
+  for (const g of readdirSync(join(root, s))) {
+    const dir = join(root, s, g), yml = join(dir, "data.yaml");
+    if (!existsSync(yml)) continue;
+    const data = YAML.parse(readFileSync(yml, "utf8"));
+    radii(data.board);
+    const throws = (data.dart_throws ?? []).filter((t: any) => t.hit && t.throw_number >= 1);
+    for (const cam of data.cameras ?? []) {
+      const name: string = cam.name, kind = name.startsWith("iphone") ? "iphone" : "ring-cam";
+      for (const t of throws) {
+        const n = t.throw_number, bf = join(dir, `throw-${n - 1}-${name}.jpg`), af = join(dir, `throw-${n}-${name}.jpg`);
+        if (!existsSync(bf) || !existsSync(af)) continue;
+        const [b, a] = [await gray(bf), await gray(af)];
+        const cal = calFor(cam, a.scale); if (!cal) continue;
+        const region = boardRegion(cal, a.g.w, a.g.h);
+        const { guesses } = detectAll(b.g, a.g, cal, region);
+        const truth = { segment: Number(t.hit.segment), multiplier: Number(t.hit.multiplier) };
+        const truthMm = t.hit.board_position ? { x: t.hit.board_position.x * 170, y: -t.hit.board_position.y * 170 } : null;
+        darts++;
+        for (const e of ["diff-pca", "diff-shaft", "diff-pose"]) {
+          const q = guesses.find(x => x.engine === e);
+          const right = !!q && q.hit.segment === truth.segment && (truth.segment === 0 || q.hit.multiplier === truth.multiplier);
+          recs.push({ cam: name, kind, engine: e, found: !!q, right, numberRight: !!q && q.hit.segment === truth.segment,
+            errMm: q && truthMm ? Math.hypot(q.board.x - truthMm.x, q.board.y - truthMm.y) : null });
+          // Keep a few pictures of misses to see what goes wrong.
+          const key = `${kind}-${e}`;
+          if (!right && (missesSaved[key] ?? 0) < 12 && truthMm) {
+            missesSaved[key] = (missesSaved[key] ?? 0) + 1;
+            const tp = apply(cal.toImg, truthMm), gp = q?.tip;
+            const svg = `<svg width="${a.g.w}" height="${a.g.h}" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="${tp.x}" cy="${tp.y}" r="6" stroke="#00ff66" stroke-width="2" fill="none"/>
+              ${gp ? `<circle cx="${gp.x}" cy="${gp.y}" r="6" stroke="#ff2e73" stroke-width="2" fill="none"/>` : ""}
+              <text x="8" y="20" fill="#fff" font-size="16" font-family="sans-serif">${e}: guessed ${q?.hit.label ?? "nothing"}, really ${scoreAt(truthMm).label} (label ${truth.multiplier}x${truth.segment})</text></svg>`;
+            await sharp(af).resize(a.g.w, a.g.h).composite([{ input: Buffer.from(svg) }]).jpeg({ quality: 70 }).toFile(join(out, "misses", `${key}-${missesSaved[key]}.jpg`));
+          }
+        }
+      }
+    }
+    if (++groupsDone >= MAX) break outer;
+    if (groupsDone % 25 === 0) console.log(`${groupsDone} visits, ${darts} camera-darts`);
+  }
+}
+
+const summary: any = { groups: groupsDone, cameraDarts: darts, engines: {} };
+for (const e of ["diff-pca", "diff-shaft", "diff-pose"]) for (const kind of ["ring-cam", "iphone", "all"]) {
+  const rs = recs.filter(r => r.engine === e && (kind === "all" || r.kind === kind)); if (!rs.length) continue;
+  const errs = rs.map(r => r.errMm).filter((x): x is number => x !== null).sort((x, y) => x - y);
+  (summary.engines[e] ??= {})[kind] = { darts: rs.length, right: +(rs.filter(r => r.right).length / rs.length).toFixed(3),
+    numberRight: +(rs.filter(r => r.numberRight).length / rs.length).toFixed(3), found: +(rs.filter(r => r.found).length / rs.length).toFixed(3),
+    medianMm: errs.length ? +errs[errs.length >> 1].toFixed(1) : null, p90Mm: errs.length ? +errs[Math.floor(errs.length * 0.9)].toFixed(1) : null };
+}
+writeFileSync(join(out, "results.json"), JSON.stringify(summary, null, 1));
+console.log(JSON.stringify(summary, null, 1));
