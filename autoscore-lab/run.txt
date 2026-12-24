@@ -1,1 +1,1 @@
-bench 1: three classic detectors on the whole dataset
+bench 2: comparison, tip model, hybrid

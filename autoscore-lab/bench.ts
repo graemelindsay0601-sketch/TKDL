@@ -11,9 +11,14 @@ import { join } from "node:path";
 import { createRequire } from "node:module";
 import { ORDER, fitHomography, invert, apply, scoreAt, type Pt, type Calibration } from "../artifacts/tkdl/src/features/autoscore/geometry.ts";
 import { boardRegion, detectAll, type Gray } from "../artifacts/tkdl/src/features/autoscore/engines.ts";
+import { boardRadiusPx, squares, fromSquare, MODEL_SIDE, type Rgb } from "../artifacts/tkdl/src/features/autoscore/model-crop.ts";
 
 const require = createRequire(process.env.BENCH_DEPS ? join(process.env.BENCH_DEPS, "x.js") : import.meta.url);
 const sharp = require("sharp");
+const ort = process.env.MODEL ? require("onnxruntime-node") : null;
+const session = ort ? await ort.InferenceSession.create(process.env.MODEL) : null;
+const ENGINE_IDS = ["diff-pca", "diff-shaft", "diff-pose", ...(session ? ["diff-model"] : [])];
+async function rgb(path: string): Promise<Rgb> { const { data, info } = await sharp(path).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { w: info.width, h: info.height, data: new Uint8Array(data), channels: 3 }; }
 const YAML = require("yaml");
 
 const [root, out, maxArg] = process.argv.slice(2);
@@ -55,7 +60,9 @@ const recs: Rec[] = [];
 let groupsDone = 0, darts = 0;
 const missesSaved: Record<string, number> = {};
 
-const sessions = readdirSync(root).filter(s => !s.startsWith("."));
+// With a model: only sessions it never saw in training, so the comparison is fair.
+const only = process.env.TEST_SESSIONS ? new Set<string>(JSON.parse(readFileSync(process.env.TEST_SESSIONS, "utf8"))) : null;
+const sessions = readdirSync(root).filter(s => !s.startsWith(".") && (!only || only.has(s)));
 outer: for (const s of sessions) {
   for (const g of readdirSync(join(root, s))) {
     const dir = join(root, s, g), yml = join(dir, "data.yaml");
@@ -72,10 +79,28 @@ outer: for (const s of sessions) {
         const cal = calFor(cam, a.scale); if (!cal) continue;
         const region = boardRegion(cal, a.g.w, a.g.h);
         const { guesses } = detectAll(b.g, a.g, cal, region);
+        // The hybrid: the comparison's tip (camera-angle detector) says where to look; the model finds the tip there.
+        if (session) {
+          const seed = guesses.find(x => x.engine === "diff-pose") ?? guesses[0];
+          if (seed) {
+            const [B, A] = [await rgb(bf), await rgb(af)];
+            const full = 1 / a.scale, c = { x: seed.tip.x * full, y: seed.tip.y * full };
+            // The calibration in full-size pixels: board = H · (p · scale).
+            const Hs = cal.toBoard, sc = a.scale;
+            const toBoardFull = [Hs[0] * sc, Hs[1] * sc, Hs[2], Hs[3] * sc, Hs[4] * sc, Hs[5], Hs[6] * sc, Hs[7] * sc, Hs[8]];
+            const fullCal = { img: [], toBoard: toBoardFull, toImg: invert(toBoardFull) };
+            const side = MODEL_SIDE * boardRadiusPx(fullCal as any);
+            const out = await session.run({ squares: new ort.Tensor("float32", squares(B, A, c, side), [1, 6, 128, 128]) });
+            const t = out.tip.data as Float32Array;
+            const tip = fromSquare(c, side, [t[0], t[1]]);
+            const board = apply(fullCal.toBoard, tip);
+            guesses.push({ engine: "diff-model", tip: { x: tip.x * sc, y: tip.y * sc }, board, hit: scoreAt(board), confidence: seed.confidence });
+          }
+        }
         const truth = { segment: Number(t.hit.segment), multiplier: Number(t.hit.multiplier) };
         const truthMm = t.hit.board_position ? { x: t.hit.board_position.x * 170, y: -t.hit.board_position.y * 170 } : null;
         darts++;
-        for (const e of ["diff-pca", "diff-shaft", "diff-pose"]) {
+        for (const e of ENGINE_IDS) {
           const q = guesses.find(x => x.engine === e);
           const right = !!q && q.hit.segment === truth.segment && (truth.segment === 0 || q.hit.multiplier === truth.multiplier);
           recs.push({ cam: name, kind, engine: e, found: !!q, right, numberRight: !!q && q.hit.segment === truth.segment,
@@ -100,7 +125,7 @@ outer: for (const s of sessions) {
 }
 
 const summary: any = { groups: groupsDone, cameraDarts: darts, engines: {} };
-for (const e of ["diff-pca", "diff-shaft", "diff-pose"]) for (const kind of ["ring-cam", "iphone", "all"]) {
+for (const e of ENGINE_IDS) for (const kind of ["ring-cam", "iphone", "all"]) {
   const rs = recs.filter(r => r.engine === e && (kind === "all" || r.kind === kind)); if (!rs.length) continue;
   const errs = rs.map(r => r.errMm).filter((x): x is number => x !== null).sort((x, y) => x - y);
   (summary.engines[e] ??= {})[kind] = { darts: rs.length, right: +(rs.filter(r => r.right).length / rs.length).toFixed(3),

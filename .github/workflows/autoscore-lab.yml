@@ -15,7 +15,8 @@ jobs:
         with: { python-version: "3.11" }
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
-      - run: pip install -q huggingface_hub pyyaml pillow numpy
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -q huggingface_hub pyyaml pillow numpy onnx onnxruntime
       - run: bash autoscore-lab/run.sh
       - if: always()
         run: |
