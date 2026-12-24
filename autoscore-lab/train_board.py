@@ -4,6 +4,8 @@ Autoscore lab: the board finder (dartscribe data, Ercan Akyurek, CC BY-SA 4.0).
 Replaces tapping the board. Two small models:
   board.onnx   whole picture (letterboxed to 256 x 256) -> 5 points: bull, then the outside of the double ring in the
                middle of the 20, 6, 3 and 11 (the same 4 points the lab asks people to tap).
+  orient.onnx  the board straightened through those points (192 x 192) -> which way the 20 points. The ring is easy;
+               which way up is the hard part when the phone is turned, so this checks it on the face-on view.
   refine.onnx  a 64 x 64 close-up around one rough point (+ which point it is) -> the exact spot.
 The labels come from the 81 hand-marked wire crossings per camera. Training spins, tilts, zooms and shifts the
 pictures so it copes with any phone position. Same held-out sessions as the other lab models.
@@ -55,7 +57,7 @@ def letterbox(h, w):
 
 def rand_warp():
     """A random phone position: spin, zoom, shift and a bit of tilt, about the picture centre."""
-    a = math.radians(random.uniform(-30, 30)); s = random.uniform(0.6, 1.35)
+    a = math.radians(random.uniform(-45, 45) if random.random() < 0.7 else random.uniform(-180, 180)); s = random.uniform(0.6, 1.35)
     tx, ty = random.uniform(-0.18, 0.18) * S, random.uniform(-0.18, 0.18) * S
     c = S / 2
     T1 = np.array([[1, 0, -c], [0, 1, -c], [0, 0, 1.0]])
@@ -174,6 +176,41 @@ def board_step():
 train_loop(board, board_step, STEPS, "board")
 board.eval()
 
+# ── which way up: the face-on view through a slightly-off calibration, spun by phi -> (sin phi, cos phi) ──────────
+O = 192; O_R = 170 * 1.3
+def rot(phi):
+    c, s_ = math.cos(phi), math.sin(phi); return np.array([[c, -s_, 0], [s_, c, 0], [0, 0, 1.0]])
+def view_map(toImg):
+    """3x3: view px -> picture px, for a face-on view of what toImg calls board mm."""
+    k = 2 * O_R / O; return toImg @ np.array([[k, 0, -O_R], [0, k, -O_R], [0, 0, 1.0]])
+def rectify(img, toImg):
+    return cv2.cvtColor(cv2.warpPerspective(img, view_map(toImg), (O, O), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT), cv2.COLOR_BGR2RGB)
+def sample_orient(f, aug):
+    phi = random.uniform(-math.pi, math.pi)
+    E = np.eye(3)
+    if aug:   # the board finder is never exact: a few mm out, a few % off in size, a little tilt
+        sc = random.uniform(0.93, 1.07); E = np.array([[sc * random.uniform(0.96, 1.04), random.uniform(-0.04, 0.04), random.uniform(-7, 7)],
+                                                         [random.uniform(-0.04, 0.04), sc * random.uniform(0.96, 1.04), random.uniform(-7, 7)],
+                                                         [random.uniform(-2e-4, 2e-4), random.uniform(-2e-4, 2e-4), 1.0]])
+    x = rectify(f["img"], f["toImg"] @ E @ rot(-phi))
+    if aug: x = photo_aug(x[:, :, ::-1]).astype(np.uint8)[:, :, ::-1]
+    return x, (math.sin(phi), math.cos(phi))
+class Orient(nn.Module):
+    def __init__(s):
+        super().__init__()
+        s.f = nn.Sequential(blk(3, 24, 2), blk(24, 32, 1), blk(32, 48, 2), blk(48, 48, 1), blk(48, 96, 2), blk(96, 96, 1),
+                            blk(96, 128, 2), blk(128, 128, 1), blk(128, 160, 2), nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(160, 2))
+    def forward(s, x): return s.f(x)
+orient = Orient()
+def orient_step():
+    fs = random.choices(train, k=BS * 2); xs, ys = [], []
+    for f in fs: x, t = sample_orient(f, True); xs.append(x); ys.append(t)
+    p = orient(to_tensor(xs)); t = torch.tensor(np.array(ys), dtype=torch.float32)
+    return (1 - F.cosine_similarity(p, t, dim=1)).mean() + 0.01 * ((p.norm(dim=1) - 1) ** 2).mean()
+OSTEPS = int(os.environ.get("ORIENT_STEPS", "5000"))
+train_loop(orient, orient_step, OSTEPS, "orient")
+orient.eval()
+
 refine = Refine()
 def refine_step():
     fs = random.choices(train, k=BS * 2); xs, ids, ys = [], [], []
@@ -189,12 +226,18 @@ def fit_h(src, dst):
         A.append([x, y, 1, 0, 0, 0, -u * x, -u * y, -u]); A.append([0, 0, 0, x, y, 1, -v * x, -v * y, -v])
     _, _, Vt = np.linalg.svd(np.array(A)); H = Vt[-1].reshape(3, 3); return H / H[2, 2]
 
-def find(f_img, spin=0.0):
+def find(f_img, use_orient=True):
     """The whole pipeline as the app runs it: rough points, then each sharpened. Returns 5 points in picture px."""
     h, w = f_img.shape[:2]; L = letterbox(h, w)
     x = cv2.cvtColor(cv2.warpPerspective(f_img, L, (S, S), borderValue=(0, 0, 0)), cv2.COLOR_BGR2RGB)
     with torch.no_grad(): p = board(to_tensor([x]))[0].numpy() * S
-    rough = warp_pts(np.linalg.inv(L), p); size = crop_size(rough); fine = rough.copy()
+    rough = warp_pts(np.linalg.inv(L), p)
+    if use_orient:
+        H0 = fit_h(PTS_MM, rough)
+        with torch.no_grad(): d = orient(to_tensor([rectify(f_img, H0)]))[0].numpy()
+        H1 = H0 @ rot(math.atan2(d[0], d[1]))
+        rough = np.array([apply(H1, q) for q in PTS_MM])
+    size = crop_size(rough); fine = rough.copy()
     xs, As = [], []
     for i in range(5):
         A = crop_for(f_img, rough[i], size); As.append(A); xs.append(cv2.cvtColor(refine_input(f_img, A, i)[0], cv2.COLOR_BGR2RGB))
@@ -205,10 +248,10 @@ def find(f_img, spin=0.0):
 
 def evaluate(items):
     out = {}
-    for stage in ("rough", "fine"):
+    for stage in ("rough", "fine", "fine-no-orient"):
         errs, right, total = [], 0, 0
         for f in items:
-            rough, fine = find(f["img"]); pts = rough if stage == "rough" else fine
+            rough, fine = find(f["img"], stage != "fine-no-orient"); pts = rough if stage == "rough" else fine
             truthInv = np.linalg.inv(f["toImg"])
             for i in range(5):
                 mm = apply(truthInv, pts[i]); errs.append(float(np.hypot(mm[0] - PTS_MM[i][0], mm[1] - PTS_MM[i][1])))
@@ -222,7 +265,14 @@ def evaluate(items):
     return out
 
 res = {"test": evaluate(test), "test_by_camera": {}, "train_sample": evaluate(random.sample(train, min(150, len(train)))),
-       "frames": {"train": len(train), "test": len(test)}, "steps": {"board": STEPS, "refine": RSTEPS}}
+       "frames": {"train": len(train), "test": len(test)}, "steps": {"board": STEPS, "refine": RSTEPS, "orient": OSTEPS}}
+# How often is the 20 the right way round (to the nearest segment)?
+ok = []
+for f in test:
+    x, t = sample_orient(f, False)
+    with torch.no_grad(): d = orient(to_tensor([x]))[0].numpy()
+    ok.append(abs((math.degrees(math.atan2(d[0], d[1]) - math.atan2(t[0], t[1])) + 180) % 360 - 180))
+ok.sort(); res["orient_test"] = {"within9deg": round(sum(e < 9 for e in ok) / len(ok), 4), "medianDeg": round(ok[len(ok) // 2], 2), "p90Deg": round(ok[int(len(ok) * .9)], 2)}
 for kind in ("ring-cam", "iphone"):
     sub = [f for f in test if f["cam"].startswith("iphone") == (kind == "iphone")]
     if sub: res["test_by_camera"][kind] = evaluate(sub)
@@ -243,5 +293,10 @@ for j, f in enumerate(random.sample(test, min(12, len(test)))):
 
 # ONNX for the browser.
 torch.onnx.export(board, torch.zeros(1, 3, S, S), f"{OUT}/board.onnx", input_names=["image"], output_names=["points"], opset_version=17, dynamo=False)
+torch.onnx.export(orient, torch.zeros(1, 3, O, O), f"{OUT}/orient.onnx", input_names=["view"], output_names=["dir"], opset_version=17, dynamo=False)
 torch.onnx.export(refine, torch.zeros(1, 8, C, C), f"{OUT}/refine.onnx", input_names=["crop"], output_names=["point"], opset_version=17, dynamic_axes={"crop": {0: "n"}, "point": {0: "n"}}, dynamo=False)
-print("exported", os.path.getsize(f"{OUT}/board.onnx"), os.path.getsize(f"{OUT}/refine.onnx"), flush=True)
+print("exported", os.path.getsize(f"{OUT}/board.onnx"), os.path.getsize(f"{OUT}/orient.onnx"), os.path.getsize(f"{OUT}/refine.onnx"), flush=True)
+# A few untouched held-out phone pictures, for testing the app with a fake camera.
+os.makedirs(f"{OUT}/raw", exist_ok=True)
+for j, f in enumerate([f for f in test if f["cam"].startswith("iphone")][:4] + random.sample(test, 4)):
+    cv2.imwrite(f"{OUT}/raw/{j:02d}-{f['cam']}.jpg", f["img"])
