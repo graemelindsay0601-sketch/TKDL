@@ -78,3 +78,6 @@
 .asl-disp-visit .ds > div.ok { border-color: rgba(60,200,120,.5); background: rgba(60,200,120,.08); }
 .asl-disp-visit .ds span { display: block; font: 700 10px/1 Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.5); }
 .asl-disp-visit .ds b { display: block; margin-top: 6px; font: 700 clamp(30px, 6vw, 52px)/1 Oswald, sans-serif; color: #fff; }
+.asl-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 4px 0 14px; padding: 11px 12px; border-radius: 12px;
+  background: transparent; border: 1px dashed rgba(255,255,255,.16); color: rgba(255,255,255,.6); font-size: 13px; font-weight: 600; }
+.asl-more:active { background: rgba(255,255,255,.04); }
