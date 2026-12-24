@@ -11,12 +11,14 @@ export type PlayerLine = {
   entryId: string; nights: number; nightsWithDarts: number; legsWon: number; legsLost: number;
   darts: number; scored: number; average: number; tons: number; ton40s: number; s180: number;
   checkoutHits: number; checkoutAttempts: number; highestCheckout: number; bestLeg: number | null; bestNightAverage: number;
+  /** Best 3-dart average in a single set (set play only), and the number of sets played. */
+  bestSetAverage: number; sets: number;
 };
-export type Award = { key: "average" | "s180" | "checkout" | "bestLeg" | "bestNight"; label: string; entryId: string; value: string };
+export type Award = { key: "average" | "s180" | "checkout" | "bestLeg" | "bestNight" | "bestSet"; label: string; entryId: string; value: string };
 export type TournamentStats = { nightsPlayed: number; nightsWithDarts: number; players: PlayerLine[]; awards: Award[] };
 
 const blank = (entryId: string): PlayerLine => ({ entryId, nights: 0, nightsWithDarts: 0, legsWon: 0, legsLost: 0, darts: 0, scored: 0, average: 0,
-  tons: 0, ton40s: 0, s180: 0, checkoutHits: 0, checkoutAttempts: 0, highestCheckout: 0, bestLeg: null, bestNightAverage: 0 });
+  tons: 0, ton40s: 0, s180: 0, checkoutHits: 0, checkoutAttempts: 0, highestCheckout: 0, bestLeg: null, bestNightAverage: 0, bestSetAverage: 0, sets: 0 });
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
 /** "2/3 · 67%" → [2, 3]. */
@@ -52,6 +54,10 @@ export function tournamentStats(nights: PlayedNight[]): TournamentStats {
           if (fin && fin[1] > l.highestCheckout) l.highestCheckout = fin[1];
         }
       }
+      // Each set's average (set play only).
+      const sets = new Map<number, [number, number]>();
+      for (const leg of legs) { if (!leg.set) continue; const t = sets.get(leg.set) ?? [0, 0]; for (const v of leg.v) if (v[0] === seat) { t[0] += v[3]; t[1] += v[1]; } sets.set(leg.set, t); }
+      for (const [d, sc] of sets.values()) { if (!d) continue; l.sets += 1; l.bestSetAverage = Math.max(l.bestSetAverage, round1((sc / d) * 3)); }
       l.darts += nightDarts; l.scored += nightScored;
       if (nightDarts) l.bestNightAverage = Math.max(l.bestNightAverage, round1((nightScored / nightDarts) * 3));
       const [h, a] = checkoutsOf(seat === 0 ? coRow?.a : coRow?.b);
@@ -71,5 +77,6 @@ export function tournamentStats(nights: PlayedNight[]): TournamentStats {
   const co = top("highestCheckout"); if (co) awards.push({ key: "checkout", label: "Highest checkout", entryId: co.entryId, value: String(co.highestCheckout) });
   const leg = top("bestLeg", true); if (leg && leg.bestLeg) awards.push({ key: "bestLeg", label: "Best leg", entryId: leg.entryId, value: `${leg.bestLeg} darts` });
   const night = top("bestNightAverage"); if (night) awards.push({ key: "bestNight", label: "Best night", entryId: night.entryId, value: `${night.bestNightAverage.toFixed(1)} avg` });
+  const set = top("bestSetAverage"); if (set) awards.push({ key: "bestSet", label: "Best set", entryId: set.entryId, value: `${set.bestSetAverage.toFixed(1)} avg` });
   return { nightsPlayed: nights.length, nightsWithDarts: withDarts, players, awards };
 }

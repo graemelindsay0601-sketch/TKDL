@@ -83,3 +83,18 @@ export function legLine(l: SavedLeg, p: 0 | 1): { darts: number; avg: number } {
   const darts = mine.reduce((n, v) => n + v[3], 0), scored = mine.reduce((n, v) => n + v[1], 0);
   return { darts, avg: darts ? (scored / darts) * 3 : 0 };
 }
+
+/** A player's 3-dart average over a group of legs (a set), or null with no darts. */
+export function setAverage(legs: SavedLeg[], p: 0 | 1): number | null {
+  let darts = 0, scored = 0;
+  for (const l of legs) for (const v of l.v) if (v[0] === p) { darts += v[3]; scored += v[1]; }
+  return darts ? (scored / darts) * 3 : null;
+}
+
+/** "Set 1 average" rows for the stats card, one per set (only for set play). */
+export function setAverageRows(legs: SavedLeg[]): StatRow[] {
+  return groupBySet(legs).filter(g => g.set !== null).map(g => {
+    const a = setAverage(g.legs, 0), b = setAverage(g.legs, 1);
+    return { label: `Set ${g.set} average`, a: a === null ? "–" : a.toFixed(1), b: b === null ? "–" : b.toFixed(1), better: "high" as const };
+  });
+}

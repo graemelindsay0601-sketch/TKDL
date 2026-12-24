@@ -4,7 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, X } from "lucide-react";
-import { groupBySet, leader, legLine, type MatchSummary, type SavedLeg } from "./match-stats";
+import { groupBySet, leader, legLine, setAverage, setAverageRows, type MatchSummary, type SavedLeg } from "./match-stats";
 import { setsLabel, lengthLabel } from "./api";
 
 export type NightPick = { fixtureId: string; kind?: string; number?: number; title: string; nameA: string; nameB: string };
@@ -47,7 +47,7 @@ export function NightView({ tournamentId, pick, onClose }: { tournamentId: strin
           {p.report && <Report r={p.report} />}
           {p.stats?.summary && <>
             <div className="tn-stats-head"><b className={wIdx === 0 ? "w" : ""}>{names[0]}</b><span /><b className={wIdx === 1 ? "w" : ""}>{names[1]}</b></div>
-            {p.stats.summary.rows.map(r => { const l = leader(r); return (
+            {[...p.stats.summary.rows.slice(0, 1), ...(p.stats.summary.kind === "x01" ? setAverageRows(legs) : []), ...p.stats.summary.rows.slice(1)].map(r => { const l = leader(r); return (
               <div className="tn-stats-row" key={r.label}><strong className={l === "a" ? "lead" : ""}>{r.a}</strong><span>{r.label}</span><strong className={l === "b" ? "lead" : ""}>{r.b}</strong></div>
             ); })}
           </>}
@@ -58,6 +58,9 @@ export function NightView({ tournamentId, pick, onClose }: { tournamentId: strin
                   <b>{g.set ? `Set ${g.set}` : "Legs"}</b>
                   {g.set && <span><i className={g.score[0] > g.score[1] ? "w" : ""}>{names[0]} {g.score[0]}</i> – <i className={g.score[1] > g.score[0] ? "w" : ""}>{g.score[1]} {names[1]}</i></span>}
                 </div>
+                {g.set && p.stats?.summary?.kind !== "cricket" && (() => { const a = setAverage(g.legs, 0), b = setAverage(g.legs, 1); return a !== null || b !== null ? (
+                  <div className="tn-nv-savg"><span className={a !== null && b !== null && a > b ? "w" : ""}>{a === null ? "–" : a.toFixed(1)} avg</span><small>set average</small><span className={a !== null && b !== null && b > a ? "w" : ""}>{b === null ? "–" : b.toFixed(1)} avg</span></div>
+                ) : null; })()}
                 {g.legs.map(l => {
                   const k = `${g.set ?? 0}-${l.leg}`; const a = legLine(l, 0), b = legLine(l, 1);
                   return (
