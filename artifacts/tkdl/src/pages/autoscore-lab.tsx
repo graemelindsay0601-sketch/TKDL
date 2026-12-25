@@ -41,6 +41,19 @@ function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null 
   return { w, h, data: ctx.getImageData(0, 0, w, h).data, channels: 4 };
 }
 
+/** Of the ways round the colours allow (two segments apart), the one whose 20 is where the trained finder puts it. */
+function wayRound(colour: Calibration, model: Calibration): { cal: Calibration; numbersSure: boolean } {
+  const m20 = apply(model.toImg, { x: 0, y: -170 }), bull = apply(colour.toImg, { x: 0, y: 0 });
+  let best = colour, bestD = Infinity;
+  for (let k = -4; k <= 5; k++) {
+    const c = turnNumbers(colour, 2 * k), p = apply(c.toImg, { x: 0, y: -170 }), d = Math.hypot(p.x - m20.x, p.y - m20.y);
+    if (d < bestD) { bestD = d; best = c; }
+  }
+  // Sure if the trained finder's 20 is well within a segment of it (a segment out is about a third of the radius).
+  const r = Math.hypot(m20.x - bull.x, m20.y - bull.y) || 1;
+  return { cal: best, numbersSure: bestD < r * 0.15 };
+}
+
 export default function AutoscoreLab() {
   const on = useFeature("autoscore_lab");
   const [tab, setTab] = useState<"lab" | "results">("lab");
@@ -156,7 +169,11 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     await new Promise(r => setTimeout(r, 60));   // let "Finding the board…" show first
     // Its colours first (quick, nothing to download), then the trained board finder if it's there.
     let res: { cal: Calibration; sure: boolean; numbersSure?: boolean } | null = img ? findBoardByColour(img, W) : null;
-    if (!res?.sure && img) res = (await findBoard(img, W).catch(() => null)) ?? res;
+    const model = img ? await findBoard(img, W).catch(() => null) : null;
+    if (res?.sure && model && model.kept >= 30) {
+      // Colours give the exact rings; the trained finder has learned the numbers, so let it say which way round.
+      res = { ...res, ...wayRound(res.cal, model.cal) };
+    } else if (!res?.sure && model) res = model;
     if (res?.sure) { setTaps(res.cal.img); setCal(res.cal); setNumbersOk(res.numbersSure ?? true); setFound("auto"); setStage("check"); return; }
     setTaps([]); setCal(null); setStage("calibrate");
     setFindNote(res ? "Couldn't make the board out clearly. Move the phone so the whole board is in view and press Find the board, or tap it yourself." : "Couldn't find the board automatically here. Tap it yourself on the picture.");
