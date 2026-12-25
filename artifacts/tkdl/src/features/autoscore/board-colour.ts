@@ -263,9 +263,10 @@ export function findBoardByColour(img: ImageData, labW: number): ColourFound | n
     const top = apply(H0, { x: 0, y: -170 });
     if (Math.abs((Math.atan2(top.x - e.cx, -(top.y - e.cy)) * 180) / Math.PI) > 60) continue;
     const a1 = align(coarse, H0, 12), a2 = align(fine, a1.H, 10);
-    const t = apply(a2.H, { x: 0, y: -170 }), m0 = apply(a2.H, { x: 0, y: 0 });
-    // How far the 20 is from straight up, in degrees (0 = upright phone).
-    const up = Math.abs((Math.atan2(t.x - m0.x, -(t.y - m0.y)) * 180) / Math.PI);
+    // How far the 20 is from "up" in the picture, measured round the board itself in degrees (0 = upright phone).
+    // On the board, not in the picture: seen side-on the board is squashed and segments look closer together.
+    const m0 = apply(a2.H, { x: 0, y: 0 }), u = apply(invert(a2.H), { x: m0.x, y: m0.y - 20 });
+    const up = Math.abs((Math.atan2(u.x, -u.y) * 180) / Math.PI);
     fits.push({ ...a2, up });
   }
   if (!fits.length) return null;
@@ -274,8 +275,8 @@ export function findBoardByColour(img: ImageData, labW: number): ColourFound | n
   const topCc = Math.max(...fits.map(f => f.cc)), good = fits.filter(f => f.cc >= topCc - 0.05 && f.H.every(Number.isFinite));
   if (!good.length) return null;
   good.sort((a, b) => a.up - b.up);
-  const pick = good[0], next = good[1];
-  const numbersSure = pick.up <= 12 && (!next || next.up >= 24);
+  const pick = good[0];
+  const numbersSure = pick.up <= 12;   // the next red segment is then at least 24° further round
   const s = labW / w, toImg = [pick.H[0] * s, pick.H[1] * s, pick.H[2] * s, pick.H[3] * s, pick.H[4] * s, pick.H[5] * s, pick.H[6], pick.H[7], pick.H[8]];
   const toBoard = invert(toImg);
   if (!toBoard.every(Number.isFinite)) return null;

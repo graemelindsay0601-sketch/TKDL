@@ -353,7 +353,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       {stage === "check" && place && (
         <section className="asl-card">
           <p className="asl-prompt">{found === "auto"
-            ? numbersOk ? <><b>Found the board.</b> Do the gold lines sit on its wires, with the 20 at the top?</>
+            ? numbersOk ? <><b>Found the board.</b> Do the gold lines sit on its wires, and do the numbers match the board's?</>
               : <><b>Found the board, but check the numbers:</b> is the 20 on the screen where the 20 is on the board? If not, turn them.</>
             : "Do the gold lines sit on the board's wires?"}</p>
           {found === "auto" && (
