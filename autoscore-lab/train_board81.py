@@ -124,7 +124,7 @@ class Board81(nn.Module):
 
 def to_tensor(rgbs): return torch.tensor(np.stack([r.astype(np.float32).transpose(2, 0, 1) / 255.0 for r in rgbs]))
 torch.set_num_threads(os.cpu_count() or 4)
-STEPS = int(os.environ.get("BOARD_STEPS", "9000")); BS = 20
+STEPS = int(os.environ.get("BOARD_STEPS", "8000")); BS = int(os.environ.get("BS", "16"))
 model = Board81()
 opt = torch.optim.AdamW(model.parameters(), lr=2e-3, weight_decay=1e-4)
 sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=2e-3, total_steps=STEPS)
@@ -136,7 +136,13 @@ for st in range(STEPS):
     l = (F.smooth_l1_loss(pred, y, beta=0.004, reduction="none").sum(2) * m).sum() / m.sum().clamp(min=1)
     opt.zero_grad(); l.backward(); opt.step(); sched.step(); run = run * 0.98 + l.item() * 0.02
     if (st + 1) % 500 == 0: print(f"step {st+1}/{STEPS} loss {run:.5f} ({time.time()-t:.0f}s)", flush=True)
+    if (st + 1) % 1000 == 0: torch.save(model.state_dict(), f"{OUT}/board81.pt")
 model.eval()
+# Save straight away, before any testing, so a run stopped later still keeps the model.
+torch.save(model.state_dict(), f"{OUT}/board81.pt")
+torch.onnx.export(model, torch.zeros(1, 3, S, S), f"{OUT}/board81.onnx", input_names=["image"], output_names=["points"], opset_version=17, dynamo=False)
+print("exported", os.path.getsize(f"{OUT}/board81.onnx"), flush=True)
+
 
 # ── the pipeline the app runs ────────────────────────────────────────────────────────────────────────────────────
 def fit_h(src, dst, w=None):
@@ -201,6 +207,3 @@ for j, f in enumerate(random.sample(test, min(12, len(test)))):
         a = math.radians(kk * 18 + 9); cv2.line(im, tuple(np.int32(apply(H, (16 * math.sin(a), -16 * math.cos(a))))), tuple(np.int32(apply(H, (170 * math.sin(a), -170 * math.cos(a))))), (0, 255, 255), 1, cv2.LINE_AA)
     cv2.putText(im, "20", tuple(np.int32(apply(H, (0, -195)))), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 255), 2)
     cv2.imwrite(f"{OUT}/board81-shots/{j:02d}-{f['cam']}.jpg", im)
-torch.save(model.state_dict(), f"{OUT}/board81.pt")
-torch.onnx.export(model, torch.zeros(1, 3, S, S), f"{OUT}/board81.onnx", input_names=["image"], output_names=["points"], opset_version=17, dynamo=False)
-print("exported", os.path.getsize(f"{OUT}/board81.onnx"), flush=True)
