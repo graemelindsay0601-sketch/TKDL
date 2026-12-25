@@ -1,0 +1,55 @@
+[0;93m2026-12-25 10:30:19.527176876 [W:onnxruntime:Default, device_discovery.cc:95 GetPciBusId] Skipping pci_bus_id for PCI path at "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171" because filename "5620e0c7-8062-4dce-aeb7-520c7ef76171" did not match expected pattern of [0-9a-f]+:[0-9a-f]+:[0-9a-f]+[.][0-9a-f]+[m
+{
+ "ring-cam": {
+  "frames": 2331,
+  "sureFrames": 277,
+  "pointMedianMm": 198.07,
+  "pointP90Mm": 321.5,
+  "dartsSameScore": 0.183,
+  "darts": 825,
+  "colourGeometry": {
+   "pointMedianMm": 2.3,
+   "pointP90Mm": 7.24,
+   "pointMaxMm": 55.3,
+   "dartsSameScore": 0.9079
+  },
+  "model": {
+   "pointMedianMm": 1.58,
+   "pointP90Mm": 5.0,
+   "pointMaxMm": 331.6,
+   "dartsSameScore": 0.9236
+  },
+  "colour+model": {
+   "pointMedianMm": 2.3,
+   "pointP90Mm": 7.24,
+   "pointMaxMm": 305.8,
+   "dartsSameScore": 0.9079
+  }
+ },
+ "iphone": {
+  "frames": 277,
+  "sureFrames": 275,
+  "pointMedianMm": 1.06,
+  "pointP90Mm": 105.01,
+  "dartsSameScore": 0.7985,
+  "darts": 804,
+  "colourGeometry": {
+   "pointMedianMm": 0.95,
+   "pointP90Mm": 2.26,
+   "pointMaxMm": 67.2,
+   "dartsSameScore": 0.9303
+  },
+  "model": {
+   "pointMedianMm": 2.15,
+   "pointP90Mm": 4.25,
+   "pointMaxMm": 14.7,
+   "dartsSameScore": 0.9403
+  },
+  "colour+model": {
+   "pointMedianMm": 0.95,
+   "pointP90Mm": 2.26,
+   "pointMaxMm": 67.2,
+   "dartsSameScore": 0.9303
+  }
+ }
+}
