@@ -1,11 +1,11 @@
 /**
  * Autoscore Lab (24 Dec 2026): a test bench for camera auto-scoring with one phone. Set the phone to the side of the
- * board, tap four points to calibrate, and throw. Every detector (features/autoscore/engines.ts) guesses each dart;
+ * board; it finds the board by itself (or you tap four points), and throw. Every detector (features/autoscore/engines.ts) guesses each dart;
  * you say what it really was, and that's saved with small before/after pictures. The Results tab shows which detector
  * is right most often, so the numbers decide which one goes into the scorer. Behind the "autoscore_lab" switch.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, RotateCcw, Trash2, Download, MonitorSmartphone, Link2 } from "lucide-react";
+import { Camera, Check, RotateCcw, RotateCw, Trash2, Download, MonitorSmartphone, Link2 } from "lucide-react";
 import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
@@ -15,13 +15,15 @@ import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/mo
 import type { Rgb } from "@/features/autoscore/model-crop";
 import { LabLink, joinRoom, keepAwake, dartBeep, type LinkMsg, type LinkState } from "@/features/autoscore/link";
 import { DisplayScreen } from "@/features/autoscore/DisplayScreen";
+import { findBoard, grabForFinder, loadBoardFinder } from "@/features/autoscore/board-finder";
+import { findBoardByColour, turnNumbers } from "@/features/autoscore/board-colour";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
 const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878", "diff-model": "#ff6ad5", "where+tip": "#ff8a3d" };
 type Frame = { gray: Gray; rgba: ImageData };
 type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
-type Stage = "intro" | "calibrate" | "check" | "play";
+type Stage = "intro" | "find" | "calibrate" | "check" | "play";
 /** The last calibration on this device, so a phone that hasn't moved needn't be tapped again. */
 const CAL_KEY = "tkdl:asl-cal";
 type SavedCal = { img: Pt[]; w: number; h: number; at: string };
@@ -140,6 +142,25 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   // Keep the phone awake while the camera's on: the camera stops if the screen locks.
   useEffect(() => { if (stage === "intro") return; return keepAwake(); }, [stage]);
   const [savedCal, setSavedCal] = useState<SavedCal | null>(() => loadCal());
+  // Find the board by itself (board-finder.ts). `found` says how the lines on screen came about, for the wording.
+  const [found, setFound] = useState<"auto" | "hand" | "saved" | null>(null);
+  const [findNote, setFindNote] = useState("");
+  const [numbersOk, setNumbersOk] = useState(true);
+  const [showPair, setShowPair] = useState(() => !!new URLSearchParams(location.search).get("pair"));
+  useEffect(() => { void loadBoardFinder(); }, []);
+  const autoFind = async () => {
+    const v = videoRef.current; if (!v) return;
+    setStage("find"); setFindNote(""); setErr(null);
+    const f = grab(v, workRef.current), img = grabForFinder(v);
+    if (f) setStill(f);
+    await new Promise(r => setTimeout(r, 60));   // let "Finding the board…" show first
+    // Its colours first (quick, nothing to download), then the trained board finder if it's there.
+    let res: { cal: Calibration; sure: boolean; numbersSure?: boolean } | null = img ? findBoardByColour(img, W) : null;
+    if (!res?.sure && img) res = (await findBoard(img, W).catch(() => null)) ?? res;
+    if (res?.sure) { setTaps(res.cal.img); setCal(res.cal); setNumbersOk(res.numbersSure ?? true); setFound("auto"); setStage("check"); return; }
+    setTaps([]); setCal(null); setStage("calibrate");
+    setFindNote(res ? "Couldn't make the board out clearly. Move the phone so the whole board is in view and press Find the board, or tap it yourself." : "Couldn't find the board automatically here. Tap it yourself on the picture.");
+  };
   useEffect(() => () => link?.close(), [link]);
   const place = useMemo(() => (cal && still ? placement(cal, still.gray.w, still.gray.h) : null), [cal, still]);
 
@@ -148,8 +169,8 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
       const v = videoRef.current!; v.srcObject = stream; await v.play();
-      setStage("calibrate"); setTaps([]); setCal(null);
-      setTimeout(() => setStill(grab(v, workRef.current)), 600);
+      setTaps([]); setCal(null); setStage("find");
+      setTimeout(() => void autoFind(), 700);
     } catch (e) { setErr(`Couldn't open the camera: ${(e as Error).message}`); }
   };
   useEffect(() => () => { const s = videoRef.current?.srcObject as MediaStream | null; s?.getTracks().forEach(t => t.stop()); }, []);
@@ -184,7 +205,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const onUp = () => {
     if (!loupe) return;
     const next = [...taps, { x: loupe.x, y: loupe.y }]; setTaps(next); setLoupe(null);
-    if (next.length === 4) { try { setCal(calibrate(next)); setStage("check"); } catch { setErr("Those points don't make a board shape. Try again."); setTaps([]); } }
+    if (next.length === 4) { try { setCal(calibrate(next)); setFound("hand"); setStage("check"); } catch { setErr("Those points don't make a board shape. Try again."); setTaps([]); } }
   };
 
   const startPlay = () => {
@@ -281,9 +302,13 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
             <li><b>Even light.</b> A light ring helps most; avoid hard shadows and changing daylight.</li>
           </ol>
           <button className="asl-go" onClick={startCamera}><Camera size={18} /> Open the camera</button>
+          <p className="asl-note">It finds the board by itself. If it can't, you tap four points instead.</p>
         </section>
       )}
-      {stage === "intro" || stage === "check" ? (
+      {(stage === "intro" || stage === "check") && !showPair && !linked ? (
+        <button className="asl-more" onClick={() => setShowPair(true)}><MonitorSmartphone size={16} /> Use a second screen for the scores (optional)</button>
+      ) : null}
+      {(stage === "intro" || stage === "check") && (showPair || linked > 0) ? (
         <section className="asl-card asl-pair">
           <h2><MonitorSmartphone size={16} /> Scores on another screen</h2>
           {linked ? <p className="asl-place ok"><b>Linked to {linked === 1 ? "a display screen" : `${linked} screens`}</b><small>Each dart and the buttons show there too; this phone keeps watching the board.</small></p> : <>
@@ -296,7 +321,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
             {linkErr && <p className="asl-err">{linkErr}</p>}
             {stage === "intro" && <div className="asl-row"><button onClick={onDisplay}><MonitorSmartphone size={16} /> This device shows the scores</button></div>}
           </>}
-          <p className="asl-note">One device on its own works too: everything shows on this phone.</p>
+          {!linked && <div className="asl-row"><button onClick={() => setShowPair(false)}>Just this phone</button></div>}
         </section>
       ) : null}
 
@@ -306,14 +331,20 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
         {loupe && still && <Loupe frame={still} at={loupe} />}
       </div>
 
+      {stage === "find" && (
+        <section className="asl-card"><p className="asl-prompt">Finding the board… keep the phone still.</p></section>
+      )}
+
       {stage === "calibrate" && (
         <section className="asl-card">
+          {findNote && <p className="asl-warn">{findNote}</p>}
           <p className="asl-prompt">{taps.length < 4 ? <>Tap the <b>outside edge of the double ring</b>, in the middle of the <b>{CAL_NAMES[taps.length]}</b>. Hold and drag to fine-tune.</> : "Working it out…"}</p>
           <div className="asl-row">
             <button onClick={() => { setTaps([]); setStill(grab(videoRef.current!, workRef.current)); }}><RotateCcw size={16} /> New picture</button>
             {taps.length > 0 && <button onClick={() => setTaps(t => t.slice(0, -1))}>Undo tap</button>}
+            {taps.length === 0 && <button onClick={() => void autoFind()}><Camera size={16} /> Find the board</button>}
             {taps.length === 0 && savedCal && still && savedCal.w === still.gray.w && savedCal.h === still.gray.h && (
-              <button className="asl-go sm" onClick={() => { setTaps(savedCal.img); setCal(calibrate(savedCal.img)); setStage("check"); }}>Use last calibration</button>
+              <button className="asl-go sm" onClick={() => { setTaps(savedCal.img); setCal(calibrate(savedCal.img)); setFound("saved"); setStage("check"); }}>Use last calibration</button>
             )}
           </div>
         </section>
@@ -321,10 +352,20 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
 
       {stage === "check" && place && (
         <section className="asl-card">
-          <p className="asl-prompt">Do the gold lines sit on the board's wires?</p>
+          <p className="asl-prompt">{found === "auto"
+            ? numbersOk ? <><b>Found the board.</b> Do the gold lines sit on its wires, and do the numbers match the board's?</>
+              : <><b>Found the board, but check the numbers:</b> is the 20 on the screen where the 20 is on the board? If not, turn them.</>
+            : "Do the gold lines sit on the board's wires?"}</p>
+          {found === "auto" && (
+            <div className="asl-row">
+              <button onClick={() => { const c = turnNumbers(cal!, -2); setCal(c); setTaps(c.img); setNumbersOk(true); }}><RotateCcw size={16} /> Turn numbers</button>
+              <button onClick={() => { const c = turnNumbers(cal!, 2); setCal(c); setTaps(c.img); setNumbersOk(true); }}>Turn numbers <RotateCw size={16} /></button>
+            </div>
+          )}
           <div className={`asl-place${place.ok ? " ok" : ""}`}><b>{place.advice}</b><small>About {place.angle}° to the side · board fills {Math.round(place.fill * 100)}% of the picture</small></div>
           <div className="asl-row">
-            <button onClick={() => { setTaps([]); setStage("calibrate"); setStill(grab(videoRef.current!, workRef.current)); }}><RotateCcw size={16} /> Redo</button>
+            <button onClick={() => void autoFind()}><RotateCcw size={16} /> Find again</button>
+            <button onClick={() => { setTaps([]); setFindNote(""); setStage("calibrate"); setStill(grab(videoRef.current!, workRef.current)); }}>Mark it by hand</button>
             <button className="asl-go" onClick={startPlay}><Check size={18} /> Lines look right: start</button>
           </div>
           <p className="asl-note">Start with the board empty: it takes its first picture when you press start.</p>

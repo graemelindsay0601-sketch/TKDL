@@ -74,7 +74,7 @@ export function DisplayScreen({ onBack }: { onBack: () => void }) {
           <div className="asl-disp-top">
             <div className="asl-view asl-disp-video">{video ? <video ref={vRef} autoPlay playsInline muted /> : <p className="asl-empty sm">The board picture appears here when the phone's camera is on.</p>}</div>
             <section className="asl-card asl-disp-visit">
-              <small>{state?.stage === "play" ? "This visit" : state?.stage === "calibrate" ? "Calibrating on the phone" : state?.stage === "check" ? "Checking the lines on the phone" : "Linked"}</small>
+              <small>{state?.stage === "play" ? "This visit" : state?.stage === "find" ? "Finding the board on the phone" : state?.stage === "calibrate" ? "Calibrating on the phone" : state?.stage === "check" ? "Checking the lines on the phone" : "Linked"}</small>
               <div className="ds">{[0, 1, 2].map(k => { const d = visit[k]; const g = d && best(d); return (
                 <div key={k} className={d ? (d.status === "saved" ? "ok" : "on") : ""}><span>Dart {k + 1}</span><b>{d ? (d.confirmed ?? g?.label ?? "?") : "–"}</b></div>
               ); })}</div>
