@@ -16,12 +16,13 @@ let loading: Promise<{ ort: Ort; s: Sess; where: Sess | null } | null> | null = 
 export function loadTipModel() {
   return loading ??= (async () => {
     const head = await fetch("/autoscore/tip.onnx", { method: "HEAD" }).catch(() => null);
-    if (!head?.ok) return null;
+    if (!head?.ok || (head.headers.get("content-type") ?? "").includes("html")) return null;
     const ort = await import("onnxruntime-web/wasm");
     ort.env.wasm.wasmPaths = { wasm: wasmUrl, mjs: mjsUrl };
     ort.env.wasm.numThreads = 1;
     const s = await ort.InferenceSession.create("/autoscore/tip.onnx", { executionProviders: ["wasm"] });
-    const hasWhere = (await fetch("/autoscore/where.onnx", { method: "HEAD" }).catch(() => null))?.ok;
+    const w = await fetch("/autoscore/where.onnx", { method: "HEAD" }).catch(() => null);
+    const hasWhere = !!w?.ok && !(w.headers.get("content-type") ?? "").includes("html");
     const where = hasWhere ? await ort.InferenceSession.create("/autoscore/where.onnx", { executionProviders: ["wasm"] }) : null;
     return { ort, s, where };
   })().catch(() => null);
