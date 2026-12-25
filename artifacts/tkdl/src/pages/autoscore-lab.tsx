@@ -5,7 +5,7 @@
  * is right most often, so the numbers decide which one goes into the scorer. Behind the "autoscore_lab" switch.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Check, RotateCcw, Trash2, Download, MonitorSmartphone, Link2 } from "lucide-react";
+import { Camera, Check, RotateCcw, RotateCw, Trash2, Download, MonitorSmartphone, Link2 } from "lucide-react";
 import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
@@ -16,7 +16,7 @@ import type { Rgb } from "@/features/autoscore/model-crop";
 import { LabLink, joinRoom, keepAwake, dartBeep, type LinkMsg, type LinkState } from "@/features/autoscore/link";
 import { DisplayScreen } from "@/features/autoscore/DisplayScreen";
 import { findBoard, grabForFinder, loadBoardFinder } from "@/features/autoscore/board-finder";
-import { findBoardByColour } from "@/features/autoscore/board-colour";
+import { findBoardByColour, turnNumbers } from "@/features/autoscore/board-colour";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
@@ -145,6 +145,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   // Find the board by itself (board-finder.ts). `found` says how the lines on screen came about, for the wording.
   const [found, setFound] = useState<"auto" | "hand" | "saved" | null>(null);
   const [findNote, setFindNote] = useState("");
+  const [numbersOk, setNumbersOk] = useState(true);
   const [showPair, setShowPair] = useState(() => !!new URLSearchParams(location.search).get("pair"));
   useEffect(() => { void loadBoardFinder(); }, []);
   const autoFind = async () => {
@@ -154,9 +155,9 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     if (f) setStill(f);
     await new Promise(r => setTimeout(r, 60));   // let "Finding the board…" show first
     // Its colours first (quick, nothing to download), then the trained board finder if it's there.
-    let res: { cal: Calibration; sure: boolean } | null = img ? findBoardByColour(img, W) : null;
+    let res: { cal: Calibration; sure: boolean; numbersSure?: boolean } | null = img ? findBoardByColour(img, W) : null;
     if (!res?.sure && img) res = (await findBoard(img, W).catch(() => null)) ?? res;
-    if (res?.sure) { setTaps(res.cal.img); setCal(res.cal); setFound("auto"); setStage("check"); return; }
+    if (res?.sure) { setTaps(res.cal.img); setCal(res.cal); setNumbersOk(res.numbersSure ?? true); setFound("auto"); setStage("check"); return; }
     setTaps([]); setCal(null); setStage("calibrate");
     setFindNote(res ? "Couldn't make the board out clearly. Move the phone so the whole board is in view and press Find the board, or tap it yourself." : "Couldn't find the board automatically here. Tap it yourself on the picture.");
   };
@@ -351,7 +352,16 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
 
       {stage === "check" && place && (
         <section className="asl-card">
-          <p className="asl-prompt">{found === "auto" ? <><b>Found the board.</b> Do the gold lines sit on its wires, with the 20 at the top?</> : "Do the gold lines sit on the board's wires?"}</p>
+          <p className="asl-prompt">{found === "auto"
+            ? numbersOk ? <><b>Found the board.</b> Do the gold lines sit on its wires, with the 20 at the top?</>
+              : <><b>Found the board, but check the numbers:</b> is the 20 on the screen where the 20 is on the board? If not, turn them.</>
+            : "Do the gold lines sit on the board's wires?"}</p>
+          {found === "auto" && (
+            <div className="asl-row">
+              <button onClick={() => { const c = turnNumbers(cal!, -2); setCal(c); setTaps(c.img); setNumbersOk(true); }}><RotateCcw size={16} /> Turn numbers</button>
+              <button onClick={() => { const c = turnNumbers(cal!, 2); setCal(c); setTaps(c.img); setNumbersOk(true); }}>Turn numbers <RotateCw size={16} /></button>
+            </div>
+          )}
           <div className={`asl-place${place.ok ? " ok" : ""}`}><b>{place.advice}</b><small>About {place.angle}° to the side · board fills {Math.round(place.fill * 100)}% of the picture</small></div>
           <div className="asl-row">
             <button onClick={() => void autoFind()}><RotateCcw size={16} /> Find again</button>

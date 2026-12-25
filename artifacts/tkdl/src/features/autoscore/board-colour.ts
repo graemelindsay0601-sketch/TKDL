@@ -7,8 +7,11 @@
  *      flight) — that's the outside of the double ring;
  *   3. try the 20 at each red segment near the top of the picture, and for each one line a drawing of a face-on board
  *      (red = +1, green = -1) up with the picture, tilt and all; keep the one that matches best.
- * It uses thousands of pixels, so it's steady, and it works on any standard red/green board. The phone needs to be
- * roughly upright (the 20 within 60° of the top). Very side-on views fail and say so.
+ *   4. the colours repeat every two segments, so the 20 is taken as the red segment nearest the top of the picture.
+ *      That's right whenever the phone is roughly upright (portrait or landscape). When two red segments are about
+ *      equally near the top, it says the numbers need checking, and the lab offers one-tap buttons to turn them.
+ * The rings and wires themselves are found either way. It uses thousands of pixels, so it's steady. Very side-on,
+ * dark or blurry views fail and say so.
  */
 import { apply, invert, CAL_BOARD, type Calibration, type Pt } from "./geometry.ts";
 
@@ -34,15 +37,34 @@ const TEMPLATE = (() => {
 type Gray = { w: number; h: number; d: Float32Array };
 
 /** Red minus green (1 / -1 / 0), as OpenCV's HSV thresholds would see it. */
-function colourMasks(img: ImageData): { sig: Gray; mask: Uint8Array } {
-  const { width: w, height: h, data } = img, sig = new Float32Array(w * h), mask = new Uint8Array(w * h);
+/** The picture lightly smoothed (3 x 3) and brightened if it's dark, as RGB. */
+function prepare(img: ImageData): Uint8ClampedArray {
+  const { width: w, height: h, data } = img, out = new Uint8ClampedArray(w * h * 3), hist = new Uint32Array(256);
+  for (let p = 0; p < w * h; p++) hist[Math.max(data[p * 4], data[p * 4 + 1], data[p * 4 + 2])]++;
+  let acc = 0, p98 = 255; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= w * h * 0.98) { p98 = v; break; } }
+  const gain = p98 < 220 ? Math.min(2.5, 230 / Math.max(1, p98)) : 1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) {
+    let s = 0, n = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; s += data[(yy * w + xx) * 4 + c]; n++;
+    }
+    out[(y * w + x) * 3 + c] = (s / n) * gain;
+  }
+  return out;
+}
+function hsv(r: number, g: number, b: number): [number, number, number] {
+  const v = Math.max(r, g, b), mn = Math.min(r, g, b), c = v - mn, s = v ? (c * 255) / v : 0;
+  let hue = 0;
+  if (c > 0) hue = v === r ? ((g - b) / c) * 60 : v === g ? ((b - r) / c) * 60 + 120 : ((r - g) / c) * 60 + 240;
+  if (hue < 0) hue += 360;
+  return [hue / 2, s, v];
+}
+
+function colourMasks(rgb: Uint8ClampedArray, w: number, h: number): { sig: Gray; mask: Uint8Array } {
+  const sig = new Float32Array(w * h), mask = new Uint8Array(w * h);
   for (let p = 0; p < w * h; p++) {
-    const r = data[p * 4], g = data[p * 4 + 1], b = data[p * 4 + 2];
-    const v = Math.max(r, g, b), mn = Math.min(r, g, b), c = v - mn, s = v ? (c * 255) / v : 0;
-    let hue = 0;
-    if (c > 0) hue = v === r ? ((g - b) / c) * 60 : v === g ? ((b - r) / c) * 60 + 120 : ((r - g) / c) * 60 + 240;
-    if (hue < 0) hue += 360;
-    const H = hue / 2;
+    const r = rgb[p * 3], g = rgb[p * 3 + 1], b = rgb[p * 3 + 2];
+    const [H, s, v] = hsv(r, g, b);
     const isRed = (H <= 10 || H >= 165) && s >= 90 && v >= 50, isGreen = H >= 38 && H <= 95 && s >= 60 && v >= 35;
     sig[p] = isRed ? 1 : isGreen ? -1 : 0; mask[p] = isRed || isGreen ? 1 : 0;
   }
@@ -205,7 +227,18 @@ function align(img: Gray, H0: number[], iters: number): { H: number[]; cc: numbe
   return { H: [h[0] / 200, h[1] / 200, h[2], h[3] / 200, h[4] / 200, h[5], h[6] / 200, h[7] / 200, 1], cc };
 }
 
-export type ColourFound = { cal: Calibration; match: number; sure: boolean };
+/** `sure`: the rings and wires are found. `numbersSure`: and the 20 is the right one (else ask to check). */
+export type ColourFound = { cal: Calibration; match: number; numbersSure: boolean; sure: boolean };
+
+/** The same board with its numbers turned by `segments` (positive = clockwise), for the "turn the numbers" buttons. */
+export function turnNumbers(cal: Calibration, segments: number): Calibration {
+  const a = (segments * 18 * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), H = cal.toImg;
+  // board point b is now drawn where (b turned by a) was: toImg' = toImg · Rot(a)
+  const R = [c, -s, 0, s, c, 0, 0, 0, 1], M = new Array(9).fill(0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) for (let k = 0; k < 3; k++) M[i * 3 + j] += H[i * 3 + k] * R[k * 3 + j];
+  const toBoard = invert(M);
+  return { img: CAL_BOARD.map(p => apply(M, p)), toBoard, toImg: M };
+}
 
 /** Find the board in `img` (any size; worked on at up to 512 px). The calibration is in the lab's `labW`-wide picture. */
 export function findBoardByColour(img: ImageData, labW: number): ColourFound | null {
@@ -216,11 +249,11 @@ export function findBoardByColour(img: ImageData, labW: number): ColourFound | n
     const d = document.createElement("canvas"); d.width = Math.round(img.width * k0); d.height = Math.round(img.height * k0);
     const ctx = d.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(c, 0, 0, d.width, d.height); work = ctx.getImageData(0, 0, d.width, d.height);
   }
-  const { width: w, height: h } = work, { sig, mask } = colourMasks(work);
+  const { width: w, height: h } = work, rgb = prepare(work), { sig, mask } = colourMasks(rgb, w, h);
   const out = outline(mask, w, h); if (!out) return null;
   const e = ransacEllipse(out); if (!e) return null;
   const coarse = blur(sig, 2.5), fine = blur(sig, 1.0);
-  let best: { H: number[]; cc: number; up: number } | null = null;
+  const fits: { H: number[]; cc: number; up: number }[] = [];
   for (let s = 0; s < 20; s++) {
     // Board mm → picture: circle of 170 mm onto the ellipse, the 20 turned by s segments.
     const phi = (s * 18 * Math.PI) / 180, c = Math.cos(e.t), sn = Math.sin(e.t), cp = Math.cos(phi), sp = Math.sin(phi);
@@ -230,13 +263,22 @@ export function findBoardByColour(img: ImageData, labW: number): ColourFound | n
     const top = apply(H0, { x: 0, y: -170 });
     if (Math.abs((Math.atan2(top.x - e.cx, -(top.y - e.cy)) * 180) / Math.PI) > 60) continue;
     const a1 = align(coarse, H0, 12), a2 = align(fine, a1.H, 10);
-    const t = apply(a2.H, { x: 0, y: -170 }), m0 = apply(a2.H, { x: 0, y: 0 }), up = m0.y - t.y;
-    if (!best || a2.cc > best.cc + 0.03 || (Math.abs(a2.cc - best.cc) <= 0.03 && up > best.up)) best = { ...a2, up };
+    const t = apply(a2.H, { x: 0, y: -170 }), m0 = apply(a2.H, { x: 0, y: 0 });
+    // How far the 20 is from straight up, in degrees (0 = upright phone).
+    const up = Math.abs((Math.atan2(t.x - m0.x, -(t.y - m0.y)) * 180) / Math.PI);
+    fits.push({ ...a2, up });
   }
-  if (!best || !best.H.every(Number.isFinite)) return null;
-  const s = labW / w, toImg = [best.H[0] * s, best.H[1] * s, best.H[2] * s, best.H[3] * s, best.H[4] * s, best.H[5] * s, best.H[6], best.H[7], best.H[8]];
+  if (!fits.length) return null;
+  // The colours fit equally well every two segments: of the fits that line up with them, the 20 nearest the top.
+  // Sure of the numbers only if no other red segment is nearly as close to the top.
+  const topCc = Math.max(...fits.map(f => f.cc)), good = fits.filter(f => f.cc >= topCc - 0.05 && f.H.every(Number.isFinite));
+  if (!good.length) return null;
+  good.sort((a, b) => a.up - b.up);
+  const pick = good[0], next = good[1];
+  const numbersSure = pick.up <= 12 && (!next || next.up >= 24);
+  const s = labW / w, toImg = [pick.H[0] * s, pick.H[1] * s, pick.H[2] * s, pick.H[3] * s, pick.H[4] * s, pick.H[5] * s, pick.H[6], pick.H[7], pick.H[8]];
   const toBoard = invert(toImg);
   if (!toBoard.every(Number.isFinite)) return null;
   const img4 = CAL_BOARD.map(p => apply(toImg, p)), rPx = Math.hypot(img4[0].x - img4[2].x, img4[0].y - img4[2].y) / 2;
-  return { cal: { img: img4, toBoard, toImg }, match: best.cc, sure: best.cc >= 0.5 && rPx > labW * 0.08 };
+  return { cal: { img: img4, toBoard, toImg }, match: pick.cc, numbersSure, sure: pick.cc >= 0.5 && rPx > labW * 0.08 };
 }
