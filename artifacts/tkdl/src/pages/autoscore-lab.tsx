@@ -16,6 +16,7 @@ import type { Rgb } from "@/features/autoscore/model-crop";
 import { LabLink, joinRoom, keepAwake, dartBeep, type LinkMsg, type LinkState } from "@/features/autoscore/link";
 import { DisplayScreen } from "@/features/autoscore/DisplayScreen";
 import { findBoard, grabForFinder, loadBoardFinder } from "@/features/autoscore/board-finder";
+import { findBoardByColour } from "@/features/autoscore/board-colour";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
@@ -151,7 +152,10 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     setStage("find"); setFindNote(""); setErr(null);
     const f = grab(v, workRef.current), img = grabForFinder(v);
     if (f) setStill(f);
-    const res = img ? await findBoard(img, W).catch(() => null) : null;
+    await new Promise(r => setTimeout(r, 60));   // let "Finding the board…" show first
+    // Its colours first (quick, nothing to download), then the trained board finder if it's there.
+    let res: { cal: Calibration; sure: boolean } | null = img ? findBoardByColour(img, W) : null;
+    if (!res?.sure && img) res = (await findBoard(img, W).catch(() => null)) ?? res;
     if (res?.sure) { setTaps(res.cal.img); setCal(res.cal); setFound("auto"); setStage("check"); return; }
     setTaps([]); setCal(null); setStage("calibrate");
     setFindNote(res ? "Couldn't make the board out clearly. Move the phone so the whole board is in view and press Find the board, or tap it yourself." : "Couldn't find the board automatically here. Tap it yourself on the picture.");
