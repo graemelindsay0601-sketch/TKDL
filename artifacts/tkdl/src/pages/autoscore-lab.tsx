@@ -9,7 +9,7 @@ import { Camera, Check, RotateCcw, RotateCw, Trash2, Download, MonitorSmartphone
 import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
-import { boardRegion, ENGINES, type Gray, type Guess } from "@/features/autoscore/engines";
+import { boardRegion, ENGINES, localGain, type Gray, type Guess } from "@/features/autoscore/engines";
 import { Watcher } from "@/features/autoscore/watcher";
 import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/model";
 import type { Rgb } from "@/features/autoscore/model-crop";
@@ -40,6 +40,31 @@ function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null 
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   drawCropped(ctx, video, w, h);   // the zoomed-in part, at up to 1280 wide
   return { w, h, data: ctx.getImageData(0, 0, w, h).data, channels: 4 };
+}
+
+/** Three full-resolution pictures 50 ms apart, averaged (flicker and noise cancel; the board has settled). */
+async function grabHiAvg(video: HTMLVideoElement, canvas: HTMLCanvasElement): Promise<Rgb | null> {
+  const shots: Rgb[] = [];
+  for (let i = 0; i < 3; i++) {
+    const r = grabHi(video, canvas); if (r) shots.push({ ...r, data: new Uint8ClampedArray(r.data) });
+    if (i < 2) await new Promise(res => setTimeout(res, 50));
+  }
+  if (!shots.length) return null;
+  const out = new Uint8ClampedArray(shots[0].data.length), n = shots.length;
+  for (let i = 0; i < out.length; i++) { let t = 0; for (const s of shots) t += s.data[i]; out[i] = t / n; }
+  return { ...shots[0], data: out };
+}
+
+/** `before` relit to match `after` place by place (flicker bands, exposure), for the trained models. */
+function matchLighting(before: Rgb, after: Rgb): Rgb {
+  const { w, h, channels: c } = before, n = w * h, gb = new Uint8Array(n), ga = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { gb[i] = (before.data[i * c] * 77 + before.data[i * c + 1] * 150 + before.data[i * c + 2] * 29) >> 8; ga[i] = (after.data[i * c] * 77 + after.data[i * c + 1] * 150 + after.data[i * c + 2] * 29) >> 8; }
+  const g = localGain(gb, ga, w, h, 1, 96), out = new Uint8ClampedArray(before.data.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = g(x, y), i = (y * w + x) * c;
+    out[i] = before.data[i] * k; out[i + 1] = before.data[i + 1] * k; out[i + 2] = before.data[i + 2] * k; if (c === 4) out[i + 3] = 255;
+  }
+  return { ...before, data: out };
 }
 
 /** Of the ways round the colours allow (two segments apart), the one whose 20 is where the trained finder puts it. */
@@ -84,6 +109,20 @@ function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): Frame | null 
   const rgba = ctx.getImageData(0, 0, W, h), d = rgba.data, g = new Uint8Array(W * h);
   for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
   return { gray: { w: W, h, data: g }, rgba };
+}
+/**
+ * Several pictures averaged into one. Lights flicker (LED rings especially) and phone cameras are noisy; neither shows
+ * by eye but both make every pixel jump a little between pictures. Averaging a few cancels most of it, while a dart,
+ * which stays put, stays sharp.
+ */
+function averageFrames(fs: Frame[]): Frame {
+  if (fs.length === 1) return fs[0];
+  const { w, h } = fs[0].gray, n = fs.length, g = new Uint8Array(w * h), rgba = new ImageData(w, h);
+  const sg = new Uint16Array(w * h), sr = new Uint16Array(w * h * 4);
+  for (const f of fs) { for (let i = 0; i < g.length; i++) sg[i] += f.gray.data[i]; const d = f.rgba.data; for (let i = 0; i < d.length; i++) sr[i] += d[i]; }
+  for (let i = 0; i < g.length; i++) g[i] = sg[i] / n;
+  for (let i = 0; i < sr.length; i++) rgba.data[i] = sr[i] / n;
+  return { gray: { w, h, data: g }, rgba };
 }
 function jpeg(f: Frame | null): string | undefined {
   if (!f) return undefined;
@@ -229,13 +268,50 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   useEffect(() => () => link?.close(), [link]);
   const place = useMemo(() => (cal && still ? placement(cal, still.gray.w, still.gray.h) : null), [cal, still]);
 
+  // What the camera did, for the report (iPhones stop it when you leave the page or the app).
+  const events = useRef<string[]>([]);
+  const log = (e: string) => { events.current.push(`${new Date().toTimeString().slice(0, 8)} ${e}`); if (events.current.length > 30) events.current.shift(); };
+  const watchTrack = (stream: MediaStream) => {
+    const tr = stream.getVideoTracks()[0]; if (!tr) return;
+    const st = tr.getSettings?.() ?? {};
+    log(`camera on ${st.width ?? "?"}x${st.height ?? "?"} ${st.frameRate ? Math.round(st.frameRate) + "fps" : ""}`.trim());
+    tr.addEventListener("mute", () => log("camera muted"));
+    tr.addEventListener("unmute", () => log("camera unmuted"));
+    tr.addEventListener("ended", () => { log("camera ended"); void restartCamera("camera ended"); });
+  };
+  const restarting = useRef(false);
+  /** Bring the camera back (same zoom and calibration: the phone hasn't moved). */
+  const restartCamera = async (why: string) => {
+    if (restarting.current || stageRef.current === "intro") return;
+    restarting.current = true; log(`restarting camera: ${why}`);
+    try {
+      const old = videoRef.current?.srcObject as MediaStream | null; old?.getTracks().forEach(t => t.stop());
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
+      const v = videoRef.current!; v.srcObject = stream; await v.play(); watchTrack(stream);
+      pending.current = [];
+      if (stageRef.current === "play" && watcher.current) { const f = grab(v, workRef.current); if (f) watcher.current.reset(f.gray); }
+      setStatus(s => (stageRef.current === "play" ? "Camera back on: throw when you're ready" : s));
+    } catch (e) { log(`restart failed: ${(e as Error).message}`); }
+    finally { restarting.current = false; }
+  };
+  useEffect(() => {
+    const onVis = () => {
+      log(`page ${document.visibilityState}`);
+      if (document.visibilityState !== "visible") return;
+      const v = videoRef.current, tr = (v?.srcObject as MediaStream | null)?.getVideoTracks()[0];
+      if (v && (!v.videoWidth || !tr || tr.readyState === "ended" || v.paused)) void restartCamera("back on the page");
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
   const startCamera = async () => {
     setErr(null);
     try {
       // As sharp as the camera will give (zooming in works on this full picture).
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
       applyCrop(NO_CROP);
-      const v = videoRef.current!; v.srcObject = stream; await v.play();
+      const v = videoRef.current!; v.srcObject = stream; await v.play(); watchTrack(stream);
       setTaps([]); setCal(null); setStage("find");
       setTimeout(() => void autoFind(), 700);
     } catch (e) { setErr(`Couldn't open the camera: ${(e as Error).message}`); }
@@ -287,20 +363,33 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const startPlay = () => {
     if (!cal) return;
     const v = videoRef.current!, f = grab(v, workRef.current); if (!f) return;
+    log("started throwing");
     const region = boardRegion(cal, f.gray.w, f.gray.h);
     watcher.current = new Watcher(cal, region);
     watcher.current.reset(f.gray); frames.current.set(f.gray, f);
     hiRef.current = grabHi(v, hiCanvas.current);
+    void grabHiAvg(v, hiCanvas.current).then(r => { if (r) hiRef.current = r; });
     setDarts([]); setStage("play"); setStatus("Throw when you're ready");
     const sc = { img: cal.img, w: f.gray.w, h: f.gray.h, at: new Date().toISOString(), crop: getCrop() }; saveCal(sc); setSavedCal(sc);
   };
 
-  // The loop: a frame every 125 ms while playing.
+  // The loop: a picture every 60 ms while playing; every 4 are averaged into one for the watcher (flicker, noise).
+  const pending = useRef<Frame[]>([]);
   useEffect(() => {
     if (stage !== "play") return;
+    pending.current = [];
+    let dead = 0;
     const t = window.setInterval(() => {
-      const f = grab(videoRef.current!, workRef.current);
-      if (!f || !watcher.current) { setDiag(d => ({ motion: 0, change: 0, moving: 0, frozen: 0, ...d, fps: 0 })); return; }
+      const raw = grab(videoRef.current!, workRef.current);
+      if (!raw || !watcher.current) {
+        setDiag(d => ({ motion: 0, change: 0, moving: 0, frozen: 0, ...d, fps: 0 }));
+        if (++dead === 25) void restartCamera("no picture for 1.5 s");
+        return;
+      }
+      dead = 0;
+      pending.current.push(raw);
+      if (pending.current.length < 4) return;
+      const f = averageFrames(pending.current); pending.current = [];
       frames.current.set(f.gray, f);
       const ev = watcher.current.push(f.gray);
       const now = performance.now(), ts = fpsRef.current; ts.push(now); while (ts.length && now - ts[0] > 2000) ts.shift();
@@ -308,24 +397,74 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       if (L.frames % 4 === 0) setDiag({ fps: ts.length / 2, motion: L.motion, change: L.change, moving: L.moving, frozen: L.frozen });
       if (!ev) return;
       if (ev.kind === "dart") {
-        const id = nextId.current++, hiBefore = hiRef.current, hiAfter = grabHi(videoRef.current!, hiCanvas.current);
-        hiRef.current = hiAfter;
+        const id = nextId.current++, hiBefore = hiRef.current;
         setDarts(ds => [...ds, { id, guesses: ev.guesses, before: frames.current.get(ev.before) ?? null, after: frames.current.get(ev.after) ?? null, status: "open" }]);
         setStatus(`Dart ${watcher.current.darts}: ${ev.guesses[0]?.hit.label ?? "?"}`);
         if (!linkedRef.current) dartBeep();
-        // The trained model runs alongside, when it's installed; its guess joins the others when it's ready.
-        if (hiBefore && hiAfter && cal) void modelGuess(hiBefore, hiAfter, ev.guesses, ev.prep, cal, ev.after.w, hiAfter.w / ev.after.w)
-          .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
-        if (hiBefore && hiAfter && cal) void whereTipGuess(hiBefore, hiAfter, cal, hiAfter.w / ev.after.w)
-          .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
+        // The trained models run alongside on averaged full-resolution pictures; their guesses join the others.
+        const afterW = ev.after.w, prep = ev.prep, gs = ev.guesses;
+        const t0 = performance.now();
+        log(`dart seen (change ${(watcher.current.last.change * 100).toFixed(2)}%)`); noteRec(`dart seen: ${ev.guesses.map(g => g.hit.label + "/" + g.engine).join(" ")}`);
+        void grabHiAvg(videoRef.current!, hiCanvas.current).then(hiAfter => {
+          if (!hiAfter) return;
+          log(`full pictures ready in ${Math.round(performance.now() - t0)} ms`);
+          hiRef.current = hiAfter;
+          if (!hiBefore || !cal) return;
+          const lit = hiBefore.w === hiAfter.w && hiBefore.h === hiAfter.h ? matchLighting(hiBefore, hiAfter) : hiBefore;
+          log(`relit in ${Math.round(performance.now() - t0)} ms`);
+          void modelGuess(lit, hiAfter, gs, prep, cal, afterW, hiAfter.w / afterW)
+            .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
+          void whereTipGuess(lit, hiAfter, cal, hiAfter.w / afterW)
+            .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
+        });
       } else if (ev.kind === "takeout") {
-        hiRef.current = grabHi(videoRef.current!, hiCanvas.current);
+        log("darts out"); noteRec("darts out");
+        void grabHiAvg(videoRef.current!, hiCanvas.current).then(r => { if (r) hiRef.current = r; });
         setDarts(ds => ds.filter(d => d.status === "open"));
         setStatus("Darts out: next visit");
-      } else { hiRef.current = grabHi(videoRef.current!, hiCanvas.current); setStatus("Big change: if the phone moved, recalibrate"); }
-    }, 125);
+      } else { log(`big change ${(ev.fraction * 100).toFixed(1)}%`); void grabHiAvg(videoRef.current!, hiCanvas.current).then(r => { if (r) hiRef.current = r; }); setStatus("Big change: if the phone moved, recalibrate"); }
+    }, 60);
     return () => window.clearInterval(t);
   }, [stage]);
+
+  /**
+   * Record for Claude: the raw camera video (what the lab analyses, before any zoom) for up to 60 s, plus the lab's log
+   * with times from the start of the recording, shared together. Claude plays the video back through the same code as
+   * if it were the camera, so a problem on this phone can be seen and fixed exactly.
+   */
+  const rec = useRef<{ r: MediaRecorder; chunks: Blob[]; t0: number; timer: number } | null>(null);
+  const [recSecs, setRecSecs] = useState<number | null>(null);
+  const recLog = useRef<string[]>([]);
+  const startRecording = () => {
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    if (!stream || typeof MediaRecorder === "undefined") { setErr("This browser can't record the camera."); return; }
+    const type = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(t => MediaRecorder.isTypeSupported?.(t)) ?? "";
+    const r = new MediaRecorder(new MediaStream(stream.getVideoTracks()), { mimeType: type || undefined, videoBitsPerSecond: 8_000_000 });
+    const chunks: Blob[] = [], t0 = performance.now();
+    r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    r.onstop = () => void finishRecording(chunks, r.mimeType || type || "video/mp4");
+    recLog.current = [`recording started ${new Date().toISOString()}`, `crop ${JSON.stringify(getCrop())}`, `calibration ${JSON.stringify(cal?.img ?? null)}`, `lab picture ${W} wide`];
+    r.start(1000);
+    const timer = window.setInterval(() => {
+      const secs = Math.round((performance.now() - t0) / 1000); setRecSecs(secs);
+      if (secs >= 60) stopRecording();
+    }, 500);
+    rec.current = { r, chunks, t0, timer }; setRecSecs(0); log("recording for Claude");
+  };
+  const stopRecording = () => { const c = rec.current; if (!c) return; window.clearInterval(c.timer); rec.current = null; setRecSecs(null); if (c.r.state !== "inactive") c.r.stop(); };
+  const finishRecording = async (chunks: Blob[], mime: string) => {
+    const ext = mime.includes("mp4") ? "mp4" : "webm", stamp = Date.now();
+    const video = new File([new Blob(chunks, { type: mime })], `autoscore-recording-${stamp}.${ext}`, { type: mime });
+    const lines = [...recLog.current, ...events.current.map(e => `log ${e}`),
+      ...darts.map(d => `dart ${d.status}${d.confirmed ? " = " + d.confirmed : ""}: ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`)];
+    const text = new File([lines.join("\n")], `autoscore-recording-${stamp}.txt`, { type: "text/plain" });
+    try {
+      if (navigator.canShare?.({ files: [video, text] })) { await navigator.share({ files: [video, text], title: "Autoscore recording" }); return; }
+    } catch { /* fall back to downloads */ }
+    for (const f of [video, text]) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+  };
+  // While recording, note each dart and takeout with its time, so Claude can line the log up with the video.
+  const noteRec = (e: string) => { const c = rec.current; if (c) recLog.current.push(`${((performance.now() - c.t0) / 1000).toFixed(1)}s ${e}`); };
 
   /** A plain-text summary to paste into the chat: phone, readout, and how each detector did on the darts confirmed. */
   const [copied, setCopied] = useState(false);
@@ -336,12 +475,16 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       `TKDL autoscore report ${new Date().toISOString().slice(0, 16)}`,
       `Phone: ${navigator.userAgent.slice(0, 140)}`,
       `Camera: ${v?.videoWidth}x${v?.videoHeight}, zoom ${getCrop().z.toFixed(2)}x, found by: ${found ?? "?"}`,
+      watcher.current ? `Movement lately: typical ${(watcher.current.movementSpread().median * 100).toFixed(2)}%, high ${(watcher.current.movementSpread().high * 100).toFixed(2)}% (4 pictures averaged)` : "",
       diag ? `Readout: ${diag.fps.toFixed(1)} pictures/s, moving ${(diag.motion * 100).toFixed(2)}% (still under ${(diag.moving * 100).toFixed(2)}%), changed ${(diag.change * 100).toFixed(2)}%, frozen ${diag.frozen}` : "Readout: none yet",
       `Darts: ${darts.length} seen, ${saved.length} confirmed, ${darts.filter(d => d.status === "skipped").length} not a dart, ${darts.filter(d => !d.guesses.length).length} missed by the camera`,
       ...engines.map(e => { const right = saved.filter(d => d.guesses.find(g => g.engine === e)?.hit.label === d.confirmed).length; return `${nameOf(e)}: ${right}/${saved.length} right`; }),
       "Last darts (real: guesses):",
       ...saved.slice(-15).map(d => `  ${d.confirmed}: ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`),
-    ];
+      ...(open.length ? ["Waiting to be confirmed:", ...open.map(d => `  ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`)] : []),
+      "Camera log:",
+      ...events.current.slice(-15).map(e => `  ${e}`),
+    ].filter(Boolean);
     const text = lines.join("\n");
     try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); }
     catch { try { await navigator.share?.({ text }); } catch { /* nothing else to do */ } }
@@ -564,6 +707,12 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
               <button onClick={() => void copyReport()}>{copied ? "Copied: paste it to Claude" : "Copy report for Claude"}</button>
               <button onClick={() => void savePictures()}>Save pictures for Claude</button>
             </div>
+            <div className="asl-row">
+              {recSecs === null
+                ? <button className="asl-go sm" onClick={startRecording}>Record for Claude (up to 60 s)</button>
+                : <button className="asl-rec" onClick={stopRecording}><i /> Recording {recSecs}s: tap to stop and share</button>}
+            </div>
+            <p className="asl-note">Keep throwing as normal while it records, and confirm the darts as you go. Then send me the video and the text file it shares.</p>
           </details>
         </section>
       )}
