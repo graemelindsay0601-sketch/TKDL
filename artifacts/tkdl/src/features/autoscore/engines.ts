@@ -33,6 +33,37 @@ export function boardRegion(cal: Calibration, w: number, h: number, scale = 1.35
 
 const grad = (g: Uint8Array, w: number, i: number) => Math.abs(g[i + 1] - g[i - 1]) + Math.abs(g[i + w] - g[i - w]);
 
+/**
+ * How much brighter `after` is than `before`, place by place: the median ratio in each 64 px block, tidied with its
+ * neighbours and blended smoothly between blocks. Flicker bands and exposure changes vary across the picture; one
+ * number for the whole board can't follow them. Medians, and kept within 25% of the picture's overall change, so a
+ * dart in a block (big when zoomed in) can't be mistaken for lighting.
+ */
+export function localGain(before: ArrayLike<number>, after: ArrayLike<number>, w: number, h: number, step = 1, block = 64): (x: number, y: number) => number {
+  const bw = Math.ceil(w / block), bh = Math.ceil(h / block), raw = new Float32Array(bw * bh).fill(NaN), all: number[] = [];
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    const rs: number[] = [];
+    for (let y = by * block; y < Math.min(h, (by + 1) * block); y += 3) for (let x = bx * block; x < Math.min(w, (bx + 1) * block); x += 3) {
+      const i = (y * w + x) * step, b = before[i]; if (b > 12) rs.push(after[i] / b);
+    }
+    if (rs.length >= 8) { rs.sort((a, b) => a - b); raw[by * bw + bx] = rs[rs.length >> 1]; all.push(raw[by * bw + bx]); }
+  }
+  all.sort((a, b) => a - b);
+  const global = all.length ? all[all.length >> 1] : 1, g = new Float32Array(bw * bh);
+  for (let by = 0; by < bh; by++) for (let bx = 0; bx < bw; bx++) {
+    const nb: number[] = [];
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = raw[(by + dy) * bw + bx + dx]; if (bx + dx >= 0 && bx + dx < bw && by + dy >= 0 && by + dy < bh && Number.isFinite(v)) nb.push(v); }
+    nb.sort((a, b) => a - b);
+    const v = nb.length ? nb[nb.length >> 1] : global;
+    g[by * bw + bx] = Math.min(1.8, Math.max(0.55, Math.min(global * 1.25, Math.max(global / 1.25, v))));
+  }
+  return (x, y) => {
+    const fx = Math.min(bw - 1, Math.max(0, x / block - 0.5)), fy = Math.min(bh - 1, Math.max(0, y / block - 0.5));
+    const x0 = Math.floor(fx), y0 = Math.floor(fy), x1 = Math.min(bw - 1, x0 + 1), y1 = Math.min(bh - 1, y0 + 1), ax = fx - x0, ay = fy - y0;
+    return (g[y0 * bw + x0] * (1 - ax) + g[y0 * bw + x1] * ax) * (1 - ay) + (g[y1 * bw + x0] * (1 - ax) + g[y1 * bw + x1] * ax) * ay;
+  };
+}
+
 /** Difference the two pictures and find the dart: the biggest changed patch on the board. */
 export function prepare(before: Gray, after: Gray, region: Uint8Array, opts: { minArea?: number } = {}): Prepared {
   const { w, h } = after, n = w * h;
@@ -41,9 +72,12 @@ export function prepare(before: Gray, after: Gray, region: Uint8Array, opts: { m
   for (let i = 0; i < n; i += 7) if (region[i] && before.data[i] > 12) ratios.push(after.data[i] / before.data[i]);
   ratios.sort((a, b) => a - b);
   const gain = ratios.length ? Math.min(1.6, Math.max(0.6, ratios[ratios.length >> 1])) : 1;
+  // Place-by-place brightness change (flicker bands, exposure), so only what really changed is left.
+  const lg = localGain(before.data, after.data, w, h), G = new Float32Array(n);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) G[y * w + x] = lg(x, y);
   const d = new Float32Array(n);
   const absd: number[] = [];
-  for (let i = 0; i < n; i++) { if (!region[i]) continue; d[i] = after.data[i] - gain * before.data[i]; if (i % 5 === 0) absd.push(Math.abs(d[i])); }
+  for (let i = 0; i < n; i++) { if (!region[i]) continue; d[i] = after.data[i] - G[i] * before.data[i]; if (i % 5 === 0) absd.push(Math.abs(d[i])); }
   absd.sort((a, b) => a - b);
   const mad = absd.length ? absd[absd.length >> 1] : 4;
   const T = Math.max(16, 5 * mad);
@@ -53,11 +87,11 @@ export function prepare(before: Gray, after: Gray, region: Uint8Array, opts: { m
     const i = y * w + x;
     if (!region[i] || Math.abs(d[i]) < T) continue;
     // Shadow: uniformly darker, with the board's texture still showing through.
-    const ratio = after.data[i] / Math.max(1, gain * before.data[i]);
+    const ratio = after.data[i] / Math.max(1, G[i] * before.data[i]);
     // (A dart is far darker than that, or brighter; a shadow keeps 55–90% of the light. Where the board has texture,
     // a shadow keeps it too, so a changed texture means it's a real object after all.)
     if (ratio > 0.55 && ratio < 0.9) {
-      const gb = grad(before.data, w, i) * ratio * gain, ga = grad(after.data, w, i);
+      const gb = grad(before.data, w, i) * ratio * G[i], ga = grad(after.data, w, i);
       if (gb <= 10 || Math.abs(ga - gb) < 0.35 * gb) continue;
     }
     mask[i] = 1; changed++;
