@@ -428,18 +428,30 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   }, [stage]);
 
   /**
-   * Record for Claude: the raw camera video (what the lab analyses, before any zoom) for up to 60 s, plus the lab's log
+   * Record for Claude: the raw camera video (what the lab analyses, before any zoom) for up to 45 s (about 20 MB, small enough to attach), plus the lab's log
    * with times from the start of the recording, shared together. Claude plays the video back through the same code as
    * if it were the camera, so a problem on this phone can be seen and fixed exactly.
    */
   const rec = useRef<{ r: MediaRecorder; chunks: Blob[]; t0: number; timer: number } | null>(null);
+  // iPhones only open the share menu straight from a tap, so files are made first and shared from a second button.
+  const [ready, setReady] = useState<{ files: File[]; what: string } | null>(null);
+  const [shareNote, setShareNote] = useState("");
+  const shareReady = async () => {
+    if (!ready) return;
+    try {
+      if (navigator.canShare?.({ files: ready.files })) { await navigator.share({ files: ready.files }); setShareNote("Shared."); return; }
+      setShareNote("This browser can't share files. Try Safari.");
+    } catch (e) {
+      if ((e as Error).name !== "AbortError") setShareNote(`Couldn't share: ${(e as Error).message}`);
+    }
+  };
   const [recSecs, setRecSecs] = useState<number | null>(null);
   const recLog = useRef<string[]>([]);
   const startRecording = () => {
     const stream = videoRef.current?.srcObject as MediaStream | null;
     if (!stream || typeof MediaRecorder === "undefined") { setErr("This browser can't record the camera."); return; }
     const type = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"].find(t => MediaRecorder.isTypeSupported?.(t)) ?? "";
-    const r = new MediaRecorder(new MediaStream(stream.getVideoTracks()), { mimeType: type || undefined, videoBitsPerSecond: 8_000_000 });
+    const r = new MediaRecorder(new MediaStream(stream.getVideoTracks()), { mimeType: type || undefined, videoBitsPerSecond: 4_000_000 });
     const chunks: Blob[] = [], t0 = performance.now();
     r.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     r.onstop = () => void finishRecording(chunks, r.mimeType || type || "video/mp4");
@@ -447,7 +459,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     r.start(1000);
     const timer = window.setInterval(() => {
       const secs = Math.round((performance.now() - t0) / 1000); setRecSecs(secs);
-      if (secs >= 60) stopRecording();
+      if (secs >= 45) stopRecording();
     }, 500);
     rec.current = { r, chunks, t0, timer }; setRecSecs(0); log("recording for Claude");
   };
@@ -457,12 +469,11 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     const video = new File([new Blob(chunks, { type: mime })], `autoscore-recording-${stamp}.${ext}`, { type: mime });
     const lines = [...recLog.current, ...events.current.map(e => `log ${e}`),
       ...darts.map(d => `dart ${d.status}${d.confirmed ? " = " + d.confirmed : ""}: ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`)];
-    const text = new File([lines.join("\n")], `autoscore-recording-${stamp}.txt`, { type: "text/plain" });
-    try {
-      if (navigator.canShare?.({ files: [video, text] })) { await navigator.share({ files: [video, text], title: "Autoscore recording" }); return; }
-    } catch { /* fall back to downloads */ }
-    for (const f of [video, text]) { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000); }
+    // The log goes into "Copy report" (a text file alongside a video can stop iPhones sharing at all).
+    recordingLog.current = lines;
+    setShareNote(""); setReady({ files: [video], what: `recording (${Math.round(video.size / 1e6)} MB)` });
   };
+  const recordingLog = useRef<string[]>([]);
   // While recording, note each dart and takeout with its time, so Claude can line the log up with the video.
   const noteRec = (e: string) => { const c = rec.current; if (c) recLog.current.push(`${((performance.now() - c.t0) / 1000).toFixed(1)}s ${e}`); };
 
@@ -482,6 +493,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       "Last darts (real: guesses):",
       ...saved.slice(-15).map(d => `  ${d.confirmed}: ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`),
       ...(open.length ? ["Waiting to be confirmed:", ...open.map(d => `  ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`)] : []),
+      ...(recordingLog.current.length ? ["Last recording log:", ...recordingLog.current.map(l => `  ${l}`)] : []),
       "Camera log:",
       ...events.current.slice(-15).map(e => `  ${e}`),
     ].filter(Boolean);
@@ -505,12 +517,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     ctx.fillText(`${v.videoWidth}x${v.videoHeight} · ${navigator.userAgent.slice(0, 110)}`, 8, H2 + 48);
     const blob: Blob | null = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
     if (!blob) return;
-    const file = new File([blob], `autoscore-debug-${Date.now()}.jpg`, { type: "image/jpeg" });
-    try {
-      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Autoscore pictures" }); return; }
-    } catch { /* fall back to a download */ }
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    setShareNote(""); setReady({ files: [new File([blob], `autoscore-debug-${Date.now()}.jpg`, { type: "image/jpeg" })], what: "pictures" });
   };
 
   const save = async (d: LabDart, confirmed: { segment: number; multiplier: 1 | 2 | 3; label: string }) => {
@@ -709,10 +716,17 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
             </div>
             <div className="asl-row">
               {recSecs === null
-                ? <button className="asl-go sm" onClick={startRecording}>Record for Claude (up to 60 s)</button>
-                : <button className="asl-rec" onClick={stopRecording}><i /> Recording {recSecs}s: tap to stop and share</button>}
+                ? <button className="asl-go sm" onClick={startRecording}>Record for Claude (up to 45 s)</button>
+                : <button className="asl-rec" onClick={stopRecording}><i /> Recording {recSecs}s: tap to stop</button>}
             </div>
-            <p className="asl-note">Keep throwing as normal while it records, and confirm the darts as you go. Then send me the video and the text file it shares.</p>
+            {ready && (
+              <div className="asl-ready">
+                <button className="asl-go sm" onClick={() => void shareReady()}>Share the {ready.what}</button>
+                <p className="asl-note">Pick <b>Save Video</b> or <b>Save Image</b> to put it in your Photos, then attach it in the Claude chat (or pick Claude if it's in the list). For a recording, also tap Copy report and paste that too.</p>
+                {shareNote && <p className="asl-note">{shareNote}</p>}
+              </div>
+            )}
+            <p className="asl-note">Keep throwing as normal while it records, and confirm the darts as you go.</p>
           </details>
         </section>
       )}
