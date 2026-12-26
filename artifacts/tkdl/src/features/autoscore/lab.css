@@ -88,3 +88,19 @@
 .asl-zoom input[type=range] { flex: 1; min-width: 110px; accent-color: #ffd24a; }
 .asl-zoom span { min-width: 34px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
 .asl-zoom .txt { padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid rgba(255,210,74,.4); color: #ffd24a; font-size: 12px; font-weight: 700; }
+/* Throwing: picture and the dart to confirm on one screen. */
+.asl-view.play { width: min(100%, calc(44vh * var(--ar, .5625))); margin-left: auto; margin-right: auto; }
+.asl-play { padding-top: 12px; }
+.asl-dart.compact { margin-top: 8px; }
+.asl-dart.compact .q { font-size: 13px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+.asl-dart.compact .q span { font-weight: 600; color: rgba(255,255,255,.55); }
+.asl-answers { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.asl-answers button { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 12px 6px 9px; border-radius: 14px; background: linear-gradient(180deg, rgba(255,210,74,.16), rgba(255,210,74,.06)); border: 1px solid rgba(255,210,74,.5); color: #fff; }
+.asl-answers button b { font-size: 22px; line-height: 1; font-weight: 900; }
+.asl-answers .dots { display: flex; gap: 3px; }
+.asl-answers .dots i { width: 8px; height: 8px; border-radius: 50%; }
+.asl-answers em { grid-column: 1 / -1; color: rgba(255,255,255,.6); font-size: 13px; }
+.asl-count { margin-left: auto; align-self: center; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.6); }
+.asl-claude { margin-top: 10px; border-top: 1px solid rgba(255,255,255,.08); padding-top: 8px; }
+.asl-claude summary { cursor: pointer; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.55); }
+.asl-claude[open] summary { margin-bottom: 8px; }
