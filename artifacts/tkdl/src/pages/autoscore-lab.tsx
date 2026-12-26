@@ -327,6 +327,26 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     return () => window.clearInterval(t);
   }, [stage]);
 
+  /** A plain-text summary to paste into the chat: phone, readout, and how each detector did on the darts confirmed. */
+  const [copied, setCopied] = useState(false);
+  const copyReport = async () => {
+    const v = videoRef.current, L = watcher.current?.last, saved = darts.filter(d => d.status === "saved" && d.confirmed);
+    const engines = [...new Set(saved.flatMap(d => d.guesses.map(g => g.engine)))];
+    const lines = [
+      `TKDL autoscore report ${new Date().toISOString().slice(0, 16)}`,
+      `Phone: ${navigator.userAgent.slice(0, 140)}`,
+      `Camera: ${v?.videoWidth}x${v?.videoHeight}, zoom ${getCrop().z.toFixed(2)}x, found by: ${found ?? "?"}`,
+      diag ? `Readout: ${diag.fps.toFixed(1)} pictures/s, moving ${(diag.motion * 100).toFixed(2)}% (still under ${(diag.moving * 100).toFixed(2)}%), changed ${(diag.change * 100).toFixed(2)}%, frozen ${diag.frozen}` : "Readout: none yet",
+      `Darts: ${darts.length} seen, ${saved.length} confirmed, ${darts.filter(d => d.status === "skipped").length} not a dart, ${darts.filter(d => !d.guesses.length).length} missed by the camera`,
+      ...engines.map(e => { const right = saved.filter(d => d.guesses.find(g => g.engine === e)?.hit.label === d.confirmed).length; return `${nameOf(e)}: ${right}/${saved.length} right`; }),
+      "Last darts (real: guesses):",
+      ...saved.slice(-15).map(d => `  ${d.confirmed}: ${d.guesses.map(g => `${g.hit.label} (${g.engine})`).join(", ") || "none"}`),
+    ];
+    const text = lines.join("\n");
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); }
+    catch { try { await navigator.share?.({ text }); } catch { /* nothing else to do */ } }
+  };
+
   /** The settled picture and the current one side by side, with the readout, to share (or download). */
   const savePictures = async () => {
     const v = videoRef.current, w = watcher.current; if (!v || !w) return;
@@ -428,7 +448,8 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
         </section>
       ) : null}
 
-      <div className={`asl-view${stage === "intro" ? " hidden" : ""}`}>
+      <div className={`asl-view${stage === "intro" ? " hidden" : ""}${stage === "play" ? " play" : ""}`}
+        style={{ ["--ar" as string]: videoRef.current?.videoWidth ? videoRef.current.videoWidth / videoRef.current.videoHeight : 0.5625 } as React.CSSProperties}>
         <video ref={videoRef} playsInline muted className={stage === "calibrate" ? "under" : ""} style={{ transform: cropTransform(crop), transformOrigin: "0 0" }} />
         <canvas ref={overRef} className="asl-over" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setLoupe(null); pan.current = null; }} />
         {loupe && still && <Loupe frame={still} at={loupe} />}
@@ -490,27 +511,35 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       )}
 
       {stage === "play" && (
-        <section className="asl-card">
+        <section className="asl-card asl-play">
           <div className="asl-status"><span>{status}</span><button onClick={() => { setStage("check"); setStatus(""); }}>Recalibrate</button></div>
           {linked > 0 && <p className="asl-note" style={{ textAlign: "left", marginTop: 4 }}>Linked: scores and buttons are on your display screen too.</p>}
-          <div className="asl-legend">{ENGINES.map(e => <span key={e.id}><i style={{ background: COLOURS[e.id] }} />{e.name}</span>)}
-            <span><i style={{ background: COLOURS["diff-model"], opacity: model === "on" ? 1 : 0.3 }} />{nameOf("diff-model")}{model === "none" ? " (not installed yet)" : model === "loading" ? " (loading)" : ""}</span></div>
-          {open.length === 0 && <p className="asl-empty sm">Throw a dart. When it settles, each detector's guess appears here for you to check.</p>}
-          {open.map(d => {
-            const opts = [...new Set(d.guesses.map(g => g.hit.label))];
+          {open.length === 0 && <p className="asl-empty sm">Throw a dart. When it settles, tap what it really was.</p>}
+          {open.slice(0, 1).map(d => {
+            // One button per answer the detectors gave, most votes first, with a dot for each detector that said it.
+            const byLabel = new Map<string, Guess[]>();
+            for (const g of d.guesses) byLabel.set(g.hit.label, [...(byLabel.get(g.hit.label) ?? []), g]);
+            const opts = [...byLabel.entries()].sort((a, b) => b[1].length - a[1].length);
+            const n = darts.indexOf(d) + 1;
             return (
-              <div key={d.id} className="asl-dart">
-                <div className="gs">{d.guesses.length ? d.guesses.map(g => <span key={g.engine} style={{ borderColor: COLOURS[g.engine] }}>{g.hit.label}<small>{nameOf(g.engine)}</small></span>) : <em>Missed by the camera</em>}</div>
-                <div className="q">What was it?</div>
+              <div key={d.id} className="asl-dart compact">
+                <div className="q">Dart {n}: what was it?{open.length > 1 && <span> · {open.length - 1} more waiting</span>}</div>
+                <div className="asl-answers">
+                  {opts.map(([l, gs]) => (
+                    <button key={l} onClick={() => save(d, { segment: gs[0].hit.segment, multiplier: gs[0].hit.multiplier, label: l })}>
+                      <b>{l}</b><span className="dots">{gs.map(g => <i key={g.engine} style={{ background: COLOURS[g.engine] ?? "#fff" }} title={nameOf(g.engine)} />)}</span>
+                    </button>
+                  ))}
+                  {!d.guesses.length && <em>Missed by the camera</em>}
+                </div>
                 <div className="asl-row">
-                  {opts.map(l => { const g = d.guesses.find(x => x.hit.label === l)!; return <button key={l} className="asl-go sm" onClick={() => save(d, { segment: g.hit.segment, multiplier: g.hit.multiplier, label: l })}>{l}</button>; })}
-                  <button onClick={() => { setPad(d.id); setMult(1); }}>Something else</button>
+                  <button onClick={() => { setPad(pad === d.id ? null : d.id); setMult(1); }}>Something else</button>
                   {d.guesses.length > 0 && <button onClick={() => setDarts(ds => ds.map(x => (x.id === d.id ? { ...x, status: "skipped" } : x)))}>Not a dart</button>}
                 </div>
                 {pad === d.id && (
                   <div className="asl-pad">
                     <div className="m">{([1, 2, 3] as const).map(m => <button key={m} className={mult === m ? "on" : ""} onClick={() => setMult(m)}>{m === 1 ? "Single" : m === 2 ? "Double" : "Treble"}</button>)}</div>
-                    <div className="n">{Array.from({ length: 20 }, (_, k) => 20 - k).map(n => <button key={n} onClick={() => save(d, { segment: n, multiplier: mult, label: label(n, mult) })}>{n}</button>)}</div>
+                    <div className="n">{Array.from({ length: 20 }, (_, k) => 20 - k).map(n2 => <button key={n2} onClick={() => save(d, { segment: n2, multiplier: mult, label: label(n2, mult) })}>{n2}</button>)}</div>
                     <div className="b">
                       <button onClick={() => save(d, { segment: 25, multiplier: 1, label: "25" })}>25</button>
                       <button onClick={() => save(d, { segment: 25, multiplier: 2, label: "DB" })}>Bull</button>
@@ -521,15 +550,21 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
               </div>
             );
           })}
-          <div className="asl-row"><button onClick={missed}>The camera missed a dart</button></div>
-          <p className="asl-note">Saved: {darts.filter(d => d.status === "saved").length} this session. Pull your darts out to start the next visit.</p>
-          {diag && (
-            <p className="asl-diag">
-              {diag.frozen > 24 ? <b>The camera picture isn't updating. </b> : null}
-              Camera {diag.fps.toFixed(1)} pictures/s · moving {(diag.motion * 100).toFixed(2)}% (still under {(diag.moving * 100).toFixed(2)}%) · changed since last dart {(diag.change * 100).toFixed(2)}%
-            </p>
-          )}
-          <div className="asl-row"><button onClick={() => void savePictures()}>Save pictures for Claude</button></div>
+          <div className="asl-row"><button onClick={missed}>The camera missed a dart</button><span className="asl-count">Saved {darts.filter(d => d.status === "saved").length}</span></div>
+          <details className="asl-claude">
+            <summary>For Claude: readout and report</summary>
+            <div className="asl-legend">{[...ENGINES.map(e => e.id), "diff-model", "where+tip"].map(id => <span key={id}><i style={{ background: COLOURS[id] ?? "#fff" }} />{nameOf(id)}</span>)}</div>
+            {diag && (
+              <p className="asl-diag">
+                {diag.frozen > 24 ? <b>The camera picture isn't updating. </b> : null}
+                Camera {diag.fps.toFixed(1)} pictures/s · moving {(diag.motion * 100).toFixed(2)}% (still under {(diag.moving * 100).toFixed(2)}%) · changed since last dart {(diag.change * 100).toFixed(2)}%
+              </p>
+            )}
+            <div className="asl-row">
+              <button onClick={() => void copyReport()}>{copied ? "Copied: paste it to Claude" : "Copy report for Claude"}</button>
+              <button onClick={() => void savePictures()}>Save pictures for Claude</button>
+            </div>
+          </details>
         </section>
       )}
     </div>
