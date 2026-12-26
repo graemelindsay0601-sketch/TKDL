@@ -123,6 +123,9 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const [pad, setPad] = useState<number | null>(null);
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const watcher = useRef<Watcher | null>(null);
+  // Live readout while playing, so a test on a real phone shows why darts are or aren't being picked up.
+  const [diag, setDiag] = useState<{ fps: number; motion: number; change: number; moving: number; frozen: number } | null>(null);
+  const fpsRef = useRef<number[]>([]);
   const hiCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
   const hiRef = useRef<Rgb | null>(null);
   const [model, setModel] = useState<"loading" | "on" | "none">("loading");
@@ -240,9 +243,13 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   useEffect(() => {
     if (stage !== "play") return;
     const t = window.setInterval(() => {
-      const f = grab(videoRef.current!, workRef.current); if (!f || !watcher.current) return;
+      const f = grab(videoRef.current!, workRef.current);
+      if (!f || !watcher.current) { setDiag(d => ({ motion: 0, change: 0, moving: 0, frozen: 0, ...d, fps: 0 })); return; }
       frames.current.set(f.gray, f);
       const ev = watcher.current.push(f.gray);
+      const now = performance.now(), ts = fpsRef.current; ts.push(now); while (ts.length && now - ts[0] > 2000) ts.shift();
+      const L = watcher.current.last;
+      if (L.frames % 4 === 0) setDiag({ fps: ts.length / 2, motion: L.motion, change: L.change, moving: L.moving, frozen: L.frozen });
       if (!ev) return;
       if (ev.kind === "dart") {
         const id = nextId.current++, hiBefore = hiRef.current, hiAfter = grabHi(videoRef.current!, hiCanvas.current);
@@ -263,6 +270,29 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     }, 125);
     return () => window.clearInterval(t);
   }, [stage]);
+
+  /** The settled picture and the current one side by side, with the readout, to share (or download). */
+  const savePictures = async () => {
+    const v = videoRef.current, w = watcher.current; if (!v || !w) return;
+    const now = grab(v, document.createElement("canvas")), ref = w.reference(); if (!now) return;
+    const refFrame = ref ? frames.current.get(ref) : null, W2 = now.rgba.width, H2 = now.rgba.height;
+    const c = document.createElement("canvas"); c.width = W2 * 2; c.height = H2 + 60;
+    const ctx = c.getContext("2d")!; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
+    if (refFrame) ctx.putImageData(refFrame.rgba, 0, 0);
+    ctx.putImageData(now.rgba, W2, 0);
+    if (cal) { ctx.save(); ctx.translate(W2, 0); drawBoard(ctx, cal, 1); ctx.restore(); }
+    const L = w.last; ctx.fillStyle = "#fff"; ctx.font = "16px sans-serif";
+    ctx.fillText(`left: last settled picture · right: now · ${(diag?.fps ?? 0).toFixed(1)} pictures/s · moving ${(L.motion * 100).toFixed(2)}% (still under ${(L.moving * 100).toFixed(2)}%) · changed ${(L.change * 100).toFixed(2)}% · frozen ${L.frozen} · darts ${w.darts}`, 8, H2 + 24);
+    ctx.fillText(`${v.videoWidth}x${v.videoHeight} · ${navigator.userAgent.slice(0, 110)}`, 8, H2 + 48);
+    const blob: Blob | null = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    if (!blob) return;
+    const file = new File([blob], `autoscore-debug-${Date.now()}.jpg`, { type: "image/jpeg" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Autoscore pictures" }); return; }
+    } catch { /* fall back to a download */ }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
 
   const save = async (d: LabDart, confirmed: { segment: number; multiplier: 1 | 2 | 3; label: string }) => {
     setDarts(ds => ds.map(x => (x.id === d.id ? { ...x, status: "saved", confirmed: confirmed.label } : x)));
@@ -425,6 +455,13 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
           })}
           <div className="asl-row"><button onClick={missed}>The camera missed a dart</button></div>
           <p className="asl-note">Saved: {darts.filter(d => d.status === "saved").length} this session. Pull your darts out to start the next visit.</p>
+          {diag && (
+            <p className="asl-diag">
+              {diag.frozen > 24 ? <b>The camera picture isn't updating. </b> : null}
+              Camera {diag.fps.toFixed(1)} pictures/s · moving {(diag.motion * 100).toFixed(2)}% (still under {(diag.moving * 100).toFixed(2)}%) · changed since last dart {(diag.change * 100).toFixed(2)}%
+            </p>
+          )}
+          <div className="asl-row"><button onClick={() => void savePictures()}>Save pictures for Claude</button></div>
         </section>
       )}
     </div>

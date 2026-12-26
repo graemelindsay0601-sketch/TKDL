@@ -19,23 +19,42 @@ export class Watcher {
   private ref: Gray | null = null;
   private baseline: Gray | null = null;
   private still = 0;
+  private motions: number[] = [];
   darts = 0;
+  /** For the on-screen readout: the latest movement and change (fractions), and the "still" bar in use. */
+  last = { motion: 0, change: 0, moving: 0, frames: 0, frozen: 0 };
   private cal: Calibration; private region: Uint8Array; private opts: { stillFrames: number; moving: number; minChange: number; big: number };
   constructor(cal: Calibration, region: Uint8Array, opts = { stillFrames: 3, moving: 0.004, minChange: 0.0012, big: 0.2 }) {
     this.cal = cal; this.region = region; this.opts = opts;
   }
 
+  /** The settled picture the next dart is compared with. */
+  reference(): Gray | null { return this.ref; }
+
   /** Start a fresh turn from this picture (an empty board). */
   reset(f: Gray) { this.ref = f; this.baseline = f; this.prev = f; this.still = 0; this.darts = 0; }
+
+  /**
+   * How much movement still counts as "still": the fixed bar, or 3x this camera's usual flicker and noise if that's
+   * higher (taken from the quieter half of recent frames, so throws and hands don't raise it).
+   */
+  private noiseFloor(): number {
+    if (this.motions.length < 8) return 0;
+    const q = [...this.motions].sort((a, b) => a - b); return q[Math.floor(q.length * 0.3)];
+  }
 
   push(f: Gray): WatchEvent | null {
     if (!this.ref) { this.reset(f); return null; }
     const motion = this.prev ? changeFraction(this.prev, f, this.region) : 1;
     this.prev = f;
-    if (motion > this.opts.moving) { this.still = 0; return null; }
+    this.motions.push(motion); if (this.motions.length > 40) this.motions.shift();
+    const floor = this.noiseFloor(), moving = Math.min(0.05, Math.max(this.opts.moving, floor * 3));
+    this.last = { motion, change: changeFraction(this.ref, f, this.region), moving, frames: this.last.frames + 1, frozen: motion === 0 ? this.last.frozen + 1 : 0 };
+    if (motion > moving) { this.still = 0; return null; }
     if (++this.still < this.opts.stillFrames) return null;
-    const change = changeFraction(this.ref, f, this.region);
-    if (change < this.opts.minChange) return null;
+    const change = this.last.change;
+    // The smallest change that counts as a dart rises with the camera's noise too (not with the fixed bar).
+    if (change < Math.max(this.opts.minChange, floor * 1.5)) return null;
     this.still = 0;
     // Darts pulled: back to how the board looked at the start of the turn.
     if (this.darts > 0 && changeFraction(this.baseline!, f, this.region) < this.opts.minChange * 2) {
