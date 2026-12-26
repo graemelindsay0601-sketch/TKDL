@@ -10,6 +10,7 @@
 import wasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import mjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import { apply, fitHomography, invert, R, CAL_BOARD, type Calibration, type Pt } from "./geometry";
+import { drawCropped } from "./crop";
 
 const S = 256, N = 81, SIDE = 512, FILE = "/autoscore/board81.onnx";
 /** Board mm (y down) of the 81 points, in the model's order: bull, then each wire (after ORDER[i]) at 4 ring edges. */
@@ -36,13 +37,13 @@ export function loadBoardFinder() {
   })().catch(e => { console.warn("board finder:", e); loading = null; return null; });
 }
 
-/** The camera picture at the size the model was trained on (longest side 512), as RGBA. */
+/** The camera picture (the zoomed-in part, if zoomed) at the size the model was trained on (longest side 512), as RGBA. */
 export function grabForFinder(video: HTMLVideoElement): ImageData | null {
   if (!video.videoWidth) return null;
   const k = Math.min(1, SIDE / Math.max(video.videoWidth, video.videoHeight));
   const w = Math.round(video.videoWidth * k), h = Math.round(video.videoHeight * k);
   const c = document.createElement("canvas"); c.width = w; c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true })!; ctx.drawImage(video, 0, 0, w, h);
+  const ctx = c.getContext("2d", { willReadFrequently: true })!; drawCropped(ctx, video, w, h);   // the zoomed-in part
   return ctx.getImageData(0, 0, w, h);
 }
 
