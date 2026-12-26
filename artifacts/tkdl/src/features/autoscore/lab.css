@@ -81,3 +81,10 @@
 .asl-more { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 4px 0 14px; padding: 11px 12px; border-radius: 12px;
   background: transparent; border: 1px dashed rgba(255,255,255,.16); color: rgba(255,255,255,.6); font-size: 13px; font-weight: 600; }
 .asl-more:active { background: rgba(255,255,255,.04); }
+.asl-diag { margin: 8px 0 0; font-size: 11.5px; line-height: 1.45; color: rgba(255,255,255,.55); text-align: center; font-variant-numeric: tabular-nums; }
+.asl-diag b { color: #ff8a7a; }
+.asl-zoom { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.asl-zoom > button:not(.txt) { width: 34px; height: 34px; border-radius: 10px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: 18px; font-weight: 700; }
+.asl-zoom input[type=range] { flex: 1; min-width: 110px; accent-color: #ffd24a; }
+.asl-zoom span { min-width: 34px; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
+.asl-zoom .txt { padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid rgba(255,210,74,.4); color: #ffd24a; font-size: 12px; font-weight: 700; }

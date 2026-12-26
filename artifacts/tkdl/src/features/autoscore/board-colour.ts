@@ -35,6 +35,14 @@ const TEMPLATE = (() => {
 })();
 
 type Gray = { w: number; h: number; d: Float32Array };
+const tplCache = new Map<number, Float32Array>();
+/** The board drawing blurred by `sigma` (in drawing px), so it can be matched against an equally blurred picture. */
+function template(sigma: number): Float32Array {
+  const key = Math.round(sigma * 10) / 10;
+  let t = tplCache.get(key);
+  if (!t) { t = sigma > 0.3 ? blur({ w: TS, h: TS, d: TEMPLATE }, sigma).d : TEMPLATE; tplCache.set(key, t); }
+  return t;
+}
 
 /** Red minus green (1 / -1 / 0), as OpenCV's HSV thresholds would see it. */
 /** The picture lightly smoothed (3 x 3) and brightened if it's dark, as RGB. */
@@ -183,51 +191,66 @@ function bilinear(g: Gray, x: number, y: number): number {
 }
 
 /**
- * Line the board drawing up with the picture: Gauss-Newton on the 8 homography numbers (board mm → picture px),
- * with a brightness gain and offset solved each step. Returns the fit and how well it matches (correlation, -1..1).
+ * Line the board drawing up with the picture: Levenberg-Marquardt on the homography numbers (board mm → picture px),
+ * with a brightness gain and offset solved each step. A step is only kept if the match improves; otherwise a smaller
+ * one is tried. `affine` leaves out the tilt (first stages); the full homography comes in once it's close.
+ * Returns the fit and how well it matches (correlation, -1..1).
  */
-function align(img: Gray, H0: number[], iters: number): { H: number[]; cc: number } {
+function align(img: Gray, H0: number[], iters: number, tpl: Float32Array = TEMPLATE, affine = false): { H: number[]; cc: number } {
   const STEP = 2, us: number[] = [], vs: number[] = [], ts: number[] = [];
-  for (let j = 0; j < TS; j += STEP) for (let i = 0; i < TS; i += STEP) { us.push((i + 0.5) / PX - HALF); vs.push((j + 0.5) / PX - HALF); ts.push(TEMPLATE[j * TS + i]); }
+  for (let j = 0; j < TS; j += STEP) for (let i = 0; i < TS; i += STEP) { us.push(((i + 0.5) / PX - HALF) / 200); vs.push(((j + 0.5) / PX - HALF) / 200); ts.push(tpl[j * TS + i]); }
   const n = ts.length, gx: Gray = { ...img, d: new Float32Array(img.w * img.h) }, gy: Gray = { ...img, d: new Float32Array(img.w * img.h) };
   for (let y = 1; y < img.h - 1; y++) for (let x = 1; x < img.w - 1; x++) {
     gx.d[y * img.w + x] = (img.d[y * img.w + x + 1] - img.d[y * img.w + x - 1]) / 2;
     gy.d[y * img.w + x] = (img.d[(y + 1) * img.w + x] - img.d[(y - 1) * img.w + x]) / 2;
   }
-  // Parameters scaled so each is about the same size: u, v used as mm / 200.
-  let h = [H0[0] * 200, H0[1] * 200, H0[2], H0[3] * 200, H0[4] * 200, H0[5], H0[6] * 200, H0[7] * 200];
-  const I = new Float32Array(n);
-  let cc = 0;
-  for (let it = 0; it <= iters; it++) {
-    const X = new Float32Array(n), Y = new Float32Array(n), D = new Float32Array(n);
-    let si = 0, st = 0, sii = 0, stt = 0, sit = 0;
+  let st = 0, stt = 0; for (const t of ts) { st += t; stt += t * t; }
+  const X = new Float32Array(n), Y = new Float32Array(n), D = new Float32Array(n), I = new Float32Array(n);
+  /** Warp, sample, and score h: correlation, best gain/offset, and the squared error left with them. */
+  const evaluate = (h: number[]) => {
+    let si = 0, sii = 0, sit = 0;
     for (let k = 0; k < n; k++) {
-      const u = us[k] / 200, v = vs[k] / 200, d = h[6] * u + h[7] * v + 1;
+      const u = us[k], v = vs[k], d = h[6] * u + h[7] * v + 1;
       X[k] = (h[0] * u + h[1] * v + h[2]) / d; Y[k] = (h[3] * u + h[4] * v + h[5]) / d; D[k] = d;
-      const iv = bilinear(img, X[k], Y[k]); I[k] = iv; si += iv; st += ts[k]; sii += iv * iv; stt += ts[k] * ts[k]; sit += iv * ts[k];
+      const iv = bilinear(img, X[k], Y[k]); I[k] = iv; si += iv; sii += iv * iv; sit += iv * ts[k];
     }
     const ci = sii - (si * si) / n, ct = stt - (st * st) / n, cit = sit - (si * st) / n;
-    cc = ci > 1e-9 && ct > 1e-9 ? cit / Math.sqrt(ci * ct) : 0;
-    if (it === iters) break;
-    // Best gain/offset for the picture, then a damped Gauss-Newton step on h.
+    const cc = ci > 1e-9 && ct > 1e-9 ? cit / Math.sqrt(ci * ct) : 0;
     const alpha = ci > 1e-9 ? cit / ci : 1, beta = (st - alpha * si) / n;
-    const JtJ = Array.from({ length: 8 }, () => new Array(8).fill(0)), Jtr = new Array(8).fill(0), J = new Array(8);
+    return { cc, alpha, beta, cost: ct * (1 - cc * cc) };
+  };
+  // Parameters scaled so each is about the same size: u, v are mm / 200.
+  let h = [H0[0] * 200, H0[1] * 200, H0[2], H0[3] * 200, H0[4] * 200, H0[5], H0[6] * 200, H0[7] * 200];
+  if (affine) { h[6] = 0; h[7] = 0; }
+  let cur = evaluate(h), lambda = 1e-3;
+  const P = affine ? 6 : 8;
+  for (let it = 0; it < iters; it++) {
+    const { alpha, beta } = cur;
+    const JtJ = Array.from({ length: P }, () => new Array(P).fill(0)), Jtr = new Array(P).fill(0), J = new Array(8);
     for (let k = 0; k < n; k++) {
-      const u = us[k] / 200, v = vs[k] / 200, d = D[k], ix = alpha * bilinear(gx, X[k], Y[k]), iy = alpha * bilinear(gy, X[k], Y[k]);
+      const u = us[k], v = vs[k], d = D[k], ix = alpha * bilinear(gx, X[k], Y[k]), iy = alpha * bilinear(gy, X[k], Y[k]);
       if (ix === 0 && iy === 0) continue;
       const r = alpha * I[k] + beta - ts[k];
       J[0] = ix * u / d; J[1] = ix * v / d; J[2] = ix / d; J[3] = iy * u / d; J[4] = iy * v / d; J[5] = iy / d;
       J[6] = -(ix * X[k] + iy * Y[k]) * u / d; J[7] = -(ix * X[k] + iy * Y[k]) * v / d;
-      for (let a = 0; a < 8; a++) { Jtr[a] += J[a] * r; for (let b = a; b < 8; b++) JtJ[a][b] += J[a] * J[b]; }
+      for (let a = 0; a < P; a++) { Jtr[a] += J[a] * r; for (let b = a; b < P; b++) JtJ[a][b] += J[a] * J[b]; }
     }
-    for (let a = 0; a < 8; a++) { for (let b = 0; b < a; b++) JtJ[a][b] = JtJ[b][a]; JtJ[a][a] *= 1.05; JtJ[a][a] += 1e-9; }
-    const dh = solve(JtJ, Jtr.map(x => -x)); if (!dh) break;
-    h = h.map((x, i) => x + dh[i]);
+    for (let a = 0; a < P; a++) for (let b = 0; b < a; b++) JtJ[a][b] = JtJ[b][a];
+    let improved = false;
+    for (let tries = 0; tries < 6 && !improved; tries++) {
+      const A = JtJ.map((row, a) => row.map((x, b) => (a === b ? x * (1 + lambda) + 1e-9 : x)));
+      const dh = solve(A, Jtr.map(x => -x));
+      if (!dh) { lambda *= 10; continue; }
+      const next = h.map((x, i) => (i < P ? x + dh[i] : x)), ev = evaluate(next);
+      if (ev.cost < cur.cost) { h = next; cur = ev; lambda = Math.max(1e-6, lambda / 3); improved = true; }
+      else { lambda *= 8; evaluate(h); }
+    }
+    if (!improved) break;
   }
-  return { H: [h[0] / 200, h[1] / 200, h[2], h[3] / 200, h[4] / 200, h[5], h[6] / 200, h[7] / 200, 1], cc };
+  evaluate(h);
+  return { H: [h[0] / 200, h[1] / 200, h[2], h[3] / 200, h[4] / 200, h[5], h[6] / 200, h[7] / 200, 1], cc: cur.cc };
 }
 
-/** `sure`: the rings and wires are found. `numbersSure`: and the 20 is the right one (else ask to check). */
 export type ColourFound = { cal: Calibration; match: number; numbersSure: boolean; sure: boolean };
 
 /** The same board with its numbers turned by `segments` (positive = clockwise), for the "turn the numbers" buttons. */
@@ -252,7 +275,9 @@ export function findBoardByColour(img: ImageData, labW: number): ColourFound | n
   const { width: w, height: h } = work, rgb = prepare(work), { sig, mask } = colourMasks(rgb, w, h);
   const out = outline(mask, w, h); if (!out) return null;
   const e = ransacEllipse(out); if (!e) return null;
-  const coarse = blur(sig, 2.5), fine = blur(sig, 1.0);
+  // Coarse to fine: blurred picture and drawing first (so they overlap even when the first guess is a few px out),
+  // then sharper. Blur sizes in picture px; the drawing gets the same blur in board terms.
+  const pxPerMm = (e.r1 + e.r2) / 2 / 170, ladder = [6, 3, 1.5, 0.8].map(sg => ({ img: blur(sig, sg), tpl: template((sg * PX) / pxPerMm), it: sg >= 3 ? 14 : 10 }));
   const fits: { H: number[]; cc: number; up: number }[] = [];
   for (let s = 0; s < 20; s++) {
     // Board mm → picture: circle of 170 mm onto the ellipse, the 20 turned by s segments.
@@ -262,7 +287,9 @@ export function findBoardByColour(img: ImageData, labW: number): ColourFound | n
     const H0 = [M[0][0], M[0][1], e.cx, M[1][0], M[1][1], e.cy, 0, 0, 1];
     const top = apply(H0, { x: 0, y: -170 });
     if (Math.abs((Math.atan2(top.x - e.cx, -(top.y - e.cy)) * 180) / Math.PI) > 60) continue;
-    const a1 = align(coarse, H0, 12), a2 = align(fine, a1.H, 10);
+    let a2 = { H: H0, cc: 0 };
+    ladder.forEach((st, i) => { a2 = align(st.img, a2.H, st.it, st.tpl, i < 2); });
+    a2 = align(ladder[ladder.length - 1].img, a2.H, 0);   // how well the sharp drawing matches
     // How far the 20 is from "up" in the picture, measured round the board itself in degrees (0 = upright phone).
     // On the board, not in the picture: seen side-on the board is squashed and segments look closer together.
     const m0 = apply(a2.H, { x: 0, y: 0 }), u = apply(invert(a2.H), { x: m0.x, y: m0.y - 20 });

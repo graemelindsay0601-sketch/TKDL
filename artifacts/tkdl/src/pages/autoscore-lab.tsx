@@ -17,6 +17,7 @@ import { LabLink, joinRoom, keepAwake, dartBeep, type LinkMsg, type LinkState } 
 import { DisplayScreen } from "@/features/autoscore/DisplayScreen";
 import { findBoard, grabForFinder, loadBoardFinder } from "@/features/autoscore/board-finder";
 import { findBoardByColour, turnNumbers } from "@/features/autoscore/board-colour";
+import { cropTransform, drawCropped, fitBox, getCrop, MAX_ZOOM, NO_CROP, setCrop, type Crop } from "@/features/autoscore/crop";
 import "@/features/autoscore/lab.css";
 
 const W = 640;
@@ -26,7 +27,7 @@ type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Fram
 type Stage = "intro" | "find" | "calibrate" | "check" | "play";
 /** The last calibration on this device, so a phone that hasn't moved needn't be tapped again. */
 const CAL_KEY = "tkdl:asl-cal";
-type SavedCal = { img: Pt[]; w: number; h: number; at: string };
+type SavedCal = { img: Pt[]; w: number; h: number; at: string; crop?: Crop };
 const loadCal = (): SavedCal | null => { try { const v = JSON.parse(localStorage.getItem(CAL_KEY) ?? "null"); return v?.img?.length === 4 ? v : null; } catch { return null; } };
 const saveCal = (c: SavedCal) => { try { localStorage.setItem(CAL_KEY, JSON.stringify(c)); } catch { /* private mode */ } };
 const nameOf = (id: string) => ENGINES.find(e => e.id === id)?.name ?? (id === "diff-model" ? "Compare + trained model" : id === "where+tip" ? "Two trained models" : id);
@@ -37,7 +38,7 @@ function grabHi(video: HTMLVideoElement, canvas: HTMLCanvasElement): Rgb | null 
   const w = Math.min(HI, video.videoWidth), h = Math.round((w * video.videoHeight) / video.videoWidth);
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(video, 0, 0, w, h);
+  drawCropped(ctx, video, w, h);   // the zoomed-in part, at up to 1280 wide
   return { w, h, data: ctx.getImageData(0, 0, w, h).data, channels: 4 };
 }
 
@@ -79,7 +80,7 @@ function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): Frame | null 
   const h = Math.round((W * video.videoHeight) / video.videoWidth);
   if (canvas.width !== W || canvas.height !== h) { canvas.width = W; canvas.height = h; }
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(video, 0, 0, W, h);
+  drawCropped(ctx, video, W, h);
   const rgba = ctx.getImageData(0, 0, W, h), d = rgba.data, g = new Uint8Array(W * h);
   for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
   return { gray: { w: W, h, data: g }, rgba };
@@ -123,6 +124,9 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const [pad, setPad] = useState<number | null>(null);
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const watcher = useRef<Watcher | null>(null);
+  // Live readout while playing, so a test on a real phone shows why darts are or aren't being picked up.
+  const [diag, setDiag] = useState<{ fps: number; motion: number; change: number; moving: number; frozen: number } | null>(null);
+  const fpsRef = useRef<number[]>([]);
   const hiCanvas = useRef<HTMLCanvasElement>(document.createElement("canvas"));
   const hiRef = useRef<Rgb | null>(null);
   const [model, setModel] = useState<"loading" | "on" | "none">("loading");
@@ -159,21 +163,65 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const [found, setFound] = useState<"auto" | "hand" | "saved" | null>(null);
   const [findNote, setFindNote] = useState("");
   const [numbersOk, setNumbersOk] = useState(true);
+  // Zoom (crop.ts): React state for the screen, mirrored into the module everything reads frames through.
+  const [crop, setCropState] = useState<Crop>(NO_CROP);
+  const applyCrop = (c: Crop) => { const k = setCrop(c); setCropState(k); return k; };
+  const nextFrame = () => new Promise(r => setTimeout(r, 350));   // let the new zoom reach the picture
+  // Zooming or moving by hand: the lines no longer fit, so look for the board again once the hand stops.
+  const refind = useRef<number | null>(null);
+  const zoomBy = (c: Crop) => {
+    applyCrop(c);
+    if (stage === "check") { setCal(null); setTaps([]); }
+    if (refind.current) window.clearTimeout(refind.current);
+    refind.current = window.setTimeout(() => {
+      refind.current = null;
+      if (stageRef.current === "calibrate") { setTaps([]); setStill(grab(videoRef.current!, workRef.current)); }
+      else void autoFind(false);
+    }, 900);
+  };
+  const stageRef = useRef(stage); stageRef.current = stage;
+  const pan = useRef<{ x: number; y: number; c: Crop } | null>(null);
   const [showPair, setShowPair] = useState(() => !!new URLSearchParams(location.search).get("pair"));
   useEffect(() => { void loadBoardFinder(); }, []);
-  const autoFind = async () => {
-    const v = videoRef.current; if (!v) return;
-    setStage("find"); setFindNote(""); setErr(null);
+  /** Find the board in the current (zoomed) picture: colours for the rings, the trained finder for which way round. */
+  const findHere = async (): Promise<{ cal: Calibration; sure: boolean; numbersSure?: boolean } | null> => {
+    const v = videoRef.current; if (!v) return null;
     const f = grab(v, workRef.current), img = grabForFinder(v);
     if (f) setStill(f);
-    await new Promise(r => setTimeout(r, 60));   // let "Finding the board…" show first
     // Its colours first (quick, nothing to download), then the trained board finder if it's there.
     let res: { cal: Calibration; sure: boolean; numbersSure?: boolean } | null = img ? findBoardByColour(img, W) : null;
     const model = img ? await findBoard(img, W).catch(() => null) : null;
     if (res?.sure && model && model.kept >= 30) {
-      // Colours give the exact rings; the trained finder has learned the numbers, so let it say which way round.
-      res = { ...res, ...wayRound(res.cal, model.cal) };
+      // Colours give the exact rings; the trained finder has learned the numbers. Sure of the numbers only when the
+      // two agree on where the 20 is. If they don't, ask: an upright phone trusts the colours, a turned one the model.
+      const byModel = wayRound(res.cal, model.cal), c20 = apply(res.cal.toImg, { x: 0, y: -170 }), m20 = apply(byModel.cal.toImg, { x: 0, y: -170 });
+      const agree = Math.hypot(c20.x - m20.x, c20.y - m20.y) < 2;
+      // Which to show when they disagree: the model when nearly all its 81 points held together tightly (on test
+      // pictures: right at 76-80 kept / ~5 px, wrong at 65 / 11 px), else the colours.
+      const modelStrong = model.kept >= 70 && model.residPx < 8;
+      res = agree ? { ...res, numbersSure: true } : { cal: modelStrong || !res.numbersSure ? byModel.cal : res.cal, sure: true, numbersSure: false };
     } else if (!res?.sure && model) res = model;
+    return res;
+  };
+  /** Find the board; with `auto`, zoom in to fit it and look again. */
+  const autoFind = async (auto = true) => {
+    const v = videoRef.current; if (!v) return;
+    setStage("find"); setFindNote(""); setErr(null);
+    await new Promise(r => setTimeout(r, 60));   // let "Finding the board…" show first
+    let res = await findHere();
+    const f = grab(v, workRef.current);
+    if (res?.sure && auto) {
+      // Zoom in to fit the board (like DartsMind), then find it again on the closer picture for precision.
+      const ring = Array.from({ length: 72 }, (_, i) => apply(res!.cal.toImg, { x: 170 * Math.sin(i * Math.PI / 36), y: -170 * Math.cos(i * Math.PI / 36) }));
+      const box = { x0: Math.min(...ring.map(p => p.x)), y0: Math.min(...ring.map(p => p.y)), x1: Math.max(...ring.map(p => p.x)), y1: Math.max(...ring.map(p => p.y)) };
+      const before = getCrop(), fit = fitBox(before, W, f?.gray.h ?? W, box, 0.45);
+      if (fit.z > before.z * 1.25) {
+        applyCrop(fit); await nextFrame();
+        const again = await findHere();
+        if (again?.sure) { res = again; }
+        else { applyCrop(before); await nextFrame(); }
+      }
+    }
     if (res?.sure) { setTaps(res.cal.img); setCal(res.cal); setNumbersOk(res.numbersSure ?? true); setFound("auto"); setStage("check"); return; }
     setTaps([]); setCal(null); setStage("calibrate");
     setFindNote(res ? "Couldn't make the board out clearly. Move the phone so the whole board is in view and press Find the board, or tap it yourself." : "Couldn't find the board automatically here. Tap it yourself on the picture.");
@@ -184,7 +232,9 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   const startCamera = async () => {
     setErr(null);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+      // As sharp as the camera will give (zooming in works on this full picture).
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" }, width: { ideal: 2560 }, height: { ideal: 1440 } }, audio: false });
+      applyCrop(NO_CROP);
       const v = videoRef.current!; v.srcObject = stream; await v.play();
       setTaps([]); setCal(null); setStage("find");
       setTimeout(() => void autoFind(), 700);
@@ -217,9 +267,18 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
     return { x: ((e.clientX - b.left) / b.width) * W, y: ((e.clientY - b.top) / b.height) * (still?.gray.h ?? 360) };
   };
-  const onDown = (e: React.PointerEvent) => { if (stage !== "calibrate" || taps.length >= 4) return; (e.target as Element).setPointerCapture?.(e.pointerId); const p = toFrame(e); setLoupe({ ...p, cx: e.clientX, cy: e.clientY }); };
-  const onMove = (e: React.PointerEvent) => { if (loupe) { const p = toFrame(e); setLoupe({ ...p, cx: e.clientX, cy: e.clientY }); } };
+  const onDown = (e: React.PointerEvent) => {
+    if (stage === "check" && crop.z > 1) { (e.target as Element).setPointerCapture?.(e.pointerId); pan.current = { x: e.clientX, y: e.clientY, c: crop }; return; }
+    if (stage !== "calibrate" || taps.length >= 4) return; (e.target as Element).setPointerCapture?.(e.pointerId); const p = toFrame(e); setLoupe({ ...p, cx: e.clientX, cy: e.clientY }); };
+  const onMove = (e: React.PointerEvent) => {
+    if (pan.current) {
+      const b = (e.currentTarget as HTMLElement).getBoundingClientRect(), p0 = pan.current;
+      zoomBy({ z: p0.c.z, x: p0.c.x - (e.clientX - p0.x) / b.width / p0.c.z, y: p0.c.y - (e.clientY - p0.y) / b.height / p0.c.z });
+      return;
+    }
+    if (loupe) { const p = toFrame(e); setLoupe({ ...p, cx: e.clientX, cy: e.clientY }); } };
   const onUp = () => {
+    if (pan.current) { pan.current = null; return; }
     if (!loupe) return;
     const next = [...taps, { x: loupe.x, y: loupe.y }]; setTaps(next); setLoupe(null);
     if (next.length === 4) { try { setCal(calibrate(next)); setFound("hand"); setStage("check"); } catch { setErr("Those points don't make a board shape. Try again."); setTaps([]); } }
@@ -233,16 +292,20 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     watcher.current.reset(f.gray); frames.current.set(f.gray, f);
     hiRef.current = grabHi(v, hiCanvas.current);
     setDarts([]); setStage("play"); setStatus("Throw when you're ready");
-    const sc = { img: cal.img, w: f.gray.w, h: f.gray.h, at: new Date().toISOString() }; saveCal(sc); setSavedCal(sc);
+    const sc = { img: cal.img, w: f.gray.w, h: f.gray.h, at: new Date().toISOString(), crop: getCrop() }; saveCal(sc); setSavedCal(sc);
   };
 
   // The loop: a frame every 125 ms while playing.
   useEffect(() => {
     if (stage !== "play") return;
     const t = window.setInterval(() => {
-      const f = grab(videoRef.current!, workRef.current); if (!f || !watcher.current) return;
+      const f = grab(videoRef.current!, workRef.current);
+      if (!f || !watcher.current) { setDiag(d => ({ motion: 0, change: 0, moving: 0, frozen: 0, ...d, fps: 0 })); return; }
       frames.current.set(f.gray, f);
       const ev = watcher.current.push(f.gray);
+      const now = performance.now(), ts = fpsRef.current; ts.push(now); while (ts.length && now - ts[0] > 2000) ts.shift();
+      const L = watcher.current.last;
+      if (L.frames % 4 === 0) setDiag({ fps: ts.length / 2, motion: L.motion, change: L.change, moving: L.moving, frozen: L.frozen });
       if (!ev) return;
       if (ev.kind === "dart") {
         const id = nextId.current++, hiBefore = hiRef.current, hiAfter = grabHi(videoRef.current!, hiCanvas.current);
@@ -263,6 +326,29 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     }, 125);
     return () => window.clearInterval(t);
   }, [stage]);
+
+  /** The settled picture and the current one side by side, with the readout, to share (or download). */
+  const savePictures = async () => {
+    const v = videoRef.current, w = watcher.current; if (!v || !w) return;
+    const now = grab(v, document.createElement("canvas")), ref = w.reference(); if (!now) return;
+    const refFrame = ref ? frames.current.get(ref) : null, W2 = now.rgba.width, H2 = now.rgba.height;
+    const c = document.createElement("canvas"); c.width = W2 * 2; c.height = H2 + 60;
+    const ctx = c.getContext("2d")!; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
+    if (refFrame) ctx.putImageData(refFrame.rgba, 0, 0);
+    ctx.putImageData(now.rgba, W2, 0);
+    if (cal) { ctx.save(); ctx.translate(W2, 0); drawBoard(ctx, cal, 1); ctx.restore(); }
+    const L = w.last; ctx.fillStyle = "#fff"; ctx.font = "16px sans-serif";
+    ctx.fillText(`left: last settled picture · right: now · ${(diag?.fps ?? 0).toFixed(1)} pictures/s · moving ${(L.motion * 100).toFixed(2)}% (still under ${(L.moving * 100).toFixed(2)}%) · changed ${(L.change * 100).toFixed(2)}% · frozen ${L.frozen} · darts ${w.darts}`, 8, H2 + 24);
+    ctx.fillText(`${v.videoWidth}x${v.videoHeight} · ${navigator.userAgent.slice(0, 110)}`, 8, H2 + 48);
+    const blob: Blob | null = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    if (!blob) return;
+    const file = new File([blob], `autoscore-debug-${Date.now()}.jpg`, { type: "image/jpeg" });
+    try {
+      if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: "Autoscore pictures" }); return; }
+    } catch { /* fall back to a download */ }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
 
   const save = async (d: LabDart, confirmed: { segment: number; multiplier: 1 | 2 | 3; label: string }) => {
     setDarts(ds => ds.map(x => (x.id === d.id ? { ...x, status: "saved", confirmed: confirmed.label } : x)));
@@ -343,10 +429,22 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       ) : null}
 
       <div className={`asl-view${stage === "intro" ? " hidden" : ""}`}>
-        <video ref={videoRef} playsInline muted className={stage === "calibrate" ? "under" : ""} />
-        <canvas ref={overRef} className="asl-over" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setLoupe(null)} />
+        <video ref={videoRef} playsInline muted className={stage === "calibrate" ? "under" : ""} style={{ transform: cropTransform(crop), transformOrigin: "0 0" }} />
+        <canvas ref={overRef} className="asl-over" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => { setLoupe(null); pan.current = null; }} />
         {loupe && still && <Loupe frame={still} at={loupe} />}
       </div>
+      {(stage === "check" || stage === "calibrate") && (
+        <div className="asl-zoom">
+          <button aria-label="Zoom out" onClick={() => zoomBy({ ...crop, z: crop.z / 1.25, x: crop.x + (0.5 / crop.z - 0.5 / (crop.z / 1.25)), y: crop.y + (0.5 / crop.z - 0.5 / (crop.z / 1.25)) })}>−</button>
+          <input type="range" min={1} max={MAX_ZOOM} step={0.05} value={crop.z} aria-label="Zoom"
+            onChange={e => { const z = +e.target.value; zoomBy({ z, x: crop.x + (0.5 / crop.z - 0.5 / z), y: crop.y + (0.5 / crop.z - 0.5 / z) }); }} />
+          <button aria-label="Zoom in" onClick={() => zoomBy({ ...crop, z: crop.z * 1.25, x: crop.x + (0.5 / crop.z - 0.5 / (crop.z * 1.25)), y: crop.y + (0.5 / crop.z - 0.5 / (crop.z * 1.25)) })}>+</button>
+          <span>{crop.z.toFixed(1)}×</span>
+          <button className="txt" onClick={() => void autoFind(true)}>Zoom to the board</button>
+          {crop.z > 1 && <button className="txt" onClick={() => zoomBy(NO_CROP)}>Whole picture</button>}
+        </div>
+      )}
+      {stage === "check" && crop.z > 1 && <p className="asl-note">Drag the picture to move it while zoomed.</p>}
 
       {stage === "find" && (
         <section className="asl-card"><p className="asl-prompt">Finding the board… keep the phone still.</p></section>
@@ -361,7 +459,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
             {taps.length > 0 && <button onClick={() => setTaps(t => t.slice(0, -1))}>Undo tap</button>}
             {taps.length === 0 && <button onClick={() => void autoFind()}><Camera size={16} /> Find the board</button>}
             {taps.length === 0 && savedCal && still && savedCal.w === still.gray.w && savedCal.h === still.gray.h && (
-              <button className="asl-go sm" onClick={() => { setTaps(savedCal.img); setCal(calibrate(savedCal.img)); setFound("saved"); setStage("check"); }}>Use last calibration</button>
+              <button className="asl-go sm" onClick={() => { applyCrop(savedCal.crop ?? NO_CROP); setTaps(savedCal.img); setCal(calibrate(savedCal.img)); setFound("saved"); setStage("check"); }}>Use last calibration</button>
             )}
           </div>
         </section>
@@ -425,6 +523,13 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
           })}
           <div className="asl-row"><button onClick={missed}>The camera missed a dart</button></div>
           <p className="asl-note">Saved: {darts.filter(d => d.status === "saved").length} this session. Pull your darts out to start the next visit.</p>
+          {diag && (
+            <p className="asl-diag">
+              {diag.frozen > 24 ? <b>The camera picture isn't updating. </b> : null}
+              Camera {diag.fps.toFixed(1)} pictures/s · moving {(diag.motion * 100).toFixed(2)}% (still under {(diag.moving * 100).toFixed(2)}%) · changed since last dart {(diag.change * 100).toFixed(2)}%
+            </p>
+          )}
+          <div className="asl-row"><button onClick={() => void savePictures()}>Save pictures for Claude</button></div>
         </section>
       )}
     </div>
