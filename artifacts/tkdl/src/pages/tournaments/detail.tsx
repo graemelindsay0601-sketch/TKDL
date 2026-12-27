@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, Crown, Play, Swords } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
 import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, setsLabel, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
@@ -190,20 +190,29 @@ function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: 
 function NightList({ f, d }: { f: Fixture; d: TournamentDetail }) {
   const openNight = useOpenNight();
   if (!f.tie?.played.length) return null;
+  const n0 = f.tie.played.length;
+  // Folded away by default (Graeme, 27 Dec 2026): the tie score is on the card already; open it to see each night.
   return (
-    <div className="tn-nights">
-      {f.tie.played.map(n => (
-        <button type="button" key={`${n.kind}${n.number}`} className={n.winner === f.sideA ? "a" : "b"} aria-label={`See ${n.kind === "decider" ? "the decider" : `night ${n.number}`}`}
-          onClick={() => openNight({ fixtureId: f.id, kind: n.kind, number: n.number, title: `${n.kind === "decider" ? "Decider" : `Night ${n.number}`} · ${nameOf(d, f.sideA)} v ${nameOf(d, f.sideB)}`, nameA: nameOf(d, f.sideA) ?? "?", nameB: nameOf(d, f.sideB) ?? "?" })}>
-          <small>{n.kind === "decider" ? "Decider" : `Night ${n.number}`}</small>
-          <b>{nameOf(d, n.winner)}</b>
-          <span>{n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : "won"}{n.setsBestOf ? " sets" : ""}{n.bestOf && n.kind !== "decider" && !n.setsBestOf ? ` · ${lengthLabel(n.bestOf)}` : ""}</span>
-          {n.setsBestOf && <em className="g">{setsLabel(n.setsBestOf, n.legsPerSet ?? 5)}</em>}
-          <ChevronRight size={14} />
-          {n.gameName && <em className="g">{n.gameName}</em>}
-        </button>
-      ))}
-    </div>
+    <details className="tn-nl">
+      <summary><span>{n0} night{n0 === 1 ? "" : "s"} played</span><ChevronDown size={14} /></summary>
+      <div className="tn-nl-list">
+        {f.tie.played.map(n => {
+          const score = n.legsA != null && n.legsB != null ? (n.winner === f.sideA ? `${n.legsA}–${n.legsB}` : `${n.legsB}–${n.legsA}`) : null;
+          const fmt = n.setsBestOf ? setsLabel(n.setsBestOf, n.legsPerSet ?? 5) : n.bestOf && n.kind !== "decider" ? lengthLabel(n.bestOf) : "";
+          // Each part kept whole on one line ("first to 2" never splits); the length reads on from the game name.
+          const parts = [n.gameName, n.gameName ? fmt.replace(/^F/, "f") : fmt].filter(Boolean) as string[];
+          return (
+            <button type="button" key={`${n.kind}${n.number}`} aria-label={`See ${n.kind === "decider" ? "the decider" : `night ${n.number}`}`}
+              onClick={() => openNight({ fixtureId: f.id, kind: n.kind, number: n.number, title: `${n.kind === "decider" ? "Decider" : `Night ${n.number}`} · ${nameOf(d, f.sideA)} v ${nameOf(d, f.sideB)}`, nameA: nameOf(d, f.sideA) ?? "?", nameB: nameOf(d, f.sideB) ?? "?" })}>
+              <i>{n.kind === "decider" ? "D" : n.number}</i>
+              <span className="w"><b>{nameOf(d, n.winner)}</b>{score && <em>{score}</em>}</span>
+              <ChevronRight size={14} />
+              {parts.length > 0 && <small>{parts.map((t, k) => <span key={k}>{k ? " · " : ""}{t.split(", ").map((x, m, all) => <span key={m}>{m ? " " : ""}<span className="nw">{x}{m < all.length - 1 ? "," : ""}</span></span>)}</span>)}</small>}
+            </button>
+          );
+        })}
+      </div>
+    </details>
   );
 }
 

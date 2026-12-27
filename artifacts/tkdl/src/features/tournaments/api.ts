@@ -85,10 +85,10 @@ export function roundName(round: number, totalRounds: number): string {
 }
 
 /** "3–1 legs", "2–1 in games · …" or nothing (one leg): legs for side a and b. */
-/** "First to 3 sets · 3 legs a set" (both given as best of). */
+/** "First to 3 sets, first to 3 legs per set" (both given as best of). */
 export function setsLabel(setsBestOf: number, legsPerSet: number): string {
   const s = Math.ceil(setsBestOf / 2), l = Math.ceil(legsPerSet / 2);
-  return `${s === 1 ? "1 set" : `First to ${s} sets`} · ${l === 1 ? "1 leg" : `${l} legs`} a set`;
+  return `${s === 1 ? "One set" : `First to ${s} sets`}, ${l === 1 ? "1 leg" : `first to ${l} legs`} per set`;
 }
 
 export function legsFromDetail(detail: string | undefined, winnerIdx: 0 | 1): { legsA: number; legsB: number } {
