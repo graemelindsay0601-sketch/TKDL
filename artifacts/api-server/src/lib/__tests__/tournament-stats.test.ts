@@ -46,3 +46,12 @@ test("set play: each player's best set average, sets counted, Best set award", (
   assert.equal(plain.players[0].sets, 0);
   assert.ok(!plain.awards.some(w => w.key === "bestSet"));
 });
+
+test("best leg average: won legs only", () => {
+  const s = tournamentStats(nights);
+  const g = s.players.find(p => p.entryId === "g")!, r = s.players.find(p => p.entryId === "r")!;
+  assert.equal(g.bestLegAverage, 167); // 501 in 9 darts
+  assert.equal(r.bestLegAverage, 125.3); // 501 in 12; the lost leg's 80.0 doesn't count
+  const a = s.awards.find(x => x.key === "bestLegAvg")!;
+  assert.equal(a.entryId, "g"); assert.equal(a.value, "167.0 avg");
+});
