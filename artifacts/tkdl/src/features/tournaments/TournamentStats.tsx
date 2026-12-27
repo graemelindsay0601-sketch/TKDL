@@ -7,10 +7,10 @@ import type { TournamentDetail } from "./api";
 import { Report } from "./NightView";
 
 type Line = { entryId: string; nights: number; nightsWithDarts: number; legsWon: number; legsLost: number; darts: number; average: number;
-  tons: number; ton40s: number; s180: number; checkoutHits: number; checkoutAttempts: number; highestCheckout: number; bestLeg: number | null; bestNightAverage: number; bestSetAverage?: number; sets?: number };
+  tons: number; ton40s: number; s180: number; checkoutHits: number; checkoutAttempts: number; highestCheckout: number; bestLeg: number | null; bestNightAverage: number; bestSetAverage?: number; sets?: number; bestLegAverage?: number };
 type Stats = { finished: boolean; nightsPlayed: number; nightsWithDarts: number; players: Line[]; awards: { key: string; label: string; entryId: string; value: string }[];
   report: { headline: string; standfirst: string; paragraphs: string[] } | null };
-const ICON = { average: Gauge, s180: Flame, checkout: Crosshair, bestLeg: Sparkles, bestNight: Trophy, bestSet: Gauge } as Record<string, typeof Gauge>;
+const ICON = { average: Gauge, s180: Flame, checkout: Crosshair, bestLeg: Sparkles, bestNight: Trophy, bestSet: Gauge, bestLegAvg: Gauge } as Record<string, typeof Gauge>;
 
 export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boolean }) {
   const id = d.tournament.id;
@@ -47,7 +47,7 @@ export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boo
       )}
       {withDarts.length > 0 && (
         <div className={`tn-ts-table${hasSets ? " sets" : ""}`} role="table" aria-label="Player stats">
-          <div className="hd" role="row"><span>Player</span><span>Avg</span>{hasSets && <span>Best set</span>}<span>180s</span><span className="wide">140+</span><span className="wide">100+</span><span className="wide">Checkout</span><span>High</span><span>Best leg</span><span>Legs</span></div>
+          <div className="hd" role="row"><span>Player</span><span>Avg</span>{hasSets && <span>Best set</span>}<span>180s</span><span className="wide">140+</span><span className="wide">100+</span><span className="wide">Checkout</span><span>High</span><span>Best leg</span><span>Leg avg</span><span>Legs</span></div>
           {withDarts.map((p, i) => (
             <div key={p.entryId} className={i === 0 ? "r top" : "r"} role="row">
               <span className="n">{name(p.entryId)}<small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"}</small></span>
@@ -57,6 +57,7 @@ export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boo
               <span className="wide">{p.checkoutAttempts ? `${Math.round((p.checkoutHits / p.checkoutAttempts) * 100)}%` : "–"}</span>
               <span>{p.highestCheckout || "–"}</span>
               <span>{p.bestLeg ?? "–"}</span>
+              <span>{p.bestLegAverage ? p.bestLegAverage.toFixed(1) : "–"}</span>
               <span>{p.legsWon}–{p.legsLost}</span>
             </div>
           ))}

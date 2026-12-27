@@ -200,7 +200,7 @@
 .tn-ts-award.k-average{grid-column:1 / -1;border-color:rgba(255,210,74,.6)}
 .tn-ts-award.k-average b{font-size:2.6rem;background:linear-gradient(180deg,#fff,#cfc8e6);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tn-ts-table{margin-top:14px;border:1px solid rgba(255,255,255,.08);border-radius:16px;overflow-x:auto;background:rgba(255,255,255,.02)}
-.tn-ts-table .hd,.tn-ts-table .r{display:grid;grid-template-columns:minmax(110px,1.6fr) repeat(8,minmax(46px,1fr));gap:4px;align-items:center;padding:9px 12px;min-width:560px}
+.tn-ts-table .hd,.tn-ts-table .r{display:grid;grid-template-columns:minmax(110px,1.6fr) repeat(9,minmax(46px,1fr));gap:4px;align-items:center;padding:9px 12px;min-width:610px}
 .tn-ts-table .hd{background:rgba(255,210,74,.07);border-bottom:1px solid rgba(255,210,74,.2)}
 .tn-ts-table .hd span{font:700 .6rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.5);text-align:center}
 .tn-ts-table .hd span:first-child,.tn-ts-table .r .n{text-align:left}
@@ -220,7 +220,7 @@
 .tn-ts .tn-rep{margin-bottom:14px}
 /* Phones: the six columns that matter most fit without scrolling; the rest show from tablet width. */
 @media (max-width:620px){
-  .tn-ts-table .hd,.tn-ts-table .r{grid-template-columns:minmax(86px,1.5fr) repeat(5,minmax(38px,1fr));min-width:0;padding:9px 10px}
+  .tn-ts-table .hd,.tn-ts-table .r{grid-template-columns:minmax(86px,1.5fr) repeat(6,minmax(36px,1fr));min-width:0;padding:9px 10px}
   .tn-ts-table .wide{display:none}
   .tn-ts-table .hd span{font-size:.54rem;letter-spacing:.1em}
 }
@@ -230,4 +230,10 @@
 .tn-nv-savg span:last-child{text-align:right}
 .tn-nv-savg span.w{color:#ffd24a}
 .tn-nv-savg small{font:700 .58rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:rgba(255,255,255,.4)}
-.tn-ts-table.sets .hd,.tn-ts-table.sets .r{grid-template-columns:minmax(110px,1.6fr) repeat(9,minmax(46px,1fr));min-width:610px}
+.tn-ts-table.sets .hd,.tn-ts-table.sets .r{grid-template-columns:minmax(110px,1.6fr) repeat(10,minmax(46px,1fr));min-width:660px}
+/* Best leg average column (27 Dec 2026): on phones, the set table keeps to the screen too. */
+@media (max-width:620px){
+  .tn-ts-table.sets .hd,.tn-ts-table.sets .r{grid-template-columns:minmax(72px,1.3fr) repeat(7,minmax(34px,1fr));min-width:0;padding:9px 8px;gap:2px}
+  .tn-ts-table .r span{white-space:nowrap;font-size:.84rem}
+  .tn-ts-table .r .avg{font-size:.95rem}
+}
