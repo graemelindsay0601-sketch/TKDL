@@ -7,9 +7,9 @@ import "./match-centre.css";
 
 type Side={name:string;pointsDelta:number|null;eloDelta:number|null};
 type Detail={key:string;mode:string;isCombined:boolean;isMulti?:boolean;playedAt:string;seasonName:string|null;gameType:string;notes:string|null;stake:number;winner:Side;loser:Side;participants:any[];stats:{winner:any;loser:any}|null;context?:{meetingNumber:number;winnerWinsBefore:number;loserWinsBefore:number}|null;poster?:{id:number;status:string;kicker:string;reason:string|null;createdAt:string}|null;report?:{records?:string[];headline:string;standfirst:string;paragraphs:string[];keyStats:{label:string;winner:string;loser:string}[]}|null;scoredLive?:boolean;legs?:{winner:number[];loser:number[];sets?:{winner:number;loser:number}|null;format?:{unit:"legs";bestOf:number}|{unit:"sets";bestOfSets:number;bestOfLegsPerSet:number}|null}|null};
-/** "First to 3 sets · 3 legs a set" / "First to 2 legs": the scorer stores best-of counts, people read first to. */
+/** "First to 3 sets, first to 3 legs per set" / "First to 2 legs": the scorer stores best-of counts, people read first to. */
 const lengthText=(f:{unit:"legs";bestOf:number}|{unit:"sets";bestOfSets:number;bestOfLegsPerSet:number})=>{
-  if(f.unit==="sets"){const s=Math.ceil(f.bestOfSets/2),l=Math.ceil(f.bestOfLegsPerSet/2);return `${s===1?"1 set":`First to ${s} sets`} · ${l===1?"1 leg":`${l} legs`} a set`;}
+  if(f.unit==="sets"){const s=Math.ceil(f.bestOfSets/2),l=Math.ceil(f.bestOfLegsPerSet/2);return `${s===1?"One set":`First to ${s} sets`}, ${l===1?"1 leg":`first to ${l} legs`} per set`;}
   const n=Math.ceil(f.bestOf/2);return n<=1?"1 leg":`First to ${n} legs`;
 };
 const labels:Record<string,string>={singles:"Singles",team:"Uneven Teams",doubles:"Doubles Event",shift_wars:"Shift Wars"};

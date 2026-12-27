@@ -2170,7 +2170,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     const heading = setsToWin > 0
       ? `${startingScore} · Set ${setWins[0] + setWins[1] + 1} · Leg ${legWins[0] + legWins[1] + 1}`
       : `${startingScore} · Leg ${legNo}`;
-    const legsLine = setsToWin > 0 ? `First to ${setsNeeded} sets · ${legsNeeded} legs a set` : legsNeeded > 1 ? `First to ${legsNeeded} legs` : undefined;
+    const legsLine = setsToWin > 0 ? `First to ${setsNeeded} sets, first to ${legsNeeded} legs per set` : legsNeeded > 1 ? `First to ${legsNeeded} legs` : undefined;
     return (
       <ModernX01
         mode={modernMode}
@@ -4086,7 +4086,7 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
     ];
     const legNoCri = legWins[0] + legWins[1] + 1;
     const headingCri = `${cutThroat ? "Cut-Throat" : NUMS.length > 7 ? "Tactics" : "Cricket"} · ${setsToWin > 0 ? `Set ${setWins[0] + setWins[1] + 1} · ` : ""}Leg ${legNoCri}`;
-    const legsLineCri = setsToWin > 0 ? `First to ${setsNeeded} sets · ${legsNeeded} legs a set` : legsNeeded > 1 ? `First to ${legsNeeded} legs` : undefined;
+    const legsLineCri = setsToWin > 0 ? `First to ${setsNeeded} sets, first to ${legsNeeded} legs per set` : legsNeeded > 1 ? `First to ${legsNeeded} legs` : undefined;
     return (
       <ModernCricket
         heading={headingCri}

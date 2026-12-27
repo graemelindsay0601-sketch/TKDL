@@ -308,3 +308,41 @@
   .tn-ts-board .tn-ts-table .r span.lead{padding:1px 3px;border-radius:6px}
   .tn-ts-board .tn-ts-table .r .n>span{font-size:.8rem;letter-spacing:.02em}
 }
+/* Knockout, premium (27 Dec 2026): glowing-edge tie cards, bold names, nights folded into a drop-down. */
+.tn-round>h4{display:flex;align-items:center;gap:8px;font:700 .64rem Oswald,sans-serif;letter-spacing:.2em;color:#a9a4bd}
+.tn-round>h4::before{content:"";width:22px;height:3px;border-radius:99px;background:linear-gradient(90deg,#ffd24a,transparent);box-shadow:0 0 8px rgba(255,210,74,.5)}
+.tn-tie{position:relative;border-radius:18px;border:1px solid transparent;
+  background:radial-gradient(120% 80% at 0% 0%,rgba(168,85,247,.12),transparent 55%) padding-box,linear-gradient(180deg,#17141f,#0c0a12) padding-box,
+  linear-gradient(140deg,rgba(168,85,247,.6) 0%,rgba(255,255,255,.1) 30%,rgba(255,255,255,.03) 60%,rgba(168,85,247,.35) 100%) border-box;
+  box-shadow:0 12px 28px rgba(0,0,0,.5)}
+.tn-tie::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);pointer-events:none}
+.tn-tie.ready,.tn-tie.final{border-color:transparent;
+  background:radial-gradient(120% 80% at 0% 0%,rgba(255,210,74,.14),transparent 55%) padding-box,linear-gradient(180deg,#19151a,#0c0a12) padding-box,
+  linear-gradient(140deg,rgba(255,210,74,.8) 0%,rgba(255,255,255,.1) 30%,rgba(255,255,255,.03) 60%,rgba(255,210,74,.5) 100%) border-box;
+  box-shadow:0 12px 28px rgba(0,0,0,.5),0 0 26px rgba(255,210,74,.14)}
+.tn-side{padding:12px 14px;font:700 1rem Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.tn-side>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-side.w{color:#fff;background:linear-gradient(90deg,rgba(255,210,74,.16),transparent 75%)}
+.tn-side.w>span{background:linear-gradient(180deg,#fff7d6 0%,#ffd24a 45%,#b8860b 70%,#ffe9a3 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tn-side.w>span .seed{-webkit-text-fill-color:rgba(255,210,74,.6)}
+.tn-side.tbd{font-style:normal;color:rgba(255,255,255,.25)}
+.tn-side em{min-width:26px;text-align:center;padding:1px 7px;border-radius:8px;font:700 1.05rem Oswald,sans-serif;color:rgba(255,255,255,.6);background:rgba(255,255,255,.05);font-variant-numeric:tabular-nums}
+.tn-side.w em{color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 0 10px rgba(255,210,74,.35)}
+.tn-side .seed{font:700 .62rem Oswald,sans-serif;letter-spacing:0;color:rgba(255,255,255,.35)}
+.tn-tie-foot{border-top:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.2)}
+details.tn-nl{border-top:1px solid rgba(255,255,255,.07)}
+details.tn-nl>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px;cursor:pointer;font:700 .64rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9a4bd}
+details.tn-nl>summary::-webkit-details-marker{display:none}
+details.tn-nl>summary svg{transition:transform .2s;color:#ffd24a}
+details.tn-nl[open]>summary svg{transform:rotate(180deg)}
+details.tn-nl[open]>summary{color:#ffd24a}
+.tn-nl-list{display:grid;gap:6px;padding:0 10px 10px}
+.tn-nl-list>button{display:grid;grid-template-columns:24px minmax(0,1fr) 14px;column-gap:10px;row-gap:3px;align-items:center;width:100%;padding:9px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015));color:inherit;text-align:left;cursor:pointer}
+.tn-nl-list>button:hover{border-color:rgba(255,210,74,.35)}
+.tn-nl-list>button>i{grid-row:1 / span 2;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;font:700 .7rem Oswald,sans-serif;font-style:normal;color:#1a1200;background:linear-gradient(180deg,#ffe58a,#e0a800)}
+.tn-nl-list>button>.w{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}
+.tn-nl-list>button>.w b{font:700 .95rem Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-nl-list>button>.w em{flex:none;font:700 .85rem Oswald,sans-serif;font-style:normal;color:#ffd24a;font-variant-numeric:tabular-nums}
+.tn-nl-list>button>svg{grid-row:1 / span 2;grid-column:3;color:rgba(255,255,255,.35)}
+.tn-nl-list>button>small{grid-column:2;font-size:.72rem;line-height:1.35;color:#8b86a0}
+.tn-nl-list>button>small .nw{white-space:nowrap}
