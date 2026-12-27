@@ -273,3 +273,38 @@
 .tn-ts-chip.lead em{color:rgba(255,226,138,.7)}
 .tn-ts-key{margin:10px 4px 0;font-size:11.5px;line-height:1.6;color:#8b86a0}
 .tn-ts-key .tn-ts-chip{padding:1px 8px;margin-right:4px}
+/* Hybrid (27 Dec 2026): premium hero and tiles, the ranked table inside a premium card. */
+.tn-ts-board .tn-ts-table{margin:0;border:0;border-radius:0;background:none}
+.tn-ts-board .tn-ts-table .hd{background:rgba(0,0,0,.28);border-bottom:1px solid rgba(255,210,74,.18)}
+.tn-ts-board .tn-ts-table .hd span{color:#a9a4bd}
+.tn-ts-board .tn-ts-table .r{padding-top:12px;padding-bottom:12px}
+.tn-ts-board .tn-ts-table .r .n{display:flex;align-items:center;gap:8px;overflow:visible}
+.tn-ts-board .tn-ts-table .r .n>span{display:grid;min-width:0;text-align:left;font:700 .95rem Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-ts-board .tn-ts-table .r .n small{text-transform:none;letter-spacing:0}
+.tn-ts-board .tn-ts-table .r .n i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font:700 .7rem Oswald,sans-serif;font-style:normal;color:#cfcade;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.tn-ts-board .r.rank1 .n i{color:#1a1200;border:0;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 0 12px rgba(255,210,74,.5)}
+.tn-ts-board .r.rank2 .n i{color:#111;border:0;background:linear-gradient(180deg,#f4f7fc,#9aa6bd)}
+.tn-ts-board .r.rank3 .n i{color:#1a0d04;border:0;background:linear-gradient(180deg,#f0b585,#9a5b2c)}
+.tn-ts-board .r.rank1{background:radial-gradient(120% 160% at 0% 0%,rgba(255,210,74,.12),transparent 60%)}
+.tn-ts-board .tn-ts-table .r .avg{font-size:1.25rem}
+.tn-ts-board .tn-ts-table .r span.lead{justify-self:center;padding:2px 6px;border-radius:8px;color:#ffe28a;font-weight:700;background:linear-gradient(180deg,rgba(255,210,74,.2),rgba(255,210,74,.06));box-shadow:inset 0 0 0 1px rgba(255,210,74,.55),0 0 10px rgba(255,210,74,.18)}
+.tn-ts-board .tn-ts-table .r .wl{color:#a9a4bd}
+.tn-ts-goldkey{padding:1px 7px;margin-right:4px;border-radius:7px;color:#ffe28a;background:rgba(255,210,74,.16);box-shadow:inset 0 0 0 1px rgba(255,210,74,.55)}
+@media (max-width:620px){
+  .tn-ts-board .tn-ts-table .hd,.tn-ts-board .tn-ts-table .r{grid-template-columns:minmax(96px,1.7fr) repeat(6,minmax(32px,1fr));padding-left:8px;padding-right:8px}
+  .tn-ts-board .tn-ts-table.sets .hd,.tn-ts-board .tn-ts-table.sets .r{grid-template-columns:minmax(92px,1.6fr) repeat(7,minmax(30px,1fr));gap:1px;padding-left:6px;padding-right:6px}
+  .tn-ts-board .tn-ts-table .r .n{gap:6px}
+  .tn-ts-board .tn-ts-table .r .n i{width:18px;height:18px;font-size:.6rem}
+  .tn-ts-board .tn-ts-table .r .n>span{font-size:.86rem}
+  .tn-ts-board .tn-ts-table .r .avg{font-size:1.05rem}
+  .tn-ts-board .tn-ts-table .r span.lead{padding:2px 4px}
+}
+.tn-ts-board .tn-ts-table .r .avg.pm-metal,.tn-ts-board .tn-ts-table .r .avg.pm-chrome{color:transparent}
+@media (max-width:620px){
+  .tn-ts-board .tn-ts-table.sets .hd,.tn-ts-board .tn-ts-table.sets .r{grid-template-columns:minmax(88px,1.5fr) 40px repeat(6,minmax(28px,1fr));gap:3px}
+  .tn-ts-board .tn-ts-table .hd,.tn-ts-board .tn-ts-table .r{gap:3px}
+  .tn-ts-board .tn-ts-table .r span{font-size:.8rem}
+  .tn-ts-board .tn-ts-table .r .avg{font-size:1rem}
+  .tn-ts-board .tn-ts-table .r span.lead{padding:1px 3px;border-radius:6px}
+  .tn-ts-board .tn-ts-table .r .n>span{font-size:.8rem;letter-spacing:.02em}
+}

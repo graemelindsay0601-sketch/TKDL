@@ -2,7 +2,7 @@
 // numbers so far, so players can see what they're chasing (Graeme, 27 Dec 2026). Only nights whose darts were kept count, and the section says how many.
 import { useQuery } from "@tanstack/react-query";
 import { Gauge } from "lucide-react";
-import { Bar, Chapter, DartboardBackdrop, Glow, PmCard, Tile, TileGrid } from "@/components/premium/Premium";
+import { Chapter, DartboardBackdrop, Glow, PmCard, Tile, TileGrid } from "@/components/premium/Premium";
 import type { TournamentDetail } from "./api";
 import { Report } from "./NightView";
 
@@ -39,7 +39,6 @@ export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boo
   const lead = new Map(cols.map(c => { const v = withDarts.map(c.get).filter((x): x is number => x != null); return [c.key, v.length ? (c.low ? Math.min(...v) : Math.max(...v)) : null]; }));
   const split = (v: string) => { const m = /^(.*?)\s+([a-z]+)$/i.exec(v); return m ? [m[1], m[2]] : [v, ""]; };
   const hero = s.awards.find(a => a.key === "average"), rest = s.awards.filter(a => a !== hero);
-  const top = withDarts[0]?.average || 1;
   return (
     <section className="tn-ts">
       <Chapter title="Tournament stats" accent="#ffd24a" aside={sofar ? <span className="pm-chip tn-ts-live"><i />So far</span> : undefined} />
@@ -73,23 +72,19 @@ export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boo
         <>
           <div className="tn-ts-sub"><span className="pm-lab">The field</span><span className="pm-hair" /></div>
           <PmCard accent="#a855f7" className="tn-ts-board">
-            {withDarts.map((p, i) => (
-              <div key={p.entryId} className={`pm-row tn-ts-p rank${Math.min(i + 1, 4)}`}>
-                <div className="tn-ts-p-top">
-                  <i className="tn-ts-rank">{i + 1}</i>
-                  <div className="tn-ts-p-name"><b>{name(p.entryId)}</b><small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"} · legs {p.legsWon}–{p.legsLost}</small></div>
-                  <div className="tn-ts-p-avg"><b className={`pm-num ${i === 0 ? "pm-metal" : "pm-chrome"}`}>{p.average.toFixed(1)}</b><small>avg</small></div>
+            <div className={`tn-ts-table${hasSets ? " sets" : ""}`} role="table" aria-label="Player stats">
+              <div className="hd" role="row"><span>Player</span><span>Avg</span>{cols.map(c => <span key={c.key} className={c.wide ? "wide" : undefined}>{c.label}</span>)}<span>Legs W–L</span></div>
+              {withDarts.map((p, i) => (
+                <div key={p.entryId} className={`r rank${Math.min(i + 1, 4)}`} role="row">
+                  <span className="n"><i>{i + 1}</i><span>{name(p.entryId)}<small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"}</small></span></span>
+                  <span className={`avg pm-num ${i === 0 ? "pm-metal" : "pm-chrome"}`}>{p.average.toFixed(1)}</span>
+                  {cols.map(c => { const v = c.get(p); return <span key={c.key} className={[c.wide ? "wide" : "", v != null && v === lead.get(c.key) ? "lead" : ""].join(" ").trim() || undefined}>{v == null ? "–" : c.show(v)}</span>; })}
+                  <span className="wl">{p.legsWon}–{p.legsLost}</span>
                 </div>
-                <Bar value={p.average / top} color={i === 0 ? "#ffd24a" : "#a855f7"} />
-                <div className="tn-ts-chips">
-                  {cols.map(c => { const v = c.get(p); if (v == null) return null; const isLead = v === lead.get(c.key); return (
-                    <span key={c.key} className={`tn-ts-chip${isLead ? " lead" : ""}`}><em>{c.label}</em>{c.show(v)}</span>
-                  ); })}
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </PmCard>
-          {withDarts.length > 1 && <p className="tn-ts-key"><span className="tn-ts-chip lead"><em>Gold</em></span> best in the tournament{sofar ? " so far" : ""}. Nights entered by hand, or played before the scorer kept darts, aren't counted.</p>}
+          {withDarts.length > 1 && <p className="tn-ts-key"><b className="tn-ts-goldkey">Gold</b> best in the tournament{sofar ? " so far" : ""}. Nights entered by hand, or played before the scorer kept darts, aren't counted.</p>}
         </>
       )}
     </section>
