@@ -236,4 +236,5 @@
   .tn-ts-table.sets .hd,.tn-ts-table.sets .r{grid-template-columns:minmax(72px,1.3fr) repeat(7,minmax(34px,1fr));min-width:0;padding:9px 8px;gap:2px}
   .tn-ts-table .r span{white-space:nowrap;font-size:.84rem}
   .tn-ts-table .r .avg{font-size:.95rem}
+  .tn-ts-table .hd span{letter-spacing:.03em;font-size:.52rem;line-height:1.25;word-break:keep-all;overflow-wrap:normal}
 }

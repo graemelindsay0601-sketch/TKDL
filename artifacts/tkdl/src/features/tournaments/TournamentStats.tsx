@@ -47,7 +47,7 @@ export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boo
       )}
       {withDarts.length > 0 && (
         <div className={`tn-ts-table${hasSets ? " sets" : ""}`} role="table" aria-label="Player stats">
-          <div className="hd" role="row"><span>Player</span><span>Avg</span>{hasSets && <span>Best set</span>}<span>180s</span><span className="wide">140+</span><span className="wide">100+</span><span className="wide">Checkout</span><span>High</span><span>Best leg</span><span>Leg avg</span><span>Legs</span></div>
+          <div className="hd" role="row"><span>Player</span><span>Avg</span>{hasSets && <span>Best set avg</span>}<span>180s</span><span className="wide">140+</span><span className="wide">100+</span><span className="wide">Checkout %</span><span>High finish</span><span>Best leg darts</span><span>Best leg avg</span><span>Legs W–L</span></div>
           {withDarts.map((p, i) => (
             <div key={p.entryId} className={i === 0 ? "r top" : "r"} role="row">
               <span className="n">{name(p.entryId)}<small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"}</small></span>
