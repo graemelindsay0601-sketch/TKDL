@@ -1,8 +1,8 @@
 // Whole-tournament stats (Graeme, 21 Dec 2026). Shown to everyone while the tournament is on too, as the
 // numbers so far, so players can see what they're chasing (Graeme, 27 Dec 2026). Only nights whose darts were kept count, and the section says how many.
 import { useQuery } from "@tanstack/react-query";
-import { Crosshair, Flame, Gauge, Layers, Sparkles, Trophy, Zap } from "lucide-react";
-import { Chapter } from "@/components/premium/Premium";
+import { Gauge } from "lucide-react";
+import { Bar, Chapter, DartboardBackdrop, Glow, PmCard, Tile, TileGrid } from "@/components/premium/Premium";
 import type { TournamentDetail } from "./api";
 import { Report } from "./NightView";
 
@@ -10,7 +10,7 @@ type Line = { entryId: string; nights: number; nightsWithDarts: number; legsWon:
   tons: number; ton40s: number; s180: number; checkoutHits: number; checkoutAttempts: number; highestCheckout: number; bestLeg: number | null; bestNightAverage: number; bestSetAverage?: number; sets?: number; bestLegAverage?: number };
 type Stats = { finished: boolean; nightsPlayed: number; nightsWithDarts: number; players: Line[]; awards: { key: string; label: string; entryId: string; value: string }[];
   report: { headline: string; standfirst: string; paragraphs: string[] } | null };
-const ICON = { average: Gauge, s180: Flame, checkout: Crosshair, bestLeg: Sparkles, bestNight: Trophy, bestSet: Layers, bestLegAvg: Zap } as Record<string, typeof Gauge>;
+const COLOUR: Record<string, string> = { s180: "#ff5a6e", checkout: "#4ade80", bestLeg: "#38bdf8", bestLegAvg: "#c084fc", bestNight: "#ffd24a", bestSet: "#fb923c" };
 
 export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boolean }) {
   const id = d.tournament.id;
@@ -38,42 +38,60 @@ export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boo
   ];
   const lead = new Map(cols.map(c => { const v = withDarts.map(c.get).filter((x): x is number => x != null); return [c.key, v.length ? (c.low ? Math.min(...v) : Math.max(...v)) : null]; }));
   const split = (v: string) => { const m = /^(.*?)\s+([a-z]+)$/i.exec(v); return m ? [m[1], m[2]] : [v, ""]; };
-  const [hero, ...rest] = s.awards;
-  const Award = ({ a, big }: { a: Stats["awards"][number]; big?: boolean }) => { const I = ICON[a.key] ?? Trophy; const [v, unit] = split(a.value); return (
-    <div className={`tn-ts-award k-${a.key}${big ? " big" : ""}`}>
-      <i><I size={big ? 20 : 15} /></i>
-      <div><small>{a.label}</small><b>{v}{unit && <em>{unit}</em>}</b><span>{name(a.entryId)}</span></div>
-    </div>
-  ); };
+  const hero = s.awards.find(a => a.key === "average"), rest = s.awards.filter(a => a !== hero);
+  const top = withDarts[0]?.average || 1;
   return (
     <section className="tn-ts">
-      <Chapter title="Tournament stats" accent="#ffd24a" aside={sofar ? <span className="tn-ts-live"><i />So far</span> : undefined} />
+      <Chapter title="Tournament stats" accent="#ffd24a" aside={sofar ? <span className="pm-chip tn-ts-live"><i />So far</span> : undefined} />
       {s.report && !sofar && <Report r={s.report} kicker="The story of the tournament" />}
-      <p className="tn-ts-cover">
-        {s.nightsWithDarts === 0 ? "No nights with darts kept yet, so there's nothing to add up."
-          : <>From <b>{s.nightsWithDarts}</b> of {s.nightsPlayed} night{s.nightsPlayed === 1 ? "" : "s"}{sofar ? ", updated after each night" : ""}.</>}
-        {s.nightsWithDarts < s.nightsPlayed && s.nightsWithDarts > 0 ? " Nights entered by hand, or played before the scorer kept darts, aren't counted." : ""}
-      </p>
-      {hero && (
-        <div className="tn-ts-awards">
-          <Award a={hero} big />
-          {rest.map(a => <Award key={a.key} a={a} />)}
+      {hero && (() => { const [v] = split(hero.value); return (
+        <PmCard accent="#ffd24a" className="tn-ts-hero">
+          <Glow x="92%" y="0%" color="#ffd24a" size={360} opacity={0.3} />
+          <Glow x="0%" y="110%" color="#a855f7" size={320} opacity={0.2} />
+          <DartboardBackdrop size={340} opacity={0.08} style={{ right: -120, top: -90, transform: "rotate(10deg)" }} />
+          <div className="tn-ts-hero-in">
+            <span className="pm-lab" style={{ color: "#ffd24a" }}><Gauge size={12} />{hero.label}{sofar ? " so far" : ""}</span>
+            <b className="pm-num pm-metal">{v}</b>
+            <span className="pm-chrome tn-ts-hero-name">{name(hero.entryId)}</span>
+            <span className="tn-ts-hero-sub">
+              {s.nightsWithDarts === 0 ? "No nights with darts kept yet."
+                : <>From {s.nightsWithDarts} of {s.nightsPlayed} night{s.nightsPlayed === 1 ? "" : "s"}{sofar ? " · updated after each night" : ""}</>}
+            </span>
+          </div>
+        </PmCard>
+      ); })()}
+      {rest.length > 0 && (
+        <div className="tn-ts-tiles">
+          <TileGrid cols={[2, 3]} accent="#ffd24a">
+            {rest.map(a => { const [v, unit] = split(a.value); const c = COLOUR[a.key] ?? "#ffd24a"; return (
+              <Tile key={a.key} label={a.label} color={c} value={<>{v}{unit && <small className="tn-ts-unit">{unit}</small>}</>} note={<span className="tn-ts-who" style={{ color: c }}>{name(a.entryId)}</span>} />
+            ); })}
+          </TileGrid>
         </div>
       )}
       {withDarts.length > 0 && (
-        <div className={`tn-ts-table${hasSets ? " sets" : ""}`} role="table" aria-label="Player stats">
-          <div className="hd" role="row"><span>Player</span><span>Avg</span>{cols.map(c => <span key={c.key} className={c.wide ? "wide" : undefined}>{c.label}</span>)}<span>Legs W–L</span></div>
-          {withDarts.map((p, i) => (
-            <div key={p.entryId} className={`r rank${Math.min(i + 1, 4)}`} role="row">
-              <span className="n"><i>{i + 1}</i><span>{name(p.entryId)}<small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"}</small></span></span>
-              <span className="avg">{p.average.toFixed(1)}</span>
-              {cols.map(c => { const v = c.get(p); return <span key={c.key} className={[c.wide ? "wide" : "", v != null && v === lead.get(c.key) ? "lead" : ""].join(" ").trim() || undefined}>{v == null ? "–" : c.show(v)}</span>; })}
-              <span className="wl">{p.legsWon}–{p.legsLost}</span>
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="tn-ts-sub"><span className="pm-lab">The field</span><span className="pm-hair" /></div>
+          <PmCard accent="#a855f7" className="tn-ts-board">
+            {withDarts.map((p, i) => (
+              <div key={p.entryId} className={`pm-row tn-ts-p rank${Math.min(i + 1, 4)}`}>
+                <div className="tn-ts-p-top">
+                  <i className="tn-ts-rank">{i + 1}</i>
+                  <div className="tn-ts-p-name"><b>{name(p.entryId)}</b><small>{p.nightsWithDarts} night{p.nightsWithDarts === 1 ? "" : "s"} · legs {p.legsWon}–{p.legsLost}</small></div>
+                  <div className="tn-ts-p-avg"><b className={`pm-num ${i === 0 ? "pm-metal" : "pm-chrome"}`}>{p.average.toFixed(1)}</b><small>avg</small></div>
+                </div>
+                <Bar value={p.average / top} color={i === 0 ? "#ffd24a" : "#a855f7"} />
+                <div className="tn-ts-chips">
+                  {cols.map(c => { const v = c.get(p); if (v == null) return null; const isLead = v === lead.get(c.key); return (
+                    <span key={c.key} className={`tn-ts-chip${isLead ? " lead" : ""}`}><em>{c.label}</em>{c.show(v)}</span>
+                  ); })}
+                </div>
+              </div>
+            ))}
+          </PmCard>
+          {withDarts.length > 1 && <p className="tn-ts-key"><span className="tn-ts-chip lead"><em>Gold</em></span> best in the tournament{sofar ? " so far" : ""}. Nights entered by hand, or played before the scorer kept darts, aren't counted.</p>}
+        </>
       )}
-      {withDarts.length > 1 && <p className="tn-ts-key"><b>Gold</b> = best in the tournament{sofar ? " so far" : ""}</p>}
     </section>
   );
 }
