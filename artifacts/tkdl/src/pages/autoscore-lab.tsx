@@ -10,7 +10,7 @@ import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import { CAL_BOARD, CAL_NAMES, R, ORDER, apply, calibrate, placement, type Calibration, type Pt } from "@/features/autoscore/geometry";
 import { boardRegion, ENGINES, localGain, type Gray, type Guess } from "@/features/autoscore/engines";
-import { Watcher } from "@/features/autoscore/watcher";
+import { warpGray, Watcher } from "@/features/autoscore/watcher";
 import { loadTipModel, modelGuess, whereTipGuess } from "@/features/autoscore/model";
 import type { Rgb } from "@/features/autoscore/model-crop";
 import { LabLink, joinRoom, keepAwake, dartBeep, type LinkMsg, type LinkState } from "@/features/autoscore/link";
@@ -23,7 +23,7 @@ import "@/features/autoscore/lab.css";
 const W = 640;
 const COLOURS: Record<string, string> = { "diff-pca": "#ffd24a", "diff-shaft": "#5aa2ff", "diff-pose": "#3cc878", "diff-model": "#ff6ad5", "where+tip": "#ff8a3d" };
 type Frame = { gray: Gray; rgba: ImageData };
-type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string };
+type LabDart = { id: number; guesses: Guess[]; before: Frame | null; after: Frame | null; status: "open" | "saved" | "skipped"; confirmed?: string; map?: number[]; at?: string };
 type Stage = "intro" | "find" | "calibrate" | "check" | "play";
 /** The last calibration on this device, so a phone that hasn't moved needn't be tapped again. */
 const CAL_KEY = "tkdl:asl-cal";
@@ -397,13 +397,13 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       if (!ev) return;
       if (ev.kind === "dart") {
         const id = nextId.current++, hiBefore = hiRef.current;
-        setDarts(ds => [...ds, { id, guesses: ev.guesses, before: frames.current.get(ev.before) ?? null, after: frames.current.get(ev.after) ?? null, status: "open" }]);
+        setDarts(ds => [...ds, { id, guesses: ev.guesses, before: frames.current.get(ev.beforeRaw) ?? null, after: frames.current.get(ev.after) ?? null, status: "open", map: ev.beforeMap, at: new Date().toTimeString().slice(0, 8) }]);
         setStatus(`Dart ${watcher.current.darts}: ${ev.guesses[0]?.hit.label ?? "?"}`);
         if (!linkedRef.current) dartBeep();
         // The trained models run alongside on averaged full-resolution pictures; their guesses join the others.
         const afterW = ev.after.w, prep = ev.prep, gs = ev.guesses;
         const t0 = performance.now();
-        log(`dart seen (change ${(watcher.current.last.change * 100).toFixed(2)}%)`); noteRec(`dart seen: ${ev.guesses.map(g => g.hit.label + "/" + g.engine).join(" ")}`);
+        log(`dart seen (change ${(watcher.current.last.change * 100).toFixed(2)}%, patch ${watcher.current.last.blob} px)`); noteRec(`dart seen: ${ev.guesses.map(g => g.hit.label + "/" + g.engine).join(" ")}`);
         void grabHiAvg(videoRef.current!, hiCanvas.current).then(hiAfter => {
           if (!hiAfter) return;
           log(`full pictures ready in ${Math.round(performance.now() - t0)} ms`);
@@ -486,7 +486,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       `TKDL autoscore report ${new Date().toISOString().slice(0, 16)}`,
       `Phone: ${navigator.userAgent.slice(0, 140)}`,
       `Camera: ${v?.videoWidth}x${v?.videoHeight}, zoom ${getCrop().z.toFixed(2)}x, found by: ${found ?? "?"}`,
-      watcher.current ? `Movement lately: typical ${(watcher.current.movementSpread().median * 100).toFixed(2)}%, high ${(watcher.current.movementSpread().high * 100).toFixed(2)}% (4 pictures averaged)` : "",
+      watcher.current ? `Movement lately: typical ${(watcher.current.movementSpread().median * 100).toFixed(2)}%, high ${(watcher.current.movementSpread().high * 100).toFixed(2)}% (lined up)` : "",
       diag ? `Readout: ${diag.fps.toFixed(1)} pictures/s, moving ${(diag.motion * 100).toFixed(2)}% (still under ${(diag.moving * 100).toFixed(2)}%), changed ${(diag.change * 100).toFixed(2)}%, frozen ${diag.frozen}` : "Readout: none yet",
       `Darts: ${darts.length} seen, ${saved.length} confirmed, ${darts.filter(d => d.status === "skipped").length} not a dart, ${darts.filter(d => !d.guesses.length).length} missed by the camera`,
       ...engines.map(e => { const right = saved.filter(d => d.guesses.find(g => g.engine === e)?.hit.label === d.confirmed).length; return `${nameOf(e)}: ${right}/${saved.length} right`; }),
@@ -505,16 +505,31 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   /** The settled picture and the current one side by side, with the readout, to share (or download). */
   const savePictures = async () => {
     const v = videoRef.current, w = watcher.current; if (!v || !w) return;
-    const now = grab(v, document.createElement("canvas")), ref = w.reference(); if (!now) return;
-    const refFrame = ref ? frames.current.get(ref) : null, W2 = now.rgba.width, H2 = now.rgba.height;
-    const c = document.createElement("canvas"); c.width = W2 * 2; c.height = H2 + 60;
+    // The last three darts it saw: before, after, and what changed (red), so Claude can see what it reacted to.
+    const recent = darts.filter(d => d.before && d.after).slice(-3), S = 300;
+    const now = grab(v, document.createElement("canvas")); if (!now) return;
+    const sc = S / now.rgba.width, RH = Math.round(now.rgba.height * sc);
+    const c = document.createElement("canvas"); c.width = S * 3; c.height = Math.max(1, recent.length) * (RH + 22) + 60;
     const ctx = c.getContext("2d")!; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
-    if (refFrame) ctx.putImageData(refFrame.rgba, 0, 0);
-    ctx.putImageData(now.rgba, W2, 0);
-    if (cal) { ctx.save(); ctx.translate(W2, 0); drawBoard(ctx, cal, 1); ctx.restore(); }
-    const L = w.last; ctx.fillStyle = "#fff"; ctx.font = "16px sans-serif";
-    ctx.fillText(`left: last settled picture · right: now · ${(diag?.fps ?? 0).toFixed(1)} pictures/s · moving ${(L.motion * 100).toFixed(2)}% (still under ${(L.moving * 100).toFixed(2)}%) · changed ${(L.change * 100).toFixed(2)}% · frozen ${L.frozen} · darts ${w.darts}`, 8, H2 + 24);
-    ctx.fillText(`${v.videoWidth}x${v.videoHeight} · ${navigator.userAgent.slice(0, 110)}`, 8, H2 + 48);
+    const put = (img: ImageData, x: number, y: number) => { const t = document.createElement("canvas"); t.width = img.width; t.height = img.height; t.getContext("2d")!.putImageData(img, 0, 0); ctx.drawImage(t, x, y, S, RH); };
+    ctx.fillStyle = "#fff"; ctx.font = "13px sans-serif";
+    recent.forEach((d, r) => {
+      const y = r * (RH + 22);
+      const before = d.before!, after = d.after!, lined = d.map ? warpGray(before.gray, d.map) : before.gray;
+      put(before.rgba, 0, y); put(after.rgba, S, y);
+      const diff = new ImageData(new Uint8ClampedArray(after.rgba.data), after.rgba.width, after.rgba.height), gw = after.gray.w, gh = after.gray.h;
+      for (let yy = 1; yy < gh - 1; yy++) for (let xx = 1; xx < gw - 1; xx++) {
+        const i = yy * gw + xx; let lo = 255, hi = 0;
+        for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const q = lined.data[i + j * gw + k]; if (q < lo) lo = q; if (q > hi) hi = q; }
+        const val = after.gray.data[i];
+        if (val < lo - 28 || val > hi + 28) { diff.data[i * 4] = 255; diff.data[i * 4 + 1] = 0; diff.data[i * 4 + 2] = 0; }
+      }
+      put(diff, S * 2, y);
+      ctx.fillStyle = "#fff"; ctx.fillText(`${d.at ?? ""} · ${d.status}${d.confirmed ? " = " + d.confirmed : ""} · ${d.guesses.map(g => g.hit.label).join(" / ") || "no guess"}`, 6, y + RH + 15);
+    });
+    const L = w.last, y0 = Math.max(1, recent.length) * (RH + 22);
+    ctx.fillText(`before · after · changed (red) · ${(diag?.fps ?? 0).toFixed(1)} pictures/s · moving ${(L.motion * 100).toFixed(2)}% · changed ${(L.change * 100).toFixed(2)}% · patch ${L.blob} px · darts ${w.darts}`, 6, y0 + 20);
+    ctx.fillText(`${v.videoWidth}x${v.videoHeight} · zoom ${getCrop().z.toFixed(2)} · ${navigator.userAgent.slice(13, 60)}`, 6, y0 + 42);
     const blob: Blob | null = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
     if (!blob) return;
     setShareNote(""); setReady({ files: [new File([blob], `autoscore-debug-${Date.now()}.jpg`, { type: "image/jpeg" })], what: "pictures" });

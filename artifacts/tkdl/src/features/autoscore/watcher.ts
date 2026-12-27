@@ -34,6 +34,36 @@ export function estimateShift(a: Gray, b: Gray, region: Uint8Array, guess = { dx
   return { dx: bx + frac(err(bx - 1, by), be, err(bx + 1, by)), dy: by + frac(err(bx, by - 1), be, err(bx, by + 1)) };
 }
 
+/**
+ * The biggest connected patch of change between two lined-up pictures, in board pixels (sampled every 2 px, gaps of
+ * one sample bridged). A dart changes one solid patch; camera grain changes scattered single pixels, which add up to
+ * a similar total on a grainy live picture but never join into a big patch.
+ */
+export function biggestChange(a: Gray, b: Gray, region: Uint8Array, thresh = 28): number {
+  const { w, h } = a, gw = Math.floor((w - 2) / 2), gh = Math.floor((h - 2) / 2), m = new Uint8Array(gw * gh);
+  for (let gy = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++) {
+    const x = gx * 2 + 1, y = gy * 2 + 1, i = y * w + x; if (!region[i]) continue;
+    let lo = 255, hi = 0;
+    for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const v = b.data[i + j * w + k]; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const v = a.data[i]; if (v < lo - thresh || v > hi + thresh) m[gy * gw + gx] = 1;
+  }
+  const seen = new Uint8Array(gw * gh), stack: number[] = [];
+  let best = 0;
+  for (let p = 0; p < m.length; p++) {
+    if (!m[p] || seen[p]) continue;
+    let size = 0; stack.push(p); seen[p] = 1;
+    while (stack.length) {
+      const q = stack.pop()!, x = q % gw, y = (q / gw) | 0; size++;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+        const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+        const n = ny * gw + nx; if (m[n] && !seen[n]) { seen[n] = 1; stack.push(n); }
+      }
+    }
+    if (size > best) best = size;
+  }
+  return best * 4;
+}
+
 /** 2 x 3 affine [a, b, c, d, e, f]: (x, y) → (a x + b y + c, d x + e y + f). */
 export type Affine = number[];
 export const IDENTITY: Affine = [1, 0, 0, 0, 1, 0];
@@ -141,7 +171,7 @@ export function shiftCal(cal: Calibration, dx: number, dy: number): Calibration 
 }
 
 export type WatchEvent =
-  | { kind: "dart"; before: Gray; after: Gray; guesses: Guess[]; blobArea: number; prep: Prepared; cal: Calibration; beforeMap: Affine }
+  | { kind: "dart"; before: Gray; after: Gray; guesses: Guess[]; blobArea: number; prep: Prepared; cal: Calibration; beforeMap: Affine; beforeRaw: Gray }
   | { kind: "takeout" }
   | { kind: "big-change"; fraction: number };
 
@@ -161,9 +191,9 @@ export class Watcher {
   private motions: number[] = [];
   darts = 0;
   /** For the on-screen readout: the latest movement and change (fractions), and the "still" bar in use. */
-  last = { motion: 0, change: 0, moving: 0, frames: 0, frozen: 0 };
-  private cal: Calibration; private region: Uint8Array; private opts: { stillFrames: number; moving: number; minChange: number; big: number };
-  constructor(cal: Calibration, region: Uint8Array, opts = { stillFrames: 5, moving: 0.004, minChange: 0.0012, big: 0.2 }) {
+  last = { motion: 0, change: 0, moving: 0, frames: 0, frozen: 0, blob: 0 };
+  private cal: Calibration; private region: Uint8Array; private opts: { stillFrames: number; moving: number; minChange: number; big: number; minBlob: number };
+  constructor(cal: Calibration, region: Uint8Array, opts = { stillFrames: 5, moving: 0.004, minChange: 0.0012, big: 0.2, minBlob: 120 }) {
     this.cal = cal; this.region = region; this.opts = opts; this.refCal = this.baseCal = this.calNow = cal;
   }
 
@@ -206,29 +236,35 @@ export class Watcher {
     this.motions.push(motion); if (this.motions.length > 40) this.motions.shift();
     const floor = this.noiseFloor(), moving = Math.min(0.05, Math.max(this.opts.moving, floor * 3));
     const changeNow = changeFraction(f, refAligned, R);
-    this.last = { motion, change: changeNow, moving, frames: this.last.frames + 1, frozen: motion === 0 && sp.dx === 0 && sp.dy === 0 ? this.last.frozen + 1 : 0 };
+    this.last = { motion, change: changeNow, moving, frames: this.last.frames + 1, frozen: motion === 0 && sp.dx === 0 && sp.dy === 0 ? this.last.frozen + 1 : 0, blob: this.last.blob };
     if (trace) console.log(`W m=${(motion * 100).toFixed(2)} c=${(changeNow * 100).toFixed(2)} bar=${(moving * 100).toFixed(2)} still=${this.still} darts=${this.darts} drift=${this.offset.dx.toFixed(1)},${this.offset.dy.toFixed(1)}`);
     if (motion > moving) { this.still = 0; return null; }
     if (++this.still < this.opts.stillFrames) return null;
     // The smallest change that counts as a dart rises with the camera's noise too (not with the fixed bar).
     if (changeNow < Math.max(this.opts.minChange, floor * 1.5)) return null;
+    // And it has to be one solid patch (a dart), not camera grain scattered across the board.
+    const blob = biggestChange(f, refAligned, R);
+    if (trace) console.log(`W candidate c=${(changeNow * 100).toFixed(2)} blob=${blob}`);
+    this.last = { ...this.last, blob };
+    if (blob < this.opts.minBlob) { this.still = 0; return null; }
     this.still = 0;
     const Tb = estimateAffine(f, this.baseline!, R, { dx: this.offset.dx - this.baseOff.dx, dy: this.offset.dy - this.baseOff.dy }, 2);
     const baseAligned = warpGray(this.baseline!, Tb);
     const vsStart = changeFraction(f, baseAligned, R);
     if (trace) console.log(`W settled c=${(changeNow * 100).toFixed(2)} vsStart=${(vsStart * 100).toFixed(2)}`);
-    // Darts pulled: back to how the board looked at the start of the turn.
-    if (this.darts > 0 && vsStart < this.opts.minChange * 2) { this.reset(f); return { kind: "takeout" }; }
+    // Darts pulled: back to how the board looked at the start of the turn (nothing dart-sized left, or almost no change).
+    if (this.darts > 0 && (vsStart < this.opts.minChange * 2 || biggestChange(f, baseAligned, R) < this.opts.minBlob)) { this.reset(f); return { kind: "takeout" }; }
     if (changeNow > this.opts.big) { this.ref = f; this.refOff = { ...this.offset }; this.refCal = this.calNow; return { kind: "big-change", fraction: changeNow }; }
     // A dart taken out rather than thrown: the board has gone back towards how the turn started.
     const refVsStart = changeFraction(refAligned, baseAligned, R);
     if (this.darts > 0 && vsStart < refVsStart * 0.6) { this.reset(f); return { kind: "takeout" }; }
+    const beforeRaw = this.ref;
     this.ref = f; this.refOff = { ...this.offset }; this.refCal = this.calNow;
     // Score on lined-up pictures, with the calibration moved to where the board is now.
     const cal = this.calNow, region = boardRegion(cal, f.w, f.h);
     const { guesses, prep } = detectAll(refAligned, f, cal, region);
     if (!guesses.length) return null;
     this.darts++;
-    return { kind: "dart", before: refAligned, after: f, guesses, blobArea: prep.blob?.area ?? 0, prep, cal, beforeMap: Tr };
+    return { kind: "dart", before: refAligned, after: f, guesses, blobArea: prep.blob?.area ?? 0, prep, cal, beforeMap: Tr, beforeRaw };
   }
 }
