@@ -66,14 +66,28 @@ test("watcher: waits for the picture to settle, reports each dart once, then the
   // A hand moving in front: big changes every frame, nothing reported.
   const hand = { ...empty, data: empty.data.map((v, i) => (i % s.w < 200 ? 255 - v : v)) };
   assert.equal(w.push(hand), null); assert.equal(w.push(empty), null);
-  const evs = [one, one, one, one, one].map(f => w.push(f)).filter(Boolean);
+  // (It waits for 5 still pictures before deciding, so a dart that's still wobbling isn't counted twice.)
+  const evs = [one, one, one, one, one, one, one].map(f => w.push(f)).filter(Boolean);
   assert.equal(evs.length, 1); assert.equal(evs[0]!.kind, "dart");
   if (evs[0]!.kind === "dart") assert.ok(evs[0]!.guesses.some(g => g.hit.label === "T20"));
   const two = addDart(one, s, { x: 60, y: 40 }, 1);
-  const evs2 = [two, two, two, two].map(f => w.push(f)).filter(Boolean);
+  const evs2 = [two, two, two, two, two, two].map(f => w.push(f)).filter(Boolean);
   assert.equal(evs2.length, 1);
   if (evs2[0]!.kind === "dart") assert.ok(evs2[0]!.guesses.some(g => g.hit.label === scoreAt({ x: 60, y: 40 }).label));
-  const back = [empty, empty, empty, empty].map(f => w.push(f)).filter(Boolean);
+  const back = [empty, empty, empty, empty, empty, empty].map(f => w.push(f)).filter(Boolean);
   assert.deepEqual(back.map(e => e!.kind), ["takeout"]);
   assert.equal(w.darts, 0);
+});
+
+import { estimateAffine, warpGray, changeFraction as lined } from "../../features/autoscore/watcher.ts";
+test("watcher: lines up a picture that shifted, turned and zoomed slightly (phone stabilisation)", () => {
+  const s = side(40), region = boardRegion(s.cal, s.w, s.h), a = renderBoard(s);
+  // b = a moved 4.6 px right, 2.3 px down, turned 0.12° and zoomed 0.4%, about the middle.
+  const th = 0.12 * Math.PI / 180, k = 1.004, cx = s.w / 2, cy = s.h / 2;
+  const T = [Math.cos(th) / k, Math.sin(th) / k, 0, -Math.sin(th) / k, Math.cos(th) / k, 0];
+  T[2] = cx - T[0] * (cx + 4.6) - T[1] * (cy + 2.3); T[5] = cy - T[3] * (cx + 4.6) - T[4] * (cy + 2.3);
+  const b = warpGray(a, T);   // b(x) = a(T x)
+  const before = lined(b, a, region), Tm = estimateAffine(b, a, region), after = lined(b, warpGray(a, Tm), region);
+  assert.ok(before > 0.002, `misaligned pictures differ (${before})`);
+  assert.ok(after < 0.0006, `lined up they match (${after})`);
 });

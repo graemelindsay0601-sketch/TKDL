@@ -55,6 +55,17 @@ async function grabHiAvg(video: HTMLVideoElement, canvas: HTMLCanvasElement): Pr
   return { ...shots[0], data: out };
 }
 
+/** A full-size picture lined up with the newer one: out(x) = in(T x), nearest pixel (the board drifted between them). */
+function warpRgb(f: Rgb, T: number[]): Rgb {
+  if (T[0] === 1 && T[1] === 0 && T[3] === 0 && T[4] === 1 && Math.abs(T[2]) < 0.5 && Math.abs(T[5]) < 0.5) return f;
+  const { w, h, channels: c } = f, out = new Uint8ClampedArray(f.data.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const sx = Math.min(w - 1, Math.max(0, Math.round(T[0] * x + T[1] * y + T[2]))), sy = Math.min(h - 1, Math.max(0, Math.round(T[3] * x + T[4] * y + T[5])));
+    const o = (y * w + x) * c, i = (sy * w + sx) * c; for (let k = 0; k < c; k++) out[o + k] = f.data[i + k];
+  }
+  return { ...f, data: out };
+}
+
 /** `before` relit to match `after` place by place (flicker bands, exposure), for the trained models. */
 function matchLighting(before: Rgb, after: Rgb): Rgb {
   const { w, h, channels: c } = before, n = w * h, gb = new Uint8Array(n), ga = new Uint8Array(n);
@@ -109,20 +120,6 @@ function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): Frame | null 
   const rgba = ctx.getImageData(0, 0, W, h), d = rgba.data, g = new Uint8Array(W * h);
   for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
   return { gray: { w: W, h, data: g }, rgba };
-}
-/**
- * Several pictures averaged into one. Lights flicker (LED rings especially) and phone cameras are noisy; neither shows
- * by eye but both make every pixel jump a little between pictures. Averaging a few cancels most of it, while a dart,
- * which stays put, stays sharp.
- */
-function averageFrames(fs: Frame[]): Frame {
-  if (fs.length === 1) return fs[0];
-  const { w, h } = fs[0].gray, n = fs.length, g = new Uint8Array(w * h), rgba = new ImageData(w, h);
-  const sg = new Uint16Array(w * h), sr = new Uint16Array(w * h * 4);
-  for (const f of fs) { for (let i = 0; i < g.length; i++) sg[i] += f.gray.data[i]; const d = f.rgba.data; for (let i = 0; i < d.length; i++) sr[i] += d[i]; }
-  for (let i = 0; i < g.length; i++) g[i] = sg[i] / n;
-  for (let i = 0; i < sr.length; i++) rgba.data[i] = sr[i] / n;
-  return { gray: { w, h, data: g }, rgba };
 }
 function jpeg(f: Frame | null): string | undefined {
   if (!f) return undefined;
@@ -319,6 +316,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
   useEffect(() => () => { const s = videoRef.current?.srcObject as MediaStream | null; s?.getTracks().forEach(t => t.stop()); }, []);
 
   // Draw the still (calibrating) or the overlay (checking / playing).
+  const [drift, setDrift] = useState({ dx: 0, dy: 0 });
   const paint = useCallback(() => {
     const c = overRef.current, v = videoRef.current; if (!c || !v) return;
     const box = c.getBoundingClientRect(); const dpr = window.devicePixelRatio || 1;
@@ -331,12 +329,13 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
       taps.forEach((p, i) => { ctx.fillStyle = "#ffd24a"; ctx.beginPath(); ctx.arc(p.x * k, p.y * k, 5, 0, 7); ctx.fill(); ctx.fillStyle = "#000"; ctx.font = "bold 10px Inter"; ctx.textAlign = "center"; ctx.fillText(CAL_NAMES[i], p.x * k, p.y * k + 3.5); });
     }
     if ((stage === "check" || stage === "play") && cal) {
-      drawBoard(ctx, cal, k);
+      // While throwing, the lines follow the board as the picture drifts.
+      drawBoard(ctx, stage === "play" && watcher.current ? watcher.current.calNow : cal, k);
       for (const d of darts.filter(x => x.status === "open" || x.status === "saved")) for (const g of d.guesses) {
         ctx.strokeStyle = COLOURS[g.engine] ?? "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(g.tip.x * k, g.tip.y * k, 6, 0, 7); ctx.stroke();
       }
     }
-  }, [stage, still, taps, cal, darts]);
+  }, [stage, still, taps, cal, darts, drift]);
   useEffect(() => { paint(); const r = () => paint(); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, [paint]);
 
   const toFrame = (e: React.PointerEvent): Pt => {
@@ -373,7 +372,8 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
     const sc = { img: cal.img, w: f.gray.w, h: f.gray.h, at: new Date().toISOString(), crop: getCrop() }; saveCal(sc); setSavedCal(sc);
   };
 
-  // The loop: a picture every 60 ms while playing; every 4 are averaged into one for the watcher (flicker, noise).
+  // The loop: a picture every 100 ms while playing. (Averaging was tried for flicker, but phones nudge the picture a
+  // pixel or so between frames, so averages blur; the watcher lines pictures up instead.)
   const pending = useRef<Frame[]>([]);
   useEffect(() => {
     if (stage !== "play") return;
@@ -387,13 +387,12 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
         return;
       }
       dead = 0;
-      pending.current.push(raw);
-      if (pending.current.length < 4) return;
-      const f = averageFrames(pending.current); pending.current = [];
+      const f = raw;
       frames.current.set(f.gray, f);
       const ev = watcher.current.push(f.gray);
       const now = performance.now(), ts = fpsRef.current; ts.push(now); while (ts.length && now - ts[0] > 2000) ts.shift();
-      const L = watcher.current.last;
+      const L = watcher.current.last, o = watcher.current.offset;
+      setDrift(d => (Math.hypot(o.dx - d.dx, o.dy - d.dy) > 0.75 ? { ...o } : d));
       if (L.frames % 4 === 0) setDiag({ fps: ts.length / 2, motion: L.motion, change: L.change, moving: L.moving, frozen: L.frozen });
       if (!ev) return;
       if (ev.kind === "dart") {
@@ -410,11 +409,12 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
           log(`full pictures ready in ${Math.round(performance.now() - t0)} ms`);
           hiRef.current = hiAfter;
           if (!hiBefore || !cal) return;
-          const lit = hiBefore.w === hiAfter.w && hiBefore.h === hiAfter.h ? matchLighting(hiBefore, hiAfter) : hiBefore;
+          const k = hiAfter.w / afterW, T = ev.beforeMap, moved = warpRgb(hiBefore, [T[0], T[1], T[2] * k, T[3], T[4], T[5] * k]);
+          const lit = moved.w === hiAfter.w && moved.h === hiAfter.h ? matchLighting(moved, hiAfter) : moved;
           log(`relit in ${Math.round(performance.now() - t0)} ms`);
-          void modelGuess(lit, hiAfter, gs, prep, cal, afterW, hiAfter.w / afterW)
+          void modelGuess(lit, hiAfter, gs, prep, ev.cal, afterW, hiAfter.w / afterW)
             .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
-          void whereTipGuess(lit, hiAfter, cal, hiAfter.w / afterW)
+          void whereTipGuess(lit, hiAfter, ev.cal, hiAfter.w / afterW)
             .then(g => { if (g) setDarts(ds => ds.map(d => (d.id === id ? { ...d, guesses: [...d.guesses, g] } : d))); }).catch(() => {});
         });
       } else if (ev.kind === "takeout") {
@@ -423,7 +423,7 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
         setDarts(ds => ds.filter(d => d.status === "open"));
         setStatus("Darts out: next visit");
       } else { log(`big change ${(ev.fraction * 100).toFixed(1)}%`); void grabHiAvg(videoRef.current!, hiCanvas.current).then(r => { if (r) hiRef.current = r; }); setStatus("Big change: if the phone moved, recalibrate"); }
-    }, 60);
+    }, 100);
     return () => window.clearInterval(t);
   }, [stage]);
 
