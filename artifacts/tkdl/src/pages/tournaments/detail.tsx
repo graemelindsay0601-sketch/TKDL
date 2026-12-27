@@ -126,7 +126,7 @@ export default function TournamentPage() {
       {entering && <EnterResult d={d} f={entering} onClose={() => setEntering(null)}
         onSave={(winner, legsA, legsB, gameKey) => act(async () => { await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey }); setEntering(null); })} />}
       {t.settings.trophyName && t.lifecycle !== "draft" && <p className="tn-note" style={{ textAlign: "center" }}>The winner takes the <b style={{ color: "#ffd24a" }}>{t.settings.trophyName}</b>, shown on their profile.</p>}
-      {t.lifecycle === "completed" ? <TournamentStats d={d} /> : admin && t.lifecycle === "in_progress" && <TournamentStats d={d} preview />}
+      {t.lifecycle === "completed" ? <TournamentStats d={d} /> : t.lifecycle === "in_progress" && <TournamentStats d={d} sofar />}
       {viewing && <NightView tournamentId={id} pick={viewing} onClose={() => setViewing(null)} />}
     </div>
     </NightViewCtx.Provider>

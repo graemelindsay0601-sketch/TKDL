@@ -47,7 +47,7 @@ router.get("/admin/tournament-formats", handle(async () => {
 router.get("/tournaments", handle(async req => ({ tournaments: await listTournaments(isAdmin(req)), canManage: isAdmin(req) })));
 router.get("/tournaments/:id", handle(async req => ({ ...(await getTournament(String(req.params.id), isAdmin(req))), canManage: isAdmin(req) })));
 /** A played match or tie, night by night: score, sets and (for nights played from 21 Dec 2026) every leg. */
-/** Whole-tournament stats; the page shows them once the tournament is over (admins can preview). */
+/** Whole-tournament stats: shown to everyone, as "so far" while the tournament is on. */
 router.get("/tournaments/:id/stats", handle(async req => getTournamentStats(String(req.params.id), isAdmin(req))));
 router.get("/tournaments/:id/fixtures/:fixtureId/played", handle(async req => getPlayed(String(req.params.id), String(req.params.fixtureId), isAdmin(req))));
 

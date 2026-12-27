@@ -1,5 +1,5 @@
-// Whole-tournament stats, shown once a tournament is over (Graeme, 21 Dec 2026). Admins can preview
-// them before the end. Only nights whose darts were kept count, and the section says how many.
+// Whole-tournament stats (Graeme, 21 Dec 2026). Shown to everyone while the tournament is on too, as the
+// numbers so far, so players can see what they're chasing (Graeme, 27 Dec 2026). Only nights whose darts were kept count, and the section says how many.
 import { useQuery } from "@tanstack/react-query";
 import { Crosshair, Flame, Gauge, Sparkles, Trophy } from "lucide-react";
 import { Chapter } from "@/components/premium/Premium";
@@ -12,7 +12,7 @@ type Stats = { finished: boolean; nightsPlayed: number; nightsWithDarts: number;
   report: { headline: string; standfirst: string; paragraphs: string[] } | null };
 const ICON = { average: Gauge, s180: Flame, checkout: Crosshair, bestLeg: Sparkles, bestNight: Trophy, bestSet: Gauge } as Record<string, typeof Gauge>;
 
-export function TournamentStats({ d, preview }: { d: TournamentDetail; preview?: boolean }) {
+export function TournamentStats({ d, sofar }: { d: TournamentDetail; sofar?: boolean }) {
   const id = d.tournament.id;
   const q = useQuery({ queryKey: ["tournament-stats", id], queryFn: async () => {
     const r = await fetch(`/api/tournaments/${id}/stats`, { credentials: "include" });
@@ -20,13 +20,14 @@ export function TournamentStats({ d, preview }: { d: TournamentDetail; preview?:
   } });
   const name = (e: string) => d.entries.find(x => x.id === e)?.name ?? "?";
   const s = q.data;
-  if (!s) return null;
+  // While it's on, there's nothing to show players until a night with darts kept has been played.
+  if (!s || (sofar && s.nightsWithDarts === 0)) return null;
   const withDarts = s.players.filter(p => p.nightsWithDarts > 0);
   const hasSets = withDarts.some(p => (p.sets ?? 0) > 0);
   return (
     <section className="tn-ts">
-      <Chapter title="Tournament stats" accent="#ffd24a" aside={preview ? <span className="tn-note">Admin preview · players see this when it's over</span> : undefined} />
-      {s.report && <Report r={s.report} kicker="The story of the tournament" />}
+      <Chapter title="Tournament stats" accent="#ffd24a" aside={sofar ? <span className="tn-note">So far · updates after each night</span> : undefined} />
+      {s.report && !sofar && <Report r={s.report} kicker="The story of the tournament" />}
       <p className="tn-ts-cover">
         {s.nightsWithDarts === 0 ? "No nights with darts kept yet, so there's nothing to add up."
           : `Based on ${s.nightsWithDarts} of ${s.nightsPlayed} night${s.nightsPlayed === 1 ? "" : "s"}.`}
