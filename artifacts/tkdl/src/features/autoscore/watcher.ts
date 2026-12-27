@@ -64,6 +64,18 @@ export function biggestChange(a: Gray, b: Gray, region: Uint8Array, thresh = 28)
   return best * 4;
 }
 
+/**
+ * The board area with a band along the picture's edges taken out. When the phone's stabilisation shifts the picture,
+ * lining the last picture up leaves a strip at the edge with nothing in it, and when zoomed in the board reaches the
+ * edge: that strip lit up as a long solid "dart". The band is 4% of the width (about 25 px at 640), well clear of
+ * the few pixels the picture drifts; it only ever cuts the number ring and surround, never the scoring area.
+ */
+export function innerRegion(region: Uint8Array, W: number, H: number): Uint8Array {
+  const out = new Uint8Array(region.length), b = Math.max(8, Math.round(W * 0.04));
+  for (let y = b; y < H - b; y++) for (let x = b; x < W - b; x++) out[y * W + x] = region[y * W + x];
+  return out;
+}
+
 /** 2 x 3 affine [a, b, c, d, e, f]: (x, y) → (a x + b y + c, d x + e y + f). */
 export type Affine = number[];
 export const IDENTITY: Affine = [1, 0, 0, 0, 1, 0];
@@ -196,6 +208,8 @@ export class Watcher {
   constructor(cal: Calibration, region: Uint8Array, opts = { stillFrames: 5, moving: 0.004, minChange: 0.0012, big: 0.2, minBlob: 120 }) {
     this.cal = cal; this.region = region; this.opts = opts; this.refCal = this.baseCal = this.calNow = cal;
   }
+  /** Where change is measured: the board area, minus a band along the picture's edges (see innerRegion). */
+  private inner: Uint8Array = new Uint8Array(0);
 
   /** Movement over the last few seconds (fractions): typical and high, for the report. */
   movementSpread() {
@@ -223,9 +237,10 @@ export class Watcher {
 
   push(f: Gray): WatchEvent | null {
     if (!this.ref) { this.reset(f); return null; }
-    const R = this.region, trace = (globalThis as { __aslTrace?: boolean }).__aslTrace;
+    if (this.inner.length !== f.w * f.h) this.inner = innerRegion(this.region, f.w, f.h);
+    const R = this.region, I = this.inner, trace = (globalThis as { __aslTrace?: boolean }).__aslTrace;
     // Line the last picture and the reference up with this one first (shift, and the slight turn and zoom).
-    const sp = estimateShift(f, this.prev!, R), motion = changeFraction(f, shiftGray(this.prev!, sp.dx, sp.dy), R);
+    const sp = estimateShift(f, this.prev!, R), prevAligned = shiftGray(this.prev!, sp.dx, sp.dy), motion = changeFraction(f, prevAligned, I);
     const guess = { dx: this.offset.dx + sp.dx - this.refOff.dx, dy: this.offset.dy + sp.dy - this.refOff.dy };
     const Tr = estimateAffine(f, this.ref, R, guess, 2), refAligned = warpGray(this.ref, Tr);
     // Drift (for drawing the lines): where the reference's centre went.
@@ -235,28 +250,31 @@ export class Watcher {
     this.prev = f;
     this.motions.push(motion); if (this.motions.length > 40) this.motions.shift();
     const floor = this.noiseFloor(), moving = Math.min(0.05, Math.max(this.opts.moving, floor * 3));
-    const changeNow = changeFraction(f, refAligned, R);
+    const changeNow = changeFraction(f, refAligned, I);
     this.last = { motion, change: changeNow, moving, frames: this.last.frames + 1, frozen: motion === 0 && sp.dx === 0 && sp.dy === 0 ? this.last.frozen + 1 : 0, blob: this.last.blob };
     if (trace) console.log(`W m=${(motion * 100).toFixed(2)} c=${(changeNow * 100).toFixed(2)} bar=${(moving * 100).toFixed(2)} still=${this.still} darts=${this.darts} drift=${this.offset.dx.toFixed(1)},${this.offset.dy.toFixed(1)}`);
     if (motion > moving) { this.still = 0; return null; }
+    // A dart arriving is a small but solid change from one picture to the next: that's movement too, however small
+    // a share of the board it is (otherwise the half-arrived dart is scored, then the dart again a moment later).
+    if (motion > this.opts.minChange && biggestChange(f, prevAligned, I) >= this.opts.minBlob) { this.still = 0; return null; }
     if (++this.still < this.opts.stillFrames) return null;
     // The smallest change that counts as a dart rises with the camera's noise too (not with the fixed bar).
     if (changeNow < Math.max(this.opts.minChange, floor * 1.5)) return null;
     // And it has to be one solid patch (a dart), not camera grain scattered across the board.
-    const blob = biggestChange(f, refAligned, R);
+    const blob = biggestChange(f, refAligned, I);
     if (trace) console.log(`W candidate c=${(changeNow * 100).toFixed(2)} blob=${blob}`);
     this.last = { ...this.last, blob };
     if (blob < this.opts.minBlob) { this.still = 0; return null; }
     this.still = 0;
     const Tb = estimateAffine(f, this.baseline!, R, { dx: this.offset.dx - this.baseOff.dx, dy: this.offset.dy - this.baseOff.dy }, 2);
     const baseAligned = warpGray(this.baseline!, Tb);
-    const vsStart = changeFraction(f, baseAligned, R);
+    const vsStart = changeFraction(f, baseAligned, I);
     if (trace) console.log(`W settled c=${(changeNow * 100).toFixed(2)} vsStart=${(vsStart * 100).toFixed(2)}`);
     // Darts pulled: back to how the board looked at the start of the turn (nothing dart-sized left, or almost no change).
-    if (this.darts > 0 && (vsStart < this.opts.minChange * 2 || biggestChange(f, baseAligned, R) < this.opts.minBlob)) { this.reset(f); return { kind: "takeout" }; }
+    if (this.darts > 0 && (vsStart < this.opts.minChange * 2 || biggestChange(f, baseAligned, I) < this.opts.minBlob)) { this.reset(f); return { kind: "takeout" }; }
     if (changeNow > this.opts.big) { this.ref = f; this.refOff = { ...this.offset }; this.refCal = this.calNow; return { kind: "big-change", fraction: changeNow }; }
     // A dart taken out rather than thrown: the board has gone back towards how the turn started.
-    const refVsStart = changeFraction(refAligned, baseAligned, R);
+    const refVsStart = changeFraction(refAligned, baseAligned, I);
     if (this.darts > 0 && vsStart < refVsStart * 0.6) { this.reset(f); return { kind: "takeout" }; }
     const beforeRaw = this.ref;
     this.ref = f; this.refOff = { ...this.offset }; this.refCal = this.calNow;
