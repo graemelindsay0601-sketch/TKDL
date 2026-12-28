@@ -24,17 +24,34 @@ export type SeasonStatsData = {
   showdowns: { month: string; monthName: string; status: string; winner: string | null; captains: { a: number; b: number }; games: number; score: { a: number; b: number };
     players: ShowdownLine[]; awards: Award[]; byGame: { gameType: string; a: number; b: number }[] }[];
   names: { players: Record<number, string>; doublesTeams: Record<number, string>; shiftWarsTeams: Record<number, string> };
+  failed?: string[];
 };
 
-/** Loads the stats; null while loading or when the switch is off for this person (the tab then stays hidden). */
-export function useSeasonStats(seasonId: number): SeasonStatsData | null {
-  const [d, setD] = useState<SeasonStatsData | null>(null);
+/**
+ * Loads the stats. "off" when the switch is off for this person (404: the button stays hidden); "error" when they
+ * couldn't be worked out, so the button still shows and says so rather than nothing appearing.
+ */
+export type SeasonStatsState = { status: "loading" | "off" } | { status: "ready"; data: SeasonStatsData } | { status: "error"; detail: string };
+export function useSeasonStats(seasonId: number): SeasonStatsState {
+  const [st, setSt] = useState<SeasonStatsState>({ status: "loading" });
   useEffect(() => {
-    let live = true; setD(null);
-    if (seasonId) fetch(`/api/seasons/${seasonId}/stats`, { credentials: "include" }).then(r => (r.ok ? r.json() : null)).then(x => { if (live) setD(x); }).catch(() => {});
+    let live = true; setSt({ status: "loading" });
+    if (seasonId) fetch(`/api/seasons/${seasonId}/stats`, { credentials: "include" })
+      .then(async r => {
+        const body = await r.json().catch(() => null);
+        if (!live) return;
+        if (r.status === 404) setSt({ status: "off" });
+        else if (!r.ok || !body) setSt({ status: "error", detail: [body?.error, body?.detail].filter(Boolean).join(": ") || `Error ${r.status}` });
+        else setSt({ status: "ready", data: body as SeasonStatsData });
+      })
+      .catch(e => { if (live) setSt({ status: "error", detail: String(e?.message ?? e) }); });
     return () => { live = false; };
   }, [seasonId]);
-  return d;
+  return st;
+}
+
+export function SeasonStatsError({ detail }: { detail: string }) {
+  return <PmCard accent="#ff5a6e" className="ss-empty"><p><b>The season stats didn't load.</b> {detail}. Try again in a minute; if it keeps happening, send Claude a screenshot of this.</p></PmCard>;
 }
 
 type Game = "singles" | "doubles" | "shiftWars" | "showdown";
@@ -64,6 +81,7 @@ export function SeasonStats({ d }: { d: SeasonStatsData }) {
       {pick === "singles" && d.singles && <Singles s={d.singles} n={d.names.players} live={d.season.isActive} />}
       {pick === "doubles" && d.doubles && <Teams s={d.doubles} teamName={id => d.names.doublesTeams[id] ?? "Team"} playerName={id => d.names.players[id] ?? "?"} accent={GAME_ACCENT.doubles} label="Doubles" />}
       {pick === "shiftWars" && d.shiftWars && <Teams s={d.shiftWars} teamName={id => d.names.shiftWarsTeams[id] ?? "Team"} playerName={id => d.names.players[id] ?? "?"} accent={GAME_ACCENT.shiftWars} label="Shift Wars" />}
+      {d.failed?.length ? <p className="tn-ts-key">Couldn't work out {d.failed.join(", ")} this time.</p> : null}
       {pick === "showdown" && d.showdowns.filter(s => s.games > 0).map(s => <Showdown key={s.month} s={s} n={d.names.players} many={d.showdowns.length > 1} />)}
     </section>
   );

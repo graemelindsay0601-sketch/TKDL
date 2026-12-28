@@ -9,6 +9,7 @@ import { ensureMatchLegs } from "./match-legs-db";
 import { x01Start, type LegStory } from "./leg-rebuild";
 import { showdownStats, singlesStats, teamStats, type ShowdownStats, type SinglesMatch, type SinglesStats, type TeamResult, type TeamStats } from "./season-stats";
 import { showdownMonthGames } from "../routes/showdown";
+import { logger } from "./logger";
 
 const rows = async <T,>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
 /** A database time as ISO. Plain timestamps (no zone) are UTC here. */
@@ -30,6 +31,8 @@ export type SeasonStatsResponse = {
   shiftWars: { seasonId: number; teams: TeamStats; players: TeamStats } | null;
   showdowns: (ShowdownStats & { month: string; monthName: string; status: string; winner: string | null; captains: { a: number; b: number } })[];
   names: { players: Record<number, string>; doublesTeams: Record<number, string>; shiftWarsTeams: Record<number, string> };
+  /** Games whose stats couldn't be worked out this time. */
+  failed: string[];
 };
 
 /** The season of a league that ran in the given dates (most days in common), or null. */
@@ -50,7 +53,7 @@ async function singlesFor(seasonId: number): Promise<SinglesStats> {
     id: Number(m.id), playedAt: iso(m.played_at), gameType: String(m.game_type ?? "501"), winnerId: Number(m.winner_id), loserId: Number(m.loser_id),
     w: { darts: n(m.winner_darts), s100: n(m.winner_100s), s140: n(m.winner_140s), s180: n(m.winner_180s), coHits: n(m.winner_checkout_hits), coAttempts: n(m.winner_checkout_attempts) },
     l: { darts: n(m.loser_darts), s100: n(m.loser_100s), s140: n(m.loser_140s), s180: n(m.loser_180s), coHits: n(m.loser_checkout_hits), coAttempts: n(m.loser_checkout_attempts) },
-    legs: Array.isArray(m.legs) ? (m.legs as LegStory[]) : null, start: x01Start(String(m.game_type ?? "501")),
+    legs: Array.isArray(m.legs) ? (m.legs as LegStory[]).filter(l => l && Array.isArray(l.visits)) : null, start: x01Start(String(m.game_type ?? "501")),
   }));
   return singlesStats(matches);
 }
@@ -95,16 +98,22 @@ export async function seasonStats(seasonId: number): Promise<SeasonStatsResponse
   const pick = async (lt: string) => (season.league_type === lt ? season : await overlapping(lt, start, end));
   const [sing, dbl, sw] = await Promise.all([pick("singles"), pick("doubles"), pick("shift_wars")]);
 
-  const singles = sing ? { seasonId: sing.id, ...(await singlesFor(sing.id)) } : null;
-  const doubles = dbl ? { seasonId: dbl.id, teams: teamStats(await teamResults("doubles", dbl.id)), players: teamStats(await playerResults("doubles", dbl.id)) } : null;
-  const shiftWars = sw ? { seasonId: sw.id, teams: teamStats(await teamResults("shift_wars", sw.id)), players: teamStats(await playerResults("shift_wars", sw.id)) } : null;
+  // Each game on its own: one that can't be worked out is left out (and named in failed) rather than losing the lot.
+  const failed: string[] = [];
+  const safe = async <T,>(what: string, f: () => Promise<T>): Promise<T | null> => {
+    try { return await f(); } catch (err) { failed.push(what); logger.error({ err, seasonId, what }, "Season stats: part failed"); return null; }
+  };
+  const singles = sing ? await safe("singles", async () => ({ seasonId: sing.id, ...(await singlesFor(sing.id)) })) : null;
+  const doubles = dbl ? await safe("doubles", async () => ({ seasonId: dbl.id, teams: teamStats(await teamResults("doubles", dbl.id)), players: teamStats(await playerResults("doubles", dbl.id)) })) : null;
+  const shiftWars = sw ? await safe("shift wars", async () => ({ seasonId: sw.id, teams: teamStats(await teamResults("shift_wars", sw.id)), players: teamStats(await playerResults("shift_wars", sw.id)) })) : null;
 
   // Showdown runs by calendar month; a season page shows the Showdowns in its dates (newest first).
   const showdowns: SeasonStatsResponse["showdowns"] = [];
   for (const month of monthsBetween(start, end).reverse()) {
-    const sd = await showdownMonthGames(month).catch(() => null);
+    const sd = await safe(`showdown ${month}`, () => showdownMonthGames(month));
     if (!sd) continue;
-    showdowns.push({ ...showdownStats(sd.games, sd.teamOf), month: sd.month, monthName: sd.monthName, status: sd.status, winner: sd.winner, captains: sd.captains });
+    const st = await safe(`showdown ${month}`, async () => showdownStats(sd.games, sd.teamOf));
+    if (st) showdowns.push({ ...st, month: sd.month, monthName: sd.monthName, status: sd.status, winner: sd.winner, captains: sd.captains });
   }
 
   const players: Record<number, string> = {};
@@ -115,5 +124,5 @@ export async function seasonStats(seasonId: number): Promise<SeasonStatsResponse
   for (const t of await rows<any>(sql`SELECT id, name FROM shift_wars_teams`).catch(() => [])) shiftWarsTeams[Number(t.id)] = String(t.name);
 
   return { season: { id: season.id, name: season.name, leagueType: season.league_type, isActive: season.is_active }, singles, doubles, shiftWars, showdowns,
-    names: { players, doublesTeams, shiftWarsTeams } };
+    names: { players, doublesTeams, shiftWarsTeams }, failed };
 }

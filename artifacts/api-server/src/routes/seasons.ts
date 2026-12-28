@@ -9,7 +9,7 @@ import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
 import { getPositionChanges } from "../lib/leaderboardRank";
 import { seasonStats } from "../lib/season-stats-db";
-import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
+import { FEATURES, ensureFlagRow, isFeatureAvailable } from "../services/feature-flags-service";
 import { logger } from "../lib/logger";
 
 const GetSeasonParams  = z.object({ id: z.coerce.number().int().positive() });
@@ -287,8 +287,12 @@ const PlayoffMatchBody = z.object({
 
 /** The season stats tab (behind "season_stats": admin preview until switched on for everyone). */
 const statsCache = new Map<number, { at: number; data: unknown }>();
+let statsFlagReady: Promise<unknown> | null = null;
 router.get("/seasons/:id/stats", async (req, res): Promise<void> => {
   const isAdmin = (req.session as { isAdmin?: boolean }).isAdmin ?? false;
+  // The switch's row is made at start-up; make sure it's there anyway (admin preview), so admins always see it first.
+  if (!statsFlagReady) statsFlagReady = ensureFlagRow(FEATURES.SEASON_STATS).catch(e => { statsFlagReady = null; logger.warn({ err: e }, "season_stats flag row"); });
+  await statsFlagReady;
   if (!(await isFeatureAvailable(FEATURES.SEASON_STATS, isAdmin))) { res.status(404).json({ error: "Not available" }); return; }
   const params = GetSeasonParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
@@ -303,7 +307,8 @@ router.get("/seasons/:id/stats", async (req, res): Promise<void> => {
     res.json(hit.data);
   } catch (e) {
     logger.error({ err: e, seasonId: params.data.id }, "Season stats failed");
-    res.status(500).json({ error: "Couldn't work out the season stats" });
+    // Admins see what broke, so it can be fixed from a screenshot.
+    res.status(500).json({ error: "Couldn't work out the season stats", ...(isAdmin ? { detail: String((e as Error)?.message ?? e).slice(0, 300) } : {}) });
   }
 });
 
