@@ -54,8 +54,11 @@ router.get("/tournaments/:id/fixtures/:fixtureId/played", handle(async req => ge
 /** Result from the scorer. No login needed (the shared tablet), like league match saves; admins can correct. */
 router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit, handle(async req => {
   const b = req.body ?? {};
+  // Entered by the players themselves (a match played off the scorer, or called early): behind tournament_call_it.
+  const entered = b.entered === true;
+  if (entered && !(await isFeatureAvailable(FEATURES.TOURNAMENT_CALL_IT, isAdmin(req)))) throw new TournamentError(404, "Not available");
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail, stats: b.stats, bestOf: b.bestOf, key: b.key, source: "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
+    detail: entered ? (typeof b.detail === "string" ? b.detail : "Entered by the players") : b.detail, stats: entered ? null : b.stats, bestOf: b.bestOf, key: b.key, source: entered ? "players" : "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
 
 /** Tournament trophies for a profile. Empty (not an error) while tournaments are switched off for this viewer. */

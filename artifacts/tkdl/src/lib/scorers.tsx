@@ -692,6 +692,12 @@ function ScorerLayout({ top, bot }: { top: React.ReactNode; bot: React.ReactNode
 /** Boss Battle progress from the party-style scorers (Around the World, Halve-It, Killer). */
 export type BossProgress = { mine: number; theirs: number; of: number; round?: number; rounds?: number };
 
+/** "Call it here" (tournaments): the score as it stands, and a way to send the match's darts and stats so far. */
+export type CallItState = { mode: "x01" | "cricket"; setPlay: boolean; sets: [number, number]; legs: [number, number]; leg: [number, number] };
+/** "Resume match" (tournaments): start from a score already played elsewhere, at the start of the next leg. */
+export type ResumeFrom = { sets: [number, number]; legs: [number, number]; starter: 0 | 1 };
+export type CallItHandle = { current: { peek: () => CallItState; finish: () => void } | null };
+
 export type LiveScoreState = { mode: "x01" | "cricket"; scores: [number, number]; turn: 0 | 1; detail?: [string, string]; currentPlayer?: string; lastVisit?: string; checkout?: string };
 
 /** Segments that score 0 for this player under the live effects (Boss Battle / Board Curse): shown struck through on the new pad. */
@@ -705,7 +711,9 @@ function deadKeysFor(effects: CCEffect[], player: number): number[] {
   return [...out];
 }
 
-export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, cardEffects = [], onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, aimRecording = false }: {
+export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, cardEffects = [], onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, aimRecording = false }: {
+  resumeFrom?: ResumeFrom;
+  callItRef?: CallItHandle;
   p1Name: string; p2Name: string;
   config: {
     startingScore: number;
@@ -791,16 +799,16 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   );
 
   const [scores, setScores]         = useSnapState<[number, number]>("X01Scorer.scores", () => initialRecovery?.scores ?? startingScores);
-  const [legWins, setLegWins]       = useSnapState<[number, number]>("X01Scorer.legWins", () => initialRecovery?.legWins ?? [0, 0]);
-  const [setWins, setSetWins]       = useSnapState<[number, number]>("X01Scorer.setWins", () => initialRecovery?.setWins ?? [0, 0]);
+  const [legWins, setLegWins]       = useSnapState<[number, number]>("X01Scorer.legWins", () => initialRecovery?.legWins ?? resumeFrom?.legs ?? [0, 0]);
+  const [setWins, setSetWins]       = useSnapState<[number, number]>("X01Scorer.setWins", () => initialRecovery?.setWins ?? resumeFrom?.sets ?? [0, 0]);
   const [legHistory, setLegHistory] = useSnapState<(0|1)[]>("X01Scorer.legHistory", () => initialRecovery?.legHistory ?? []); // Track who won each leg (for conditional cards)
   const [started, setStarted]       = useSnapState<[boolean, boolean]>("X01Scorer.started", () => initialRecovery?.started ?? [!doubleIn, !doubleIn]);
-  const [turn, setTurn]             = useSnapState<0 | 1>("X01Scorer.turn", () => initialRecovery?.turn ?? (soloMode ? 0 : firstThrower));
-  const [legStarter, setLegStarter] = useSnapState<0 | 1>("X01Scorer.legStarter", () => initialRecovery?.legStarter ?? (soloMode ? 0 : firstThrower));
+  const [turn, setTurn]             = useSnapState<0 | 1>("X01Scorer.turn", () => initialRecovery?.turn ?? (soloMode ? 0 : resumeFrom?.starter ?? firstThrower));
+  const [legStarter, setLegStarter] = useSnapState<0 | 1>("X01Scorer.legStarter", () => initialRecovery?.legStarter ?? (soloMode ? 0 : resumeFrom?.starter ?? firstThrower));
   // Leg counters (A6.5): legNo keys the bot turn so a bot that wins a leg AND
   // starts the next one still throws; legInSet drives the set-aware starter rule.
-  const [legNo, setLegNo]           = useSnapState<number>("X01Scorer.legNo", () => initialRecovery?.legNo ?? 1);
-  const [legInSet, setLegInSet]     = useSnapState<number>("X01Scorer.legInSet", () => initialRecovery?.legInSet ?? 1);
+  const [legNo, setLegNo]           = useSnapState<number>("X01Scorer.legNo", () => initialRecovery?.legNo ?? (resumeFrom ? resumeFrom.legs[0] + resumeFrom.legs[1] + 1 : 1));
+  const [legInSet, setLegInSet]     = useSnapState<number>("X01Scorer.legInSet", () => initialRecovery?.legInSet ?? (resumeFrom ? resumeFrom.legs[0] + resumeFrom.legs[1] + 1 : 1));
   const dartLogRef                  = useRef<Dart[]>(initialRecovery?.dartLog ?? []);
   const pushDartLog = (darts: Dart[]) => { dartLogRef.current = darts; onDartLog?.(darts); };
   const visitStartOpenedRef         = useRef<boolean>(true);
@@ -1012,6 +1020,48 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     safeTimeout(() => { setBust(false); setBustMsg(""); setVisitDarts([]); setTurn(t => soloMode ? 0 : (t === 0 ? 1 : 0)); }, 1500);
   }, [turn, bustResetTo, scores, legNo, doubleIn]);
 
+  // The match stats so far (also used by "Call it here", so it sits outside handleWin).
+  const getStats = () => ({
+    p1Darts: p1StatsRef.current.darts, p1Score: p1StatsRef.current.score,
+    p1_100s: p1StatsRef.current.s100s, p1_140s: p1StatsRef.current.s140s, p1_170s: p1StatsRef.current.s170s,
+    p1_180s: p1StatsRef.current.s180s, p1CheckoutAttempts: p1StatsRef.current.coAttempts,
+    p1CheckoutHits: p1StatsRef.current.coHits, dartLog: [...p1StatsRef.current.dartLog],
+    legLog: [...legLogRef.current],
+    // Preserve the chronological, post-undo stream separately from per-player
+    // stat logs. This is only an unverified candidate; the server must replay it.
+    ...(!soloMode && isHumanVsHuman && !isCardClash && !isChaosMode && !isChaosLabMode &&
+      dartLogRef.current.every(d => !typedDartsRef.current.has(d)) &&
+      bustResetTo === undefined && p1StartingScore === undefined && p2StartingScore === undefined &&
+      !cardEffects.length ? {
+        x01EvidenceCandidate: {
+          schemaVersion: 1 as const,
+          capture: "ORDERED_SCORER_LOG" as const,
+          verification: "UNVERIFIED" as const,
+          firstThrower,
+          darts: dartLogRef.current.map(d => ({ segment: d.segment, multiplier: d.multiplier, value: d.value })),
+          format: {
+            startingScore,
+            inRule: doubleIn ? "DOUBLE" as const : "STRAIGHT" as const,
+            outRule: bullFinish ? "BULL" as const : doubleOut ? "DOUBLE" as const : trebleOut ? "TREBLE" as const : masterOut ? "MASTER" as const : "STRAIGHT" as const,
+            unit: setsToWin > 0 ? "SETS" as const : "LEGS" as const,
+            ...(setsToWin > 0 ? { bestOfSets: setsToWin, bestOfLegsPerSet: legsToWinSet } : { bestOfLegs: legs ?? 1 }),
+            ...(fatBull ? { bull: "FAT" as const } : {}),
+            ...(roundLimit ? { roundLimit } : {}),
+          },
+        },
+      } : {}),
+    ...(isHumanVsHuman ? {
+      p2Darts: p2StatsRef.current.darts, p2Score: p2StatsRef.current.score,
+      p2_100s: p2StatsRef.current.s100s, p2_140s: p2StatsRef.current.s140s, p2_170s: p2StatsRef.current.s170s,
+      p2_180s: p2StatsRef.current.s180s, p2CheckoutAttempts: p2StatsRef.current.coAttempts,
+      p2CheckoutHits: p2StatsRef.current.coHits, p2DartLog: [...p2StatsRef.current.dartLog],
+    } : {}),
+  });
+  if (callItRef) callItRef.current = {
+    peek: () => ({ mode: "x01", setPlay: setsToWin > 0, sets: [setWins[0], setWins[1]], legs: [legWins[0], legWins[1]], leg: [scores[0], scores[1]] }),
+    // The darts so far still count (stats, Shadow). The scorer's evidence record is left out: it's only for whole matches.
+    finish: () => { const { x01EvidenceCandidate: _e, ...rest } = getStats() as ReturnType<typeof getStats> & { x01EvidenceCandidate?: unknown }; void _e; onPracticeStats?.(rest as never); },
+  };
   const handleWin = useCallback((winnerIdx: 0|1, darts: Dart[]) => {
     // Clips: the finishing visit never goes into the visit history, so report it here (a 100+ finish clips).
     if (darts.length) reportVisit({ player: soloMode ? p1Name : winnerIdx === 0 ? p1Name : p2Name, score: darts.reduce((n, d) => n + d.value, 0), checkout: true });
@@ -1039,42 +1089,6 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
         ...(setsToWin > 0 ? { set: setWins[0] + setWins[1] + 1, legInSet } : { legInSet: legNo }),
         starter: legStarter, ...(darts.length ? { finish: darts[darts.length - 1].label } : {}) });
     }
-    const getStats = () => ({
-      p1Darts: p1StatsRef.current.darts, p1Score: p1StatsRef.current.score,
-      p1_100s: p1StatsRef.current.s100s, p1_140s: p1StatsRef.current.s140s, p1_170s: p1StatsRef.current.s170s,
-      p1_180s: p1StatsRef.current.s180s, p1CheckoutAttempts: p1StatsRef.current.coAttempts,
-      p1CheckoutHits: p1StatsRef.current.coHits, dartLog: [...p1StatsRef.current.dartLog],
-      legLog: [...legLogRef.current],
-      // Preserve the chronological, post-undo stream separately from per-player
-      // stat logs. This is only an unverified candidate; the server must replay it.
-      ...(!soloMode && isHumanVsHuman && !isCardClash && !isChaosMode && !isChaosLabMode &&
-        dartLogRef.current.every(d => !typedDartsRef.current.has(d)) &&
-        bustResetTo === undefined && p1StartingScore === undefined && p2StartingScore === undefined &&
-        !cardEffects.length ? {
-          x01EvidenceCandidate: {
-            schemaVersion: 1 as const,
-            capture: "ORDERED_SCORER_LOG" as const,
-            verification: "UNVERIFIED" as const,
-            firstThrower,
-            darts: dartLogRef.current.map(d => ({ segment: d.segment, multiplier: d.multiplier, value: d.value })),
-            format: {
-              startingScore,
-              inRule: doubleIn ? "DOUBLE" as const : "STRAIGHT" as const,
-              outRule: bullFinish ? "BULL" as const : doubleOut ? "DOUBLE" as const : trebleOut ? "TREBLE" as const : masterOut ? "MASTER" as const : "STRAIGHT" as const,
-              unit: setsToWin > 0 ? "SETS" as const : "LEGS" as const,
-              ...(setsToWin > 0 ? { bestOfSets: setsToWin, bestOfLegsPerSet: legsToWinSet } : { bestOfLegs: legs ?? 1 }),
-              ...(fatBull ? { bull: "FAT" as const } : {}),
-              ...(roundLimit ? { roundLimit } : {}),
-            },
-          },
-        } : {}),
-      ...(isHumanVsHuman ? {
-        p2Darts: p2StatsRef.current.darts, p2Score: p2StatsRef.current.score,
-        p2_100s: p2StatsRef.current.s100s, p2_140s: p2StatsRef.current.s140s, p2_170s: p2StatsRef.current.s170s,
-        p2_180s: p2StatsRef.current.s180s, p2CheckoutAttempts: p2StatsRef.current.coAttempts,
-        p2CheckoutHits: p2StatsRef.current.coHits, p2DartLog: [...p2StatsRef.current.dartLog],
-      } : {}),
-    });
     const resetForLeg = (delay: number, newLegState: [number,number], newSet = false, setsPlayed = 0) => {
       safeTimeout(() => {
         // A6.5: professional throw order — legs alternate; in set play the first
@@ -2618,7 +2632,9 @@ const CRICKET_NUMS = [20, 19, 18, 17, 16, 15, 25];
 const CRICKET_LABELS = ["20", "19", "18", "17", "16", "15", "Bull"];
 const markSymbol = (m: number) => m === 0 ? "" : m === 1 ? "/" : m === 2 ? "✕" : "●";
 
-export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull = true, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, cardEffects = [], legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, nums: numsProp, aimRecording = false, headStart }: {
+export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat = false, includesBull = true, botConfig, onWin, onAbandon, onPracticeStats, onLiveState, cardEffects = [], legs: legsProp, setsToWin = 0, legsToWinSet = 3, soloMode = false, onCardsUsedChange, onLegStart, onVisitStart, topBanner, newScoringUI, scorerThemeColor, initialRecovery, onRecoveryState, firstThrower = 0, nums: numsProp, aimRecording = false, headStart }: {
+  resumeFrom?: ResumeFrom;
+  callItRef?: CallItHandle;
   p1Name: string; p2Name: string; cutThroat?: boolean; includesBull?: boolean; botConfig?: BotConfig;
   /** Practice: record which number each dart was aimed at (see lib/aim.ts cricketAutoAim), for the Cricket Shadow. */
   /** Handicap: how many numbers each player starts with already closed (the lowest numbers first). */
@@ -2697,11 +2713,15 @@ export function CricketScorer({ p1Name, p2Name, cutThroat = false, includesBull 
   };
   const [marks, setMarks]       = useSnapState<CricketMarks>("CricketScorer.marks", () => initialRecovery?.marks ?? startMarks());
   const [scores, setScores]     = useSnapState<[number,number]>("CricketScorer.scores", () => initialRecovery?.scores ?? [0,0]);
-  const [turn, setTurn]         = useSnapState<0|1>("CricketScorer.turn", () => initialRecovery?.turn ?? (soloMode ? 0 : firstThrower));
-  const [legWins, setLegWins]       = useSnapState<[number, number]>("CricketScorer.legWins", () => initialRecovery?.legWins ?? [0, 0]);
-  const [setWins, setSetWins]       = useSnapState<[number, number]>("CricketScorer.setWins", () => initialRecovery?.setWins ?? [0, 0]);
+  const [turn, setTurn]         = useSnapState<0|1>("CricketScorer.turn", () => initialRecovery?.turn ?? (soloMode ? 0 : resumeFrom?.starter ?? firstThrower));
+  const [legWins, setLegWins]       = useSnapState<[number, number]>("CricketScorer.legWins", () => initialRecovery?.legWins ?? resumeFrom?.legs ?? [0, 0]);
+  const [setWins, setSetWins]       = useSnapState<[number, number]>("CricketScorer.setWins", () => initialRecovery?.setWins ?? resumeFrom?.sets ?? [0, 0]);
+  if (callItRef) callItRef.current = {
+    peek: () => ({ mode: "cricket", setPlay: setsToWin > 0, sets: [setWins[0], setWins[1]], legs: [legWins[0], legWins[1]], leg: [scores[0], scores[1]] }),
+    finish: () => { onPracticeStats?.({ sessionData: { mode: "cricket", ...cricketGameStatsPayload(), ...cricketAimPayload() } }); },
+  };
   const [legHistory, setLegHistory] = useSnapState<(0|1)[]>("CricketScorer.legHistory", () => initialRecovery?.legHistory ?? []);
-  const [legStarter, setLegStarter] = useSnapState<0 | 1>("CricketScorer.legStarter", () => initialRecovery?.legStarter ?? (soloMode ? 0 : firstThrower));
+  const [legStarter, setLegStarter] = useSnapState<0 | 1>("CricketScorer.legStarter", () => initialRecovery?.legStarter ?? (soloMode ? 0 : resumeFrom?.starter ?? firstThrower));
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("CricketScorer.visitDarts", () => initialRecovery?.visitDarts ?? []);
   const [lastHit, setLastHit]   = useSnapState<string>("CricketScorer.lastHit", () => initialRecovery?.lastHit ?? "");
   useEffect(() => {

@@ -346,3 +346,29 @@ details.tn-nl[open]>summary{color:#ffd24a}
 .tn-nl-list>button>svg{grid-row:1 / span 2;grid-column:3;color:rgba(255,255,255,.35)}
 .tn-nl-list>button>small{grid-column:2;font-size:.72rem;line-height:1.35;color:#8b86a0}
 .tn-nl-list>button>small .nw{white-space:nowrap}
+
+/* "Call it here" (tournament_call_it) */
+.tn-callit-btn{margin-left:auto;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;border:1px solid rgba(255,210,74,.45);background:rgba(255,210,74,.1);color:#ffd24a;font:700 10px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.tn-callit{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:18px;background:rgba(4,3,10,.78);backdrop-filter:blur(6px)}
+.tn-callit-card{width:min(400px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:22px 20px;border-radius:20px;border:1px solid rgba(255,210,74,.3);background:linear-gradient(180deg,#1c1626,#0e0b15);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.tn-callit-card h2{margin:0;font:700 22px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff}
+.tn-callit-card .tn-btn{width:100%}
+.tn-callit-card .tn-note.small{font-size:12px;opacity:.75}
+.tn-callit-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;width:100%;margin:2px 0}
+.tn-callit-score b{font:600 15px system-ui,sans-serif;color:#ccc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-callit-score b:first-child{text-align:right}.tn-callit-score b:nth-child(3){text-align:left}
+.tn-callit-score b.w{color:#ffd24a;font-weight:800}
+.tn-callit-score span{font:700 30px Oswald,sans-serif;color:#fff}
+.tn-callit-score em{grid-column:1/-1;font:600 11px system-ui,sans-serif;font-style:normal;letter-spacing:.12em;text-transform:uppercase;color:#999}
+.tn-callit-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+
+/* "Resume match" (tournament_call_it) */
+.tn-resume-grid{display:grid;grid-template-columns:auto 1fr 1fr;gap:10px 10px;align-items:center}
+.tn-resume-grid b{font:700 14px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-resume-grid em{font-style:normal;font:600 12px system-ui,sans-serif;color:#aaa;text-align:left}
+.tn-stepper{display:flex;align-items:center;justify-content:space-between;border:1px solid rgba(255,210,74,.28);border-radius:12px;background:rgba(255,255,255,.03);overflow:hidden}
+.tn-stepper button{width:40px;height:44px;border:0;background:rgba(255,210,74,.08);color:#ffd24a;font:700 20px system-ui,sans-serif;cursor:pointer}
+.tn-stepper strong{font:700 24px Oswald,sans-serif;color:#fff}
+.tn-resume .tn-note.small{font-size:12px;opacity:.75}
+.tn-mb-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tn-callit-btn{flex-shrink:0}

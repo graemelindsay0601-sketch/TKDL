@@ -68,11 +68,12 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   clips: "Clips (board camera highlights)",
   wrapped: "2026 Wrapped",
   season_stats: "Season stats tab",
+  tournament_call_it: "Tournaments: Call it here",
 };
 const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2",
   "gauntlet", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
   "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice", "late_joiners", "online_play", "showdown",
-  "autoscore_lab", "training", "clips", "wrapped", "season_stats"];
+  "autoscore_lab", "training", "clips", "wrapped", "season_stats", "tournament_call_it"];
 
 interface StagedFlag {
   featureName: string;

@@ -20,7 +20,7 @@ export type Entry = { id: string; playerId: number; name: string; seed: number |
 export type Fixture = {
   id: string; number: number; stage: "group" | "knockout"; groupKey: string | null; round: number | null;
   sideA: string | null; sideB: string | null; winner: string | null; status: "pending" | "ready" | "completed" | "bye" | "in_progress" | "cancelled";
-  legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | null; playedAt: string | null;
+  legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | "players" | null; playedAt: string | null;
   next: { number: number; slot: "a" | "b" } | null;
   gameKey?: string | null; gameName?: string | null;
   setsBestOf?: number | null; legsPerSet?: number | null;
@@ -56,9 +56,9 @@ export const api = {
   remove: (id: string) => req("DELETE", `/api/admin/tournaments/${id}`),
   trophies: (playerId: number) => req<{ trophies: Trophy[] }>("GET", `/api/players/${playerId}/tournament-trophies`),
   setGame: (id: string, gameTypeKey: string) => req("PUT", `/api/admin/tournaments/${id}/game`, { gameTypeKey }),
-  result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string; gameKey?: string | null; setsBestOf?: number; legsPerSet?: number }) =>
+  result: (id: string, fixtureId: string, body: { entered?: boolean; winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string; gameKey?: string | null; setsBestOf?: number; legsPerSet?: number }) =>
     req("POST", `/api/tournaments/${id}/fixtures/${fixtureId}/result`, body),
-  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null }) =>
+  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null; setsBestOf?: number; legsPerSet?: number }) =>
     req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/result`, body),
   reset: (id: string, fixtureId: string) => req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/reset`),
 };

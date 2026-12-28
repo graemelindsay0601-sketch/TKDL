@@ -20,6 +20,7 @@ import {
   HareHoundsScorer, PrisonerScorer, KnockoutScorer, TennisScorer, FollowTheLeaderScorer, BattleshipScorer, BlindKillersScorer,
   DonkeyDerbyScorer, LimboScorer, SnakesLaddersScorer, QuackshotScorer, FightGameScorer,
   type LiveScoreState,
+  type CallItHandle, type ResumeFrom,
 } from "@/lib/scorers";
 import type { ScorerRecoveryState, X01RecoveryState, CricketRecoveryState, TeamX01RecoveryState, TeamCricketRecoveryState } from "@/lib/scorer-recovery";
 import { type BotConfig } from "@/lib/bot-engine";
@@ -217,7 +218,7 @@ function BullUpPhase({ p1Name, p2Name, botHitAcc, onComplete }: {
 
 export function GameScorer({
   p1Name, p2Name, gameType, botConfig, onWin, onAbandon, onPracticeStats: onPracticeStatsProp,
-  legs, setsToWin, legsToWinSet, shadowFeed,
+  legs, setsToWin, legsToWinSet, shadowFeed, callItRef, resumeFrom,
   teamNames, playerNames, soloMode, bullUp, scorerThemeColor, teamTurnOrder,
   onLiveState, initialRecovery, onRecoveryState, firstThrower, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, topBanner,
   aimRecording,
@@ -232,6 +233,10 @@ export function GameScorer({
   onPracticeStats?: (s: PracticeStats) => void;
   /** Feed each human player's darts to their Shadow when the game ends (tournaments, Career, …); see lib/shadow-feed.ts. */
   shadowFeed?: ShadowFeed;
+  /** Tournaments: "Call it here" reads the score and sends the darts so far (X01 and Cricket). */
+  callItRef?: CallItHandle;
+  /** Tournaments: carry on from a score already played (X01 and Cricket). Pass firstThrower with it. */
+  resumeFrom?: ResumeFrom;
   legs?: number;
   setsToWin?: number;
   legsToWinSet?: number;
@@ -396,12 +401,12 @@ export function GameScorer({
         onPracticeStats={onPracticeStats} onLiveState={live} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor} />;
 
     case "X01":
-      return <X01Scorer p1Name={ep1} p2Name={ep2} config={cfg as any} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
+      return <X01Scorer resumeFrom={resumeFrom} callItRef={callItRef} p1Name={ep1} p2Name={ep2} config={cfg as any} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
         initialRecovery={initialRecovery?.engine === "X01" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportX01Recovery : undefined}
         firstThrower={starterIdx} botVisitPlanner={botVisitPlanner} botCorkPlanner={botCorkPlanner} onDartLog={onDartLog} partnerVisitPlanner={partnerVisitPlanner} topBanner={topBanner} aimRecording={aimRecording} />;
 
     case "Cricket":
-      return <CricketScorer p1Name={ep1} p2Name={ep2} cutThroat={!!cfg.cutThroat} includesBull={cfg.includesBull !== false} nums={gameType.key === "tactics" ? [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25] : undefined} headStart={cfg.p1HeadStart || cfg.p2HeadStart ? [Number(cfg.p1HeadStart ?? 0), Number(cfg.p2HeadStart ?? 0)] : undefined} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
+      return <CricketScorer resumeFrom={resumeFrom} callItRef={callItRef} p1Name={ep1} p2Name={ep2} cutThroat={!!cfg.cutThroat} includesBull={cfg.includesBull !== false} nums={gameType.key === "tactics" ? [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25] : undefined} headStart={cfg.p1HeadStart || cfg.p2HeadStart ? [Number(cfg.p1HeadStart ?? 0), Number(cfg.p2HeadStart ?? 0)] : undefined} botConfig={botConfig} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} onLiveState={live} soloMode={soloMode} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
         initialRecovery={initialRecovery?.engine === "Cricket" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportCricketRecovery : undefined}
         firstThrower={starterIdx} topBanner={topBanner}  aimRecording={aimRecording} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet} />;
 
