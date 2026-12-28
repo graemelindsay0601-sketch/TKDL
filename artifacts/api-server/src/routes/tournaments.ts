@@ -8,7 +8,7 @@ import { tournamentLive } from "../lib/tournament-live";
 import { assessTournamentFormat, tournamentEvidenceFor } from "../lib/tournament-format-registry";
 import {
   TournamentError, createTournament, setEntries, startTournament, recordResult, resetResult, deleteTournament, setTournamentGame,
-  listTournaments, getTournament, getPlayed, getTournamentStats, trophiesFor,
+  listTournaments, getTournament, getPlayed, getTournamentStats, trophiesFor, playerInFixture,
 } from "../lib/tournament-service";
 
 // Tournaments, first release: admin-created, singles, knockout or groups then knockout. Results
@@ -58,6 +58,18 @@ router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit,
     detail: b.detail, stats: b.stats, bestOf: b.bestOf, key: b.key, source: "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
 
+/** A result typed in by one of the two players in the match (logged in), for a night played without the scorer. Clearing one stays admin-only. */
+router.post("/tournaments/:id/fixtures/:fixtureId/player-result", matchSubmitRateLimit, handle(async req => {
+  const b = req.body ?? {};
+  const playerId = Number((req.session as any)?.playerId);
+  if (!playerId) throw new TournamentError(401, "Log in to enter a result");
+  const by = await playerInFixture(String(req.params.id), String(req.params.fixtureId), playerId);
+  if (!by) throw new TournamentError(403, "Only the two players in this match can enter its result");
+  return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
+    detail: `Entered by ${by}`, stats: null, bestOf: b.bestOf, key: b.key, source: "player", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null,
+    expectNight: b.expectNight ?? null });
+}));
+
 /** Tournament trophies for a profile. Empty (not an error) while tournaments are switched off for this viewer. */
 /** Spectator mode (behind tournament_live): this tournament's match on the oche right now, if any. Read-only. */
 router.get("/tournaments/:id/live", async (req, res) => {
@@ -94,7 +106,8 @@ router.post("/admin/tournaments/:id/start", handle(async req => { await startTou
 router.post("/admin/tournaments/:id/fixtures/:fixtureId/result", handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
+    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null,
+    expectNight: b.expectNight ?? null });
 }));
 /** Change the game (fixed, or Players' choice) even while the tournament is running. */
 router.put("/admin/tournaments/:id/game", handle(async req => { await setTournamentGame(String(req.params.id), String(req.body?.gameTypeKey ?? "")); }));

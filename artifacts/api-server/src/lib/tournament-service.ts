@@ -260,8 +260,18 @@ export type ResultInput = {
   gameKey?: string | null;
   /** Sets play: best of N sets, best of M legs a set (legsA / legsB are then sets won). */
   setsBestOf?: number | null; legsPerSet?: number | null;
-  source: "scorer" | "admin";
+  /** Typed-in results: the night the person was entering. If someone saved it first, this is refused instead of landing on the next night. */
+  expectNight?: { kind: "night" | "decider"; number: number } | null;
+  source: "scorer" | "admin" | "player";
 };
+
+/** The display name of a player on either side of this match, or null if they aren't in it. */
+export async function playerInFixture(tournamentId: string, fixtureId: string, playerId: number): Promise<string | null> {
+  const row = (await db.execute(sql`SELECT e.display_name FROM tournament_fixtures f
+    JOIN tournament_entries e ON e.id IN (f.side_a_entry_id, f.side_b_entry_id)
+    WHERE f.id = ${fixtureId} AND f.tournament_id = ${tournamentId} AND e.entry_ref = ${String(playerId)}`)).rows[0] as Row | undefined;
+  return row ? String(row.display_name) : null;
+}
 
 /** Record a fixture result, move the winner on, and fill the knockout / crown the champion when due. */
 export async function recordResult(tournamentId: string, input: ResultInput): Promise<{ replayed: boolean }> {
@@ -322,6 +332,10 @@ async function recordNight(tx: Tx, t: Row, f: Row, input: ResultInput, legsA: nu
   if (bestOf != null && !(Number.isInteger(bestOf) && bestOf >= 1 && bestOf <= 25 && bestOf % 2 === 1)) throw new TournamentError(400, "That match length isn't allowed");
   if (!before.next) throw new TournamentError(409, "This tie is already decided");
   const kind = before.next, number = kind === "decider" ? 1 : before.nextNight;
+  const want = input.expectNight;
+  if (want && (want.kind !== kind || (kind === "night" && Number(want.number) !== number))) {
+    throw new TournamentError(409, `${want.kind === "decider" ? "The deciding leg" : `Night ${Number(want.number)}`} already has a result. Close this to see it`);
+  }
   const winnerId = input.winner === "a" ? f.side_a_entry_id : f.side_b_entry_id;
   await tx.execute(sql`INSERT INTO tournament_nights (tournament_id, fixture_id, night_number, kind, winner_entry_id, legs_a, legs_b, best_of, detail, stats, source, idem_key, game_key, sets_best_of, legs_per_set)
     VALUES (${t.id}, ${f.id}, ${number}, ${kind}, ${winnerId}, ${legsA}, ${legsB}, ${kind === "decider" || input.setsBestOf ? (kind === "decider" ? 1 : null) : bestOf},

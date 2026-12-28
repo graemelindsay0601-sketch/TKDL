@@ -20,7 +20,7 @@ export type Entry = { id: string; playerId: number; name: string; seed: number |
 export type Fixture = {
   id: string; number: number; stage: "group" | "knockout"; groupKey: string | null; round: number | null;
   sideA: string | null; sideB: string | null; winner: string | null; status: "pending" | "ready" | "completed" | "bye" | "in_progress" | "cancelled";
-  legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | null; playedAt: string | null;
+  legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | "player" | null; playedAt: string | null;
   next: { number: number; slot: "a" | "b" } | null;
   gameKey?: string | null; gameName?: string | null;
   setsBestOf?: number | null; legsPerSet?: number | null;
@@ -45,6 +45,10 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
   return data as T;
 }
 
+/** A result typed in by hand. expectNight: the night on the form, so two people entering the same night can't fill two. */
+type TypedResult = { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null;
+  expectNight?: { kind: "night" | "decider"; number: number } | null };
+
 export const api = {
   list: () => req<{ tournaments: Tournament[]; canManage?: boolean }>("GET", "/api/tournaments"),
   get: (id: string) => req<TournamentDetail>("GET", `/api/tournaments/${id}`),
@@ -58,10 +62,17 @@ export const api = {
   setGame: (id: string, gameTypeKey: string) => req("PUT", `/api/admin/tournaments/${id}/game`, { gameTypeKey }),
   result: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; detail?: string; stats?: Record<string, unknown>; bestOf?: number; key: string; gameKey?: string | null; setsBestOf?: number; legsPerSet?: number }) =>
     req("POST", `/api/tournaments/${id}/fixtures/${fixtureId}/result`, body),
-  adminResult: (id: string, fixtureId: string, body: { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null }) =>
+  adminResult: (id: string, fixtureId: string, body: TypedResult) =>
     req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/result`, body),
+  /** The same, from one of the two players in the match. */
+  playerResult: (id: string, fixtureId: string, body: TypedResult) =>
+    req("POST", `/api/tournaments/${id}/fixtures/${fixtureId}/player-result`, body),
   reset: (id: string, fixtureId: string) => req("POST", `/api/admin/tournaments/${id}/fixtures/${fixtureId}/reset`),
 };
+
+/** Is this player on either side of the match? */
+export const isInMatch = (d: Pick<TournamentDetail, "entries">, f: Pick<Fixture, "sideA" | "sideB">, playerId: number | null | undefined) =>
+  playerId != null && d.entries.some(e => e.playerId === playerId && (e.id === f.sideA || e.id === f.sideB));
 
 /** "Night 2 of 4", "Deciding leg", or nothing for a single-night match. */
 export function nightLabel(f: Pick<Fixture, "nights" | "tie">): string | null {
