@@ -613,6 +613,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Auto-scorers (boards that score themselves): admin preview first.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.AUTO_SCORERS}, false, true, ${"Auto-scorers - darts from a board that scores itself (test board now, Scolia once Scolia give API access) go straight into the X01 scorer (admin preview only until switched live)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     logger.info("Feature flags initialized successfully");
   } catch (error) {
     logger.error({ error }, "Failed to initialize feature flags");

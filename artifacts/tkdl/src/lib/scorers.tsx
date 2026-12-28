@@ -121,6 +121,8 @@ function uploadMatchLog(logger: MatchLogger, meta: { gameMode: "X01" | "CRICKET"
 import { useSafeTimeout } from "./use-safe-timeout";
 import { useSettings } from "@/hooks/use-settings";
 import { useFeature } from "@/lib/useFeature";
+import { onBoardEvent, toDart as toBoardDart } from "@/features/autoscorer/feed";
+import { AutoScorerPanel } from "@/features/autoscorer/AutoScorerPanel";
 import * as Caller from "./caller-pack";
 import { announceScore, announceBust, announceGameShot, isVoiceMuted, setVoiceMuted, getAvailableVoices, getSelectedVoiceURI, setSelectedVoiceURI, onVoicesChanged, speak } from "./voice-announcer";
 import {
@@ -1866,6 +1868,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     return () => timers.forEach(clearTimeout);
   }, [turn, legNo, bust, cork]); // eslint-disable-line react-hooks/exhaustive-deps
   const isBotTurnX01 = (!!botConfig && turn === 1) || partnerTurn;
+
   useEffect(() => {
     if (!botConfig || turn !== 1 || bust || cork) return;
     const [d1, d2, d3] = botVisitPlanner
@@ -2125,6 +2128,27 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
   const modernMode: ModernMode | null = !modernAllowed || wantedStyle === "classic" ? null : (wantedStyle === "total" && totalAllowed ? "total" : "perdart");
   // Visit total queues its darts here; one dart per render so the engine sees each in order.
   const synthQueueRef = useRef<Dart[]>([]);
+
+  // Auto-scorers (admin preview): darts from a board that scores itself come in as if tapped. A dart while the
+  // scorer can't take one (a bust showing, the bot's turn) is left out; a takeout part-way through a visit counts
+  // the darts not thrown as misses, the way a board does when a dart bounces out unseen.
+  const autoScorersOn = useFeature("auto_scorers");
+  const autoBlockedRef = useRef(false);
+  autoBlockedRef.current = bust || isBotTurnX01 || synthQueueRef.current.length > 0;
+  const autoVisitRef = useRef(0);
+  autoVisitRef.current = visitDarts.length;
+  useEffect(() => {
+    if (!autoScorersOn) return;
+    return onBoardEvent(e => {
+      if (autoBlockedRef.current) return;
+      if (e.kind === "dart") handleDartRef.current(toBoardDart(e.segment, e.multiplier));
+      else if (e.kind === "takeout" && e.phase === "start") {
+        const n = autoVisitRef.current;
+        for (let i = n; n > 0 && i < 3; i++) safeTimeout(() => handleDartRef.current({ segment: 0, multiplier: 1, value: 0, label: "Miss" }), 260 * (i - n + 1));
+      }
+    });
+  }, [autoScorersOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const autoPanel = autoScorersOn ? <AutoScorerPanel /> : null;
   const [synthTick, setSynthTick] = useState(0);
   useEffect(() => {
     if (synthQueueRef.current.length === 0) return;
@@ -2197,7 +2221,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
         onMiss={handleMiss}
         onUndo={handleUndo}
         onDarts={queueVisit}
-        topBanner={isCardClash ? <>{topBanner}<CCEffectsHUD effects={activeEffects} names={[p1Name, p2Name]} lastActivation={lastActivation} /></> : topBanner}
+        topBanner={isCardClash ? <>{autoPanel}{topBanner}<CCEffectsHUD effects={activeEffects} names={[p1Name, p2Name]} lastActivation={lastActivation} /></> : <>{autoPanel}{topBanner}</>}
         deadKeys={isCardClash ? deadKeysFor(activeEffects, turn) : undefined}
         menu={menu}
         lastVisit={lastVisit}
@@ -2237,6 +2261,7 @@ export function X01Scorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon,
     )}
     <ScorerLayout
       top={<div className="space-y-3 x01-match-content">
+        {autoPanel}
         {topBanner}
         {roundLimit ? (
           <div aria-label="Soft-tip match rules" style={{ display: "flex", justifyContent: "center", gap: 8, fontSize: 12, letterSpacing: "0.08em", textTransform: "uppercase", color: "#53d6c4" }}>

@@ -43,6 +43,7 @@ export const FEATURES = {
   TRAINING: "training",
   AUTOSCORE_LAB: "autoscore_lab",
   SEASON_STATS: "season_stats",
+  AUTO_SCORERS: "auto_scorers",
 } as const;
 
 /**
