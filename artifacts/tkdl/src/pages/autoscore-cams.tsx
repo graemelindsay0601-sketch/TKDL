@@ -17,17 +17,24 @@ type Cam = {
   found: { cal: Calibration; match: number; sure: boolean; at: number } | null; finding: boolean; tried: boolean; note: string;
 };
 
-/** Open one camera: HD first, then smaller if USB can't carry several HD cameras at once. */
-async function openCam(deviceId: string): Promise<{ stream: MediaStream; note: string }> {
-  const tries: [number, number][] = [[1280, 720], [960, 540], [640, 480]];
-  let last: unknown;
-  for (const [w, h] of tries) {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId }, width: { ideal: w }, height: { ideal: h }, frameRate: { ideal: 30 } }, audio: false });
-      return { stream, note: w === 1280 ? "" : `Opened at ${w}×${h}: USB couldn't carry more for all the cameras at once.` };
-    } catch (e) { last = e; }
+/** Picture sizes to try, biggest first. Several cameras on one USB share its bandwidth, so if they don't all
+ *  open at one size we close them all and try the next one down. */
+const LEVELS: { w: number; h: number; fps: number }[] = [
+  { w: 1280, h: 720, fps: 30 }, { w: 960, h: 540, fps: 30 }, { w: 640, h: 480, fps: 30 },
+  { w: 640, h: 360, fps: 15 }, { w: 424, h: 240, fps: 15 }, { w: 320, h: 240, fps: 15 },
+];
+const isVirtual = (label: string) => /virtual|obs|mirrorto|snap camera|droidcam|broadcast/i.test(label);
+
+/** Open one camera at no more than this size. resizeMode "none" stops Chrome opening the camera at full HD
+ *  and shrinking it afterwards, which would still use the full USB bandwidth. */
+async function openCam(deviceId: string, lv: { w: number; h: number; fps: number }): Promise<MediaStream> {
+  const base = { deviceId: { exact: deviceId }, width: { max: lv.w }, height: { max: lv.h }, frameRate: { max: lv.fps } };
+  try {
+    return await navigator.mediaDevices.getUserMedia({ video: { ...base, resizeMode: { exact: "none" } } as MediaTrackConstraints, audio: false });
+  } catch (e) {
+    if ((e as DOMException)?.name !== "OverconstrainedError") throw e;
+    return await navigator.mediaDevices.getUserMedia({ video: base, audio: false });
   }
-  throw last;
 }
 
 export default function AutoscoreCams() {
@@ -58,15 +65,30 @@ export default function AutoscoreCams() {
       if (!devices.length) throw new Error("No cameras found. Check they're plugged in, then try again.");
       const list: Cam[] = devices.map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}`, stream: null, error: "", w: 0, h: 0, fps: 0, found: null, finding: false, tried: false, note: "" }));
       setCams(list);
-      // One at a time: opening them together can fail on some computers.
-      for (const c of list) {
-        try {
-          const { stream, note } = await openCam(c.id);
+      // Virtual cameras (OBS, phone mirroring…) aren't board cameras: leave them out.
+      const real = list.filter(c => !isVirtual(c.label));
+      list.filter(c => isVirtual(c.label)).forEach(c => patch(c.id, { error: "Skipped: this is a virtual camera from another app, not a board camera." }));
+      // Try every real camera at one size; if any won't open, close them all and step down a size.
+      let opened: Record<string, MediaStream> = {}, errs: Record<string, DOMException> = {};
+      for (let li = 0; li < LEVELS.length; li++) {
+        opened = {}; errs = {};
+        for (const c of real) {
+          try { opened[c.id] = await openCam(c.id, LEVELS[li]); } catch (e) { errs[c.id] = e as DOMException; }
+        }
+        const allOk = Object.keys(opened).length === real.length;
+        if (allOk || li === LEVELS.length - 1) break;
+        Object.values(opened).forEach(st => st.getTracks().forEach(t => t.stop()));
+        await new Promise(r => setTimeout(r, 300)); // give Windows a moment to free the USB bandwidth
+      }
+      for (const c of real) {
+        const stream = opened[c.id];
+        if (stream) {
           const s = stream.getVideoTracks()[0]?.getSettings() ?? {};
+          const note = (s.width ?? 0) < 1280 ? `Opened at ${s.width}×${s.height} so all the cameras fit on USB together.` : "";
           patch(c.id, { stream, note, w: s.width ?? 0, h: s.height ?? 0 });
-        } catch (e) {
-          const err = e as DOMException;
-          patch(c.id, { error: err?.name === "NotReadableError" || /could not start video source/i.test(err?.message ?? "") ? "Couldn't open it: something else is using it (the Windows Camera app, a video call, another tab), or USB has run out of room for another camera. Close those, or try a different USB socket, then click Look again." : `Couldn't open it (${err?.name ?? "error"}: ${err?.message ?? ""})` });
+        } else {
+          const err = errs[c.id];
+          patch(c.id, { error: err?.name === "NotReadableError" || /could not start video source/i.test(err?.message ?? "") ? "Couldn't open it, even at the smallest size. Something else may be using it, or USB is full: try plugging this camera into a different USB socket (front vs back of the PC), then click Look again." : `Couldn't open it (${err?.name ?? "error"}: ${err?.message ?? ""})` });
         }
       }
       setState("on");
@@ -86,6 +108,7 @@ export default function AutoscoreCams() {
 
   if (!on) return <div className="asl"><p className="asl-empty">The Autoscore Lab isn't switched on.</p></div>;
   const working = cams.filter(c => c.stream).length;
+  const boardCams = cams.filter(c => !isVirtual(c.label)).length;
   return (
     <div className="asl acm">
       <h1 className="acm-h">Board cameras</h1>
@@ -97,7 +120,7 @@ export default function AutoscoreCams() {
         {cams.length > 0 && <button type="button" className="acm-sec" onClick={report}>{copied ? <><Check size={16} />Copied</> : <><ClipboardCopy size={16} />Copy report for Claude</>}</button>}
       </div>
       {msg && <p className="acm-err">{msg}</p>}
-      {state === "on" && <p className="acm-sum">{working} of {cams.length} camera{cams.length === 1 ? "" : "s"} working at the same time.</p>}
+      {state === "on" && <p className="acm-sum">{working} of {boardCams} camera{boardCams === 1 ? "" : "s"} working at the same time.</p>}
       <div className="acm-grid">
         {cams.map((c, i) => <CamTile key={c.id} n={i + 1} c={c} onFps={fps => patch(c.id, { fps })} onFound={f => patch(c.id, f)} />)}
       </div>
