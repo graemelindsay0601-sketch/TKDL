@@ -46,9 +46,14 @@ export default function AutoscoreCams() {
     stopAll(); setCams([]); setState("starting"); setMsg("");
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("This browser can't use cameras here.");
-      // Asking once first is what makes the browser show each camera's name.
-      const first = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      first.getTracks().forEach(t => t.stop());
+      // Asking once first is what makes the browser show each camera's name. If the camera it picks is busy
+      // ("Could not start video source": another app has it), carry on and try each camera on its own.
+      try {
+        const first = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        first.getTracks().forEach(t => t.stop());
+      } catch (e) {
+        if ((e as DOMException)?.name === "NotAllowedError" || (e as DOMException)?.name === "SecurityError") throw e;
+      }
       const devices = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput");
       if (!devices.length) throw new Error("No cameras found. Check they're plugged in, then try again.");
       const list: Cam[] = devices.map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}`, stream: null, error: "", w: 0, h: 0, fps: 0, found: null, finding: false, tried: false, note: "" }));
@@ -61,7 +66,7 @@ export default function AutoscoreCams() {
           patch(c.id, { stream, note, w: s.width ?? 0, h: s.height ?? 0 });
         } catch (e) {
           const err = e as DOMException;
-          patch(c.id, { error: err?.name === "NotReadableError" ? "Couldn't open it: another app may be using it, or USB has run out of room for another camera. Try a different USB socket." : `Couldn't open it (${err?.name ?? "error"}: ${err?.message ?? ""})` });
+          patch(c.id, { error: err?.name === "NotReadableError" || /could not start video source/i.test(err?.message ?? "") ? "Couldn't open it: something else is using it (the Windows Camera app, a video call, another tab), or USB has run out of room for another camera. Close those, or try a different USB socket, then click Look again." : `Couldn't open it (${err?.name ?? "error"}: ${err?.message ?? ""})` });
         }
       }
       setState("on");
