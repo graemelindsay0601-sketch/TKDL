@@ -4,7 +4,7 @@ import { useParams, useSearch, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
 import { RankChange } from "@/components/rank-change";
 import { format } from "date-fns";
-import { SeasonStats, useSeasonStats } from "@/features/seasons/SeasonStats";
+import { SeasonStats, SeasonStatsError, useSeasonStats } from "@/features/seasons/SeasonStats";
 import { useState, useEffect, type ReactElement } from "react";
 import { Trophy, Calendar, Hash, ArrowLeft, Medal, Flame, Zap, Crown, BarChart3, Swords, Users, Skull, Building2, Coins, BookOpen, TrendingUp } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
@@ -151,7 +151,8 @@ export default function SeasonDetail() {
   const { data: appSettings } = useSettings();
   const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
   // Season stats: only once the API answers (it's behind the season_stats switch).
-  const seasonStats = useSeasonStats(seasonId);
+  const statsState = useSeasonStats(seasonId);
+  const seasonStats = statsState.status === "ready" || statsState.status === "error";
 
   // NAME_STYLE cosmetic for the season's Champion spotlight — the backend
   // already auto-grants the season winner an exclusive NAME_STYLE
@@ -501,7 +502,8 @@ export default function SeasonDetail() {
           <button type="button" role="tab" aria-selected={standingsView === "stats"} className={standingsView === "stats" ? "on" : ""} onClick={() => setStandingsView("stats")}><BarChart3 size={14} />Season stats</button>
         </div>
       )}
-      {activeTab === "standings" && seasonStats && standingsView === "stats" && <SeasonStats d={seasonStats} />}
+      {activeTab === "standings" && standingsView === "stats" && statsState.status === "ready" && <SeasonStats d={statsState.data} />}
+      {activeTab === "standings" && standingsView === "stats" && statsState.status === "error" && <SeasonStatsError detail={statsState.detail} />}
 
       {activeTab === "standings" && (!seasonStats || standingsView === "table") && (
         <div className="pdc-card overflow-hidden">

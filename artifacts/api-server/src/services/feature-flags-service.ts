@@ -354,6 +354,7 @@ export async function getFeatureFlag(featureName: string) {
  */
 export async function enableFeatureForAll(featureName: string): Promise<boolean> {
   try {
+    await ensureFlagRow(featureName);
     const result = await db
       .update(featureFlagsTable)
       .set({
@@ -409,8 +410,19 @@ export async function disableFeature(featureName: string): Promise<boolean> {
 /**
  * Set admin test mode (accessible to admin only)
  */
+/**
+ * A switch the admin Feature Flags panel lists but whose row was never written (the panel showed it, and every
+ * button failed with "not found"): make the row, off and admin preview only, so the button can then set it.
+ */
+async function ensureFlagRow(featureName: string): Promise<void> {
+  if (!(Object.values(FEATURES) as string[]).includes(featureName)) return;
+  await db.insert(featureFlagsTable).values({ featureName, enabled: false, adminTestMode: true, description: featureName }).onConflictDoNothing();
+}
+export { ensureFlagRow };
+
 export async function setAdminTestMode(featureName: string, testMode: boolean): Promise<boolean> {
   try {
+    await ensureFlagRow(featureName);
     const result = await db
       .update(featureFlagsTable)
       .set({
