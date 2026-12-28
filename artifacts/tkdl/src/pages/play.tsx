@@ -729,6 +729,8 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     return undefined;
   }
   function matchLengthProps(): Pick<SetupData, "legs" | "setsToWin" | "legsToWinSet"> {
+    // Team 501 (Doubles, Shift Wars, 2v2, 3v3) plays legs too (28 Dec 2026); sets stay a 1v1 thing.
+    if (selectedGame?.engine === "TeamX01") return selectedLegs > 1 ? { legs: selectedLegs } : {};
     if (format !== "1v1" || unevenActive || selectedGame?.engine !== "X01") return {};
     if (formatMode === "sets") {
       const bestOfSets = selectedSets.sets * 2 - 1;
@@ -1476,6 +1478,16 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             </div>
             <div className={`hint ${stakeErr ? "err" : ""}`}>{stakeErr || (totalWager ? `${effectivePot} pts change hands between the teams` : isFfa ? `Winner takes ${stakeN} from each player` : `${stakeN} pts per player, each way`)}</div>
           </div>
+          {selectedGame?.engine === "TeamX01" && (<>
+            <div className="msw-lbl">Match length</div>
+            <div className="msw-seg">
+              {[1, 3, 5, 7].map(n => (
+                <button type="button" key={n} className={selectedLegs === n ? "on" : ""} onClick={() => setSelectedLegs(n)}>
+                  {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `first to ${(n + 1) / 2}`}</small>
+                </button>
+              ))}
+            </div>
+          </>)}
           {!isFfa && (
             <button type="button" className="msw-tog" onClick={() => setBullUp(v => !v)}>
               <span>Bull up<small>Closest to bull throws first</small></span><span className={`msw-sw ${bullUp ? "on" : ""}`} />

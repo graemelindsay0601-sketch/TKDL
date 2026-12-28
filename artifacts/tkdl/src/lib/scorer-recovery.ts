@@ -32,6 +32,8 @@ export type CricketRecoveryState = {
 export type TeamX01RecoveryState = {
   scores: [number, number]; teamTurn: 0 | 1; playerIdx: [number, number]; visitDarts: Dart[];
   history: { team: 0 | 1; player: number; score: number; left: number }[];
+  /** Matches longer than one leg (28 Dec 2026); missing in a match saved before that, which was one leg. */
+  legWins?: [number, number]; legStarter?: 0 | 1;
 };
 
 export type TeamCricketRecoveryState = {
