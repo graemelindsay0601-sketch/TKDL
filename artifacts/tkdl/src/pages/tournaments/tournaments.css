@@ -372,3 +372,11 @@ details.tn-nl[open]>summary{color:#ffd24a}
 .tn-resume .tn-note.small{font-size:12px;opacity:.75}
 .tn-mb-text{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .tn-callit-btn{flex-shrink:0}
+
+/* Enter score set by set */
+.tn-setrows{display:flex;flex-direction:column;gap:8px}
+.tn-setrow{display:grid;grid-template-columns:52px 1fr 14px 1fr;align-items:center;gap:8px}
+.tn-setrow em{font-style:normal;font:600 12px system-ui,sans-serif;color:#aaa}
+.tn-setrow.head b{font:700 12px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ddd;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tn-setrow .tn-input{text-align:center;padding:10px 6px}
+.tn-setsum{margin:2px 0 0;font:600 14px system-ui,sans-serif;color:#ccc}.tn-setsum b{font:700 20px Oswald,sans-serif;color:#ffd24a}.tn-setsum small{color:#888;margin-left:4px}

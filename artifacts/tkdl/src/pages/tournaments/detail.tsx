@@ -127,8 +127,9 @@ export default function TournamentPage() {
       {entering && <EnterResult d={d} f={entering} onClose={() => setEntering(null)}
         onSave={(winner, legsA, legsB, gameKey, sets) => act(async () => {
           // Admins keep their own route; players enter it themselves on the shared device (behind tournament_call_it).
-          if (admin) await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey, ...(sets ?? {}) });
-          else await api.result(id, entering.id, { entered: true, winner, legsA, legsB, detail: "Entered by the players", key: newKey(), gameKey, ...(sets ?? {}) });
+          const extra = sets ? { setsBestOf: sets.setsBestOf, legsPerSet: sets.legsPerSet, ...(sets.setScores ? { setScores: sets.setScores, detail: sets.detail } : {}) } : {};
+          if (admin) await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey, ...extra });
+          else await api.result(id, entering.id, { entered: true, winner, legsA, legsB, detail: "Entered by the players", key: newKey(), gameKey, ...extra });
           setEntering(null);
         })} />}
       {t.settings.trophyName && t.lifecycle !== "draft" && <p className="tn-note" style={{ textAlign: "center" }}>The winner takes the <b style={{ color: "#ffd24a" }}>{t.settings.trophyName}</b>, shown on their profile.</p>}
@@ -270,7 +271,7 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
   );
 }
 
-type SetsPlayed = { setsBestOf: number; legsPerSet: number };
+type SetsPlayed = { setsBestOf: number; legsPerSet: number; setScores?: [number, number][]; detail?: string };
 function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixture; onClose: () => void; onSave: (w: "a" | "b", a: number | null, b: number | null, gameKey: string | null, sets: SetsPlayed | null) => void }) {
   const [winner, setWinner] = useState<"a" | "b" | null>(null);
   const [game, setGame] = useState("");
@@ -279,17 +280,32 @@ function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixtur
   const [unit, setUnit] = useState<"legs" | "sets">("legs");
   const [setsTo, setSetsTo] = useState(3); const [legsTo, setLegsTo] = useState(3);
   const legs = (s: string) => (s.trim() === "" ? null : Number(s));
-  const na = legs(a), nb = legs(b);
-  const wrongWay = winner && na != null && nb != null && (winner === "a" ? na <= nb : nb <= na);
-  const word = unit === "sets" ? "sets" : "legs";
+  // Sets are entered one by one with their leg score (Graeme: "Richard won 3 sets 3–2, Sean won 2 sets 3–2").
+  const [rows, setRows] = useState<{ a: string; b: string }[]>([{ a: "", b: "" }]);
+  const setRow = (i: number, k: "a" | "b", v: string) => setRows(rs => rs.map((r, j) => (j === i ? { ...r, [k]: v.replace(/\D/g, "").slice(0, 1) } : r)));
+  const parsed = rows.map(r => [legs(r.a), legs(r.b)] as const);
+  const filled = parsed.filter(([x, y]) => x != null && y != null) as [number, number][];
+  const rowBad = parsed.some(([x, y]) => (x == null) !== (y == null))
+    || filled.some(([x, y]) => Math.max(x, y) !== legsTo || Math.min(x, y) >= legsTo);
+  const tA = filled.filter(([x, y]) => x > y).length, tB = filled.filter(([x, y]) => y > x).length;
+  const setsMode = unit === "sets";
+  const autoWinner: "a" | "b" | null = setsMode && tA !== tB ? (tA > tB ? "a" : "b") : null;
+  const w = autoWinner ?? winner;
+  const na = setsMode ? (filled.length && tA !== tB ? tA : null) : legs(a);
+  const nb = setsMode ? (filled.length && tA !== tB ? tB : null) : legs(b);
+  const wrongWay = !setsMode && w && na != null && nb != null && (w === "a" ? na <= nb : nb <= na);
+  const tooMany = setsMode && (tA > setsTo || tB > setsTo || (filled.length > 0 && filled.length > tA + tB));
+  const word = setsMode ? "sets" : "legs";
+  const nA = nameOf(d, f.sideA), nB = nameOf(d, f.sideB);
+  const setDetail = () => `${Math.max(tA, tB)}–${Math.min(tA, tB)} in sets: ${filled.map(([x, y]) => x > y ? `${nA} ${x}–${y}` : `${nB} ${y}–${x}`).join(", ")}`;
   return (
     <div className="tn-modal" onClick={onClose}>
       <div className="tn-sheet" onClick={e => e.stopPropagation()}>
         <h3>Enter score{nightLabel(f) ? ` · ${nightLabel(f)}` : ""}</h3>
         <p className="tn-note">For a {f.nights > 1 ? "night" : "match"} played without the scorer, or one called early. The score is optional{f.stage === "group" ? " but helps the group tables" : ""}.</p>
         <div className="tn-seg">
-          <button type="button" className={winner === "a" ? "on" : ""} onClick={() => setWinner("a")}>{nameOf(d, f.sideA)} won</button>
-          <button type="button" className={winner === "b" ? "on" : ""} onClick={() => setWinner("b")}>{nameOf(d, f.sideB)} won</button>
+          <button type="button" className={w === "a" ? "on" : ""} onClick={() => setWinner("a")} disabled={!!autoWinner}>{nameOf(d, f.sideA)} won</button>
+          <button type="button" className={w === "b" ? "on" : ""} onClick={() => setWinner("b")} disabled={!!autoWinner}>{nameOf(d, f.sideB)} won</button>
         </div>
         <div className="tn-seg">
           <button type="button" className={unit === "legs" ? "on" : ""} onClick={() => setUnit("legs")}>Legs</button>
@@ -305,11 +321,32 @@ function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixtur
             {[1, 2, 3, 4, 5].map(n => <button key={n} type="button" className={`tn-btn${legsTo === n ? "" : " ghost"}`} onClick={() => setLegsTo(n)}>{n === 1 ? "1 leg" : `First to ${n}`}</button>)}
           </div>
         </>}
-        <div className="tn-legs">
+        {setsMode ? (
+          <div className="tn-setrows">
+            <div className="tn-setrow head"><span /><b>{nA}</b><span /><b>{nB}</b></div>
+            {rows.map((r, i) => (
+              <div className="tn-setrow" key={i}>
+                <em>Set {i + 1}</em>
+                <input className="tn-input" inputMode="numeric" aria-label={`Set ${i + 1} ${nA} legs`} value={r.a} onChange={e => setRow(i, "a", e.target.value)} />
+                <span className="tn-note">–</span>
+                <input className="tn-input" inputMode="numeric" aria-label={`Set ${i + 1} ${nB} legs`} value={r.b} onChange={e => setRow(i, "b", e.target.value)} />
+              </div>
+            ))}
+            <div className="tn-actions" style={{ marginTop: 0, justifyContent: "flex-start" }}>
+              {rows.length < 9 && <button type="button" className="tn-btn ghost small" onClick={() => setRows(rs => [...rs, { a: "", b: "" }])}>+ Add set</button>}
+              {rows.length > 1 && <button type="button" className="tn-btn ghost small" onClick={() => setRows(rs => rs.slice(0, -1))}>Remove last set</button>}
+            </div>
+            {filled.length > 0 && <p className="tn-setsum">{nA} <b>{tA}</b> – <b>{tB}</b> {nB} <small>in sets</small></p>}
+            {rowBad && <p className="tn-err" style={{ margin: 0 }}>Each set needs a leg score where one player reached {legsTo}, e.g. {legsTo}–{Math.max(0, legsTo - 1)}.</p>}
+            {tooMany && !rowBad && <p className="tn-err" style={{ margin: 0 }}>That's more sets than first to {setsTo} allows.</p>}
+          </div>
+        ) : (
+          <div className="tn-legs">
           <label>{nameOf(d, f.sideA)} {word}<input className="tn-input" inputMode="numeric" value={a} onChange={e => setA(e.target.value.replace(/\D/g, ""))} /></label>
           <span className="tn-note">–</span>
           <label>{nameOf(d, f.sideB)} {word}<input className="tn-input" inputMode="numeric" value={b} onChange={e => setB(e.target.value.replace(/\D/g, ""))} /></label>
         </div>
+        )}
         {d.tournament.playersChoice && (
           <label className="tn-field"><span>What they played</span>
             <select className="tn-select" value={game} onChange={e => setGame(e.target.value)}>
@@ -320,7 +357,8 @@ function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixtur
         )}
         {wrongWay && <p className="tn-err" style={{ margin: 0 }}>The winner needs more {word} than the loser. If it was called level, leave the score blank.</p>}
         <div className="tn-actions" style={{ marginTop: 0 }}>
-          <button className="tn-btn" disabled={!winner || !!wrongWay} onClick={() => winner && onSave(winner, na, nb, game || null, unit === "sets" ? { setsBestOf: setsTo * 2 - 1, legsPerSet: legsTo * 2 - 1 } : null)}>Save result</button>
+          <button className="tn-btn" disabled={!w || !!wrongWay || (setsMode && (rowBad || tooMany))} onClick={() => w && onSave(w, na, nb, game || null, setsMode
+            ? { setsBestOf: setsTo * 2 - 1, legsPerSet: legsTo * 2 - 1, ...(filled.length ? { setScores: filled, detail: setDetail() } : {}) } : null)}>Save result</button>
           <button className="tn-btn ghost" onClick={onClose}>Cancel</button>
         </div>
       </div>

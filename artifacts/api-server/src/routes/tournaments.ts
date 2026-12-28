@@ -19,6 +19,12 @@ router.use("/admin/tournaments", requireAdminSession);
 router.use("/admin/tournament-formats", requireAdminSession);
 
 const isAdmin = (req: Request) => (req.session as any)?.isAdmin === true;
+/** A hand-entered score set by set (legs each, side A first): up to 9 sets, 0–9 legs each. Anything else is dropped. */
+const setScoresOf = (x: unknown): [number, number][] | null => {
+  if (!Array.isArray(x) || x.length < 1 || x.length > 9) return null;
+  const ok = x.every(r => Array.isArray(r) && r.length === 2 && r.every(n => Number.isInteger(n) && n >= 0 && n <= 9));
+  return ok ? (x as [number, number][]).map(([a, b]) => [a, b]) : null;
+};
 const enabled = (req: Request) => isFeatureAvailable(FEATURES.TOURNAMENT_CREATOR, isAdmin(req));
 
 /** Run a handler behind the switch, turning TournamentError into its status and message. */
@@ -58,7 +64,8 @@ router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit,
   const entered = b.entered === true;
   if (entered && !(await isFeatureAvailable(FEATURES.TOURNAMENT_CALL_IT, isAdmin(req)))) throw new TournamentError(404, "Not available");
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: entered ? (typeof b.detail === "string" ? b.detail : "Entered by the players") : b.detail, stats: entered ? null : b.stats, bestOf: b.bestOf, key: b.key, source: entered ? "players" : "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
+    detail: entered ? (typeof b.detail === "string" ? b.detail : "Entered by the players") : b.detail,
+    stats: entered ? (setScoresOf(b.setScores) ? { setScores: setScoresOf(b.setScores) } : null) : b.stats, bestOf: b.bestOf, key: b.key, source: entered ? "players" : "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
 
 /** Tournament trophies for a profile. Empty (not an error) while tournaments are switched off for this viewer. */
@@ -97,7 +104,7 @@ router.post("/admin/tournaments/:id/start", handle(async req => { await startTou
 router.post("/admin/tournaments/:id/fixtures/:fixtureId/result", handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
+    detail: b.detail ?? "Entered by admin", stats: setScoresOf(b.setScores) ? { setScores: setScoresOf(b.setScores) } : null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
 /** Change the game (fixed, or Players' choice) even while the tournament is running. */
 router.put("/admin/tournaments/:id/game", handle(async req => { await setTournamentGame(String(req.params.id), String(req.body?.gameTypeKey ?? "")); }));

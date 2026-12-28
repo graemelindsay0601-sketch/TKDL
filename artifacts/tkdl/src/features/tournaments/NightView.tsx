@@ -12,7 +12,7 @@ export const NightViewCtx = createContext<(p: NightPick) => void>(() => {});
 export const useOpenNight = () => useContext(NightViewCtx);
 
 type Played = { winner: string | null; legsA: number | null; legsB: number | null; detail: string | null; setsBestOf: number | null; legsPerSet: number | null;
-  bestOf: number | null; source: string | null; stats: { summary?: MatchSummary; legs?: SavedLeg[] } | null;
+  bestOf: number | null; source: string | null; stats: { summary?: MatchSummary; legs?: SavedLeg[]; setScores?: [number, number][] } | null;
   /** The night told like a league match report (from its saved legs). */
   report?: { headline: string; standfirst: string; paragraphs: string[] } | null };
 type PlayedResp = { match: Played & { sideA: string | null; sideB: string | null }; nights: (Played & { kind: string; number: number })[] };
@@ -51,6 +51,15 @@ export function NightView({ tournamentId, pick, onClose }: { tournamentId: strin
               <div className="tn-stats-row" key={r.label}><strong className={l === "a" ? "lead" : ""}>{r.a}</strong><span>{r.label}</span><strong className={l === "b" ? "lead" : ""}>{r.b}</strong></div>
             ); })}
           </>}
+          {/* A score entered by hand, set by set (side A first). */}
+          {!groups.length && (p.stats?.setScores?.length ?? 0) > 0 && <div className="tn-nv-sets">
+            {p.stats!.setScores!.map(([x, y], i) => (
+              <div key={i} className="tn-nv-set"><div className="tn-nv-sh">
+                <b>Set {i + 1}</b>
+                <span><i className={x > y ? "w" : ""}>{names[0]} {x}</i> – <i className={y > x ? "w" : ""}>{y} {names[1]}</i></span>
+              </div></div>
+            ))}
+          </div>}
           {groups.length > 0 && <div className="tn-nv-sets">
             {groups.map(g => (
               <div key={g.set ?? "legs"} className="tn-nv-set">
