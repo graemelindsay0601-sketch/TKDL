@@ -133,10 +133,12 @@ export default function SeasonDetail() {
   // :id refers to — see useCurrentLeagueSeasonId above.
   const search = useSearch();
   const requestedTab = new URLSearchParams(search).get("tab");
-  const [activeTab, setActiveTab] = useState<"standings" | "matches" | "stats" | "doubles" | "shiftwars">(
-    requestedTab === "doubles" || requestedTab === "shiftwars" || requestedTab === "stats" ? requestedTab : "standings"
+  const [activeTab, setActiveTab] = useState<"standings" | "matches" | "doubles" | "shiftwars">(
+    requestedTab === "doubles" || requestedTab === "shiftwars" ? requestedTab : "standings"
   );
   const [doublesView, setDoublesView] = useState<"standings" | "matches">("standings");
+  // Standings or the season's stats, picked with the switch at the top of the Standings tab.
+  const [standingsView, setStandingsView] = useState<"table" | "stats">(requestedTab === "stats" ? "stats" : "table");
 
   const { data: seasonDetail, isLoading } = useGetSeason(seasonId, {
     query: { enabled: !!seasonId, queryKey: getGetSeasonQueryKey(seasonId) },
@@ -148,7 +150,7 @@ export default function SeasonDetail() {
   const { data: shiftWarsRows, loading: shiftWarsLoading, isLive: shiftWarsIsLive } = useSeasonShiftWars();
   const { data: appSettings } = useSettings();
   const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
-  // Stats tab: only once the API answers (it's behind the season_stats switch).
+  // Season stats: only once the API answers (it's behind the season_stats switch).
   const seasonStats = useSeasonStats(seasonId);
 
   // NAME_STYLE cosmetic for the season's Champion spotlight — the backend
@@ -474,7 +476,7 @@ export default function SeasonDetail() {
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        {(["standings", "matches", ...(seasonStats ? ["stats" as const] : []), "doubles", ...(shiftWarsEnabled ? ["shiftwars" as const] : [])] as const).map(tab => (
+        {(["standings", "matches", "doubles", ...(shiftWarsEnabled ? ["shiftwars" as const] : [])] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -487,16 +489,21 @@ export default function SeasonDetail() {
               letterSpacing: "0.08em",
             }}
           >
-            {tab === "standings" ? "Standings" : tab === "stats" ? "Stats" : tab === "matches" ? `Matches${matches.length > 0 ? ` (${matches.length})` : ""}` : tab === "doubles" ? "Doubles" : "Shift Wars"}
+            {tab === "standings" ? "Standings" : tab === "matches" ? `Matches${matches.length > 0 ? ` (${matches.length})` : ""}` : tab === "doubles" ? "Doubles" : "Shift Wars"}
           </button>
         ))}
       </div>
 
-      {/* Stats tab */}
-      {activeTab === "stats" && seasonStats && <SeasonStats d={seasonStats} />}
+      {/* Standings tab: the table, or the season's stats */}
+      {activeTab === "standings" && seasonStats && (
+        <div className="ss-view" role="tablist" aria-label="Standings or stats">
+          <button type="button" role="tab" aria-selected={standingsView === "table"} className={standingsView === "table" ? "on" : ""} onClick={() => setStandingsView("table")}><Medal size={14} />Standings</button>
+          <button type="button" role="tab" aria-selected={standingsView === "stats"} className={standingsView === "stats" ? "on" : ""} onClick={() => setStandingsView("stats")}><BarChart3 size={14} />Season stats</button>
+        </div>
+      )}
+      {activeTab === "standings" && seasonStats && standingsView === "stats" && <SeasonStats d={seasonStats} />}
 
-      {/* Standings tab */}
-      {activeTab === "standings" && (
+      {activeTab === "standings" && (!seasonStats || standingsView === "table") && (
         <div className="pdc-card overflow-hidden">
           <div className="px-4 py-3 border-b flex items-center gap-2" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
             <Medal className="w-4 h-4" style={{ color: "#ff005c" }} />

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Gauge, Swords, Trophy, Users } from "lucide-react";
-import { Chapter, DartboardBackdrop, Glow, PmCard, Tile, TileGrid } from "@/components/premium/Premium";
+import { Chapter, DartboardBackdrop, Glow, PmCard } from "@/components/premium/Premium";
 import "@/pages/tournaments/tournaments.css";
 import "./season-stats.css";
 
@@ -88,13 +88,16 @@ function Hero({ label, value, who, sub, accent, icon }: { label: string; value: 
 
 function Tiles({ awards, name }: { awards: Award[]; name: (id: number) => string }) {
   if (!awards.length) return null;
+  // One row to swipe through, so the awards don't push the tables a long way down.
   return (
-    <div className="tn-ts-tiles">
-      <TileGrid cols={[2, 3]} accent="#ffd24a">
-        {awards.map(a => { const [v, unit] = split(a.value); const c = COLOUR[a.key] ?? "#ffd24a"; return (
-          <Tile key={a.key} label={a.label} color={c} value={<>{v}{unit && <small className="tn-ts-unit">{unit}</small>}</>} note={<span className="tn-ts-who" style={{ color: c }}>{name(a.who)}</span>} />
-        ); })}
-      </TileGrid>
+    <div className="ss-awards" aria-label="Awards">
+      {awards.map(a => { const [v, unit] = split(a.value); const c = COLOUR[a.key] ?? "#ffd24a"; return (
+        <PmCard key={a.key} accent={c} className="ss-award" style={{ ["--c" as string]: c }}>
+          <small><i />{a.label}</small>
+          <b className="pm-num">{v}{unit && <em>{unit}</em>}</b>
+          <span>{name(a.who)}</span>
+        </PmCard>
+      ); })}
     </div>
   );
 }
@@ -111,15 +114,17 @@ function Board<R>({ title, rows, id, name, sub, cols, accent, note, wrap }: { wr
     const best = c.low ? Math.min(...v) : Math.max(...v);
     return [c.key, v.filter(x => x === best).length <= 2 ? best : null];
   })), [rows, cols]);
+  const [all, setAll] = useState(false);
   if (!rows.length) return null;
-  const narrow = cols.filter(c => !c.wide).length, all = cols.length;
+  const TOP = 5, shown = all ? rows : rows.slice(0, TOP);
+  const narrow = cols.filter(c => !c.wide).length, nCols = cols.length;
   return (
     <>
       <div className="tn-ts-sub"><span className="pm-lab">{title}</span><span className="pm-hair" /></div>
       <PmCard accent={accent} className="tn-ts-board">
-        <div className={`ss-table${wrap ? " wrap" : ""}`} role="table" aria-label={title} style={{ ["--n" as string]: narrow, ["--all" as string]: all }}>
+        <div className={`ss-table${wrap ? " wrap" : ""}`} role="table" aria-label={title} style={{ ["--n" as string]: narrow, ["--all" as string]: nCols }}>
           <div className="hd" role="row"><span>{title === "Players" || title === "The field" ? "Player" : "Team"}</span>{cols.map(c => <span key={c.key} className={c.wide ? "wide" : undefined}>{c.label}</span>)}</div>
-          {rows.map((r, i) => (
+          {shown.map((r, i) => (
             <div key={id(r)} className={`r rank${Math.min(i + 1, 4)}`} role="row">
               <span className="n"><i>{i + 1}</i><span>{name(r)}{sub && <small>{sub(r)}</small>}</span></span>
               {cols.map((c, k) => { const v = c.get(r); const isLead = v != null && v === lead.get(c.key); return (
@@ -128,6 +133,7 @@ function Board<R>({ title, rows, id, name, sub, cols, accent, note, wrap }: { wr
             </div>
           ))}
         </div>
+        {rows.length > TOP && <button type="button" className="ss-more" onClick={() => setAll(v => !v)}>{all ? "Show top 5" : `Show all ${rows.length}`}</button>}
       </PmCard>
       {note && <p className="tn-ts-key">{note}</p>}
     </>

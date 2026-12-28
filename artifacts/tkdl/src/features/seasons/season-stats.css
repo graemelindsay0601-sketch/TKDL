@@ -32,10 +32,12 @@
 .ss-table .r .n>span small{display:block}
 
 /* By game */
-.ss-bygame{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.ss-g{display:grid;gap:2px;padding:14px}
+.ss-bygame{display:flex;gap:8px;margin:0 -4px;padding:2px 4px 8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ss-bygame::-webkit-scrollbar{display:none}
+.ss-bygame>.ss-g{flex:none;width:44%;min-width:150px;max-width:210px;scroll-snap-align:start}
+.ss-g{display:grid;gap:2px;padding:12px 13px}
 .ss-g small{font:700 .6rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9a4bd}
-.ss-g b{font-size:30px;line-height:1}
+.ss-g b{font-size:26px;line-height:1}
 .ss-g b i{font-style:normal;margin:0 4px;opacity:.5}
 .ss-g em{font:600 .62rem Oswald,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#8b86a0}
 .ss-g span{margin-top:6px;display:flex;align-items:center;gap:5px;font:700 .78rem Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ffe28a}
@@ -61,5 +63,29 @@
   .ss-table .r .n>i{width:18px;height:18px;font-size:.6rem}
   .ss-table .r .n>span{font-size:.82rem;letter-spacing:.02em}
   .ss-table .r>span.lead{padding:1px 3px;border-radius:6px}
-  .ss-bygame{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Standings / Season stats switch at the top of the Standings tab. */
+.ss-view{display:flex;gap:8px}
+.ss-view button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 10px;border-radius:14px;cursor:pointer;
+  border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(255,255,255,.05),rgba(255,255,255,.015));
+  font:700 .72rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a9a4bd}
+.ss-view button.on{color:#ffe28a;border-color:rgba(255,210,74,.6);background:linear-gradient(160deg,rgba(255,210,74,.16),rgba(255,210,74,.04));box-shadow:0 0 16px rgba(255,210,74,.16),inset 0 1px 0 rgba(255,255,255,.1)}
+
+/* Awards: one swipeable row. */
+.ss-awards{display:flex;gap:8px;margin:12px -4px 0;padding:2px 4px 8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ss-awards::-webkit-scrollbar{display:none}
+.ss-award{flex:none;width:44%;min-width:150px;max-width:200px;scroll-snap-align:start;display:grid;gap:3px;padding:12px 13px}
+.ss-award small{display:flex;align-items:center;gap:6px;font:700 .56rem Oswald,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#a9a4bd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-award small i{flex:none;width:6px;height:6px;border-radius:50%;background:var(--c);box-shadow:0 0 6px var(--c)}
+.ss-award b{font-size:26px;line-height:1.05;color:#fff;white-space:nowrap}
+.ss-award b em{font:600 11px Inter,sans-serif;font-style:normal;margin-left:4px;color:#8b86a0}
+.ss-award span{font:700 13px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Top 5, then show all. */
+.ss-more{display:block;width:100%;padding:11px;border:0;border-top:1px solid rgba(255,255,255,.07);background:rgba(0,0,0,.22);cursor:pointer;
+  font:700 .66rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#ffd24a}
+
+/* A slightly smaller hero here than on a tournament, to keep the page short. */
+.ss .tn-ts-hero-in{padding:16px 18px 14px}
+.ss .tn-ts-hero-in>b{font-size:clamp(54px,18vw,82px)}
