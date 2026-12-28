@@ -260,7 +260,7 @@ export type ResultInput = {
   gameKey?: string | null;
   /** Sets play: best of N sets, best of M legs a set (legsA / legsB are then sets won). */
   setsBestOf?: number | null; legsPerSet?: number | null;
-  source: "scorer" | "admin";
+  source: "scorer" | "admin" | "players";
 };
 
 /** Record a fixture result, move the winner on, and fill the knockout / crown the champion when due. */

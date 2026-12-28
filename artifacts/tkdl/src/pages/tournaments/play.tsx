@@ -5,9 +5,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Swords } from "lucide-react";
+import { Flag, Swords } from "lucide-react";
 import { GameScorer, type GameResult, type GameTypeOption } from "@/components/game-scorer";
-import type { LiveScoreState } from "@/lib/scorers";
+import type { CallItHandle, LiveScoreState, ResumeFrom } from "@/lib/scorers";
+import { callResult, firstThrowerFor, resumeProblem, standingOf, type CallItCall } from "@/features/tournaments/call-it";
 import type { PracticeStats } from "@/lib/stats-types";
 import { summariseMatch, leader, compactLegs, type MatchSummary } from "@/features/tournaments/match-stats";
 import { useFeature } from "@/lib/useFeature";
@@ -17,14 +18,18 @@ import { api, legsFromDetail, lengthLabel, newKey, nightLabel, roundName, setsLa
 import "./tournaments.css";
 
 type Saved = {
-  key: string; snap: Record<string, unknown> | null; recovery: ScorerRecoveryState | null; result?: { winnerIdx: 0 | 1; detail?: string };
+  key: string; snap: Record<string, unknown> | null; recovery: ScorerRecoveryState | null; result?: Result;
   /** Which night this is for ("night-2", "decider-1"), and its length (best of). */
   stage?: string; bestOf?: number;
   /** Sets play for this night: best of N sets, best of M legs a set. */
   sets?: number; legsPerSet?: number;
   /** Players' choice tournaments: the game the two players agreed for this night (and which night that was). */
   gameKey?: string; gameFor?: string;
+  /** "Resume match": the score it was carried on from (sets, legs this set, who started the next leg). */
+  resume?: ResumeFrom;
 };
+/** A finished match, or one called early ("Call it here": the score as it stood, or none if it was level). */
+type Result = { winnerIdx: 0 | 1; detail?: string; called?: boolean; legsA?: number | null; legsB?: number | null };
 const FIRST_TO = [1, 2, 3, 4, 5, 6, 7];
 /** Sets play: first to 1–5 sets, first to 1–5 legs a set. */
 const SETS_TO = [1, 2, 3, 4, 5];
@@ -68,7 +73,15 @@ export default function TournamentMatch() {
   // After the match: both players' numbers from the scorer, shown until they tap back (21 Dec 2026).
   const statsRef = useRef<PracticeStats | null>(null);
   const [summary, setSummary] = useState<MatchSummary | null>(null);
-  const [resultFor, setResultFor] = useState<{ winnerIdx: 0 | 1; detail?: string } | null>(null);
+  const [resultFor, setResultFor] = useState<Result | null>(null);
+  // "Call it here" (behind tournament_call_it): end a match that's running too long, score as it stands.
+  const callOn = useFeature("tournament_call_it");
+  const callItRef: CallItHandle = useRef(null);
+  const [calling, setCalling] = useState<CallItCall | null>(null);
+  // "Resume match" (same switch): opened from the draw with ?resume, before any darts are thrown here.
+  const resumeAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("resume");
+  const [resumeSkipped, setResumeSkipped] = useState(false);
+  const [rs, setRs] = useState<{ sets: [number, number]; legs: [number, number]; starter: 0 | 1 | null }>({ sets: [0, 0], legs: [0, 0], starter: null });
 
   // Spectator mode (behind tournament_live): while the scorer is up, send the normal live heartbeat
   // (the same one league matches use) tagged with the tournament, round, night and tie score.
@@ -109,13 +122,13 @@ export default function TournamentMatch() {
     if (body) void fetch("/api/live-match", { method: "PUT", headers: { "Content-Type": "application/json" }, credentials: "include", body, keepalive: true }).catch(() => {});
   };
 
-  const submit = async (r: { winnerIdx: 0 | 1; detail?: string }) => {
+  const submit = async (r: Result) => {
     finishLive(r.winnerIdx); setScoring(false);
     setState("saving"); setErr(null);
     if (savedLabel.current == null) savedLabel.current = night ? (night.startsWith("Deciding") ? "Deciding leg saved" : `${night.replace(/ of \d+$/, "")} saved`) : "Result saved";
     saved.current = { ...saved.current, result: r }; save(fixtureId, saved.current);
     try {
-      const legs = legsFromDetail(r.detail, r.winnerIdx);
+      const legs = r.called ? { legsA: r.legsA ?? null, legsB: r.legsB ?? null } : legsFromDetail(r.detail, r.winnerIdx);
       const sum = summariseMatch(statsRef.current);
       setSummary(sum); setResultFor(r);
       await api.result(id, fixtureId, { winner: r.winnerIdx === 0 ? "a" : "b", ...legs, detail: r.detail, bestOf: saved.current.bestOf, key: saved.current.key,
@@ -250,9 +263,74 @@ export default function TournamentMatch() {
   }
   const bestOf = saved.current.bestOf;
   const sets = saved.current.sets, legsPerSet = saved.current.legsPerSet ?? 5;
-  const banner = <div className="tn-match-banner"><Swords size={11} /> {d.tournament.name} · {label}{night ? ` · ${night}` : ""}{choice ? ` · ${gameType.name}` : ""}{sets ? ` · ${setsLabel(sets, legsPerSet)}` : lengthy && bestOf ? ` · ${lengthLabel(bestOf)}` : ""}</div>;
+  if (callOn && resumeAsked && lengthy && !resumeSkipped && !saved.current.resume && !saved.current.recovery) {
+    const setPlay = !!sets;
+    const setsToWin = setPlay ? Math.ceil(sets / 2) : 0, legsToWin = setPlay ? Math.ceil(legsPerSet / 2) : Math.ceil((bestOf ?? 1) / 2);
+    const problem = resumeProblem(setPlay, rs.sets, rs.legs, setsToWin, legsToWin);
+    const step = (k: "sets" | "legs", i: 0 | 1, by: number) => setRs(v => { const n = [...v[k]] as [number, number]; n[i] = Math.max(0, n[i] + by); return { ...v, [k]: n }; });
+    const names = [nameA, nameB];
+    return (
+      <div className="tn-saving"><div className="tn-resume" style={{ width: "min(420px, 100%)" }}>
+        <div className="tn-match-banner" style={{ marginBottom: 14 }}><Swords size={11} /> {d.tournament.name} · {label}</div>
+        <h2>Resume match</h2>
+        <p className="tn-note" style={{ margin: "6px 0 12px" }}>Already started off the scorer? Put in the score so far and carry on from the start of the next leg. {setPlay ? setsLabel(sets, legsPerSet) : bestOf ? lengthLabel(bestOf).replace(/^./, c => c.toUpperCase()) : ""}.</p>
+        <div className="tn-resume-grid">
+          <span />{names.map(n => <b key={n}>{n}</b>)}
+          {(setPlay ? (["sets", "legs"] as const) : (["legs"] as const)).map(k => (
+            <div key={k} style={{ display: "contents" }}>
+              <em>{k === "sets" ? "Sets" : setPlay ? "Legs this set" : "Legs"}</em>
+              {([0, 1] as const).map(i => (
+                <div key={i} className="tn-stepper">
+                  <button type="button" aria-label={`${names[i]} ${k} down`} onClick={() => step(k, i, -1)}>−</button>
+                  <strong>{rs[k][i]}</strong>
+                  <button type="button" aria-label={`${names[i]} ${k} up`} onClick={() => step(k, i, 1)}>+</button>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="tn-note" style={{ textAlign: "left", margin: "14px 0 6px" }}>Who throws first in the next leg?</div>
+        <div className="tn-seg">{([0, 1] as const).map(i => <button key={i} type="button" className={rs.starter === i ? "on" : ""} onClick={() => setRs(v => ({ ...v, starter: i }))}>{names[i]}</button>)}</div>
+        {problem && <p className="tn-err" style={{ marginTop: 10 }}>{problem}</p>}
+        <button type="button" className="tn-btn" style={{ marginTop: 16, width: "100%" }} disabled={!!problem || rs.starter == null} onClick={() => {
+          saved.current = { ...saved.current, resume: { sets: setPlay ? rs.sets : [0, 0], legs: rs.legs, starter: rs.starter! } }; save(fixtureId, saved.current); setResumeSkipped(true);
+        }}>Carry on from here</button>
+        <p className="tn-note small" style={{ marginTop: 10 }}>Only darts thrown from here on count towards stats.</p>
+        <button className="tn-btn ghost small" style={{ marginTop: 8 }} onClick={() => setResumeSkipped(true)}>Start from 0–0 instead</button>
+      </div></div>
+    );
+  }
+  const resume = saved.current.resume;
+  const banner = <div className="tn-match-banner"><Swords size={11} style={{ flexShrink: 0 }} /><span className="tn-mb-text">{d.tournament.name} · {label}{night ? ` · ${night}` : ""}{choice ? ` · ${gameType.name}` : ""}{sets ? ` · ${setsLabel(sets, legsPerSet)}` : lengthy && bestOf ? ` · ${lengthLabel(bestOf)}` : ""}</span>
+    {callOn && <button type="button" className="tn-callit-btn" onClick={() => setCalling(standingOf(callItRef.current?.peek() ?? null))}><Flag size={11} />Call it here</button>}</div>;
+  const callIt = (winnerIdx: 0 | 1) => {
+    if (!calling) return;
+    const r = callResult(calling, winnerIdx);
+    callItRef.current?.finish(); // the darts so far go to the stats and Shadow, as at the end of a match
+    setCalling(null);
+    window.setTimeout(() => void submit({ winnerIdx, called: true, ...r }), 50);
+  };
+  const names2 = [nameA, nameB] as const;
+  const callSheet = calling && (
+    <div className="tn-callit" role="dialog" aria-modal="true" aria-label="Call it here">
+      <div className="tn-callit-card">
+        <Flag size={22} color="#ffd24a" />
+        <h2>Call it here?</h2>
+        {calling.unit && <p className="tn-callit-score"><b className={calling.leader === 0 ? "w" : ""}>{nameA}</b><span>{calling.a}–{calling.b}</span><b className={calling.leader === 1 ? "w" : ""}>{nameB}</b><em>{calling.unit}</em></p>}
+        {calling.leader != null ? <>
+          <p className="tn-note">{names2[calling.leader]} is ahead, so wins with the score as it stands.</p>
+          <button type="button" className="tn-btn" onClick={() => callIt(calling.leader!)}>Call it: {names2[calling.leader]} wins</button>
+        </> : <>
+          <p className="tn-note">{calling.unit ? "It's level." : "This game has no legs to go on."} Who takes it? Agree it between you.</p>
+          <div className="tn-callit-pick">{[0, 1].map(i => <button key={i} type="button" className="tn-btn" onClick={() => callIt(i as 0 | 1)}>{names2[i]}</button>)}</div>
+        </>}
+        <p className="tn-note small">The darts thrown so far still count towards both players' stats.</p>
+        <button type="button" className="tn-btn ghost" onClick={() => setCalling(null)}>Keep playing</button>
+      </div>
+    </div>
+  );
   return (
-    <SnapStateProvider initial={saved.current.snap as never} onChange={(v: unknown) => { saved.current = { ...saved.current, snap: v as Record<string, unknown> }; save(fixtureId, saved.current); }}>
+    <>{callSheet}<SnapStateProvider initial={saved.current.snap as never} onChange={(v: unknown) => { saved.current = { ...saved.current, snap: v as Record<string, unknown> }; save(fixtureId, saved.current); }}>
       <GameScorer
         p1Name={nameA} p2Name={nameB} gameType={gameType}
         legs={lengthy && !sets ? bestOf ?? 1 : undefined}
@@ -264,12 +342,14 @@ export default function TournamentMatch() {
         onLiveState={(s: LiveScoreState) => { liveScore.current = s; if (!scoring) setScoring(true); }}
         onPracticeStats={(s: PracticeStats) => { statsRef.current = s; }}
         // Every night counts towards both players' Shadow (Graeme, 21 Dec 2026); admin can remove one.
+        callItRef={callItRef}
+        {...(resume ? { resumeFrom: resume, firstThrower: firstThrowerFor(resume.starter, !!sets, resume.sets, resume.legs) } : {})}
         shadowFeed={{ source: "tournament", ref: `tournament:${saved.current.key}:${stage}`,
           playerIds: [d.entries.find(e => e.id === f.sideA)?.playerId ?? null, d.entries.find(e => e.id === f.sideB)?.playerId ?? null] }}
         // The scorer sends its stats straight after the win, so give it a moment before saving.
         onWin={(r: GameResult) => { window.setTimeout(() => void submit({ winnerIdx: (r.winnerIdx === 1 ? 1 : 0), detail: r.detail }), 50); }}
         onAbandon={() => { if (confirm("Leave this match? Nothing is saved to the tournament.")) { clear(fixtureId); go(`/tournaments/${id}`); } }}
       />
-    </SnapStateProvider>
+    </SnapStateProvider></>
   );
 }
