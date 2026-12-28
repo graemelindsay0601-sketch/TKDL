@@ -3,7 +3,8 @@ import { Glow, DartboardBackdrop } from "@/components/premium/Premium";
 import { useQuery } from "@tanstack/react-query";
 import { TierBadge, TIER_COLORS as TIER_BORDER } from "@/components/tier-badge";
 import { Link, useSearch } from "wouter";
-import { Skull, Flame, Trophy, Target, CircuitBoard, Star, Medal, Zap, Users, Building2, Swords } from "lucide-react";
+import { Skull, Flame, Trophy, Target, CircuitBoard, Star, Medal, Zap, Users, Building2, Swords, BarChart3 } from "lucide-react";
+import { SeasonStats, SeasonStatsError, useSeasonStats } from "@/features/seasons/SeasonStats";
 import { useFeature } from "@/lib/useFeature";
 import { ShowdownStandings } from "@/components/showdown-standings";
 import { useMemo, useState } from "react";
@@ -16,7 +17,7 @@ import { useCurrentPlayer } from "@/context/auth";
 import { StandingsWhatIf } from "@/components/standings-what-if";
 import { SeasonHero, SeasonTable } from "@/components/standings/SeasonBoard";
 
-type Mode = "season" | "doubles" | "shiftwars" | "showdown" | "career" | "achievements" | "bot" | "tour" | "master501" | "records";
+type Mode = "season" | "doubles" | "shiftwars" | "showdown" | "stats" | "career" | "achievements" | "bot" | "tour" | "master501" | "records";
 
 const CAREER_SORTS = [
   { key: "wins",    label: "Career Wins" },
@@ -447,7 +448,7 @@ function Spinner() {
 
 // Standings is for the league tables only; All Time, Achievements, Master-501, Shadow Bot, Tour and
 // checkout records live on the Records page now. Old links to those tabs fall back to Season.
-const VALID_MODES: Mode[] = ["season", "doubles", "shiftwars", "showdown"];
+const VALID_MODES: Mode[] = ["season", "doubles", "shiftwars", "showdown", "stats"];
 
 export default function Standings() {
   const me = useCurrentPlayer();
@@ -462,6 +463,10 @@ export default function Standings() {
   const { data: appSettings } = useSettings();
   const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
   const showdownOn = useFeature("showdown");
+  // This month's stats for every game (behind the season_stats switch: the button shows once the API answers).
+  const { data: currentSeason } = useQuery({ queryKey: ["season-current-singles"], queryFn: () => apiFetchJson<{ id: number }>("/api/seasons/current"), staleTime: 5 * 60_000 });
+  const statsState = useSeasonStats(Number(currentSeason?.id ?? 0));
+  const statsOn = statsState.status === "ready" || statsState.status === "error";
 
   const { data: leaderboard,   isLoading: seasonLoading, isError: seasonError }  = useGetLeaderboard();
   const { data: careerData,    isLoading: careerLoading, isError: careerError }   = useQuery({
@@ -519,8 +524,8 @@ export default function Standings() {
     enabled:  mode === "shiftwars",
   });
 
-  const isLoading = { showdown: false, season: seasonLoading, career: careerLoading, achievements: achLoading, bot: botLoading, tour: tourLoading, master501: m501Loading, records: recordsLoading, doubles: doublesLoading, shiftwars: shiftWarsLoading }[mode];
-  const isError = { showdown: false, season: seasonError, career: careerError, achievements: achError, bot: botError, tour: tourError, master501: m501Error, records: recordsError, doubles: doublesError, shiftwars: shiftWarsError }[mode];
+  const isLoading = { stats: false, showdown: false, season: seasonLoading, career: careerLoading, achievements: achLoading, bot: botLoading, tour: tourLoading, master501: m501Loading, records: recordsLoading, doubles: doublesLoading, shiftwars: shiftWarsLoading }[mode];
+  const isError = { stats: false, showdown: false, season: seasonError, career: careerError, achievements: achError, bot: botError, tour: tourError, master501: m501Error, records: recordsError, doubles: doublesError, shiftwars: shiftWarsError }[mode];
 
   // Row-glow cosmetic lookup — leaderboard entries carry equippedGlowId,
   // resolved against the shared cosmetics catalog (same module-level cache
@@ -556,7 +561,7 @@ export default function Standings() {
     achievements: "Achievement Standings", bot: "Shadow Bot Rankings",
     tour: "Tour Rankings", master501: "Master-501 Rankings",
     records: "Checkout Hall of Fame", doubles: "Doubles Event Standings",
-    shiftwars: "Shift Wars Standings", showdown: "Showdown Standings",
+    shiftwars: "Shift Wars Standings", showdown: "Showdown Standings", stats: "Season Stats",
   };
   const subheads: Record<Mode, React.ReactNode> = {
     season:      <><span className="live-dot" /> Ranked by points · ELO tiebreak</>,
@@ -569,6 +574,7 @@ export default function Standings() {
     doubles:     <>Randomly drawn 2–3 player teams · partnership history across every season</>,
     shiftwars:   <>Fixed department teams · points only, no reroll</>,
     showdown:    <>This month's picked teams · straight wins and losses</>,
+    stats:       <>This month in every game · Singles, Doubles, Shift Wars and Showdown</>,
   };
 
   return (
@@ -598,6 +604,9 @@ export default function Standings() {
       {/* All boards in one sideways strip: the league tables first, then the rest (was two rows with a "More" label). */}
       <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 [&>*]:shrink-0 [&>*]:whitespace-nowrap" style={{ scrollbarWidth: "none" }}>
         <Tab active={mode === "season"}   onClick={() => setMode("season")}   color="#ff005c"  icon={<Trophy className="w-3.5 h-3.5" />}>Season</Tab>
+        {statsOn && (
+          <Tab active={mode === "stats"} onClick={() => setMode("stats")} color="#ffd24a" icon={<BarChart3 className="w-3.5 h-3.5" />}>Stats</Tab>
+        )}
         <Tab active={mode === "doubles"}  onClick={() => setMode("doubles")}  color="#0066ff"  icon={<Users className="w-3.5 h-3.5" />}>Doubles</Tab>
         {shiftWarsEnabled && (
           <Tab active={mode === "shiftwars"} onClick={() => setMode("shiftwars")} color="#22c55e"  icon={<Building2 className="w-3.5 h-3.5" />}>Shift Wars</Tab>
@@ -661,6 +670,7 @@ export default function Standings() {
       ) : (
         <>
           {mode === "showdown" && <ShowdownStandings />}
+          {mode === "stats" && (statsState.status === "ready" ? <SeasonStats d={statsState.data} /> : statsState.status === "error" ? <SeasonStatsError detail={statsState.detail} /> : statsState.status === "loading" ? <Spinner /> : null)}
 
           {/* ── Season ── */}
           {mode === "season" && (
