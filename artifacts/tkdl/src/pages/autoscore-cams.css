@@ -28,3 +28,4 @@
 .acm-note{margin:0;padding:0 12px 10px;font-size:12px;line-height:1.4;color:#a9a4bd}
 .acm-note.good{color:#86efac}
 .acm-note.warn{color:#facc15}
+.acm-size{padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16);background:rgba(20,16,30,.9);color:#fff;font:600 13px system-ui,sans-serif}
