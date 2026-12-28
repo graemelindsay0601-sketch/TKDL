@@ -363,7 +363,7 @@ export function GameScorer({
 
   // ── Team engines (variable-length, 2v2 / 3v3 / Uneven Teams) ─────────────────
   if (gameType.engine === "TeamX01" && teamNames) {
-    return <TeamX01Scorer teamNames={orderedTeams!} config={cfg as any} onWin={win} onAbandon={onAbandon} onLiveState={live} turnOrder={teamTurnOrder} legs={legs}
+    return <TeamX01Scorer teamNames={orderedTeams!} config={cfg as any} onWin={win} onAbandon={onAbandon} onLiveState={live} turnOrder={teamTurnOrder} legs={legs} setsToWin={setsToWin} legsToWinSet={legsToWinSet}
       initialRecovery={initialRecovery?.engine === "TeamX01" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportTeamX01Recovery : undefined} newScoringUI={party} />;
   }
 

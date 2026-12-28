@@ -9648,7 +9648,9 @@ const TEAM_COLORS: [string, string] = ["#22c55e", "#ee0a78"];
 export type TeamThrowerStats = { darts: number; points: number; oneEighties: number; checkoutAttempts: number; checkoutHits: number;
   dartLog?: { seg: number; mult: number; val: number; phase: "scoring" | "checkout"; typed?: true }[] };
 
-export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState, turnOrder = "alternate", initialRecovery, onRecoveryState, newScoringUI, legs = 1 }: {
+export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState, turnOrder = "alternate", initialRecovery, onRecoveryState, newScoringUI, legs = 1, setsToWin = 0, legsToWinSet = 3 }: {
+  /** Sets (best of this many sets, each best of legsToWinSet legs), as the 1v1 scorer: 0 = legs only. */
+  setsToWin?: number; legsToWinSet?: number;
   newScoringUI?: boolean;
   /** Best of this many legs (1, 3, 5, 7): first to (legs + 1) / 2 wins. Doubles and Shift Wars could only play one leg until 28 Dec 2026. */
   legs?: number;
@@ -9690,7 +9692,9 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
   const [history, setHistory]       = useSnapState<{ team:0|1; player:number; score:number; left:number }[]>("TeamX01Scorer.history", () => initialRecovery?.history ?? []);
   const [throwerStats, setThrowerStats] = useSnapState<Record<string, TeamThrowerStats>>("TeamX01Scorer.throwerStats", {});
   // Legs: the first side to legsNeeded wins; the side that didn't start a leg throws first in the next one.
-  const legsNeeded = Math.max(1, Math.ceil(legs / 2));
+  const setsNeeded = setsToWin > 0 ? Math.ceil(setsToWin / 2) : 0;
+  const legsNeeded = setsNeeded > 0 ? Math.max(1, Math.ceil(legsToWinSet / 2)) : Math.max(1, Math.ceil(legs / 2));
+  const [setWins, setSetWins] = useSnapState<[number, number]>("TeamX01Scorer.setWins", () => initialRecovery?.setWins ?? [0, 0]);
   const [legWins, setLegWins] = useSnapState<[number, number]>("TeamX01Scorer.legWins", () => initialRecovery?.legWins ?? [0, 0]);
   const [legStarter, setLegStarter] = useSnapState<0 | 1>("TeamX01Scorer.legStarter", () => initialRecovery?.legStarter ?? initialRecovery?.teamTurn ?? 0);
   const [legMsg, setLegMsg] = useState("");
@@ -9736,8 +9740,8 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
     if (bust) return;
     const visitTotal = visitDarts.reduce((sum, dart) => sum + dart.value, 0);
     if (visitDarts.length > 0 && scores[teamTurn] - visitTotal === 0) return;
-    recoveryCallbackRef.current?.({ scores, teamTurn, playerIdx, visitDarts, history, legWins, legStarter });
-  }, [scores, teamTurn, playerIdx, visitDarts, history, bust, legWins, legStarter]);
+    recoveryCallbackRef.current?.({ scores, teamTurn, playerIdx, visitDarts, history, legWins, legStarter, setWins });
+  }, [scores, teamTurn, playerIdx, visitDarts, history, bust, legWins, legStarter, setWins]);
 
   const isValidOut = useCallback((dart: Dart) => {
     if (doubleOut) return dart.multiplier === 2 || (dart.segment === 25 && dart.value === 50);
@@ -9790,17 +9794,24 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
         setVisitDarts(nv);
         const stats = recordVisit(capturedTeam, nv, scores[capturedTeam], "won");
         const won: [number, number] = [...legWins] as [number, number]; won[capturedTeam]++;
-        if (won[capturedTeam] >= legsNeeded) {
-          setLegWins(won);
-          const line = legsNeeded > 1 ? ` ${won[capturedTeam]}–${won[capturedTeam === 0 ? 1 : 0]}` : "";
+        // With sets, a set goes to the first side to legsNeeded legs and the match to the first to setsNeeded sets.
+        const sets: [number, number] = [...setWins] as [number, number];
+        const setWon = setsNeeded > 0 && won[capturedTeam] >= legsNeeded;
+        if (setWon) sets[capturedTeam]++;
+        const other = capturedTeam === 0 ? 1 : 0;
+        const matchWon = setsNeeded > 0 ? sets[capturedTeam] >= setsNeeded : won[capturedTeam] >= legsNeeded;
+        if (matchWon) {
+          setLegWins(won); setSetWins(sets);
+          const line = setsNeeded > 0 ? ` ${sets[capturedTeam]}–${sets[other]} in sets` : legsNeeded > 1 ? ` ${won[capturedTeam]}–${won[other]}` : "";
           safeTimeout(() => onWin(capturedTeam, `${teamNames[capturedTeam].join(" & ")} win${line}!`, stats), 300);
         } else {
           // Leg won, match goes on: both sides back to the start, the other side throws first.
-          setLegMsg(`Leg to ${teamNames[capturedTeam].join(" & ")} · ${won[0]}–${won[1]}`);
+          const nextLegs: [number, number] = setWon ? [0, 0] : won;
+          setLegMsg(setWon ? `Set to ${teamNames[capturedTeam].join(" & ")} · sets ${sets[0]}–${sets[1]}` : `Leg to ${teamNames[capturedTeam].join(" & ")} · ${won[0]}–${won[1]}`);
           setHistory(h => [...h, { team: capturedTeam, player: playerIdx[capturedTeam], score: cum, left: 0 }]);
           safeTimeout(() => {
             const next: 0 | 1 = legStarter === 0 ? 1 : 0;
-            setLegWins(won); setLegStarter(next);
+            setLegWins(nextLegs); setSetWins(sets); setLegStarter(next);
             setScores([startingScore, startingScore]);
             setPlayerIdx(prev => { const n: [number, number] = [...prev] as [number, number]; n[capturedTeam] = (n[capturedTeam] + 1) % teamNames[capturedTeam].length; return n; });
             setTeamTurn(next); setVisitDarts([]); setBust(false); setBustMsg("");
@@ -9823,11 +9834,12 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
       recordVisit(capturedTeam, nv, scores[capturedTeam], "scored");
       advanceTurn(capturedTeam, sideCompletedFullPass);
     }
-  }, [bust, visitDarts, teamTurn, scores, playerIdx, doubleOut, isValidOut, advanceTurn, onWin, teamNames, throwerStats, legWins, legStarter, legsNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bust, visitDarts, teamTurn, scores, playerIdx, doubleOut, isValidOut, advanceTurn, onWin, teamNames, throwerStats, legWins, legStarter, legsNeeded, setWins, setsNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
   const handleUndo = () => { if (!bust && !legMsg && visitDarts.length > 0) setVisitDarts(p => p.slice(0, -1)); };
   const legNo = legWins[0] + legWins[1] + 1;
+  const setNo = setWins[0] + setWins[1] + 1;
   const cum = visitDarts.reduce((s, d) => s + d.value, 0);
 
   const currentPlayerName = (team: 0|1) => teamNames[team][playerIdx[team]];
@@ -9856,9 +9868,9 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
         mode={teamMode} canTotal onMode={setTeamMode}
         names={[teamLabel(0), teamLabel(1)]} solo={false}
         scores={scores} turn={teamTurn}
-        heading={legsNeeded > 1 ? `Team ${startingScore} · Leg ${legNo}` : `Team ${startingScore}`}
-        legsLine={legMsg || (legsNeeded > 1 ? `First to ${legsNeeded} legs · ${currentPlayerName(teamTurn)} to throw` : `${currentPlayerName(teamTurn)} to throw`)}
-        legWins={legWins} legsNeeded={legsNeeded}
+        heading={setsNeeded > 0 ? `Team ${startingScore} · Set ${setNo} · Leg ${legNo}` : legsNeeded > 1 ? `Team ${startingScore} · Leg ${legNo}` : `Team ${startingScore}`}
+        legsLine={legMsg || (setsNeeded > 0 ? `First to ${setsNeeded} sets, ${legsNeeded} leg${legsNeeded === 1 ? "" : "s"} per set · ${currentPlayerName(teamTurn)} to throw` : legsNeeded > 1 ? `First to ${legsNeeded} legs · ${currentPlayerName(teamTurn)} to throw` : `${currentPlayerName(teamTurn)} to throw`)}
+        legWins={legWins} legsNeeded={legsNeeded} setWins={setsNeeded > 0 ? setWins : undefined}
         stats={[stat(0), stat(1)]}
         routes={[teamTurn === 0 && live <= 170 ? CHECKOUTS[live] : undefined, teamTurn === 1 && live <= 170 ? CHECKOUTS[live] : undefined]}
         visitDarts={visitDarts} bust={bust} bustMsg={bustMsg}
@@ -9875,8 +9887,9 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
     <ScorerLayout
       top={<div className="space-y-3">
         <div className="pdc-divider" />
-        {legsNeeded > 1 && (
+        {(legsNeeded > 1 || setsNeeded > 0) && (
           <div className="text-center text-xs uppercase tracking-widest font-bold" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.5)" }}>
+            {setsNeeded > 0 && <>Set {setNo} · sets <span style={{ color: TEAM_COLORS[0] }}>{setWins[0]}</span>–<span style={{ color: TEAM_COLORS[1] }}>{setWins[1]}</span> · </>}
             Leg {legNo} · first to {legsNeeded} · <span style={{ color: TEAM_COLORS[0] }}>{legWins[0]}</span>–<span style={{ color: TEAM_COLORS[1] }}>{legWins[1]}</span>
           </div>
         )}

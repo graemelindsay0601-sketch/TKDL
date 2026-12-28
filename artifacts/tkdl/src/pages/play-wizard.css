@@ -182,3 +182,10 @@
 .msw-pl.p1 { border: 1.5px solid #22c55e; background: linear-gradient(160deg, rgba(34,197,94,.26), rgba(34,197,94,.05)); box-shadow: 0 0 16px rgba(34,197,94,.3); }
 .msw-pl.p1 .tb { background: #22c55e; color: #03210f; }
 .msw-pl.on .tb { background: #ff005c; color: #fff; }
+/* Match length up to first to 5 in one tap, or any number with − and + (28 Dec 2026). */
+.msw-seg.msw-seg5 { grid-template-columns: repeat(5, 1fr); }
+.msw-custom { justify-content: space-between; }
+.msw-step { display: flex; align-items: center; gap: 10px; }
+.msw-step button { width: 38px; height: 38px; border-radius: 50%; font: 700 20px Oswald, sans-serif; color: #fff; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.14); }
+.msw-step button:disabled { opacity: .35; }
+.msw-step b { min-width: 34px; text-align: center; font: 700 24px Oswald, sans-serif; color: #fff; }
