@@ -42,6 +42,7 @@ export const FEATURES = {
   CLIPS: "clips",
   TRAINING: "training",
   AUTOSCORE_LAB: "autoscore_lab",
+  SEASON_STATS: "season_stats",
 } as const;
 
 /**
@@ -246,6 +247,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Training - six new practice games (Two Thirds, Big Fish, Doubles Lock, Catch 40, 121, Matchplay Checkouts), Daily Coach tasks, the Practice Ladder and Monthly Challenges. Admin preview until switched live",
+      },
+      {
+        featureName: FEATURES.SEASON_STATS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Season stats tab - each month's stats for Singles, Doubles, Shift Wars and Showdown (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.WRAPPED,

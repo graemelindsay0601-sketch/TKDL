@@ -606,6 +606,13 @@ export async function initializeFeatureFlags() {
       ON CONFLICT (feature_name) DO NOTHING
     `);
 
+    // Season stats tab: admin preview first, same insert-only pattern.
+    await db.execute(sql`
+      INSERT INTO feature_flags (feature_name, enabled, admin_test_mode, description)
+      VALUES (${FEATURES.SEASON_STATS}, false, true, ${"Season stats tab - each month's stats for Singles, Doubles, Shift Wars and Showdown (admin preview only until switched live for everyone)"})
+      ON CONFLICT (feature_name) DO NOTHING
+    `);
+
     logger.info("Feature flags initialized successfully");
   } catch (error) {
     logger.error({ error }, "Failed to initialize feature flags");

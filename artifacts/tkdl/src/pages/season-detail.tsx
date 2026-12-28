@@ -4,6 +4,7 @@ import { useParams, useSearch, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
 import { RankChange } from "@/components/rank-change";
 import { format } from "date-fns";
+import { SeasonStats, useSeasonStats } from "@/features/seasons/SeasonStats";
 import { useState, useEffect, type ReactElement } from "react";
 import { Trophy, Calendar, Hash, ArrowLeft, Medal, Flame, Zap, Crown, BarChart3, Swords, Users, Skull, Building2, Coins, BookOpen, TrendingUp } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
@@ -136,6 +137,8 @@ export default function SeasonDetail() {
     requestedTab === "doubles" || requestedTab === "shiftwars" ? requestedTab : "standings"
   );
   const [doublesView, setDoublesView] = useState<"standings" | "matches">("standings");
+  // Standings or the season's stats, picked with the switch at the top of the Standings tab.
+  const [standingsView, setStandingsView] = useState<"table" | "stats">(requestedTab === "stats" ? "stats" : "table");
 
   const { data: seasonDetail, isLoading } = useGetSeason(seasonId, {
     query: { enabled: !!seasonId, queryKey: getGetSeasonQueryKey(seasonId) },
@@ -147,6 +150,8 @@ export default function SeasonDetail() {
   const { data: shiftWarsRows, loading: shiftWarsLoading, isLive: shiftWarsIsLive } = useSeasonShiftWars();
   const { data: appSettings } = useSettings();
   const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
+  // Season stats: only once the API answers (it's behind the season_stats switch).
+  const seasonStats = useSeasonStats(seasonId);
 
   // NAME_STYLE cosmetic for the season's Champion spotlight — the backend
   // already auto-grants the season winner an exclusive NAME_STYLE
@@ -489,8 +494,16 @@ export default function SeasonDetail() {
         ))}
       </div>
 
-      {/* Standings tab */}
-      {activeTab === "standings" && (
+      {/* Standings tab: the table, or the season's stats */}
+      {activeTab === "standings" && seasonStats && (
+        <div className="ss-view" role="tablist" aria-label="Standings or stats">
+          <button type="button" role="tab" aria-selected={standingsView === "table"} className={standingsView === "table" ? "on" : ""} onClick={() => setStandingsView("table")}><Medal size={14} />Standings</button>
+          <button type="button" role="tab" aria-selected={standingsView === "stats"} className={standingsView === "stats" ? "on" : ""} onClick={() => setStandingsView("stats")}><BarChart3 size={14} />Season stats</button>
+        </div>
+      )}
+      {activeTab === "standings" && seasonStats && standingsView === "stats" && <SeasonStats d={seasonStats} />}
+
+      {activeTab === "standings" && (!seasonStats || standingsView === "table") && (
         <div className="pdc-card overflow-hidden">
           <div className="px-4 py-3 border-b flex items-center gap-2" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
             <Medal className="w-4 h-4" style={{ color: "#ff005c" }} />
