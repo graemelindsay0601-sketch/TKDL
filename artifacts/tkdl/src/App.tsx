@@ -57,6 +57,7 @@ const Wrapped = lazyWithRetry(() => import("@/pages/wrapped"), "wrapped");
 const Clips = lazyWithRetry(() => import("@/pages/clips"), "clips");
 const Training = lazyWithRetry(() => import("@/pages/training"), "training");
 const AutoscoreLab = lazyWithRetry(() => import("@/pages/autoscore-lab"), "autoscore-lab");
+const AutoscoreCams = lazyWithRetry(() => import("@/pages/autoscore-cams"), "autoscore-cams");
 const Kiosk = lazyWithRetry(() => import("@/pages/kiosk"), "kiosk");
 const TkdlLivePreview = import.meta.env.DEV ? lazy(() => import("@/pages/tkdl-live-preview")) : null;
 const Login = lazyWithRetry(() => import("@/pages/login"), "login");
@@ -244,6 +245,9 @@ function AppRoutes() {
             </Route>
             <Route path="/hall-of-shame">
               <RoutePage><HallOfShame /></RoutePage>
+            </Route>
+            <Route path="/autoscore-cams">
+              <RoutePage><AutoscoreCams /></RoutePage>
             </Route>
             <Route path="/autoscore-lab">
               <RoutePage><AutoscoreLab /></RoutePage>

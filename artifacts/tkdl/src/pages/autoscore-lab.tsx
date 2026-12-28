@@ -594,7 +594,10 @@ function Lab({ onDisplay }: { onDisplay: () => void }) {
         </section>
       )}
       {(stage === "intro" || stage === "check") && !showPair && !linked ? (
-        <button className="asl-more" onClick={() => setShowPair(true)}><MonitorSmartphone size={16} /> Use a second screen for the scores (optional)</button>
+        <>
+          <button className="asl-more" onClick={() => setShowPair(true)}><MonitorSmartphone size={16} /> Use a second screen for the scores (optional)</button>
+          <a className="asl-more" href="/autoscore-cams"><Camera size={16} /> Board with its own USB cameras? Test them on a computer</a>
+        </>
       ) : null}
       {(stage === "intro" || stage === "check") && (showPair || linked > 0) ? (
         <section className="asl-card asl-pair">
