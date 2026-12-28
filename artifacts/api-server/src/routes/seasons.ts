@@ -8,6 +8,9 @@ import { computeIdentity } from "../lib/identity";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
 import { getPositionChanges } from "../lib/leaderboardRank";
+import { seasonStats } from "../lib/season-stats-db";
+import { FEATURES, isFeatureAvailable } from "../services/feature-flags-service";
+import { logger } from "../lib/logger";
 
 const GetSeasonParams  = z.object({ id: z.coerce.number().int().positive() });
 const ResetSeasonBody  = z.object({ name: z.string().optional() });
@@ -280,6 +283,28 @@ const PlayoffMatchBody = z.object({
   round:     z.string().default("final"),
   gameType:  z.string().default("Best of 3"),
   notes:     z.string().optional(),
+});
+
+/** The season stats tab (behind "season_stats": admin preview until switched on for everyone). */
+const statsCache = new Map<number, { at: number; data: unknown }>();
+router.get("/seasons/:id/stats", async (req, res): Promise<void> => {
+  const isAdmin = (req.session as { isAdmin?: boolean }).isAdmin ?? false;
+  if (!(await isFeatureAvailable(FEATURES.SEASON_STATS, isAdmin))) { res.status(404).json({ error: "Not available" }); return; }
+  const params = GetSeasonParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
+  try {
+    let hit = statsCache.get(params.data.id);
+    if (!hit || Date.now() - hit.at > 2 * 60_000) {
+      const data = await seasonStats(params.data.id);
+      if (!data) { res.status(404).json({ error: "Season not found" }); return; }
+      hit = { at: Date.now(), data }; statsCache.set(params.data.id, hit);
+    }
+    res.set("Cache-Control", "private, no-store");
+    res.json(hit.data);
+  } catch (e) {
+    logger.error({ err: e, seasonId: params.data.id }, "Season stats failed");
+    res.status(500).json({ error: "Couldn't work out the season stats" });
+  }
 });
 
 router.get("/seasons/:id/playoff", async (req, res): Promise<void> => {

@@ -1,0 +1,65 @@
+/* Season stats tab (28 Dec 2026): builds on the tournament stats look (tournaments.css, tn-ts-*). */
+.ss{margin-top:4px}
+.ss-empty p{margin:0;padding:22px 18px;color:#a9a4bd;font-size:.9rem}
+.ss-games{display:flex;gap:6px;margin:0 0 14px;padding:5px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);overflow-x:auto}
+.ss-games button{flex:1 1 0;min-width:0;padding:8px 6px;border:0;border-radius:999px;background:none;color:#cfcade;cursor:pointer;
+  font:700 .7rem Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.ss-games button.on{color:#140f1d;background:linear-gradient(180deg,#fff,var(--c));box-shadow:0 0 16px color-mix(in srgb,var(--c) 55%,transparent)}
+.ss-hero-unit{font:600 14px Inter,sans-serif;margin-left:8px;-webkit-text-fill-color:#8b86a0;color:#8b86a0;letter-spacing:0}
+
+/* Ranked tables: same look as the tournament table, sized to their own columns. */
+.ss-table{overflow-x:auto}
+.ss-table .hd,.ss-table .r{display:grid;grid-template-columns:minmax(120px,1.7fr) repeat(var(--all),minmax(48px,1fr));gap:4px;align-items:center;padding:12px 14px}
+.ss-table .hd{background:rgba(0,0,0,.28);border-bottom:1px solid rgba(255,210,74,.18);padding-top:10px;padding-bottom:10px}
+.ss-table .hd span{font:700 .6rem Oswald,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#a9a4bd;text-align:center;line-height:1.25}
+.ss-table .hd span:first-child{text-align:left}
+.ss-table .r+.r{border-top:1px solid rgba(255,255,255,.06)}
+.ss-table .r>span{text-align:center;font:600 .95rem Oswald,sans-serif;font-variant-numeric:tabular-nums;color:#e9e6f5;white-space:nowrap}
+.ss-table .r .n{display:flex;align-items:center;gap:8px;min-width:0;text-align:left}
+.ss-table .r .n>span{display:grid;min-width:0;font:700 .95rem Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ss-table .r .n small{font:600 .64rem Inter,sans-serif;letter-spacing:0;text-transform:none;color:#8b86a0}
+.ss-table .r .n>i{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font:700 .7rem Oswald,sans-serif;font-style:normal;color:#cfcade;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.ss-table .r.rank1 .n>i{color:#1a1200;border:0;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 0 12px rgba(255,210,74,.5)}
+.ss-table .r.rank2 .n>i{color:#111;border:0;background:linear-gradient(180deg,#f4f7fc,#9aa6bd)}
+.ss-table .r.rank3 .n>i{color:#1a0d04;border:0;background:linear-gradient(180deg,#f0b585,#9a5b2c)}
+.ss-table .r.rank1{background:radial-gradient(120% 160% at 0% 0%,rgba(255,210,74,.12),transparent 60%)}
+.ss-table .r>span.first{font-size:1.15rem;font-weight:700;color:#fff}
+.ss-table .r>span.lead{justify-self:center;padding:2px 6px;border-radius:8px;color:#ffe28a;font-weight:700;background:linear-gradient(180deg,rgba(255,210,74,.2),rgba(255,210,74,.06));box-shadow:inset 0 0 0 1px rgba(255,210,74,.55),0 0 10px rgba(255,210,74,.18)}
+.ss-dot{flex:none;display:inline-block;width:8px;height:8px;margin-right:6px;border-radius:50%;vertical-align:middle;font-style:normal}
+.ss-dot.a{background:#38bdf8;box-shadow:0 0 8px #38bdf8}
+.ss-dot.b{background:#fb923c;box-shadow:0 0 8px #fb923c}
+.ss-table .r .n>span{display:block}
+.ss-table .r .n>span small{display:block}
+
+/* By game */
+.ss-bygame{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ss-g{display:grid;gap:2px;padding:14px}
+.ss-g small{font:700 .6rem Oswald,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#a9a4bd}
+.ss-g b{font-size:30px;line-height:1}
+.ss-g b i{font-style:normal;margin:0 4px;opacity:.5}
+.ss-g em{font:600 .62rem Oswald,sans-serif;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#8b86a0}
+.ss-g span{margin-top:6px;display:flex;align-items:center;gap:5px;font:700 .78rem Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#ffe28a}
+
+/* Showdown score: team name above each score, the scores side by side. */
+.ss-sd+.ss-sd{margin-top:26px}
+.ss-sd-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:10px;margin:8px 0 4px}
+.ss-sd-score>div{display:grid;gap:4px;min-width:0}
+.ss-sd-score>div:last-child{text-align:right;justify-items:end}
+.ss-sd-score>div span{display:flex;align-items:center;gap:6px;font:700 clamp(13px,3.8vw,18px)/1.15 Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#a9a4bd}
+.ss-sd-score>div.win span{color:#fff}
+.ss-sd-score b{font-size:clamp(52px,17vw,80px);line-height:.95;white-space:nowrap}
+.ss-sd-score em{padding-bottom:14px;font:700 .8rem Oswald,sans-serif;font-style:normal;letter-spacing:.2em;color:#8b86a0}
+.ss-table.wrap .r .n>span{white-space:normal;line-height:1.15}
+
+@media (max-width:620px){
+  .ss-table .wide{display:none}
+  .ss-table .hd,.ss-table .r{grid-template-columns:minmax(100px,2fr) repeat(var(--n),minmax(32px,1fr));gap:3px;padding-left:8px;padding-right:8px}
+  .ss-table .hd span{font-size:.52rem;letter-spacing:.04em;word-break:keep-all}
+  .ss-table .r>span{font-size:.82rem}
+  .ss-table .r>span.first{font-size:1rem}
+  .ss-table .r .n{gap:6px}
+  .ss-table .r .n>i{width:18px;height:18px;font-size:.6rem}
+  .ss-table .r .n>span{font-size:.82rem;letter-spacing:.02em}
+  .ss-table .r>span.lead{padding:1px 3px;border-radius:6px}
+  .ss-bygame{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

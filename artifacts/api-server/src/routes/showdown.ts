@@ -255,6 +255,28 @@ async function leagueResults(s: { id: number; month: string }, mem?: MRow[]): Pr
   return { counted, mixed };
 }
 
+/**
+ * Every game that counted in one month's Showdown, for the season stats tab: Showdown games and the league games
+ * between the two teams. Null when there was no Showdown that month.
+ */
+export async function showdownMonthGames(month: string) {
+  await ensureTables();
+  const s = (await rows<SRow>(sql`SELECT * FROM showdowns WHERE month = ${month} ORDER BY id DESC LIMIT 1`))[0];
+  if (!s) return null;
+  const mem = await members(s.id);
+  const teamOf = new Map(mem.map(m => [Number(m.player_id), m.team as Team]));
+  const own = await rows<GRow>(sql`SELECT * FROM showdown_games WHERE showdown_id = ${s.id}`);
+  const lg = await leagueResults(s, mem);
+  const games = [
+    ...own.map(g => ({ playedAt: new Date(g.played_at).toISOString(), winners: [Number(g.winner_id)], losers: [Number(g.loser_id)],
+      team: teamOf.get(Number(g.winner_id)) ?? null, gameType: String(g.game_type ?? "Showdown") })),
+    ...lg.counted.map(r => ({ playedAt: r.playedAt, winners: r.winners, losers: r.losers, team: r.team as Team,
+      gameType: r.kind === "singles" ? "League singles" : r.kind === "doubles" ? "Doubles" : "Shift Wars" })),
+  ];
+  return { id: s.id, month: s.month, monthName: monthName(s.month), status: s.status, winner: s.winner,
+    captains: { a: Number(s.captain_a), b: Number(s.captain_b) }, teamOf, games };
+}
+
 async function score(id: number) {
   const g = await rows<{ team: Team; n: number }>(sql`SELECT m.team, COUNT(*)::int n FROM showdown_games g JOIN showdown_members m ON m.showdown_id = g.showdown_id AND m.player_id = g.winner_id WHERE g.showdown_id = ${id} GROUP BY m.team`);
   const s = (await rows<SRow>(sql`SELECT * FROM showdowns WHERE id = ${id}`))[0];

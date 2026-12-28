@@ -4,6 +4,7 @@ import { useParams, useSearch, Link } from "wouter";
 import { TierBadge } from "@/components/tier-badge";
 import { RankChange } from "@/components/rank-change";
 import { format } from "date-fns";
+import { SeasonStats, useSeasonStats } from "@/features/seasons/SeasonStats";
 import { useState, useEffect, type ReactElement } from "react";
 import { Trophy, Calendar, Hash, ArrowLeft, Medal, Flame, Zap, Crown, BarChart3, Swords, Users, Skull, Building2, Coins, BookOpen, TrendingUp } from "lucide-react";
 import { useSettings } from "@/hooks/use-settings";
@@ -132,8 +133,8 @@ export default function SeasonDetail() {
   // :id refers to — see useCurrentLeagueSeasonId above.
   const search = useSearch();
   const requestedTab = new URLSearchParams(search).get("tab");
-  const [activeTab, setActiveTab] = useState<"standings" | "matches" | "doubles" | "shiftwars">(
-    requestedTab === "doubles" || requestedTab === "shiftwars" ? requestedTab : "standings"
+  const [activeTab, setActiveTab] = useState<"standings" | "matches" | "stats" | "doubles" | "shiftwars">(
+    requestedTab === "doubles" || requestedTab === "shiftwars" || requestedTab === "stats" ? requestedTab : "standings"
   );
   const [doublesView, setDoublesView] = useState<"standings" | "matches">("standings");
 
@@ -147,6 +148,8 @@ export default function SeasonDetail() {
   const { data: shiftWarsRows, loading: shiftWarsLoading, isLive: shiftWarsIsLive } = useSeasonShiftWars();
   const { data: appSettings } = useSettings();
   const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
+  // Stats tab: only once the API answers (it's behind the season_stats switch).
+  const seasonStats = useSeasonStats(seasonId);
 
   // NAME_STYLE cosmetic for the season's Champion spotlight — the backend
   // already auto-grants the season winner an exclusive NAME_STYLE
@@ -471,7 +474,7 @@ export default function SeasonDetail() {
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        {(["standings", "matches", "doubles", ...(shiftWarsEnabled ? ["shiftwars" as const] : [])] as const).map(tab => (
+        {(["standings", "matches", ...(seasonStats ? ["stats" as const] : []), "doubles", ...(shiftWarsEnabled ? ["shiftwars" as const] : [])] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -484,10 +487,13 @@ export default function SeasonDetail() {
               letterSpacing: "0.08em",
             }}
           >
-            {tab === "standings" ? "Standings" : tab === "matches" ? `Matches${matches.length > 0 ? ` (${matches.length})` : ""}` : tab === "doubles" ? "Doubles" : "Shift Wars"}
+            {tab === "standings" ? "Standings" : tab === "stats" ? "Stats" : tab === "matches" ? `Matches${matches.length > 0 ? ` (${matches.length})` : ""}` : tab === "doubles" ? "Doubles" : "Shift Wars"}
           </button>
         ))}
       </div>
+
+      {/* Stats tab */}
+      {activeTab === "stats" && seasonStats && <SeasonStats d={seasonStats} />}
 
       {/* Standings tab */}
       {activeTab === "standings" && (
