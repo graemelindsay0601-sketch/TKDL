@@ -9648,8 +9648,10 @@ const TEAM_COLORS: [string, string] = ["#22c55e", "#ee0a78"];
 export type TeamThrowerStats = { darts: number; points: number; oneEighties: number; checkoutAttempts: number; checkoutHits: number;
   dartLog?: { seg: number; mult: number; val: number; phase: "scoring" | "checkout"; typed?: true }[] };
 
-export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState, turnOrder = "alternate", initialRecovery, onRecoveryState, newScoringUI }: {
+export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState, turnOrder = "alternate", initialRecovery, onRecoveryState, newScoringUI, legs = 1 }: {
   newScoringUI?: boolean;
+  /** Best of this many legs (1, 3, 5, 7): first to (legs + 1) / 2 wins. Doubles and Shift Wars could only play one leg until 28 Dec 2026. */
+  legs?: number;
   teamNames: [string[], string[]];
   config: { startingScore: number; doubleOut?: boolean; doubleIn?: boolean };
   onWin: (w: 0|1, detail?: string, throwerStats?: Record<string, TeamThrowerStats>) => void;
@@ -9687,6 +9689,11 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
   const [bustMsg, setBustMsg]       = useState("");
   const [history, setHistory]       = useSnapState<{ team:0|1; player:number; score:number; left:number }[]>("TeamX01Scorer.history", () => initialRecovery?.history ?? []);
   const [throwerStats, setThrowerStats] = useSnapState<Record<string, TeamThrowerStats>>("TeamX01Scorer.throwerStats", {});
+  // Legs: the first side to legsNeeded wins; the side that didn't start a leg throws first in the next one.
+  const legsNeeded = Math.max(1, Math.ceil(legs / 2));
+  const [legWins, setLegWins] = useSnapState<[number, number]>("TeamX01Scorer.legWins", () => initialRecovery?.legWins ?? [0, 0]);
+  const [legStarter, setLegStarter] = useSnapState<0 | 1>("TeamX01Scorer.legStarter", () => initialRecovery?.legStarter ?? initialRecovery?.teamTurn ?? 0);
+  const [legMsg, setLegMsg] = useState("");
   /**
    * Add a finished visit to the thrower's numbers. Done once the visit is over (3 darts, bust or win) so Undo
    * mid-visit never double counts. A checkout attempt is a dart thrown with a double finish on (2-40 even, or 50).
@@ -9729,8 +9736,8 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
     if (bust) return;
     const visitTotal = visitDarts.reduce((sum, dart) => sum + dart.value, 0);
     if (visitDarts.length > 0 && scores[teamTurn] - visitTotal === 0) return;
-    recoveryCallbackRef.current?.({ scores, teamTurn, playerIdx, visitDarts, history });
-  }, [scores, teamTurn, playerIdx, visitDarts, history, bust]);
+    recoveryCallbackRef.current?.({ scores, teamTurn, playerIdx, visitDarts, history, legWins, legStarter });
+  }, [scores, teamTurn, playerIdx, visitDarts, history, bust, legWins, legStarter]);
 
   const isValidOut = useCallback((dart: Dart) => {
     if (doubleOut) return dart.multiplier === 2 || (dart.segment === 25 && dart.value === 50);
@@ -9782,7 +9789,24 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
       if (isValidOut(dart)) {
         setVisitDarts(nv);
         const stats = recordVisit(capturedTeam, nv, scores[capturedTeam], "won");
-        safeTimeout(() => onWin(capturedTeam, `${teamNames[capturedTeam].join(" & ")} win!`, stats), 300);
+        const won: [number, number] = [...legWins] as [number, number]; won[capturedTeam]++;
+        if (won[capturedTeam] >= legsNeeded) {
+          setLegWins(won);
+          const line = legsNeeded > 1 ? ` ${won[capturedTeam]}–${won[capturedTeam === 0 ? 1 : 0]}` : "";
+          safeTimeout(() => onWin(capturedTeam, `${teamNames[capturedTeam].join(" & ")} win${line}!`, stats), 300);
+        } else {
+          // Leg won, match goes on: both sides back to the start, the other side throws first.
+          setLegMsg(`Leg to ${teamNames[capturedTeam].join(" & ")} · ${won[0]}–${won[1]}`);
+          setHistory(h => [...h, { team: capturedTeam, player: playerIdx[capturedTeam], score: cum, left: 0 }]);
+          safeTimeout(() => {
+            const next: 0 | 1 = legStarter === 0 ? 1 : 0;
+            setLegWins(won); setLegStarter(next);
+            setScores([startingScore, startingScore]);
+            setPlayerIdx(prev => { const n: [number, number] = [...prev] as [number, number]; n[capturedTeam] = (n[capturedTeam] + 1) % teamNames[capturedTeam].length; return n; });
+            setTeamTurn(next); setVisitDarts([]); setBust(false); setBustMsg("");
+            safeTimeout(() => setLegMsg(""), 1800);
+          }, 1200);
+        }
       } else {
         setBust(true);
         setBustMsg(doubleOut ? "BUST — must finish on a double!" : "BUST!");
@@ -9799,10 +9823,11 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
       recordVisit(capturedTeam, nv, scores[capturedTeam], "scored");
       advanceTurn(capturedTeam, sideCompletedFullPass);
     }
-  }, [bust, visitDarts, teamTurn, scores, playerIdx, doubleOut, isValidOut, advanceTurn, onWin, teamNames, throwerStats]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [bust, visitDarts, teamTurn, scores, playerIdx, doubleOut, isValidOut, advanceTurn, onWin, teamNames, throwerStats, legWins, legStarter, legsNeeded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
-  const handleUndo = () => { if (!bust && visitDarts.length > 0) setVisitDarts(p => p.slice(0, -1)); };
+  const handleUndo = () => { if (!bust && !legMsg && visitDarts.length > 0) setVisitDarts(p => p.slice(0, -1)); };
+  const legNo = legWins[0] + legWins[1] + 1;
   const cum = visitDarts.reduce((s, d) => s + d.value, 0);
 
   const currentPlayerName = (team: 0|1) => teamNames[team][playerIdx[team]];
@@ -9831,12 +9856,13 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
         mode={teamMode} canTotal onMode={setTeamMode}
         names={[teamLabel(0), teamLabel(1)]} solo={false}
         scores={scores} turn={teamTurn}
-        heading={`Team ${startingScore}`} legsLine={`${currentPlayerName(teamTurn)} to throw`}
-        legWins={[0, 0]} legsNeeded={1}
+        heading={legsNeeded > 1 ? `Team ${startingScore} · Leg ${legNo}` : `Team ${startingScore}`}
+        legsLine={legMsg || (legsNeeded > 1 ? `First to ${legsNeeded} legs · ${currentPlayerName(teamTurn)} to throw` : `${currentPlayerName(teamTurn)} to throw`)}
+        legWins={legWins} legsNeeded={legsNeeded}
         stats={[stat(0), stat(1)]}
         routes={[teamTurn === 0 && live <= 170 ? CHECKOUTS[live] : undefined, teamTurn === 1 && live <= 170 ? CHECKOUTS[live] : undefined]}
         visitDarts={visitDarts} bust={bust} bustMsg={bustMsg}
-        disabled={bust || teamQueue.length > 0} doubleOut={doubleOut}
+        disabled={bust || !!legMsg || teamQueue.length > 0} doubleOut={doubleOut}
         onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo}
         onDarts={ds => { if (!bust && visitDarts.length === 0) setTeamQueue(ds.map(d => ({ ...d, typed: true }) as Dart)); }}
         menu={[{ label: "Use classic scorer for this match", onClick: () => setClassicTeam(true) }, { label: "Abandon match", danger: true, onClick: () => { if (window.confirm("Abandon this match?")) onAbandon(); } }]}
@@ -9849,6 +9875,12 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
     <ScorerLayout
       top={<div className="space-y-3">
         <div className="pdc-divider" />
+        {legsNeeded > 1 && (
+          <div className="text-center text-xs uppercase tracking-widest font-bold" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.5)" }}>
+            Leg {legNo} · first to {legsNeeded} · <span style={{ color: TEAM_COLORS[0] }}>{legWins[0]}</span>–<span style={{ color: TEAM_COLORS[1] }}>{legWins[1]}</span>
+          </div>
+        )}
+        {legMsg && <div className="text-center font-bold" style={{ fontFamily: "Oswald, sans-serif", color: "#ffd24a" }}>{legMsg}</div>}
         <div className="grid grid-cols-2 gap-3">
           {([0, 1] as const).map(team => (
             <div key={team} className="pdc-card p-3 text-center relative overflow-hidden"
@@ -9912,7 +9944,7 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
         )}
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo} disabled={bust} />
+        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo} disabled={bust || !!legMsg} />
         <AbandonBtn onAbandon={onAbandon} />
       </div>}
     />
