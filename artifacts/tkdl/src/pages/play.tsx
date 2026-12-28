@@ -13,6 +13,7 @@ import { FEATURED_GAMES, condenseGames } from "@/lib/game-list";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
 import { sendTeamShadowDarts } from "@/lib/shadow-feed";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
+import { teamVersion, onTeamScorer } from "@/lib/team-games";
 import { GamePicker, type H2H } from "@/components/game-picker";
 import { buildFamilies, familyOfKey } from "@/lib/game-families";
 import { UnevenX01Card, UnevenCricketCard, UNEVEN_X01_KEY, UNEVEN_CRICKET_KEY, buildUnevenX01GameType } from "@/components/uneven-teams-picker";
@@ -729,9 +730,10 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
     return undefined;
   }
   function matchLengthProps(): Pick<SetupData, "legs" | "setsToWin" | "legsToWinSet"> {
-    // Team 501 (Doubles, Shift Wars, 2v2, 3v3) plays legs too (28 Dec 2026); sets stay a 1v1 thing.
-    if (selectedGame?.engine === "TeamX01") return selectedLegs > 1 ? { legs: selectedLegs } : {};
-    if (format !== "1v1" || unevenActive || selectedGame?.engine !== "X01") return {};
+    // Team 501 (Doubles, Shift Wars, 2v2, 3v3) plays legs and sets too (28 Dec 2026), and so does a team playing an
+    // X01 the team scorer doesn't do (double in, treble out), on the 1v1 scorer.
+    const teamX01 = selectedGame?.engine === "TeamX01" || (format !== "1v1" && format !== "killer-ffa" && selectedGame?.engine === "X01");
+    if (!teamX01 && (format !== "1v1" || unevenActive || selectedGame?.engine !== "X01")) return {};
     if (formatMode === "sets") {
       const bestOfSets = selectedSets.sets * 2 - 1;
       const bestOfLegs = selectedSets.legsPerSet * 2 - 1;
@@ -1123,6 +1125,8 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
   const isX01 = selectedGame?.engine === "X01";
   const quickStakes = [1, 5, 10].filter(v => !maxStake || v <= maxStake);
   const [wizPickMe, setWizPickMe] = useState(false);
+  // The singles game a team picked (the picker shows it as picked); selectedGame holds its team version.
+  const [teamBaseGame, setTeamBaseGame] = useState<GameTypeOption | null>(null);
 
   // Team setup in the same three steps (Doubles, Shift Wars, 2v2, 3v3, Free-for-all). Uneven, combined and 3-way
   // matches, and anything loaded from Matchday Control, keep the full setup ("More options").
@@ -1137,6 +1141,39 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
       <button type="button" className={format === "2v2" || format === "3v3" || format === "killer-ffa" ? "on" : ""} onClick={() => pickFormat("2v2")}>Teams</button>
     </div>
   );
+
+  // Match length (singles and teams, X01): 1 leg to first to 5 in one tap, or any number up to first to 15 with
+  // the − and +; or sets (sets to win, legs per set). Graeme, 28 Dec 2026.
+  const ftLegs = (selectedLegs + 1) / 2;
+  const lengthPicker = (<>
+    <div className="msw-lbl">Match length</div>
+    <div className="msw-ls">
+      <button type="button" className={formatMode === "legs" ? "on" : ""} onClick={() => setFormatMode("legs")}>Legs</button>
+      <button type="button" className={formatMode === "sets" ? "on" : ""} onClick={() => setFormatMode("sets")}>Sets</button>
+    </div>
+    {formatMode === "legs" ? (<>
+      <div className="msw-seg msw-seg5">
+        {[1, 3, 5, 7, 9].map(n => (
+          <button type="button" key={n} className={selectedLegs === n ? "on" : ""} onClick={() => setSelectedLegs(n)}>
+            {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `first to ${(n + 1) / 2}`}</small>
+          </button>
+        ))}
+      </div>
+      <div className="msw-setrow msw-custom">
+        <div className="sk">OR FIRST TO</div>
+        <div className="msw-step">
+          <button type="button" aria-label="Fewer legs" disabled={ftLegs <= 1} onClick={() => setSelectedLegs(n => Math.max(1, n - 2))}>−</button>
+          <b>{ftLegs}</b>
+          <button type="button" aria-label="More legs" disabled={ftLegs >= 15} onClick={() => setSelectedLegs(n => Math.min(29, n + 2))}>+</button>
+        </div>
+      </div>
+      <div className="msw-sum">{ftLegs === 1 ? "One leg" : `First to ${ftLegs} legs (best of ${selectedLegs})`}</div>
+    </>) : (<>
+      <div className="msw-setrow"><div className="sk">SETS TO WIN</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.sets === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, sets: n }))}>{n}</button>)}</div></div>
+      <div className="msw-setrow"><div className="sk">LEGS PER SET</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.legsPerSet === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, legsPerSet: n }))}>{n}</button>)}</div></div>
+      <div className="msw-sum">First to {selectedSets.sets} set{selectedSets.sets === 1 ? "" : "s"} · first to {selectedSets.legsPerSet} leg{selectedSets.legsPerSet === 1 ? "" : "s"} in each set</div>
+    </>)}
+  </>);
 
   if (wizOn) {
     // Nobody logged in (shared device): tap two players and the matchup is made. First tap is Player 1, second is
@@ -1232,26 +1269,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             <div className={`hint ${stakeErr ? "err" : ""}`}>{stakeErr || `Winner takes ${stakeN} point${stakeN === 1 ? "" : "s"} from the loser`}</div>
           </div>
 
-          {isX01 && (<>
-            <div className="msw-lbl">Match length</div>
-            <div className="msw-ls">
-              <button type="button" className={formatMode === "legs" ? "on" : ""} onClick={() => setFormatMode("legs")}>Legs</button>
-              <button type="button" className={formatMode === "sets" ? "on" : ""} onClick={() => setFormatMode("sets")}>Sets</button>
-            </div>
-            {formatMode === "legs" ? (
-              <div className="msw-seg">
-                {[1, 3, 5, 7].map(n => (
-                  <button type="button" key={n} className={selectedLegs === n ? "on" : ""} onClick={() => setSelectedLegs(n)}>
-                    {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `first to ${(n + 1) / 2}`}</small>
-                  </button>
-                ))}
-              </div>
-            ) : (<>
-              <div className="msw-setrow"><div className="sk">SETS TO WIN</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.sets === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, sets: n }))}>{n}</button>)}</div></div>
-              <div className="msw-setrow"><div className="sk">LEGS PER SET</div><div className="msw-nums">{[1, 2, 3, 4, 5].map(n => <button type="button" key={n} className={selectedSets.legsPerSet === n ? "on" : ""} onClick={() => setSelectedSets(v => ({ ...v, legsPerSet: n }))}>{n}</button>)}</div></div>
-              <div className="msw-sum">First to {selectedSets.sets} set{selectedSets.sets === 1 ? "" : "s"} · first to {selectedSets.legsPerSet} legs in each set</div>
-            </>)}
-          </>)}
+          {isX01 && lengthPicker}
 
           {selectedGame?.engine !== "Gauntlet" && (
             <button type="button" className="msw-tog" onClick={() => setBullUp(v => !v)}>
@@ -1442,9 +1460,21 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
           </button>
         </>)}
 
-        {wizStep === 2 && (<>
+        {wizStep === 2 && !isFfa && (<>
           <div className="msw-big">What are<br /><span>we playing?</span></div>
-          <div className="msw-lead">{isFfa ? `Games for ${ffaPicked.length} players` : "Team games"}</div>
+          <div className="msw-lead">Any game singles can play. X01 and Cricket go round each team's throwers in turn.</div>
+          <GamePicker games={gameTypes.filter(g => g.category !== "team" && g.engine !== "MultiKiller")} selected={teamBaseGame}
+            onPick={g => { setTeamBaseGame(g); setGame(teamVersion(g, teamSize)); setGameListOpen(false); }}
+            onNext={g => { setTeamBaseGame(g); setGame(teamVersion(g, teamSize)); setWizStep(3); }} nextLabel="Next"
+            accent="pink" defaultTab="match" names={null} favStore="tkdl_team_game_favourites" />
+          <button type="button" className="msw-cta" disabled={!selectedGame} onClick={() => setWizStep(3)}>
+            {selectedGame ? <>Next: the stakes <ChevronRight className="w-5 h-5" /></> : "Pick a game"}
+          </button>
+        </>)}
+
+        {wizStep === 2 && isFfa && (<>
+          <div className="msw-big">What are<br /><span>we playing?</span></div>
+          <div className="msw-lead">{`Games for ${ffaPicked.length} players`}</div>
           <div className="msw-games mtw-games">
             {teamGames.map((g, i) => {
               const t = gameTitle(g); const [c1, c2] = colors[i % colors.length];
@@ -1478,16 +1508,7 @@ function SetupScreen({ onStart: commitSetup }: { onStart: (d: SetupData) => void
             </div>
             <div className={`hint ${stakeErr ? "err" : ""}`}>{stakeErr || (totalWager ? `${effectivePot} pts change hands between the teams` : isFfa ? `Winner takes ${stakeN} from each player` : `${stakeN} pts per player, each way`)}</div>
           </div>
-          {selectedGame?.engine === "TeamX01" && (<>
-            <div className="msw-lbl">Match length</div>
-            <div className="msw-seg">
-              {[1, 3, 5, 7].map(n => (
-                <button type="button" key={n} className={selectedLegs === n ? "on" : ""} onClick={() => setSelectedLegs(n)}>
-                  {n === 1 ? "1" : `FT${(n + 1) / 2}`}<small>{n === 1 ? "leg" : `first to ${(n + 1) / 2}`}</small>
-                </button>
-              ))}
-            </div>
-          </>)}
+          {(selectedGame?.engine === "TeamX01" || selectedGame?.engine === "X01") && lengthPicker}
           {!isFfa && (
             <button type="button" className="msw-tog" onClick={() => setBullUp(v => !v)}>
               <span>Bull up<small>Closest to bull throws first</small></span><span className={`msw-sw ${bullUp ? "on" : ""}`} />
@@ -3008,8 +3029,10 @@ export default function Play() {
       ? setupData.team1.map(p => p.name)
       : undefined;
 
-    const p1Name = setupData.team1[0]?.name ?? "";
-    const p2Name = setupData.team2[0]?.name ?? "";
+    // A team playing a game the team scorers don't do plays it side v side: each team is one "player", by its names.
+    const sideBySide = isTeam && !onTeamScorer(setupData.gameType);
+    const p1Name = sideBySide ? setupData.team1.map(p => p.name).join(" & ") : setupData.team1[0]?.name ?? "";
+    const p2Name = sideBySide ? setupData.team2.map(p => p.name).join(" & ") : setupData.team2[0]?.name ?? "";
 
     // Rendered as a fixed, full-viewport portal straight into document.body —
     // NOT nested inside the app shell's <main> (which is overflow-y-auto and
