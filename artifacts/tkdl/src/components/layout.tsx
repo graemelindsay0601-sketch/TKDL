@@ -8,7 +8,7 @@ import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, Clapperboard, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
+import { Camera, Clapperboard, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, Gift, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-react";
 import { useAuth } from "@/context/auth";
@@ -400,14 +400,14 @@ export function Layout({ children }: { children: ReactNode }) {
   // established brand orange like every other section; it's not muted here
   // — Card Clash itself is on hold, but colouring its nav row the same way
   // as the rest isn't a change to the feature, just to this row's paint.
-  // Five groups (agreed 14 Dec): Play, League, Practice & Arcade, Tour, Records, plus Admin. Broadcast, the Poster
+  // Hub on its own, then Play, League, Practice & Arcade, Tour, TKDL (the shows, news and Wrapped) and Records, plus
+  // Admin (Graeme, 30 Dec). The Autoscore Lab sits in Admin until it works, then becomes an option when a match starts. Broadcast, the Poster
   // Library and Card Clash are hidden from players; admins reach them from the Admin group.
   const isAdmin = !!authUser?.isAdmin;
   const showCommunity = communityEnabled || isAdmin;
   const NAV_SECTIONS: Array<{ key: string; label: string; items: NavItem[]; color: string; show: boolean }> = [
-    { key: "play", label: "Play", color: "#ff005c", show: true, items: [
-      ...hubNav, ...dynamicPlayNav, ...dynamicTkdlLiveNav, ...(showCommunity ? communityNav : []),
-    ] },
+    { key: "hub", label: "Hub", color: "#c4b5fd", show: true, items: hubNav },
+    { key: "play", label: "Play", color: "#ff005c", show: true, items: dynamicPlayNav },
     { key: "league", label: "League", color: "#38bdf8", show: true, items: [
       ...leagueNav.filter(i => i.href !== "/broadcast" && i.href !== "/rules").slice(0, 3),
       ...(tournamentsOn ? [{ href: "/tournaments", label: "Tournaments", icon: Swords }] : []),
@@ -416,17 +416,19 @@ export function Layout({ children }: { children: ReactNode }) {
       ...leagueNav.filter(i => i.href === "/rules"),
     ] },
     { key: "practice", label: "Practice & Arcade", color: "#00e5a0", show: true, items: [
-      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...(autoscoreOn ? [{ href: "/autoscore-lab", label: "Autoscore Lab", icon: Camera }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
+      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
     ] },
     // Career (A6) is listed only when the tour_career_2 flag makes it available to this account.
     { key: "tour", label: "Tour", color: "#6366f1", show: true, items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career") },
+    { key: "tkdl", label: "TKDL", color: "#fb923c", show: true, items: [
+      ...dynamicTkdlLiveNav, ...(showCommunity ? communityNav : []), ...(wrappedOn ? [{ href: "/wrapped", label: "Wrapped", icon: Gift }] : []),
+    ] },
     { key: "records", label: "Records", color: "#ffd24a", show: true, items: [
       ...achievementsNav, ...recordsNav.filter(i => i.href === "/records" || i.href === "/hall-of-fame" || i.href === "/hall-of-shame"),
-      ...(wrappedOn ? [{ href: "/wrapped", label: "Wrapped", icon: Sparkles }] : []),
       ...(clipsOn ? [{ href: "/clips", label: "Clips", icon: Clapperboard }] : []),
     ] },
     { key: "admin", label: "Admin", color: "#8a8a94", show: isAdmin, items: [
-      ...configNav, ...leagueNav.filter(i => i.href === "/broadcast"), ...recordsNav.filter(i => i.href === "/posters"), ...dynamicCardClashNav,
+      ...configNav, ...(autoscoreOn ? [{ href: "/autoscore-lab", label: "Autoscore Lab", icon: Camera }] : []), ...leagueNav.filter(i => i.href === "/broadcast"), ...recordsNav.filter(i => i.href === "/posters"), ...dynamicCardClashNav,
     ] },
   ];
 
@@ -489,7 +491,7 @@ export function Layout({ children }: { children: ReactNode }) {
       <>
         <span className="navx-ico"><Icon className="w-4 h-4" /></span>
         <span className="navx-titles">
-          <span className="navx-title pm-metal">{label}</span>
+          <span className="navx-title pm-metal">{sectionKey === "tkdl" && items.length === 1 ? items[0].label : label}</span>
           {items.length > 1 && <span className="navx-sub">{items.map(i => i.label).join(" · ")}</span>}
         </span>
         {inner}
