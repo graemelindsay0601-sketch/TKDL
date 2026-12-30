@@ -5,7 +5,7 @@
 import { GroupX01Scorer, GroupCricketScorer, GroupSequenceScorer, GroupRoundsScorer } from "@/lib/group-game-scorers";
 import { x01RulesFrom, cricketRulesFrom, roundGameFor } from "@/lib/group-game-rules";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useSnapRef, useSnapState } from "@/lib/snap-state";
+import { SnapStateProvider, useHasSnapState, useSnapRef, useSnapState } from "@/lib/snap-state";
 import { DartRecorderContext } from "@/lib/dart-recorder";
 import { packThrows, type Thrown, type ThrownVisit } from "@/lib/dart-log";
 import { resolveBullUp, botBullThrow, type BullThrow, type BullUpState } from "@/lib/darts-rules";
@@ -221,7 +221,15 @@ function BullUpPhase({ p1Name, p2Name, botHitAcc, onComplete }: {
 
 // ── GameScorer ────────────────────────────────────────────────────────────────
 
-export function GameScorer({
+type GameScorerProps = Parameters<typeof GameScorerInner>[0];
+/** Every game keeps its state in a SnapStateProvider (resume and Undo need it): the page's, or this one. */
+export function GameScorer(props: GameScorerProps) {
+  const has = useHasSnapState();
+  return has ? <GameScorerInner {...props} /> : <SnapStateProvider initial={null} onChange={noSave}><GameScorerInner {...props} /></SnapStateProvider>;
+}
+const noSave = () => {};
+
+function GameScorerInner({
   p1Name, p2Name, gameType, botConfig, onWin: onWinProp, onAbandon, onPracticeStats: onPracticeStatsProp,
   legs, setsToWin, legsToWinSet, shadowFeed, callItRef, resumeFrom,
   teamNames, playerNames, soloMode, bullUp, scorerThemeColor, teamTurnOrder,

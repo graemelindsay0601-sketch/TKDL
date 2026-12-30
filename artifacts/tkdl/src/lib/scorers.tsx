@@ -1,4 +1,4 @@
-import { useSnapRef, useSnapState } from "./snap-state";
+import { useOnUndo, useSnapRef, useSnapState } from "./snap-state";
 /**
  * Game engine scorer components — each handles its own state + dart input.
  * All scorers receive: p1Name, p2Name, config (parsed from game_type), onWin(0|1, detail?), onAbandon
@@ -4336,6 +4336,7 @@ export function KillerScorer({ p1Name, p2Name, lives: livesBase = 3, livesEach, 
   const [turn, setTurn]             = useSnapState<0|1>("KillerScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("KillerScorer.visitDarts", []);
   const [msg, setMsg]               = useState("");
+  useOnUndo(() => setMsg(""));
   const [snapHistory, setSnapHistory] = useSnapState<{killerNums: [number|null,number|null], isKiller: [boolean,boolean], playerLives: [number,number], turn: 0|1, visitDarts: Dart[]}[]>("KillerScorer.snapHistory", []);
   const names = [p1Name, p2Name];
 
@@ -5088,6 +5089,7 @@ export function HighLowScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("HighLowScorer.visitDarts", []);
   const [lives, setLives]           = useSnapState<[number, number]>("HighLowScorer.lives", [startLives, startLives]);
   const [flash, setFlash]           = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const visitValue = (darts: Dart[]) =>
     darts.reduce((s, d) => s + (d.segment === 1 && d.multiplier === 3 ? 0 : d.value), 0);
@@ -5513,6 +5515,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
   const [turn, setTurn]             = useSnapState<0|1>("CountUpScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("CountUpScorer.visitDarts", []);
   const [halvMsg, setHalvMsg]       = useState("");
+  useOnUndo(() => setHalvMsg(""));
   const names = [p1Name, p2Name];
   const seats = soloMode ? [0] : [0, 1];
   // Recorded caller: each visit's score ("One hundred and forty!"); GameScorer adds Game on / Game shot.
@@ -5678,6 +5681,7 @@ export function GotchaScorer({ p1Name, p2Name, target = 301, botConfig, onWin, o
   const [turn, setTurn]             = useSnapState<0|1>("GotchaScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("GotchaScorer.visitDarts", []);
   const [msg, setMsg]               = useState("");
+  useOnUndo(() => setMsg(""));
   const names = [p1Name, p2Name];
   const handleDartRefGotcha = useRef<(d: Dart) => void>(() => {});
   const isBotTurnGotcha = !!botConfig && turn === 1;
@@ -6016,6 +6020,7 @@ export function FootballScorer({ p1Name, p2Name, goalsToWin = 5, botConfig, onWi
   const [turn, setTurn]             = useSnapState<0|1>("FootballScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("FootballScorer.visitDarts", []);
   const [msg, setMsg]               = useState("KICKOFF — hit the bull to win possession!");
+  useOnUndo(() => setMsg(""));
   const names = [p1Name, p2Name];
 
   // Per-dart processing: possession can change mid-visit so we handle each dart immediately
@@ -6486,6 +6491,7 @@ export function PickADoubleScorer({ p1Name, p2Name, config, botConfig, onWin, on
   const [turn, setTurn] = useSnapState<0 | 1>("PickADoubleScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("PickADoubleScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const handleCall = (idx: 0 | 1, seg: number) => {
     setCalled(prev => { const n = [...prev] as typeof prev; n[idx] = { seg, mult: 2 }; return n; });
@@ -6642,6 +6648,7 @@ export function LegsScorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon
   const [turn, setTurn] = useSnapState<0 | 1>("LegsScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("LegsScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const startLeg = (score: number) => {
     setPickedScore(score);
@@ -6991,6 +6998,7 @@ export function FivesScorer({ p1Name, p2Name, config, botConfig, onWin, onAbando
   const [turn, setTurn] = useSnapState<0 | 1>("FivesScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("FivesScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const handleDart = (dart: Dart) => {
     if (visitDarts.length >= 3) return;
@@ -7471,6 +7479,7 @@ export function PrisonerScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, on
   const [turn, setTurn] = useSnapState<0 | 1>("PrisonerScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("PrisonerScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const target = positions[turn] + 1;
 
@@ -7605,6 +7614,7 @@ export function KnockoutScorer({ p1Name, p2Name, config, botConfig, onWin, onAba
   const [turn, setTurn] = useSnapState<0 | 1>("KnockoutScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("KnockoutScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const handleDart = (dart: Dart) => {
     if (visitDarts.length >= 3) return;
@@ -7732,6 +7742,7 @@ export function TennisScorer({ p1Name, p2Name, config, botConfig, onWin, onAband
   const [games, setGames] = useSnapState<[number, number]>("TennisScorer.games", [0, 0]);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("TennisScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const half = halfIsA ? TENNIS_HALF_A : TENNIS_HALF_B;
   const returner: 0 | 1 = server === 0 ? 1 : 0;
@@ -7888,6 +7899,7 @@ export function FollowTheLeaderScorer({ p1Name, p2Name, config, botConfig, onWin
   const [phase, setPhase] = useSnapState<"calling" | "chasing">("FollowTheLeaderScorer.phase", "calling");
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("FollowTheLeaderScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const chaser: 0 | 1 = leader === 0 ? 1 : 0;
 
@@ -8053,6 +8065,7 @@ export function BattleshipScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, 
   const [turn, setTurn] = useSnapState<0 | 1>("BattleshipScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("BattleshipScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
   // Used only by the new-scoring-UI TerritoryGrid, to ring the most recent
   // hit — the original grid conveys this through the flash text instead.
   const [lastHitCell, setLastHitCell] = useSnapState<number | null>("BattleshipScorer.lastHitCell", null);
@@ -8206,6 +8219,7 @@ export function BlindKillersScorer({ p1Name, p2Name, config, botConfig, onWin, o
   const [turn, setTurn] = useSnapState<0 | 1>("BlindKillersScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("BlindKillersScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
 
   const handleDart = (dart: Dart) => {
     if (visitDarts.length >= 3) return;
@@ -8322,6 +8336,7 @@ export function DonkeyDerbyScorer({ p1Name, p2Name, botConfig, onWin, onAbandon,
   const [turn, setTurn] = useSnapState<0 | 1>("DonkeyDerbyScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("DonkeyDerbyScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
   const [over, setOver] = useSnapState("DonkeyDerbyScorer.over", false);
 
   const handleDart = (dart: Dart) => {
@@ -8474,6 +8489,7 @@ export function LimboScorer({ p1Name, p2Name, config, botConfig, onWin, onAbando
   const [turn, setTurn] = useSnapState<0 | 1>("LimboScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("LimboScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
   const [over, setOver] = useSnapState("LimboScorer.over", false);
 
   const handleDart = (dart: Dart) => {
@@ -8611,6 +8627,7 @@ export function SnakesLaddersScorer({ p1Name, p2Name, botConfig, onWin, onAbando
   const [pos, setPos] = useSnapState<[number, number]>("SnakesLaddersScorer.pos", [1, 1]);
   const [turn, setTurn] = useSnapState<0 | 1>("SnakesLaddersScorer.turn", 0);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
   const [over, setOver] = useSnapState("SnakesLaddersScorer.over", false);
 
   const handleDart = (dart: Dart) => {
@@ -8740,6 +8757,7 @@ export function QuackshotScorer({ p1Name, p2Name, config, botConfig, onWin, onAb
   const [turn, setTurn] = useSnapState<0 | 1>("QuackshotScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("QuackshotScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
   const [over, setOver] = useSnapState("QuackshotScorer.over", false);
 
   const handleDart = (dart: Dart) => {
@@ -8882,6 +8900,7 @@ export function FightGameScorer({ p1Name, p2Name, config, botConfig, onWin, onAb
   const [turn, setTurn] = useSnapState<0 | 1>("FightGameScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("FightGameScorer.visitDarts", []);
   const [flash, setFlash] = useState<string | null>(null);
+  useOnUndo(() => setFlash(null));
   const [over, setOver] = useSnapState("FightGameScorer.over", false);
 
   const handleDart = (dart: Dart) => {
@@ -9145,6 +9164,7 @@ export function JDCChallenge41Scorer({ p1Name, p2Name, botConfig, onWin, onAband
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("JDCChallenge41Scorer.visitDarts", []);
   const [shHits, setShHits]         = useSnapState("JDCChallenge41Scorer.shHits", {s:false,d:false,t:false});
   const [msg, setMsg]               = useState("");
+  useOnUndo(() => setMsg(""));
   const names = [p1Name, p2Name];
   const handleDartRefJDC = useRef<(d: Dart) => void>(() => {});
   const isBotTurnJDC = !!botConfig && turn === 1;
@@ -9351,6 +9371,7 @@ export function ShootingGalleryScorer({ p1Name, p2Name, botConfig, onWin, onAban
   const [roundTarget,setRoundTarget] = useSnapState("ShootingGalleryScorer.roundTarget", rng);
   const [remain,setRemain]           = useSnapState("ShootingGalleryScorer.remain", ()=>roundTarget);
   const [msg,setMsg]                 = useState("");
+  useOnUndo(() => setMsg(""));
   const [sgHistory,setSgHistory]     = useSnapState<{remain:number,dartCount:number}[]>("ShootingGalleryScorer.sgHistory", []);
   const names=[p1Name,p2Name];
   const handleDartRefSG = useRef<(d: Dart) => void>(() => {});
@@ -9454,6 +9475,7 @@ export function DeadCentreScorer({ p1Name, p2Name, target=300, botConfig, onWin,
   const [visitPts,setVisitPts]     = useSnapState("DeadCentreScorer.visitPts", 0);
   const [busted,setBusted]         = useSnapState("DeadCentreScorer.busted", false);
   const [msg,setMsg]               = useState("");
+  useOnUndo(() => setMsg(""));
   const names=[p1Name,p2Name];
 
   const handleDart=useCallback((dart:Dart)=>{
@@ -9549,6 +9571,7 @@ export function ThreeInABedScorer({ p1Name, p2Name, winsNeeded = 5, botConfig, o
   const [target, setTarget]         = useSnapState<number|null>("ThreeInABedScorer.target", null);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("ThreeInABedScorer.visitDarts", []);
   const [msg, setMsg]               = useState("");
+  useOnUndo(() => setMsg(""));
   const names = [p1Name, p2Name];
   const NUMS = Array.from({length:20},(_,i)=>i+1);
   const isBotTurn3B = !!botConfig && turn === 1;
@@ -10229,6 +10252,7 @@ export function MultiKillerScorer({ playerNames, lives = 3, onWin, onAbandon, ne
   const [turn, setTurn]             = useSnapState("MultiKillerScorer.turn", 0);
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("MultiKillerScorer.visitDarts", []);
   const [msg, setMsg]               = useState("");
+  useOnUndo(() => setMsg(""));
 
   const nextLivingPlayer = useCallback((from: number, elim: boolean[]) => {
     let next = (from + 1) % n;
