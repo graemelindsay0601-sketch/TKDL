@@ -291,7 +291,7 @@ function GameScorerInner({
   // themselves; every other game gets "Game on" at the start and "Game shot" (or "Round the board!") at the end.
   const callerPack = useFeature("caller_voice");
   const packOn = callerPack && Caller.isCallerOn();
-  const selfCalls = !teamNames && !(playerNames && playerNames.length > 2) && (gameType.engine === "X01" || gameType.engine === "Cricket");
+  const selfCalls = gameType.engine === "DiceDarts" || !teamNames && !(playerNames && playerNames.length > 2) && (gameType.engine === "X01" || gameType.engine === "Cricket");
   // X01 and Cricket take the starter directly (bot stays player 2); other engines
   // still swap names, which is only correct between two humans, so with a bot
   // they skip the bull-up rather than hand the bot's start to the human.
@@ -397,7 +397,7 @@ function GameScorerInner({
 
   // Dice Darts, for any number of players.
   if (gameType.engine === "DiceDarts") {
-    return <DiceDartsScorer names={playerNames && playerNames.length > 1 ? playerNames : [p1Name, p2Name]} config={cfg} starter={starterIdx} openRules={() => setRulesOpen(true)} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} />;
+    return <DiceDartsScorer names={playerNames && playerNames.length > 1 ? playerNames : soloMode ? [p1Name] : [p1Name, p2Name]} config={cfg} starter={starterIdx} bot={botConfig ?? undefined} openRules={() => setRulesOpen(true)} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} />;
   }
 
   // Practice group games (3–8 players on one device).

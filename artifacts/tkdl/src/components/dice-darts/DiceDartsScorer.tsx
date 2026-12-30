@@ -9,9 +9,13 @@ import type { PracticeStats } from "@/lib/stats-types";
 import { useSnapState } from "@/lib/snap-state";
 import { useRecordedInput } from "@/lib/dart-recorder";
 import {
-  average, blocked, brief, canRepick, carryOn, cleanOptions, colourName, coloursOf, counts, DICE, dartName, dartsFor, diceNow, heldByOthers, legChoices, newMatch, pickDice, play, record, repick, rollAgain, rollFor, rollIsLong, rollReady, route, setRoll, side, sidesOf,
+  average, DAILY_FROM, blocked, brief, canRepick, carryOn, cleanOptions, colourName, coloursOf, counts, DICE, dartName, dartsFor, diceNow, heldByOthers, legChoices, newMatch, pickDice, play, record, repick, rollAgain, rollFor, rollIsLong, rollReady, route, setRoll, side, sidesOf,
   throwDart, type Colour, type D, type DiceOptions, type DieKey, type Match, type Side,
 } from "@/lib/dice-darts";
+import { botDart, type BotSkill } from "@/lib/dice-bot";
+import { rollSound, setSound, soundOn, wakeSound } from "@/lib/dice-sound";
+import * as Caller from "@/lib/caller-pack";
+import { useFeature } from "@/lib/useFeature";
 import { isLite } from "@/lib/motion-mode";
 import { DieFace } from "./DieFace";
 import { DiceStage } from "./DiceStage";
@@ -41,8 +45,8 @@ const Count = ({ n }: { n: number }) => <>{useCount(n)}</>;
 const lit = (sides: Side[]) => { const d = [...new Set(sides.map(k => side(k).die))]; return d.length > 1 ? "mix" : d[0] ?? "normal"; };
 const why = { left_out: "Left out of this match. Roll again.", never_finishes: "This one could never finish the leg. Roll again.", taken: "Someone already has this. Roll again." } as const;
 
-export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, onAbandon, onPracticeStats }: {
-  names: string[]; config: unknown; starter?: number; openRules?: () => void;
+export function DiceDartsScorer({ names, config, starter = 0, bot, openRules, onWin, onAbandon, onPracticeStats }: {
+  names: string[]; config: unknown; starter?: number; /** The second player is the bot. */ bot?: BotSkill & { level?: number }; openRules?: () => void;
   onWin: (winnerIdx: number, detail?: string) => void; onAbandon: () => void; onPracticeStats?: (s: PracticeStats) => void;
 }) {
   const o = useMemo(() => cleanOptions(config), [config]);
@@ -50,11 +54,45 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
   const [menu, setMenu] = useState(false);
   // Only ever on screen, never part of the saved game: a reload or an undo goes straight to the darts.
   const [scene, setScene] = useState<"roll" | "leg" | null>(null), [scenes, setOn] = useState(scenesOn);
-  const endScene = () => setScene(null);
+  // Skipped the cutscene? Then the caller says the roll now, not over the first dart.
+  const waiting = useRef<{ t: number; keys: (string | null)[] }[]>([]);
+  const endScene = () => { setScene(null); for (const w of waiting.current.splice(0)) { clearTimeout(w.t); Caller.call(w.keys); } };
+  const [sound, setSoundOn] = useState(soundOn), callerHere = useFeature("caller_voice"), [calls, setCalls] = useState(Caller.isCallerOn);
+  const BOT = bot ? 1 : -1, botUp = m.turn === BOT && m.phase !== "splash" && m.phase !== "done";
+
+  // What the caller says, and the dice landing: worked out from what changed, so an undo says nothing.
+  const heard = useRef(m);
+  useEffect(() => () => { waiting.current.forEach(w => clearTimeout(w.t)); }, []);
+  useEffect(() => { if (callerHere && calls) { Caller.warmUp(names); if (!m.rolls.length && !m.seats.some(s => s.darts)) Caller.call(["game_on"]); } }, [callerHere, calls]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const was = heard.current; heard.current = m;
+    if (was === m) return;
+    const say = (keys: (string | null)[], after = 0) => { 
+      if (!callerHere || !calls) return;
+      if (!after) { Caller.call(keys); return; }
+      const w = { keys, t: window.setTimeout(() => { waiting.current = waiting.current.filter(x => x !== w); Caller.call(keys); }, after * 1000) }; waiting.current.push(w);
+    };
+    if (m.rolls.length === was.rolls.length + 1) {
+      const [who, roll] = m.rolls[m.rolls.length - 1], shown = scenes || o.virtual || who === BOT, thrown = o.virtual || who === BOT, land = isLite() || !shown ? 0 : thrown ? 2.05 : 1.05;
+      rollSound(land, roll.length); say([names.length > 1 ? Caller.nameClip(names[who]) : null, ...roll.map(k => `dice_${k}`)], land + .1);
+    }
+    if (was.phase === "pick" && m.phase !== "pick" && m.legWith && m.legWith !== "normal") say([`dice_${m.legWith}`], .3);
+    const p = was.turn, a = was.seats[p], b = m.seats[p];
+    if (was.phase === "throw" && m.phase !== "done" && b && b.darts > a.darts) {
+      if (m.splash?.kind === "leg") say([m.splash.set ? "game_shot_set" : "game_shot_leg"]);
+      else {
+        const got = b.busts > a.busts ? 0 : b.scored - a.scored; say([got > 180 ? "dice_what_a_visit" : `score_${got}`]);
+        if (names.length > 1 && m.turn !== BOT) { const need = Caller.requireKeys(names[m.turn], m.seats[m.turn].left); if (need.length) say(need); }
+      }
+    }
+  }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const finish = (x: Match) => {
+    // Here, because the scorer is gone the moment the match is won.
+    if (callerHere && calls) Caller.call([o.daily ? (x.seats[0].scored - m.seats[0].scored > 180 ? "dice_what_a_visit" : `score_${x.seats[0].scored - m.seats[0].scored}`) : "game_shot_match"]);
     const w = x.winner!, by = o.sets > 0 ? "sets" as const : "legs" as const, tally = x.seats.map(s => s[by]), most = Math.max(...tally.filter((_, i) => i !== w));
-    onPracticeStats?.({ sessionData: { mode: "dice_darts", dice: record(o, x) } } as PracticeStats);
+    if (o.daily) { onPracticeStats?.({ sessionData: { mode: "dice_darts", dice: record(o, x) } } as PracticeStats); onWin(0, `Scored ${x.seats[0].scored} in the daily challenge`); return; }
+    onPracticeStats?.({ sessionData: { mode: "dice_darts", dice: record(o, x, bot ? { seat: BOT, level: bot.level ?? 0 } : undefined) } } as PracticeStats);
     const how = o.colours ? `${names[w]} won ${o.colours} on every colour` : tally[w] > 1 ? `${names[w]} won ${tally[w]}–${most} ${by}` : `${names[w]} won`;
     onWin(w, `${how} · ${average(x.seats[w]).toFixed(1)} average`);
   };
@@ -72,9 +110,28 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
   useEffect(() => { setMisses(0); }, [m.turn, m.phase]);
   useEffect(() => { if (misses > 0) { setMisses(n => n - 1); missRef.current(); } }, [misses]);
 
-  const where = o.colours ? `Leg ${m.leg}, first to ${o.colours} on every colour` : [o.sets ? `Set ${m.set}, leg ${m.legInSet}` : o.legs > 1 ? `Leg ${m.leg}` : `${o.start}`, o.sets ? `first to ${o.sets} ${o.sets === 1 ? "set" : "sets"} of ${o.legs}` : o.legs > 1 ? `first to ${o.legs}` : null].filter(Boolean).join(", ");
+  // The bot: picks, rolls and throws at a pace you can follow. Undo goes back past its darts to your own last one.
+  const [back, setBack] = useState(0);
+  const undo = () => { rec.onUndo(); if (bot) setBack(14); };
+  const dartRef = useRef(throwIt); dartRef.current = throwIt;
+  useEffect(() => {
+    if (!bot || !back) return;
+    if (m.turn !== BOT || m.phase === "splash") { setBack(0); return; }
+    rec.onUndo(); setBack(back - 1);
+  }, [back, m]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!bot || !botUp || back || scene || menu) return;
+    const t = setTimeout(() => {
+      if (m.phase === "pick") { const can = legChoices(o, m); setM(pickDice(o, m, can[Math.floor(Math.random() * can.length)])); if (scenes) setScene("leg"); }
+      else if (m.phase === "roll") { const dice = diceNow(o, m); setM(setRoll(o, m, rollFor(o, m, o.use === "choose" ? [dice[Math.floor(Math.random() * dice.length)]] : dice))); setScene("roll"); }
+      else { const d = botDart(o, m, bot); dartRef.current({ segment: d.segment, multiplier: d.multiplier as 1 | 2 | 3, value: d.segment * d.multiplier, label: dartName(d) }); }
+    }, m.phase === "throw" ? (m.darts.length ? 750 : 950) : 1100);
+    return () => clearTimeout(t);
+  }, [m, scene, back, menu]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const where = o.daily ? `Daily challenge, roll ${Math.min(o.daily.rolls.length, m.rolls.length + (m.phase === "roll" ? 1 : 0))} of ${o.daily.rolls.length}` : o.colours ? `Leg ${m.leg}, first to ${o.colours} on every colour` : [o.sets ? `Set ${m.set}, leg ${m.legInSet}` : o.legs > 1 ? `Leg ${m.leg}` : `${o.start}`, o.sets ? `first to ${o.sets} ${o.sets === 1 ? "set" : "sets"} of ${o.legs}` : o.legs > 1 ? `first to ${o.legs}` : null].filter(Boolean).join(", ");
   const bustBy = m.note === "bust" ? (m.turn + names.length - 1) % names.length : null;
-  const common = { o, m, names, onUndo: rec.onUndo };
+  const common = { o, m, names, onUndo: undo };
   const Roll = o.virtual ? VirtualRoll : RollScreen;
   return (
     <div className={`mx-root dd-root lit-${m.phase === "throw" ? lit(m.roll) : m.phase === "splash" ? (m.splash?.kind === "counter" ? "noob" : m.splash?.colour ?? "mix") : m.phase === "roll" && diceNow(o, m).length === 1 ? diceNow(o, m)[0] : "mix"}`} role="application" aria-label="Dice Darts scorer">
@@ -86,20 +143,36 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
         </header>
         {menu && <div className="mx-menu" role="menu">
           {openRules && <button role="menuitem" onClick={() => { setMenu(false); openRules(); }}>How to play</button>}
+          <button role="menuitem" onClick={() => { setSound(!sound); setSoundOn(!sound); if (!sound) { wakeSound(); rollSound(.9, 1); } setMenu(false); }}>{sound ? "Turn dice sounds off" : "Turn dice sounds on"}</button>
+          {callerHere && <button role="menuitem" onClick={() => { Caller.setCallerOn(!calls); setCalls(!calls); if (calls) Caller.stopCalls(); setMenu(false); }}>{calls ? "Turn the caller off" : "Turn the caller on"}</button>}
           <button role="menuitem" onClick={() => { setScenes(!scenes); setOn(!scenes); setMenu(false); }}>{scenes ? "Turn cutscenes off" : "Turn cutscenes on"}</button>
           <button role="menuitem" className="danger" onClick={() => { setMenu(false); if (window.confirm("Abandon this match?")) onAbandon(); }}>Abandon match</button>
           <button role="menuitem" className="close" onClick={() => setMenu(false)}>Close</button>
         </div>}
-        {scene === "roll" && m.phase === "throw" && m.visit && m.roll.length ? <RollScene name={names[m.turn]} roll={m.roll} visit={m.visit} others={names.filter((_, i) => i !== m.turn)} thrown={o.virtual} short={!scenes} onDone={endScene} />
+        {scene === "roll" && m.phase === "throw" && m.visit && m.roll.length ? <RollScene name={names[m.turn]} roll={m.roll} visit={m.visit} others={names.filter((_, i) => i !== m.turn)} thrown={o.virtual || m.turn === BOT} short={!scenes} onDone={endScene} />
           : scene === "leg" && m.legWith && m.phase !== "pick" ? <LegScene colour={m.legWith} name={names[m.turn]} onDone={endScene} />
-          : m.phase === "pick" ? <PickScreen {...common} onPick={c => { setM(pickDice(o, m, c)); if (scenes) setScene("leg"); }} />
-          : m.phase === "roll" ? <Roll key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => { setM(setRoll(o, m, picked)); if (scenes || o.virtual) setScene("roll"); }} onRepick={() => setM(repick(o, m))} />
+          : botUp && m.phase !== "throw" ? <BotWait o={o} m={m} name={names[BOT]} onUndo={undo} />
+          : m.phase === "pick" ? <PickScreen {...common} onPick={c => { wakeSound(); setM(pickDice(o, m, c)); if (scenes) setScene("leg"); }} />
+          : m.phase === "roll" ? <Roll key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => { wakeSound(); setM(setRoll(o, m, picked)); if (scenes || o.virtual) setScene("roll"); }} onRepick={() => setM(repick(o, m))} />
           : m.phase === "splash" ? <SplashScreen {...common} onGo={() => setM(carryOn(o, m))} />
-          : <ThrowScreen {...common} busy={misses > 0 || m.phase === "done"} bustBy={bustBy} onDart={throwIt} onMiss={rec.onMiss} onRest={() => setMisses(Math.max(1, dartsFor(m.roll) - m.darts.length))} onChange={() => setM(m.roll.length ? rollAgain(o, m) : repick(o, m))} />}
+          : <ThrowScreen {...common} busy={misses > 0 || m.phase === "done" || botUp} bustBy={bustBy} onDart={throwIt} onMiss={rec.onMiss} onRest={() => setMisses(Math.max(1, dartsFor(m.roll) - m.darts.length))} onChange={() => setM(m.roll.length ? rollAgain(o, m) : repick(o, m))} />}
       </div>
     </div>
   );
 }
+
+/** The bot's go, before it throws. */
+function BotWait({ o, m, name, onUndo }: { o: DiceOptions; m: Match; name: string; onUndo: () => void }) {
+  const dice = m.phase === "pick" ? legChoices(o, m) : diceNow(o, m);
+  return <div className="dd-roll dd-virtual" aria-live="polite">
+    <div className="dd-ask"><h1>{name}</h1><p>{m.phase === "pick" ? "Picking the dice for this leg." : <><b className="left">{m.seats[m.turn].left}</b> left. Rolling now.</>}</p></div>
+    <DiceStage dice={dice.map(d => ({ die: d, side: null }))} />
+    <div className="dd-small"><button disabled={!m.rolls.length && m.untouched} onClick={onUndo}>Undo last dart</button></div>
+  </div>;
+}
+
+/** What's on the card: what's left, or in the daily challenge what's been scored. */
+const card = (o: DiceOptions, left: number) => (o.daily ? DAILY_FROM - left : left);
 
 type Shared = { o: DiceOptions; m: Match; names: string[]; onUndo: () => void };
 
@@ -140,13 +213,13 @@ function VirtualRoll({ o, m, names, onUndo, bustBy, onRoll, onRepick }: Shared &
     <div className="dd-roll dd-virtual">
       <div className="dd-ask">
         <h1>{names[m.turn]}, you're up</h1>
-        <p>{bustBy !== null ? <b className="bust">{names[bustBy]} bust. </b> : null}<b className="left">{left}</b> left. {choose ? "Pick a dice, then roll it." : dice.length > 1 ? "Roll them and see what you get." : `Roll the ${colourName(dice[0])} dice and see what you get.`}</p>
+        <p>{bustBy !== null ? <b className="bust">{names[bustBy]} bust. </b> : null}<b className="left">{card(o, left)}</b> {o.daily ? "so far. " : "left. "}{choose ? "Pick a dice, then roll it." : dice.length > 1 ? "Roll them and see what you get." : `Roll the ${colourName(dice[0])} dice and see what you get.`}</p>
         {o.every !== "visit" && <p className="dd-lasts">{long ? `It stays on you for ${LASTS[o.every]}.` : "You're on a finish, so it's just for this visit."}</p>}
       </div>
       <DiceStage dice={rolling.map(d => ({ die: d, side: null }))} />
       <div className="dd-cols">{dice.map(d => <div className="dd-opt" key={d}>
         {choose ? <button className={`${d}${die === d ? " on" : ""}`} aria-pressed={die === d} onClick={() => setDie(d)}><i aria-hidden="true" /><span><b>{colourName(d)}</b><small>{die === d ? "Rolling this one" : FEEL[d]}</small></span></button>
-          : <div className={`dd-has ${d}`}><i aria-hidden="true" /><span><b>{colourName(d)}</b><small>{sidesOf(d).filter(s => !o.out.includes(s.key)).map(s => s.name).join(", ")}</small></span></div>}
+          : <div className={`dd-has ${d}`}><i aria-hidden="true" /><span><b>{colourName(d)}</b><small>{o.daily ? "Everyone gets the same roll today" : sidesOf(d).filter(s => !o.out.includes(s.key)).map(s => s.name).join(", ")}</small></span></div>}
         <InfoButton info={DIE_INFO(d)} /></div>)}</div>
       <button className="dd-go big" onClick={() => onRoll(rollFor(o, m, rolling))}>Roll the dice</button>
       <div className="dd-small">{canRepick(o, m) ? <button onClick={onRepick}>Change dice</button> : <button disabled={!m.rolls.length && m.untouched} onClick={onUndo}>Undo last dart</button>}</div>
@@ -210,7 +283,7 @@ function Scores({ o, m, names }: Shared | Omit<Shared, "onUndo">) {
       {names.map((nm, i) => { const s = m.seats[i], on = i === m.turn, sides = on ? m.roll : s.held ?? []; return (
         <div key={i} className={`mx-card${on ? " is-on" : ""}`}>
           <div className="mx-card-top"><span className="mx-name">{nm}</span><span className="dd-dots">{sides.map(k => <i key={k} className={side(k).die} title={side(k).name} />)}</span></div>
-          <div className="mx-score" data-v={on && m.visit ? m.visit.left : s.left}><Count n={on && m.visit ? m.visit.left : s.left} /></div>
+          <div className="mx-score" data-v={card(o, on && m.visit ? m.visit.left : s.left)}><Count n={card(o, on && m.visit ? m.visit.left : s.left)} /></div>
           {tally && <Tally o={o} wins={s.wins} />}
           {!(tally && n > 3) && <span className="mx-last">{o.colours ? null : o.sets ? <>{n <= 2 && <span className="sl-long">{`Sets ${s.sets}, legs ${s.legs} · `}</span>}<span className={n > 2 ? undefined : "sl-short"}>{`S${s.sets} L${s.legs} · `}</span></> : o.legs > 1 ? `${s.legs} ${s.legs === 1 ? "leg" : "legs"} · ` : null}{n > 2 ? "" : "Avg "}<b>{s.darts ? average(s).toFixed(1) : "–"}</b></span>}
         </div>); })}
@@ -261,7 +334,7 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
         <button className="ghost" disabled={busy} onClick={onMiss}>Miss</button>
         <button className="ghost" onClick={onUndo}>Undo</button>
       </div>
-      <button className="mp-next dd-next" disabled={busy} onClick={onRest}>{v.thrown ? "Next player" : "No score"}</button>
+      <button className="mp-next dd-next" disabled={busy} onClick={onRest}>{!v.thrown ? "No score" : names.length > 1 ? "Next player" : "Next roll"}</button>
     </>
   );
 }

@@ -257,3 +257,17 @@ test("a very long match keeps its winning roll and every count", () => {
   const r = readRecord(JSON.parse(JSON.stringify(record(o, m))))!; assert.deepEqual(r.last, ["bull_only"]); assert.deepEqual(rolledBy(r, 0), [["steps_back", 450], ["bull_only", 1]]); assert.deepEqual(rolledBy(r, 1), [["kneel", 450]]); assert.ok(r.rolls.length <= 600);
   assert.deepEqual(rolledBy({ ...r, counts: undefined, rolls: [[0, ["kneel"]], [0, ["kneel"]]] }, 0), [["kneel", 2]], "games saved before");
 });
+test("the match log: points by side and colour, how legs were won, and 180s", () => {
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, dice: ["casual"], start: 301 }), T20 = { segment: 20, multiplier: 3 }; let m = newMatch(o, 2);
+  m = say(o, setRoll(o, m, ["off_hand"]), T20, T20, T20); m = say(o, setRoll(o, m, ["lose_dart"]), M, M); m = say(o, setRoll(o, m, ["extra_dart"]), T20, { segment: 11, multiplier: 1 }, { segment: 10, multiplier: 1 }, Db(20));
+  assert.equal(m.phase, "done"); const r = readRecord(JSON.parse(JSON.stringify(record(o, m))))!;
+  assert.deepEqual(r.by![0], { off_hand: [1, 3, 180, 180], extra_dart: [1, 4, 121, 121] }); assert.deepEqual(r.by![1], { lose_dart: [1, 2, 0, 0] });
+  assert.deepEqual(r.cols, [{ casual: [7, 301] }, { casual: [2, 0] }]); assert.deepEqual(r.max, [["off_hand"], []]); assert.deepEqual(r.legs, [{ w: 0, c: "casual", r: ["extra_dart"], from: 121, darts: 7 }]);
+});
+test("the daily challenge: the set rolls in order, points only, and it ends after the last one", () => {
+  const rolls = ["odd", "double_points", "kneel"] as Side[], o = cleanOptions(JSON.parse(JSON.stringify({ daily: { day: "2026-12-31", rolls } }))); let m = newMatch(o, 1);
+  assert.equal(o.virtual, true); assert.equal(setRoll(o, m, ["even"]), m, "no other roll goes in");
+  for (const k of rolls) { assert.equal(m.phase, "roll"); assert.deepEqual(rollFor(o, m, diceNow(o, m)), [k]); m = say(o, setRoll(o, m, [k]), { segment: 20, multiplier: 1 }, { segment: 19, multiplier: 3 }, { segment: 25, multiplier: 2 }); }
+  assert.equal(m.phase, "done"); assert.equal(record(o, m).daily!.score, 57 + (20 + 57 + 50) * 2 + 127);
+  assert.equal(cleanOptions({ daily: { day: "x", rolls: ["nope"] } }).daily, undefined);
+});

@@ -12,8 +12,8 @@
 export type Area = "LEAGUE" | "TEAMS" | "PRACTICE" | "MASTER501" | "MODES" | "CAREER";
 export type Metal = "BRONZE" | "SILVER" | "GOLD" | "PLATINUM" | "DIAMOND";
 
-export type TrackDef = { kind: "TRACK"; key: string; area: Area; title: string; goal: string; metric: string; levels: number[]; unit?: "%" | "rank"; scorer?: boolean };
-export type FeatDef = { kind: "FEAT"; key: string; area: Area; title: string; goal: string; metric: string; points: number; secret?: { hint: string }; liveOnly?: boolean; scorer?: boolean; showpiece?: boolean };
+export type TrackDef = { kind: "TRACK"; key: string; area: Area; title: string; goal: string; metric: string; levels: number[]; unit?: "%" | "rank"; scorer?: boolean; dice?: boolean };
+export type FeatDef = { kind: "FEAT"; key: string; area: Area; title: string; goal: string; metric: string; points: number; secret?: { hint: string }; liveOnly?: boolean; scorer?: boolean; showpiece?: boolean; dice?: boolean };
 export type SeasonDef = { kind: "SEASON"; key: string; area: Area; title: string; goal: string; metric: string; targets: number[] };
 export type AchievementDef = TrackDef | FeatDef | SeasonDef;
 
@@ -248,6 +248,21 @@ export const MODES_CATALOGUE: AchievementDef[] = [
   feat("MODES", "never-gave-up", "Never gave up", "Beat a boss after 5 or more attempts", "neverGaveUp", 30),
   feat("MODES", "boss-slayer", "Boss slayer", "Beat all six bosses at the top ascension", "bossSlayer", 150, { showpiece: true }),
   feat("MODES", "boss-clean-sweep", "Clean sweep", "Beat a boss with a clean sweep", "bossCleanSweep", 50),
+  // Dice Darts (Graeme, 30 Dec 2026). `dice` keeps them off the page until its switch is on.
+  track("MODES", "dice-games", "Dice Darts games", "Play {n} games of Dice Darts", "diceGames", [1, 5, 10, 25, 50, 100], { dice: true }),
+  track("MODES", "dice-wins", "Dice Darts wins", "Win {n} Dice Darts matches against other players", "diceWins", [1, 5, 10, 25, 50], { dice: true }),
+  track("MODES", "dice-sides", "Every side", "Roll {n} of the 18 different dice sides", "diceSides", [6, 10, 14, 16, 18], { dice: true }),
+  track("MODES", "dice-daily", "Daily roller", "Play the Dice Darts daily challenge on {n} different days", "diceDays", [1, 3, 7, 14, 30], { dice: true }),
+  feat("MODES", "dice-rainbow", "Full set", "Win a Dice Darts leg on the green, blue and red dice", "diceRainbow", 40, { dice: true }),
+  feat("MODES", "dice-no-flights", "Look, no flights", "Win a Dice Darts leg on No Flights", "diceNoFlights", 40, { dice: true }),
+  feat("MODES", "dice-kneel", "Take a knee", "Win a Dice Darts leg on Kneeling", "diceKneel", 30, { dice: true }),
+  feat("MODES", "dice-bull", "Bullseye or bust", "Win a Dice Darts leg on Bullseye Only", "diceBull", 40, { dice: true }),
+  feat("MODES", "dice-wrong-hand", "Wrong-hand wonder", "Hit a 180 with your off hand in Dice Darts", "diceWrongHand", 100, { dice: true }),
+  feat("MODES", "dice-all-three", "Everything at once", "Win a Dice Darts leg with all three dice in play", "diceAllThree", 40, { dice: true }),
+  feat("MODES", "dice-king", "Dice King", "Take the Dice King title", "diceKing", 30, { dice: true }),
+  feat("MODES", "dice-long-reign", "Long live the king", "Defend the Dice King title 5 times in one reign", "diceLongReign", 60, { dice: true }),
+  feat("MODES", "dice-top-day", "Top of the day", "Finish a day top of the Dice Darts daily challenge", "diceTopDay", 30, { dice: true }),
+  feat("MODES", "dice-five-hundred", "Five hundred up", "Score 500 or more in a daily challenge", "diceFiveHundred", 40, { dice: true }),
 ];
 
 /** Career mode, for bragging rights only: counted across all of a player's saves, never fed back into Career itself.

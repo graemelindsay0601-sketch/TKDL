@@ -14,3 +14,9 @@ test("season goals: League goals show the Singles season even when Shift Wars' s
   assert.equal(goal("TEAMS", "season-dept-matches").value, 3);
   assert.equal(goal("LEAGUE", "season-wins").seasonsCompleted, 1);
 });
+
+test("Dice Darts achievements stay off the page until it's switched on for whoever is looking", () => {
+  const modes = (dice: boolean) => toView([], null, { dice }).areas.find(a => a.area === "MODES")!, off = modes(false), on = modes(true);
+  assert.ok(![...off.tracks, ...off.feats].some(x => x.key.startsWith("dice-"))); assert.equal(off.name, "Board Curse and Boss Battle");
+  assert.equal(on.total - off.total, 14); assert.match(on.name, /Dice Darts/);
+});

@@ -64,6 +64,8 @@ export type SetupData = {
   shadowLegendId?: number;
   /** Group game: every player in throwing order (3–8, p1 first). */
   group?: Player[];
+  /** Nobody to beat (the Dice Darts daily challenge): not a win or a loss. */
+  noWinner?: boolean;
   /** When play started, for the match length (kept through a resume). */
   startedAt?: number;
 };
@@ -1071,7 +1073,7 @@ export function PracticeOverScreen({ result, data, stats, onBack, children }: {
       gameTypeKey:     data.gameType.key,
       gameTypeName:    data.gameType.name,
       // Group games: saved against Player 1 (0 = they won, 1 = someone else did); the whole group goes in sessionData.
-      winnerIdx:       data.group ? (result.winnerIdx === 0 ? 0 : 1) : result.winnerIdx,
+      winnerIdx:       data.noWinner ? null : data.group ? (result.winnerIdx === 0 ? 0 : 1) : result.winnerIdx,
       detail:          result.detail,
       durationSeconds: duration,
       // When it was played, for a game that only gets through later.

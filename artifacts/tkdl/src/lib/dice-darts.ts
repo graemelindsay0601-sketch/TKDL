@@ -41,6 +41,8 @@ export const sidesOf = (d: DieKey) => SIDES.filter(s => s.die === d);
 
 export type Every = "visit" | "leg" | "set" | "match";
 export type DiceOptions = {
+  /** The daily challenge: one player, these sides one visit each, as many points as they can get. */
+  daily?: { day: string; rolls: Side[] };
   start: 301 | 501 | 701;
   dice: DieKey[];
   /**
@@ -88,6 +90,9 @@ export function cleanOptions(x: unknown): DiceOptions {
     every: o.every === "leg" || o.every === "set" || o.every === "match" ? o.every : "visit", finishRoll: o.finishRoll !== false, placeWins: o.placeWins !== false,
     out: SIDES.map(s => s.key).filter(k => Array.isArray(o.out) && o.out.includes(k)), legs: int(o.legs, 1, int(o.sets, 0, 5, 0) ? 5 : 15, 1), sets: int(o.sets, 0, 5, 0),
   };
+  const d = o.daily;
+  if (d && typeof d.day === "string" && Array.isArray(d.rolls) && d.rolls.length > 0 && d.rolls.length <= 12 && d.rolls.every(k => SIDES.some(x => x.key === k)))
+    return { ...DEFAULT_OPTIONS, dice: DICE.map(x => x.key), use: "choose", virtual: true, daily: { day: d.day, rolls: [...d.rolls] } };
   if (out.use !== "leg") { out.normal = false; out.colours = 0; }
   if (out.colours) { out.legs = 1; out.sets = 0; }
   // The dice changes with the leg, so a roll can't outlast one.
@@ -242,6 +247,8 @@ export type Match = {
   fresh: boolean;
   /** Who threw first in the match. Missing from games saved before 30 Dec 2026. */
   first?: number;
+  /** What each side did for each player, for the records. Missing from games saved before 31 Dec 2026. */
+  log?: Log;
   /** Nobody has thrown in this leg yet. */
   untouched: boolean;
   /** A roll has gone in this leg, so its dice can't be swapped for an easier one (Graeme, 30 Dec 2026). */
@@ -254,8 +261,13 @@ const longRoll = (o: DiceOptions, left: number) => o.every !== "visit" && !(o.fi
 /** Does this player's next roll last longer than the visit? */
 export const rollIsLong = (o: DiceOptions, m: Match) => longRoll(o, m.seats[m.turn].left);
 
+/** The daily challenge never gets near a finish, so nothing can bust or win. */
+export const DAILY_FROM = 9999;
+const startOf = (o: DiceOptions) => (o.daily ? DAILY_FROM : o.start);
+const dailySide = (o: DiceOptions, m: Match) => o.daily!.rolls[Math.min(m.rolls.length, o.daily!.rolls.length - 1)];
+
 /** The dice being rolled right now. */
-export const diceNow = (o: DiceOptions, m: Match): DieKey[] => (o.use !== "leg" ? o.dice : m.legWith && m.legWith !== "normal" ? [m.legWith] : []);
+export const diceNow = (o: DiceOptions, m: Match): DieKey[] => (o.daily ? [side(dailySide(o, m)).die] : o.use !== "leg" ? o.dice : m.legWith && m.legWith !== "normal" ? [m.legWith] : []);
 
 /** Wins on every colour: this one still matters to somebody. */
 const stillNeeded = (o: DiceOptions, m: Match, c: Colour) => m.seats.some(s => (s.wins[c] ?? 0) < o.colours);
@@ -286,7 +298,7 @@ function beginTurn(o: DiceOptions, m: Match): Match {
 
 export function newMatch(o: DiceOptions, players: number, first = 0): Match {
   return beginLeg(o, {
-    seats: Array.from({ length: players }, () => ({ left: o.start, legs: 0, sets: 0, held: null, darts: 0, scored: 0, best: 0, busts: 0, wins: {} })),
+    seats: Array.from({ length: players }, () => ({ left: startOf(o), legs: 0, sets: 0, held: null, darts: 0, scored: 0, best: 0, busts: 0, wins: {} })),
     turn: first, starter: first, first, leg: 1, set: 1, legInSet: 1, legWith: null, untouched: true, phase: "roll", roll: [], visit: null, darts: [], splash: null, note: null, fresh: false, rolls: [], winner: null,
   });
 }
@@ -296,6 +308,7 @@ export const heldByOthers = (m: Match) => m.seats.filter((_, i) => i !== m.turn)
 /** How many sides this roll needs, and whether what's been tapped is allowed. */
 export function rollReady(o: DiceOptions, m: Match, picked: Side[]): boolean {
   const long = rollIsLong(o, m), dice = new Set(picked.map(k => side(k).die));
+  if (o.daily) return m.phase === "roll" && picked.length === 1 && picked[0] === dailySide(o, m);
   return m.phase === "roll" && dice.size === picked.length && picked.every(k => diceNow(o, m).includes(side(k).die) && !blocked(o, k, long, heldByOthers(m)))
     && picked.length === (o.use === "stack" ? o.dice.length : 1) && picked.length > 0;
 }
@@ -307,6 +320,7 @@ export function setRoll(o: DiceOptions, m: Match, picked: Side[]): Match {
 }
 /** The app's own roll: one fair side for each of these dice, leaving out any that can't be used right now (you'd roll again). */
 export function rollFor(o: DiceOptions, m: Match, dice: DieKey[], rnd: (n: number) => number = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }): Side[] {
+  if (o.daily) return [dailySide(o, m)];
   const long = rollIsLong(o, m), held = heldByOthers(m);
   return dice.map(d => { const can = sidesOf(d).map(s => s.key).filter(k => !blocked(o, k, long, held)); return can[rnd(can.length)]; });
 }
@@ -318,6 +332,24 @@ export function rollAgain(o: DiceOptions, m: Match): Match {
 
 const nextSeat = (m: Match, from: number) => (from + 1) % m.seats.length;
 
+/**
+ * What the records page and the achievements are worked out from. `by`: each side's visits, darts, points and best visit.
+ * `cols`: darts and points thrown on one colour at a time. `legs`: how each leg was won. `max`: sides a real 180 came on.
+ */
+export type Log = { by: Partial<Record<Side, [number, number, number, number]>>[]; cols: Partial<Record<Colour, [number, number]>>[]; now: number[]; max: Side[][];
+  legs: { w: number; c: Colour | null; r: Side[]; from: number; darts: number }[] };
+function noted(m: Match, thrown: D[], scored: number, won: boolean): Log {
+  const n = m.seats.length, p = m.turn, was = m.log ?? { by: Array.from({ length: n }, () => ({})), cols: Array.from({ length: n }, () => ({})), now: Array(n).fill(0), max: Array.from({ length: n }, () => []), legs: [] };
+  const put = <T,>(l: T[], x: T) => l.map((y, i) => (i === p ? x : y)), dice = [...new Set(m.roll.map(k => side(k).die))];
+  const by = { ...was.by[p] };
+  for (const k of m.roll) { const [v, d, s, b] = by[k] ?? [0, 0, 0, 0]; by[k] = [v + 1, d + thrown.length, s + scored, Math.max(b, scored)]; }
+  const c: Colour | null = dice.length > 1 ? null : dice[0] ?? "normal", mine: Partial<Record<Colour, [number, number]>> = was.cols[p], [cd, cs] = (c && mine[c]) || [0, 0];
+  const now = put(was.now, was.now[p] + thrown.length), t20s = thrown.filter(d => d.segment === 20 && d.multiplier === 3).length;
+  return { by: put(was.by, by), cols: c ? put(was.cols, { ...was.cols[p], [c]: [cd + thrown.length, cs + scored] }) : was.cols, now: won ? now.map(() => 0) : now,
+    max: t20s >= 3 ? put(was.max, [...new Set([...was.max[p], ...m.roll])]) : was.max,
+    legs: won && was.legs.length < 125 ? [...was.legs, { w: p, c, r: m.roll, from: m.visit!.from, darts: now[p] }] : was.legs };
+}
+
 export function play(o: DiceOptions, m: Match, d: D): Match {
   if (m.phase !== "throw" || !m.visit) return m;
   const p = m.turn, visit = m.visit, t = throwDart(m.roll, visit, d, o.placeWins);
@@ -327,6 +359,7 @@ export function play(o: DiceOptions, m: Match, d: D): Match {
   const mine = (f: (s: Seat) => Partial<Seat>) => m.seats.map((s, i) => (i === p ? { ...s, ...f(s) } : s));
   if (t.kind === "on") return { ...m, visit: t.visit, darts, note: null };
   const threw = t.visit.thrown;
+  m = { ...m, log: noted(m, darts.map(x => x.d), t.kind === "bust" ? 0 : t.scored, t.kind === "win") };
   if (t.kind === "bust") {
     const seats = mine(s => ({ darts: s.darts + threw, busts: s.busts + 1 }));
     return beginTurn(o, { ...m, seats, turn: nextSeat(m, p), note: "bust" });
@@ -334,6 +367,7 @@ export function play(o: DiceOptions, m: Match, d: D): Match {
   if (t.kind === "end") {
     const before = m.seats.map(s => s.left), after = settle(m.roll, before, p, t.visit.left, t.scored);
     const seats = mine(s => ({ darts: s.darts + threw, scored: s.scored + t.scored, best: Math.max(s.best, t.scored) })).map((s, i) => ({ ...s, left: after[i] }));
+    if (o.daily && m.rolls.length >= o.daily.rolls.length) return { ...m, seats, darts, visit: t.visit, phase: "done", winner: 0, note: null };
     const next = { ...m, seats, turn: nextSeat(m, p), note: null };
     if (m.roll.includes("counter") && t.scored > 0) return { ...next, phase: "splash", splash: { kind: "counter", by: p, scored: t.scored, before, after }, darts: [], visit: null };
     return beginTurn(o, next);
@@ -369,7 +403,12 @@ export function brief(roll: Side[], v: Visit): string {
 /** What a finished game keeps for the look-back (session_data.dice). */
 export type DiceRecord = { start: number; every: Every; seats: { legs: number; sets: number; avg: number; best: number; busts: number; darts: number; wins?: Partial<Record<Colour, number>>; total?: number }[]; colours?: number; bySets?: boolean; rolls: [number, Side[]][];
   /** How often each player rolled each side, over the whole match however long, and the roll that won it. */
-  counts?: Partial<Record<Side, number>>[]; last?: Side[] };
+  counts?: Partial<Record<Side, number>>[]; last?: Side[];
+  by?: Log["by"]; cols?: Log["cols"]; legs?: Log["legs"]; max?: Log["max"];
+  /** The daily challenge: which day, and what it came to. */
+  daily?: { day: string; score: number; rolls: Side[] };
+  /** Which player was the bot, and its level. */
+  bot?: { seat: number; level: number } };
 const countRolls = (rolls: [number, Side[]][], players: number) => {
   const out: Partial<Record<Side, number>>[] = Array.from({ length: players }, () => ({}));
   for (const [who, roll] of rolls) for (const k of roll) if (out[who]) out[who][k] = (out[who][k] ?? 0) + 1;
@@ -378,7 +417,8 @@ const countRolls = (rolls: [number, Side[]][], players: number) => {
 /** A player's rolls, most first. */
 export const rolledBy = (r: DiceRecord, i: number): [Side, number][] => (Object.entries((r.counts ?? countRolls(r.rolls, r.seats.length))[i] ?? {}) as [Side, number][])
   .filter(([k, n]) => SIDES.some(s => s.key === k) && Number.isFinite(n)).sort((a, b) => b[1] - a[1]);
-export const record = (o: DiceOptions, m: Match): DiceRecord => ({ start: o.start, every: o.every, colours: o.colours, bySets: o.sets > 0 && !o.colours, rolls: m.rolls.slice(0, 600), counts: countRolls(m.rolls, m.seats.length), last: m.winner === null ? [] : m.roll,
+export const record = (o: DiceOptions, m: Match, bot?: DiceRecord["bot"]): DiceRecord => ({ ...(m.log ? { by: m.log.by, cols: m.log.cols, legs: m.log.legs, max: m.log.max } : {}), ...(bot ? { bot } : {}),
+  ...(o.daily ? { daily: { day: o.daily.day, score: m.seats[0].scored, rolls: o.daily.rolls } } : {}), start: o.start, every: o.every, colours: o.colours, bySets: o.sets > 0 && !o.colours, rolls: m.rolls.slice(0, 600), counts: countRolls(m.rolls, m.seats.length), last: m.winner === null ? [] : m.roll,
   seats: m.seats.map(s => ({ legs: s.legs, sets: s.sets, avg: Math.round(average(s) * 10) / 10, best: s.best, busts: s.busts, darts: s.darts, wins: s.wins, total: s.total ?? s.legs })) });
 /** The same, read back from the server; null when it isn't one. */
 export function readRecord(x: unknown): DiceRecord | null {

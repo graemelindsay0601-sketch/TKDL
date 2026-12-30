@@ -102,7 +102,17 @@ const SEAL: Record<string, string> = {
   "party-animal": "mask",
   "m501-never-say-die": "bounce",
   "curse-collector": "shapes",
-  "boss-regular": "crownskull"
+  "boss-regular": "crownskull",
+  "dice-rainbow": "shapes",
+  "dice-no-flights": "rocket",
+  "dice-kneel": "anvil",
+  "dice-bull": "eye",
+  "dice-wrong-hand": "max",
+  "dice-all-three": "dice",
+  "dice-king": "king",
+  "dice-long-reign": "crown",
+  "dice-top-day": "sun",
+  "dice-five-hundred": "up"
 };
 const SHOWPIECE_MODEL: Record<string, string> = { "clean-sweep": "grand-slam", "inseparable": "inseparable", "iron-discipline": "grindstone",
   "m501-world-champion": "dart-in-stone", "boss-slayer": "boss-slayer", "world-champion": "world-champion" };
@@ -143,6 +153,10 @@ export const TRACK_PIECE: Record<string, string> = {
   "board-curse-played": "crest~flame~Board Curse",
   "boss-attempts": "crest~crownskull~Boss fights",
   "boss-wins": "crest~crown~Boss wins",
+  "dice-games": "crest~dice~Dice games",
+  "dice-wins": "crest~trophy~Dice wins",
+  "dice-sides": "crest~shapes~Every side",
+  "dice-daily": "crest~calendar~Daily roller",
 };
 /** A track's piece in its metal (the gold piece stands in, as a silhouette, while locked). */
 export const trackArt = (key: string, metal: Metal | null) => `${BASE}/${key}-${(metal ?? "GOLD").toLowerCase()}.webp`;

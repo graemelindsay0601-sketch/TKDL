@@ -1,0 +1,50 @@
+/* Dice Darts: the tabs, the records page and the daily challenge */
+.dd-nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin:0 0 20px;padding:4px;border-radius:16px;background:rgba(255,255,255,.06)}
+.dd-nav button{min-height:46px;border:0;border-radius:13px;background:transparent;color:#dcd8e8;font:600 17px Oswald,sans-serif;letter-spacing:.04em;cursor:pointer}
+.dd-nav button[aria-selected=true]{background:#ffd24a;color:#1a1200;font-weight:700}
+.dr{display:grid;gap:26px;margin-bottom:22px}.dr section{display:grid;gap:10px}section.dr{gap:10px}.dr h3{margin:0}
+.dr .av,.dr-day .av{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;overflow:hidden;background:#2a2638;color:#fff;font:700 17px Oswald,sans-serif}.dr .av img{width:100%;height:100%;object-fit:cover}
+.dr-note{padding:26px 18px;border-radius:20px;background:rgba(255,255,255,.05);color:#d3cfdf;font-size:15px;line-height:1.5;text-align:center}.dr-note p{margin:0 0 10px}.dr-note button{min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#ffd24a;color:#1a1200;font:700 14px Inter,sans-serif}
+.dr-foot{margin:0;font-size:13px;line-height:1.5;color:#b9b5c9}
+
+.dr .dr-king{position:relative;justify-items:center;gap:4px;padding:24px 18px 20px;border-radius:28px;border:1px solid rgba(255,210,74,.5);background:radial-gradient(100% 70% at 50% 6%,#6a4a00,#1a1307 62%,#0d0b12);text-align:center;overflow:hidden}
+.dr-king .pic{display:grid;justify-items:center;color:#ffd24a}.dr-king .pic svg{margin-bottom:-9px;z-index:1;fill:#ffd24a;stroke:#7a5600;filter:drop-shadow(0 4px 12px rgba(255,210,74,.5))}
+.dr-king .av{width:92px;height:92px;border:3px solid #ffd24a;font-size:40px;box-shadow:0 0 40px rgba(255,210,74,.35)}
+.dr-king>p{margin:10px 0 0;font:600 16px Oswald,sans-serif;letter-spacing:.08em;color:#ffd24a}
+.dr-king h2{margin:0;font:700 clamp(40px,13vw,60px)/1.05 Oswald,sans-serif;text-transform:uppercase;overflow-wrap:anywhere}
+.dr-king>span{font-size:15px;color:#f3eddc}.dr-king>small{margin-top:4px;font-size:13.5px;color:#cfc5a8}
+.dr-king .past{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 8px;margin-top:14px;font-size:13.5px;color:#d9d0b8}.dr-king .past b{font-weight:600}.dr-king .past i{padding:4px 11px;border-radius:99px;background:rgba(255,255,255,.09);font-style:normal}
+
+.dr-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dr-cols article{display:grid;justify-items:center;align-content:start;gap:3px;padding:12px 6px 12px;border-radius:18px;border:1px solid color-mix(in srgb,var(--c) 55%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 26%,#100e17),#100e17 62%);text-align:center}
+.dr-cols em{margin-bottom:6px;font:700 16px Oswald,sans-serif;font-style:normal;letter-spacing:.04em;color:var(--ct)}.dr-cols .av{width:52px;height:52px;border:2px solid var(--c)}
+.dr-cols b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.dr-cols strong{font:700 30px/1.05 Oswald,sans-serif;font-variant-numeric:tabular-nums}.dr-cols small{font-size:12.5px;color:#cbc7d8}.dr-cols .none{padding:14px 4px;line-height:1.4}
+.dr-cols ol{list-style:none;width:100%;margin:8px 0 0;padding:8px 6px 0;box-sizing:border-box;border-top:1px solid rgba(255,255,255,.12);display:grid;gap:4px}.dr-cols li{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:#d3cfdf;font-variant-numeric:tabular-nums}.dr-cols li{white-space:nowrap}.dr-cols li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.dr-best,.dr-h2h,.dr-board,.dr-rolls{list-style:none;margin:0;padding:0}
+.dr-best{padding:2px 16px;border-radius:20px;background:#13111b;border:1px solid rgba(255,255,255,.1)}
+.dr-best li{display:flex;align-items:center;gap:12px;padding:12px 0}.dr-best li+li{border-top:1px solid rgba(255,255,255,.09)}.dr-best li>span:not(.dd-die){flex:1;min-width:0;display:grid;gap:2px}.dr-best li>span:not(.dd-die) b{font-size:15px}.dr-best small{font-size:13px;line-height:1.35;color:#c3bfd1}.dr-best strong{flex:none;font:700 26px Oswald,sans-serif;color:#ffd24a;font-variant-numeric:tabular-nums}
+
+.dr-p{display:grid;gap:12px;padding:14px;border-radius:20px;border:1px solid rgba(255,255,255,.1);background:#13111b}.dr-p header{display:flex;align-items:center;gap:12px}.dr-p header>div{flex:1;min-width:0;display:grid;gap:2px}
+.dr-p header b{font:700 19px/1.15 Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dr-p header small{font-size:13.5px;color:#c9c5d8}.dr-p>p{margin:0;font-size:13.5px;color:#b9b5c9}.dr-p .dd-tally i{min-width:26px;height:26px;font-size:15px;border-radius:8px}
+.dr-p .luck{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dr-p .luck>div{display:flex;align-items:center;gap:10px;min-width:0;padding:9px;border-radius:15px;background:rgba(255,255,255,.05);--f:50px}
+.dr-p .luck span:last-child{min-width:0;display:grid;gap:1px}.dr-p .luck small{font-size:12.5px;color:#a6ebba}.dr-p .luck .down small{color:#ffaca5}.dr-p .luck span>b{font-size:14px;line-height:1.2}.dr-p .luck em{font-style:normal;font-size:12.5px;color:#c9c5d8}
+
+.dr-h2h{display:grid;gap:8px}.dr-h2h li{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px 12px;padding:12px 16px;border-radius:18px;background:#13111b;border:1px solid rgba(255,255,255,.1)}
+.dr-h2h b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 17px Oswald,sans-serif;letter-spacing:.02em;color:#b9b5c9}.dr-h2h b.up{color:#fff}.dr-h2h strong+b{text-align:right}.dr-h2h strong{font:700 24px Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.dr-h2h i{grid-column:1/-1;height:6px;border-radius:3px;background:#58a9ff;overflow:hidden}.dr-h2h u{display:block;height:100%;background:#ffd24a;box-shadow:2px 0 0 #13111b}
+
+.dr-day{margin-bottom:22px}.dr-day h2{margin:0;font:700 clamp(28px,8.4vw,38px)/1.1 Oswald,sans-serif;text-wrap:balance}.dr-day p{margin:8px 0 0;font-size:15px;line-height:1.5;color:#d3cfdf}
+.dr-day .streak{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:8px 14px;border-radius:99px;background:rgba(255,130,40,.16);color:#ffc48f;font-size:14px;font-weight:600}
+.dr-rolls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;justify-items:center;--f:min(20vw,84px)}
+.dr-board{display:grid;gap:7px}.dr-board li{display:flex;align-items:center;gap:12px;padding:9px 16px 9px 12px;border-radius:17px;background:#13111b;border:1px solid rgba(255,255,255,.1)}.dr-board i{width:20px;text-align:center;font:700 18px Oswald,sans-serif;font-style:normal;color:#b9b5c9}
+.dr-board b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 18px Oswald,sans-serif}.dr-board small{flex:1;font-size:13px;color:#b9b5c9;white-space:nowrap}.dr-board strong{flex:none;font:700 25px Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.dr-board .lead{border-color:rgba(255,210,74,.55);background:linear-gradient(100deg,rgba(255,210,74,.17),#13111b 60%)}.dr-board .lead strong,.dr-board .lead i{color:#ffd24a}.dr-board .me:not(.lead){border-color:rgba(255,255,255,.4)}
+
+/* On your own: the bot */
+.dd-bot{display:grid;gap:12px;margin:-8px 0 22px;padding:16px;border-radius:20px;border:1px solid rgba(255,210,74,.35);background:rgba(255,210,74,.07)}.dd-bot .txt b{display:block;font:700 20px Oswald,sans-serif}.dd-bot .txt small{font-size:14px;line-height:1.4;color:#d3cfdf}
+.dd-bot .step{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:8px;text-align:center}.dd-bot .step button{height:48px;border:0;border-radius:13px;background:rgba(255,255,255,.12);color:#fff;font:600 24px/1 Inter,sans-serif;cursor:pointer}.dd-bot .step button:disabled{opacity:.35}
+.dd-bot .step strong{display:block;font:700 26px/1.1 Oswald,sans-serif}.dd-bot .step small{font-size:13.5px;color:#d3cfdf}
+@media (min-width:700px){.dr-rolls{--f:104px}.dr-cols .av{width:68px;height:68px}}
+.dd-hero.small{display:block;margin:4px 0 14px;padding:0 3px;overflow:visible;border:0;background:none;text-align:left}.dd-hero.small h1{font-size:34px}
+@media (max-width:359px){.dr-p .luck{grid-template-columns:1fr}.dr-board small{font-size:0}.dr-board li{gap:9px}.dr-cols strong{font-size:26px}.dr-cols li{font-size:12px}.dr-cols ol{padding:8px 0 0}}
