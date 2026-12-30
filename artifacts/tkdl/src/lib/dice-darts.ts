@@ -20,7 +20,7 @@ export const SIDES: SideInfo[] = [
   { key: "extra_turn", die: "noob", name: "Extra Turn", face: ["Extra", "turn"], rule: "Twice the darts, all in one visit" },
   { key: "even", die: "noob", name: "Even Only", face: ["Even", "only"], rule: "Only even numbers and the bull score" },
   { key: "odd", die: "noob", name: "Odd Only", face: ["Odd", "only"], rule: "Only odd numbers and 25 score" },
-  { key: "counter", die: "noob", name: "Counter Attack", face: ["Counter", "attack"], rule: "What you score goes on everyone else too" },
+  { key: "counter", die: "noob", name: "Counter Attack", face: ["Counter", "attack"], rule: "Your score goes on everyone else too" },
   { key: "place", die: "noob", name: "Place a Dart", face: ["Place", "a dart"], rule: "Put your first dart anywhere on the board", dare: "Place your first dart by hand" },
   { key: "double_points", die: "casual", name: "Double Points", face: ["Double", "points"], rule: "Every dart counts double" },
   { key: "off_hand", die: "casual", name: "Off Hand", face: ["Off", "hand"], rule: "Throw with your weaker hand", dare: "Throw with your weaker hand" },

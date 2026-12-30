@@ -5,7 +5,7 @@ import { PageHero } from "@/components/premium/Premium";
 import { DailyDrill } from "@/components/DailyDrill";
 import { GhostBanner, type GhostLeg } from "@/components/GhostRace";
 import { ShadowCoach } from "@/components/shadow/ShadowCoach";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
 import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { createPortal } from "react-dom";
 import { useSearch, Link } from "wouter";
@@ -1014,8 +1014,10 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
 }
 
 // ── Practice Over Screen ───────────────────────────────────────────────────────
-export function PracticeOverScreen({ result, data, stats, onBack }: {
+/** `children`: a game with its own finish screen draws that instead; this still saves the game. */
+export function PracticeOverScreen({ result, data, stats, onBack, children }: {
   result: GameResult; data: SetupData; stats: PracticeStats | null; onBack: () => void;
+  children?: (state: "saving" | "saved" | "waiting" | "error") => ReactNode;
 }) {
   const [saved, setSaved]   = useState(false);
   const [error, setError]   = useState("");
@@ -1131,6 +1133,8 @@ export function PracticeOverScreen({ result, data, stats, onBack }: {
   const winner  = groupWinner ? groupWinner.name : result.winnerIdx === 0 ? data.p1.name : (p2Label ?? data.p1.name);
   const botColor = data.botColor ?? "#a78bfa";
 
+  if (children) return <>{children(saved ? "saved" : error ? "error" : waiting ? "waiting" : "saving")}</>;
+
   return (
     <div className="max-w-lg mx-auto space-y-6 text-center">
       <div className="pdc-divider" />
@@ -1140,7 +1144,7 @@ export function PracticeOverScreen({ result, data, stats, onBack }: {
           <Trophy className="w-8 h-8" style={{ color: themeColor }} />
           {burstEffect && <CheckoutBurst emoji={burstEffect.emoji} color={burstEffect.color} />}
         </div>
-        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>{data.gameType.engine === "DiceDarts" ? "Dice Darts" : "Practice Complete"}</div>
+        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>Practice Complete</div>
         <div className="text-4xl font-black uppercase" style={{ fontFamily: "Oswald, sans-serif", color: "#fff", letterSpacing: "0.08em" }}>
           {data.soloPlay ? "Nice Work!" : data.solo ? (result.winnerIdx === 0 ? "You Win!" : `${p2Label ?? "CPU"} Wins!`) : `${winner} Wins!`}
         </div>
@@ -1194,7 +1198,7 @@ export function PracticeOverScreen({ result, data, stats, onBack }: {
         }}>
         <div className="flex items-center gap-2 justify-center text-sm"
           style={{ fontFamily: "Oswald, sans-serif", color: saved ? "#22c55e" : error ? "#ff005c" : waiting ? "#ffd24a" : "rgba(255,255,255,0.3)" }}>
-          {saved ? data.gameType.engine === "DiceDarts" ? "✓ Saved to everyone's profile" : "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
+          {saved ? "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
         </div>
       </div>
 
