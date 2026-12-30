@@ -198,7 +198,7 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
         {v.bonus > 0 && <div className="bonus">+50<small>off</small></div>}
         {Array.from({ length: n }, (_, i) => { const x = m.darts[i]; return <div key={i} className={x ? x.c || !x.d.segment ? "done" : "done nil" : i === m.darts.length ? "next" : ""}>{x ? <>{dartName(x.d)}<small>{x.c}</small></> : i + 1}</div>; })}
       </div>
-      <div className={`dd-note${m.note ? " bust" : ""}${way ? " way" : ""}`}>{note}</div>
+      <div className={`dd-note${m.note ? " bust" : ""}${way ? " way" : ""}${!m.note && !way && !v.thrown ? " plain" : ""}`}>{note}</div>
       <div className="mx-mult" role="group" aria-label="Ring">
         {([1, 2, 3] as const).map(x => <button key={x} className={`m${x}${mult === x ? " on" : ""}`} aria-pressed={mult === x} disabled={busy} onClick={() => setMult(mult === x ? 1 : x)}>{["Single", "Double", "Treble"][x - 1]}</button>)}
       </div>
