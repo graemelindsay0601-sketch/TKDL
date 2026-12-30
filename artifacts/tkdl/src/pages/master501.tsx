@@ -11,6 +11,7 @@ import { NearlyThere } from "@/components/achievements-v2/NearlyThere";
 import { useWakeLock, useZoomLock, useExitGuard, useMatchSnapshot, readMatchSnapshot, clearMatchSnapshot } from "@/lib/nativeParity";
 import { useToast } from "@/hooks/use-toast";
 import { GameScorer, type GameTypeOption, type GameResult } from "@/components/game-scorer";
+import { saveSafely } from "@/lib/save-outbox";
 import { getBotConfig, BOT_LEVELS, type BotLevel } from "@/lib/bot-engine";
 import { Crown } from "lucide-react";
 
@@ -174,14 +175,12 @@ export default function Master501() {
     setLastStats(stats);
     setMatchResult({ result, legsWon, legsLost });
 
-    // Save session to practice_sessions (fire-and-forget)
+    // Save session to practice_sessions (kept on the phone until the server has it)
     if (playerId && stats) {
       const cfg  = startCfg;
       const prog = progress;
-      fetch("/api/practice/sessions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      void saveSafely("/api/practice/sessions", {
+          playedAt:           Date.now(),
           player1Id:          playerId,
           gameTypeKey:        "501_double_out",
           gameTypeName:       `Master-501 — ${cfg?.name ?? ""}`,
@@ -209,8 +208,7 @@ export default function Master501() {
             legsLost,
             dartLog:   stats.dartLog,
           },
-        }),
-      }).catch(() => {});
+      }, "Master 501 game");
     }
 
     // Previously this PATCH's response was never checked, so a failed/dropped

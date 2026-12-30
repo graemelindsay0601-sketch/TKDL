@@ -19,6 +19,7 @@ import { groupCapable, GROUP_MIN, GROUP_MAX } from "@/lib/group-game-rules";
 import { EvidenceConfirm } from "@/components/practice/EvidenceConfirm";
 import { EvidenceSummary } from "@/components/practice/EvidenceSummary";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
+import { holdSafely, useWaitingSaves } from "@/lib/save-outbox";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { RulesModal } from "@/components/rules-modal";
 import { MatchStatsCard } from "@/components/match-stats-card";
@@ -1018,6 +1019,11 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
 }) {
   const [saved, setSaved]   = useState(false);
   const [error, setError]   = useState("");
+  // No signal: the game is kept on this phone and goes on being sent by itself (lib/save-outbox.ts).
+  const [waiting, setWaiting] = useState(false);
+  const deliveredRef        = useRef<(() => boolean) | null>(null);
+  const waitingSaves        = useWaitingSaves();
+  useEffect(() => { if (waiting && deliveredRef.current?.()) { setWaiting(false); setSaved(true); } }, [waiting, waitingSaves]);
   const startRef            = useRef(Date.now());
   // Personal best: solo games with a clear measure (lib/drill-pb.ts). The old best is read before this go is saved.
   const pb: PB | null = data.soloPlay ? drillScore(data.gameType.engine, stats, result.detail) : null;
@@ -1066,6 +1072,8 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       winnerIdx:       data.group ? (result.winnerIdx === 0 ? 0 : 1) : result.winnerIdx,
       detail:          result.detail,
       durationSeconds: duration,
+      // When it was played, for a game that only gets through later.
+      playedAt:        startRef.current,
     };
     if (stats) {
       body.p1Darts            = stats.p1Darts;
@@ -1104,16 +1112,19 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
     }
     if (data.group) body.sessionData = { ...(body.sessionData as object ?? {}), group: data.group.map(g => ({ id: g.id, name: g.name })), winnerId };
     if (pb) body.sessionData = { ...(body.sessionData as object ?? {}), pb };
+    // Party and group games: every player's darts, visit by visit (lib/dart-recorder.ts), unless the game already keeps them.
+    const keptDarts = !!stats?.dartLog?.length && (!data.p2 || !!stats.p2DartLog?.length);
+    if (result.throws?.length && !keptDarts) body.sessionData = { ...(body.sessionData as object ?? {}), throws: result.throws };
+    // On this phone first, so nothing can lose it from here.
+    const save = holdSafely("/api/practice/sessions", body, data.gameType.name);
+    deliveredRef.current = save.delivered;
     const before = pb
       ? fetch(`/api/practice/pbs/${data.p1.id}`, { credentials: "include", cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(j => j?.pbs?.[data.gameType.key] ?? null).catch(() => undefined)
       : Promise.resolve(null);
-    void before.then(best => { if (best !== undefined) setPbPrev({ loaded: true, best }); }).then(() => fetch("/api/practice/sessions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })
-      .then(r => r.ok ? setSaved(true) : setError("Could not save session"))
-      .catch(() => setError("Network error — session not saved")));
+    const slow = new Promise<undefined>(done => setTimeout(() => done(undefined), 4000)); // a weak signal must not hold up the save
+    void Promise.race([before, slow]).then(best => { if (best !== undefined) setPbPrev({ loaded: true, best }); })
+      .then(() => save.send())
+      .then(r => { if (r === "sent") setSaved(true); else if (r === "waiting") setWaiting(true); else setError("Could not save session"); });
   }, []);
 
   const p2Label = data.botName ?? data.p2?.name ?? null;
@@ -1178,12 +1189,12 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
 
       <div className="pdc-card p-3"
         style={{
-          borderColor: saved ? "rgba(34,197,94,0.3)" : error ? "rgba(255,0,92,0.3)" : "rgba(255,255,255,0.07)",
+          borderColor: saved ? "rgba(34,197,94,0.3)" : error ? "rgba(255,0,92,0.3)" : waiting ? "rgba(255,210,74,0.35)" : "rgba(255,255,255,0.07)",
           background: saved ? "rgba(34,197,94,0.04)" : "rgba(255,255,255,0.02)",
         }}>
         <div className="flex items-center gap-2 justify-center text-sm"
-          style={{ fontFamily: "Oswald, sans-serif", color: saved ? "#22c55e" : error ? "#ff005c" : "rgba(255,255,255,0.3)" }}>
-          {saved ? "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : "Saving…"}
+          style={{ fontFamily: "Oswald, sans-serif", color: saved ? "#22c55e" : error ? "#ff005c" : waiting ? "#ffd24a" : "rgba(255,255,255,0.3)" }}>
+          {saved ? "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
         </div>
       </div>
 

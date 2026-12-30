@@ -1,3 +1,4 @@
+import type { ThrownVisit } from "@/lib/dart-log";
 import { summariseMatch, type SavedLeg, type StatRow } from "@/features/tournaments/match-stats";
 
 /** A Practice session as the server sends it (player 1's columns are p1_*, player 2's p2_*). */
@@ -8,6 +9,7 @@ export type PracticeSession = {
   p2_darts: number | null; p2_score: number | null; p2_180s: number | null; p2_checkout_attempts: number | null; p2_checkout_hits: number | null;
   session_data: Record<string, any> | null; legs: (SavedLeg & { d?: string[] })[] | null;
   stats: { nightsPlayed: number; nightsWithDarts: number; players: any[]; awards: { key: string; label: string; entryId: string; value: string }[] } | null;
+  throws?: ThrownVisit[] | null;
   report: { headline: string; standfirst: string; paragraphs: string[] } | null;
 };
 
@@ -57,7 +59,12 @@ export function sessionRows(s: PracticeSession): StatRow[] {
   const rows: StatRow[] = [];
   const pair: [unknown, unknown] = Array.isArray(sd.goals) ? [sd.goals[0], sd.goals[1]] : [sd.p1Score, sd.p2Score];
   if (pair[0] != null) rows.push({ label: Array.isArray(sd.goals) ? "Goals" : "Score", a: String(pair[0]), b: two && pair[1] != null ? String(pair[1]) : "" });
-  if (s.p1_darts != null) rows.push({ label: "Darts thrown", a: String(s.p1_darts), b: two ? String(s.p2_darts ?? "–") : "" });
+  if (s.throws?.length) {
+    const [a, b] = [throwStats(s.throws, 0), throwStats(s.throws, 1)], bv = (k: "darts" | "trebles" | "doubles" | "bulls" | "misses") => (b.darts ? String(b[k]) : "");
+    rows.push({ label: "Darts thrown", a: String(a.darts), b: bv("darts") }, { label: "Trebles", a: String(a.trebles), b: bv("trebles"), better: "high" },
+      { label: "Doubles", a: String(a.doubles), b: bv("doubles"), better: "high" }, { label: "Bulls", a: String(a.bulls), b: bv("bulls"), better: "high" },
+      { label: "Missed the board", a: String(a.misses), b: bv("misses"), better: "low" });
+  } else if (s.p1_darts != null) rows.push({ label: "Darts thrown", a: String(s.p1_darts), b: two ? String(s.p2_darts ?? "–") : "" });
   return rows;
 }
 
@@ -75,3 +82,16 @@ export function sessionScore(s: PracticeSession): { a: number; b: number; unit: 
   const m = /^(\d+)\s*[–-]\s*(\d+)\s*(sets|legs)/.exec(s.detail ?? "");
   return m ? { a: Number(m[w === 0 ? 1 : 2]), b: Number(m[w === 0 ? 2 : 1]), unit: m[3] } : null;
 }
+
+export type ThrowStats = { darts: number; trebles: number; doubles: number; bulls: number; misses: number; favourite: string | null };
+/** What one person's darts in a party or group game add up to. */
+export function throwStats(throws: ThrownVisit[], seat: number): ThrowStats {
+  const mine = throws.filter(v => v[0] === seat).flatMap(v => v[1]);
+  const on = new Map<number, number>();
+  for (const [seg] of mine) if (seg) on.set(seg, (on.get(seg) ?? 0) + 1);
+  const top = [...on].sort((x, y) => y[1] - x[1] || y[0] - x[0])[0];
+  return { darts: mine.length, trebles: mine.filter(d => d[1] === 3).length, doubles: mine.filter(d => d[1] === 2 && d[0] !== 25).length,
+    bulls: mine.filter(d => d[0] === 25).length, misses: mine.filter(d => d[0] === 0).length,
+    favourite: top && top[1] > 1 ? `${top[0] === 25 ? "Bull" : top[0]} (${top[1]} darts)` : null };
+}
+export const throwLabel = ([seg, mult]: [number, number]) => (seg === 0 ? "Miss" : seg === 25 ? (mult === 2 ? "Bull" : "25") : `${mult === 3 ? "T" : mult === 2 ? "D" : ""}${seg}`);

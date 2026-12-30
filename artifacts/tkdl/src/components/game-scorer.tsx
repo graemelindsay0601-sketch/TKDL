@@ -5,7 +5,9 @@
 import { GroupX01Scorer, GroupCricketScorer, GroupSequenceScorer, GroupRoundsScorer } from "@/lib/group-game-scorers";
 import { x01RulesFrom, cricketRulesFrom, roundGameFor } from "@/lib/group-game-rules";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useSnapState } from "@/lib/snap-state";
+import { useSnapRef, useSnapState } from "@/lib/snap-state";
+import { DartRecorderContext } from "@/lib/dart-recorder";
+import { packThrows, type Thrown, type ThrownVisit } from "@/lib/dart-log";
 import { resolveBullUp, botBullThrow, type BullThrow, type BullUpState } from "@/lib/darts-rules";
 import type { Dart } from "@/lib/dartboard";
 import {
@@ -54,6 +56,8 @@ export type GameResult = {
   detail?: string;
   /** Team X01 only: each thrower's numbers, keyed by player name (see TeamThrowerStats in scorers.tsx). */
   throwerStats?: Record<string, TeamThrowerStats>;
+  /** Party and group games: every dart each person threw, by visit (lib/dart-log.ts). */
+  throws?: ThrownVisit[];
 };
 
 function safeParse(s: string | null | undefined): Record<string, unknown> {
@@ -218,7 +222,7 @@ function BullUpPhase({ p1Name, p2Name, botHitAcc, onComplete }: {
 // ── GameScorer ────────────────────────────────────────────────────────────────
 
 export function GameScorer({
-  p1Name, p2Name, gameType, botConfig, onWin, onAbandon, onPracticeStats: onPracticeStatsProp,
+  p1Name, p2Name, gameType, botConfig, onWin: onWinProp, onAbandon, onPracticeStats: onPracticeStatsProp,
   legs, setsToWin, legsToWinSet, shadowFeed, callItRef, resumeFrom,
   teamNames, playerNames, soloMode, bullUp, scorerThemeColor, teamTurnOrder,
   onLiveState, initialRecovery, onRecoveryState, firstThrower, botVisitPlanner, botCorkPlanner, onDartLog, partnerVisitPlanner, topBanner,
@@ -291,6 +295,9 @@ export function GameScorer({
   // engines swap seats when Player 2 wins the bull-up, so the ids swap with them.
   const meId = useCurrentPlayerId();
   const swapped = starterIdx === 1 && !swapless;
+  // Games that don't keep their own darts: each person's go in here, kept with the match so a resumed game still has them.
+  const thrownRef = useSnapRef<Thrown[]>("GameScorer.thrown", () => []);
+  const onWin = (r: GameResult) => onWinProp(thrownRef.current.length ? { ...r, throws: packThrows(thrownRef.current, swapped) } : r);
   const onPracticeStats = shadowFeed || onPracticeStatsProp ? (st: PracticeStats) => {
     if (shadowFeed) {
       const ids: [number | null, number | null] = shadowFeed.playerIds === "me" ? [meId, null] : shadowFeed.playerIds;
@@ -520,7 +527,7 @@ export function GameScorer({
   return (
     <PartyClassicContext.Provider value={() => setClassicMatch(true)}>
       <PartyRulesContext.Provider value={() => setRulesOpen(true)}>
-        {renderInner()}
+        <DartRecorderContext.Provider value={thrownRef}>{renderInner()}</DartRecorderContext.Provider>
         {rulesOpen && <div style={{ position: "fixed", inset: 0, zIndex: 90 }}><RulesModal game={gameType as any} onClose={() => setRulesOpen(false)} /></div>}
       </PartyRulesContext.Provider>
     </PartyClassicContext.Provider>

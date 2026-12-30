@@ -33,8 +33,8 @@ router.post("/matches/:id/darts", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   const w = clean(req.body?.winnerDarts), l = clean(req.body?.loserDarts);
   if (!Number.isInteger(id) || id <= 0 || !w || !l || (!w.length && !l.length)) { res.status(400).json({ error: "Bad dart log" }); return; }
-  // Only for a match recorded in the last hour, and only once.
-  const m = (await db.execute(sql`SELECT id, game_type FROM matches WHERE id = ${id} AND played_at >= NOW() - INTERVAL '6 hours'`)).rows[0] as any;
+  // Only for a match recorded in the last three days (a phone with no signal sends them late), and only once.
+  const m = (await db.execute(sql`SELECT id, game_type FROM matches WHERE id = ${id} AND played_at >= NOW() - INTERVAL '3 days'`)).rows[0] as any;
   if (!m) { res.status(404).json({ error: "Match not found or too old" }); return; }
   await ensureMatchDartLogs();
   const saved = await db.execute(sql`INSERT INTO match_dart_logs (match_id, winner_darts, loser_darts) VALUES (${id}, ${JSON.stringify(w)}::jsonb, ${JSON.stringify(l)}::jsonb) ON CONFLICT (match_id) DO NOTHING RETURNING match_id`);

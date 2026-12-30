@@ -2692,8 +2692,8 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
 }) {
   const safeTimeout = useSafeTimeout();
   const NUMS = numsProp ?? CRICKET_NUMS;
-  // Every dart each player throws, for the league Cricket records. A game
-  // resumed from recovery, or a Card Clash / Chaos Lab game, sends none.
+  // Every dart each player throws, for the league Cricket records. They are
+  // kept with the match, so a resumed game still has them. Card Clash and Chaos Lab games send none.
   const cricketGameLogRef = useSnapRef<[GameDart[], GameDart[]]>("CricketScorer.gameLog", () => [[], []]);
   const cricketResumedRef = useRef(!!initialRecovery);
   // Shadow evidence (experimental): the ordered, post-undo dart stream for a standard one-leg
@@ -2705,17 +2705,25 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
     return eligible ? { cricketEvidenceCandidate: { schemaVersion: 1 as const, capture: "ORDERED_SCORER_LOG" as const, verification: "UNVERIFIED" as const,
       game: "CRICKET" as const, variant: "STANDARD" as const, firstThrower, darts: cricketEvidenceLogRef.current.slice() } } : {};
   };
-  // Aim recording: each human dart's [aimed number, segment, multiplier, picked]. A resumed game sends none.
-  const cricketAimLogRef = useRef<[CricketAimEntry[], CricketAimEntry[]]>([[], []]);
+  // A resumed game whose darts weren't kept (a match started before 30 Dec 2026) sends none, rather than half of them.
+  const [cricketKept] = useState(() => {
+    const thrown = initialRecovery ? initialRecovery.snapHistory.length : 0, size = (l: [unknown[], unknown[]]) => l[0].length + l[1].length;
+    const darts = size(cricketGameLogRef.current) >= thrown && (size(cricketGameLogRef.current) > 0 || !initialRecovery?.legHistory.length);
+    return { darts, size: size(cricketGameLogRef.current) };
+  });
+  // Aim recording: each human dart's [aimed number, segment, multiplier, picked]. Kept with the match, so a resumed game still has them.
+  const cricketAimLogRef = useSnapRef<[CricketAimEntry[], CricketAimEntry[]]>("CricketScorer.aimLog", () => [[], []]);
+  const [cricketAimsKept] = useState(() => cricketAimLogRef.current[0].length + cricketAimLogRef.current[1].length === cricketKept.size);
+  const cricketDartsLost = (aims = false) => !cricketKept.darts || (aims && !cricketAimsKept);
   const cricketAimNowRef = useRef<{ aim: number; set: boolean } | null>(null);
   const cricketAimPayload = () => {
-    if (!aimRecording || cricketResumedRef.current || isCardClash || isChaosMode || isChaosLabMode) return {};
+    if (!aimRecording || cricketDartsLost(true) || isCardClash || isChaosMode || isChaosLabMode) return {};
     const real = (log: CricketAimEntry[]) => log.filter(e => e[1] >= 0); // drop the bot's placeholders
     const [a, b] = [real(cricketAimLogRef.current[0]), real(cricketAimLogRef.current[1])];
     return { ...(a.length ? { cricketAims: a.slice() } : {}), ...(b.length ? { p2CricketAims: b.slice() } : {}) };
   };
   const cricketGameStatsPayload = () => {
-    if (cricketResumedRef.current || isCardClash || isChaosMode || isChaosLabMode) return {};
+    if (cricketDartsLost() || isCardClash || isChaosMode || isChaosLabMode) return {};
     const nums = includesBull ? NUMS : NUMS.filter(n => n !== 25);
     return { gameStats: [cricketGameStats(cricketGameLogRef.current[0], nums), cricketGameStats(cricketGameLogRef.current[1], nums)] };
   };
@@ -4558,7 +4566,7 @@ export function KillerScorer({ p1Name, p2Name, lives: livesBase = 3, livesEach, 
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo}
           highlightSegments={killerNums.filter((n):n is number=>n!==null)}
           disabled={isBotTurnKill} />
         <AbandonBtn onAbandon={onAbandon} />
@@ -4866,7 +4874,7 @@ export function SequenceScorer({ p1Name, p2Name, config, gameKey, title, rules, 
         </div>
         <TurnBanner name={names[shanghaiTurn]} turn={shanghaiTurn} msg={`— aim at ${shanghaiRound}`} />
         <VisitDarts darts={shanghaiDarts} />
-        <DartInputBoard visitDartCount={shanghaiDarts.length} onDart={handleShDart} onMiss={() => handleShDart({segment:0,multiplier:1,value:0,label:"Miss"})}
+        <DartInputBoard seat={turn} visitDartCount={shanghaiDarts.length} onDart={handleShDart} onMiss={() => handleShDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={() => shanghaiDarts.length > 0 && setShanghaiDarts(p=>p.slice(0,-1))}
           highlightSegments={[shanghaiRound]} />
         <AbandonBtn onAbandon={onAbandon} />
@@ -5042,7 +5050,7 @@ export function SequenceScorer({ p1Name, p2Name, config, gameKey, title, rules, 
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
           onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={undoSeqDart}
           highlightSegments={curTarget ? [curTarget.seg] : []}
@@ -5230,7 +5238,7 @@ export function HighLowScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
         ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={high === null ? "— throw to set the high target" : "— beat the low or the high"} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnHL}
@@ -5470,7 +5478,7 @@ export function HalveItScorer({ p1Name, p2Name, gameKey, botConfig, onWin, onAba
       <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
           onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={undoHalveDart}
           highlightSegments={typeof curTarget === "number" ? [curTarget] : curTarget==="Bull" || curTarget==="Bull25" || curTarget==="Bull50" ? [25] : undefined}
@@ -5646,7 +5654,7 @@ export function CountUpScorer({ p1Name, p2Name, config, botConfig, onWin, onAban
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
           onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
           highlightSegments={bullsOnly ? [25] : undefined}
@@ -5766,7 +5774,7 @@ export function GotchaScorer({ p1Name, p2Name, target = 301, botConfig, onWin, o
       {msg && <div className="text-center font-bold" style={{ color: "#ffd24a", fontFamily: "Oswald, sans-serif" }}>{msg}</div>}
       <TurnBanner name={names[turn]} turn={turn} msg={isBotTurnGotcha ? "— CPU THROWING…" : undefined} />
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnGotcha} />
@@ -5850,7 +5858,7 @@ export function BaseballScorer({ p1Name, p2Name, innings = 9, botConfig, onWin, 
       </div>
       <TurnBanner name={names[half]} turn={half} msg={isBotTurnBaseball ? "— CPU THROWING…" : `— aim at ${inning}`} />
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={half} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[inning]} disabled={isBotTurnBaseball} />
@@ -5984,7 +5992,7 @@ export function ScramScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, newSc
       <TurnBanner name={names[turn]} turn={turn}
         msg={isBotTurnScram ? "— CPU THROWING…" : turn===stopper ? "— close numbers!" : "— score on open numbers!"} />
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         activeSegments={SCRAM_NUMS} highlightSegments={SCRAM_NUMS.filter((_,i)=>!closed[i])} disabled={isBotTurnScram} />
@@ -6114,7 +6122,7 @@ export function FootballScorer({ p1Name, p2Name, goalsToWin = 5, botConfig, onWi
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo} disabled={isBotTurnFB}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo} disabled={isBotTurnFB}
           highlightSegments={possession === turn ? undefined : [25]} />
         <AbandonBtn onAbandon={onAbandon} />
       </div>}
@@ -6223,7 +6231,7 @@ export function GolfScorer({ p1Name, p2Name, holes = 9, botConfig, onWin, onAban
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+        <DartInputBoard seat={half} visitDartCount={visitDarts.length} onDart={handleDart}
           onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
           highlightSegments={[hole]}
@@ -6598,7 +6606,7 @@ export function PickADoubleScorer({ p1Name, p2Name, config, botConfig, onWin, on
           {isBotTurnPAD ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
             : <TurnBanner name={names[turn]} turn={turn} msg={`— needs ${dblLabel(called[turn]!.seg)} to finish`} />}
           <VisitDarts darts={visitDarts} />
-          <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+          <DartInputBoard seat={callPhase !== null ? callPhase : turn} visitDartCount={visitDarts.length} onDart={handleDart}
             onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
             onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
             highlightSegments={remaining[turn] === (called[turn]!.seg===25?50:called[turn]!.seg*2) ? [called[turn]!.seg] : undefined}
@@ -6758,7 +6766,7 @@ export function LegsScorer({ p1Name, p2Name, config, botConfig, onWin, onAbandon
           {flash && <BustBanner msg={flash} />}
           {isBotTurnLegs ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" /> : <TurnBanner name={names[turn]} turn={turn} />}
           <VisitDarts darts={visitDarts} />
-          <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+          <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
             onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
             onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
             disabled={isBotTurnLegs} />
@@ -6864,7 +6872,7 @@ export function NoughtsCrossesScorer({ p1Name, p2Name, botConfig, onWin, onAband
       {isBotTurnNC ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg="— hit an open number 1–9" />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         activeSegments={[1,2,3,4,5,6,7,8,9]}
@@ -6960,7 +6968,7 @@ export function CheckoutChallengeScorer({ p1Name, p2Name, config, botConfig, onW
       {suggested && <CheckoutBar checkout={suggested} playerName={names[turn]} playerIdx={turn} />}
       {isBotTurnCC ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" /> : <TurnBanner name={names[turn]} turn={turn} msg="— check out to win!" />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnCC} />
@@ -7057,7 +7065,7 @@ export function FivesScorer({ p1Name, p2Name, config, botConfig, onWin, onAbando
       {flash && <div className="text-center font-bold text-sm" style={{ color: flash.startsWith("✓") ? "#22c55e" : "#ff005c", fontFamily: "Oswald, sans-serif" }}>{flash}</div>}
       {isBotTurnFv ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" /> : <TurnBanner name={names[turn]} turn={turn} msg="— score a multiple of 5!" />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnFv} />
@@ -7162,7 +7170,7 @@ export function OcheRouletteScorer({ p1Name, p2Name, config, botConfig, onWin, o
       {isBotTurnOR ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— aim at ${target === 25 ? "Bull" : target}`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[target]}
@@ -7277,7 +7285,7 @@ export function OneEightyScorer({ p1Name, p2Name, config, botConfig, onWin, onAb
       </div>
       {isBotTurnOE ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" /> : <TurnBanner name={names[turn]} turn={turn} msg="— go for T20, T20, T20!" />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[20]}
@@ -7435,7 +7443,7 @@ export function HareHoundsScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, 
       {isBotTurnHH ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— hit ${target} (D/T moves further)`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[target]}
@@ -7568,7 +7576,7 @@ export function PrisonerScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, on
         : skipNext[turn] ? <TurnBanner name={names[turn]} turn={turn} msg="— in jail, visit skipped…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— hit ${target} (outer ring only!)`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[target]}
@@ -7687,7 +7695,7 @@ export function KnockoutScorer({ p1Name, p2Name, config, botConfig, onWin, onAba
       {isBotTurnKO ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={lastScore===null?"— sets the opening bar":`— needs ${lastScore+1}+`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnKO} />
@@ -7847,7 +7855,7 @@ export function TennisScorer({ p1Name, p2Name, config, botConfig, onWin, onAband
       {isBotTurnTN ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[thrower]} turn={thrower} msg={servePhase==="serve" ? "— serving" : "— returning"} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={thrower} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         activeSegments={half}
@@ -8008,7 +8016,7 @@ export function FollowTheLeaderScorer({ p1Name, p2Name, config, botConfig, onWin
         : phase === "calling" ? <TurnBanner name={names[leader]} turn={leader} msg="— call your target!" />
         : <TurnBanner name={names[chaser]} turn={chaser} msg={`— match ${calledTarget?.label ?? ""}!`} />}
       <VisitDarts darts={phase === "chasing" ? visitDarts : []} />
-      <DartInputBoard visitDartCount={phase === "chasing" ? visitDarts.length : 0} onDart={handleDart}
+      <DartInputBoard seat={phase === "calling" ? leader : chaser} visitDartCount={phase === "chasing" ? visitDarts.length : 0} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => phase === "chasing" && visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={phase === "chasing" && calledTarget ? [calledTarget.seg] : undefined}
@@ -8158,7 +8166,7 @@ export function BattleshipScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, 
       {isBotTurnBS ? <TurnBanner name={names[1]} turn={1} msg="— CPU FIRING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— fire at ${names[targetPlayer]}'s grid`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         activeSegments={Array.from({length:20},(_,i)=>i+1)}
@@ -8281,7 +8289,7 @@ export function BlindKillersScorer({ p1Name, p2Name, config, botConfig, onWin, o
       {isBotTurnBK ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg="— throw for a double, any double…" />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnBK} />
@@ -8436,7 +8444,7 @@ export function DonkeyDerbyScorer({ p1Name, p2Name, botConfig, onWin, onAbandon,
       {isBotTurnDD ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— hit ${nums[turn]} to advance`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[nums[turn]]}
@@ -8562,7 +8570,7 @@ export function LimboScorer({ p1Name, p2Name, config, botConfig, onWin, onAbando
       {isBotTurnLM ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— stay under ${bar}`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         disabled={isBotTurnLM || over} />
@@ -8696,7 +8704,7 @@ export function SnakesLaddersScorer({ p1Name, p2Name, botConfig, onWin, onAbando
       {flash && <div className="text-center font-bold text-sm" style={{ color: "#4ade80", fontFamily: "Oswald, sans-serif" }}>{flash}</div>}
       {isBotTurnSL ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg="— throw any number for your roll" />}
-      <DartInputBoard visitDartCount={0} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={0} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => {}}
         disabled={isBotTurnSL || over} />
@@ -8845,7 +8853,7 @@ export function QuackshotScorer({ p1Name, p2Name, config, botConfig, onWin, onAb
       {isBotTurnQS ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg="— aim for the bull, watch the treble trap" />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         distinguishSingleRing
@@ -8968,7 +8976,7 @@ export function FightGameScorer({ p1Name, p2Name, config, botConfig, onWin, onAb
       {isBotTurnFG ? <TurnBanner name={names[1]} turn={1} msg="— CPU THROWING…" />
         : <TurnBanner name={names[turn]} turn={turn} msg={`— hit ${nums[otherTurnFG]} to attack, ${nums[turn]} to heal`} />}
       <VisitDarts darts={visitDarts} />
-      <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+      <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
         onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
         onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
         highlightSegments={[nums[0], nums[1]]}
@@ -9110,7 +9118,7 @@ export function SnookerScorer({ p1Name, p2Name, botConfig, onWin, onAbandon, onP
         <VisitDarts darts={visitDarts}/>
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
+        <DartInputBoard seat={half} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={()=>visitDarts.length>0&&!potted&&setVisitDarts(p=>p.slice(0,-1))}
           highlightSegments={ball.segs} activeSegments={ball.segs} disabled={isBotTurnSnk||potted}/>
         <AbandonBtn onAbandon={onAbandon}/>
@@ -9230,7 +9238,7 @@ export function JDCChallenge41Scorer({ p1Name, p2Name, botConfig, onWin, onAband
         <VisitDarts darts={visitDarts}/>
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={()=>visitDarts.length>0&&setVisitDarts(p=>p.slice(0,-1))} highlightSegments={[target]} disabled={isBotTurnJDC}/>
         <AbandonBtn onAbandon={onAbandon}/>
       </div>}
@@ -9318,7 +9326,7 @@ export function ExponentialBundleScorer({ p1Name, p2Name, botConfig, onWin, onAb
         <VisitDarts darts={visitDarts}/>
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
+        <DartInputBoard seat={half} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={()=>visitDarts.length>0&&setVisitDarts(p=>p.slice(0,-1))} highlightSegments={[target]} disabled={isBotTurnExp}/>
         <AbandonBtn onAbandon={onAbandon}/>
       </div>}
@@ -9399,7 +9407,7 @@ export function ShootingGalleryScorer({ p1Name, p2Name, botConfig, onWin, onAban
         cards={[0, 1].map(i => ({ score: scores[i], unit: "darts", line: { label: "Left", value: i === half ? remain : "–" }, stats: [{ label: "Round", value: `${round + 1}/${ROUNDS}` }, { label: "Target", value: roundTarget }] })) as [any, any]}
         panel={<div className="mp-big"><small>Remaining · dart {dartCount + 1}</small><b>{remain}</b></div>}
         note={msg || "Check out on a double"}
-        visitDarts={[]} visitLabel="Target" visitValue={roundTarget}
+        visitDarts={[]} dartNo={dartCount} visitLabel="Target" visitValue={roundTarget}
         disabled={isBotTurnSG} waitingMsg={isBotTurnSG ? `${p2Name} throwing` : undefined}
         onDart={handleDart} onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})} onUndo={handleSgUndo}
         onAbandon={onAbandon}
@@ -9425,7 +9433,7 @@ export function ShootingGalleryScorer({ p1Name, p2Name, botConfig, onWin, onAban
         <TurnBanner name={names[half]} turn={half} msg={isBotTurnSG?"— CPU THROWING…":"— checkout on a double!"}/>
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={dartCount} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})} onUndo={handleSgUndo} disabled={isBotTurnSG}/>
+        <DartInputBoard seat={half} visitMax={9} visitDartCount={dartCount} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})} onUndo={handleSgUndo} disabled={isBotTurnSG}/>
         <AbandonBtn onAbandon={onAbandon}/>
       </div>}
     />
@@ -9520,7 +9528,7 @@ export function DeadCentreScorer({ p1Name, p2Name, target=300, botConfig, onWin,
         <VisitDarts darts={visitDarts}/>
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={()=>handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
           onUndo={()=>visitDarts.length>0&&setVisitDarts(p=>p.slice(0,-1))} highlightSegments={[25]} disabled={isBotTurnDC}/>
         <AbandonBtn onAbandon={onAbandon}/>
       </div>}
@@ -9666,7 +9674,7 @@ export function ThreeInABedScorer({ p1Name, p2Name, winsNeeded = 5, botConfig, o
             </div>
           </div>
           {!isBotTurn3B && (
-            <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart}
+            <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart}
               onMiss={() => handleDart({segment:0,multiplier:1,value:0,label:"Miss"})}
               onUndo={() => visitDarts.length > 0 && setVisitDarts(p=>p.slice(0,-1))}
               highlightSegments={target ? [target] : undefined} />
@@ -10405,7 +10413,7 @@ export function MultiKillerScorer({ playerNames, lives = 3, onWin, onAbandon, ne
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo}
+        <DartInputBoard seat={turn} visitDartCount={visitDarts.length} onDart={handleDart} onMiss={handleMiss} onUndo={handleUndo}
           highlightSegments={killerNums.filter((num): num is number => num !== null)} />
         <AbandonBtn onAbandon={onAbandon} />
       </div>}
