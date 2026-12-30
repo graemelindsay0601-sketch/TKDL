@@ -40,13 +40,11 @@ import "./play-wizard.css";
 import "@/styles/practice-wizard.css";
 import { PlayerPickButton } from "@/components/PlayerPicker";
 import { useFeature } from "@/lib/useFeature";
-import { DiceSetup } from "@/components/dice-darts/DiceSetup";
-import { cleanOptions, type DiceOptions } from "@/lib/dice-darts";
 import "@/features/practice/practice.css";
 
 type Player = { id: number; name: string; points: number; elo: number; status: string; isActive: boolean };
 
-type SetupData = {
+export type SetupData = {
   p1: Player;
   p2: Player | null;
   gameType: GameTypeOption;
@@ -158,10 +156,6 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   const [selectedGame, setGame]   = useState<GameTypeOption | null>(null);
   // Switching to Solo Training drops a picked game that can't be played alone.
   useEffect(() => { if (mode === "solo" && selectedGame && !SOLO_ENGINES.has(selectedGame.engine)) setGame(null); }, [mode, selectedGame]);
-  useEffect(() => { if (mode === "bot" && selectedGame?.engine === "DiceDarts") setGame(null); }, [mode, selectedGame]);
-  // Dice Darts: which dice, how often, and the rest; the last choices are kept on this phone.
-  const [dice, setDice] = useState<DiceOptions>(() => { try { return cleanOptions(JSON.parse(localStorage.getItem("tkdl_dice_darts") ?? "null")); } catch { return cleanOptions(null); } });
-  const pickDice = (o: DiceOptions) => { setDice(o); try { localStorage.setItem("tkdl_dice_darts", JSON.stringify(o)); } catch { /* only a convenience */ } };
   useEffect(() => { if (mode === "group" && selectedGame && !groupCapable(selectedGame)) setGame(null); }, [mode, selectedGame]);
   const [rulesGame, setRulesGame] = useState<GameTypeOption | null>(null);
   const [formatMode, setFormatMode] = useState<"legs" | "sets">("legs");
@@ -286,7 +280,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   })();
 
   useEffect(() => {
-    fetch("/api/game-types?for=practice").then(r => r.json()).then(setGameTypes).catch(() => {});
+    fetch("/api/game-types").then(r => r.json()).then(setGameTypes).catch(() => {});
   }, []);
 
   // Deep link from the daily drill: ?game=<key>&solo=1 picks the game (and solo mode) once the games have loaded.
@@ -390,7 +384,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
       .catch(() => {});
     return () => { on = false; };
   }, [mode, p1Id]);
-  const enabledGames = gameTypes.filter(g => g.enabled !== false && g.engine !== "Gauntlet" && (mode !== "solo" || SOLO_ENGINES.has(g.engine)) && (mode !== "bot" || g.engine !== "DiceDarts") && (mode !== "group" || groupCapable(g)));
+  const enabledGames = gameTypes.filter(g => g.enabled !== false && g.engine !== "Gauntlet" && (mode !== "solo" || SOLO_ENGINES.has(g.engine)) && (mode !== "group" || groupCapable(g)));
   const totalGames = enabledGames.length;
   const catCounts: Record<string, number> = {};
   for (const t of TABS) catCounts[t.key] = enabledGames.filter(g => g.category === t.key).length;
@@ -440,10 +434,6 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
   }
 
   function buildSetupData(): SetupData {
-    const d = chosenSetup();
-    return d.gameType.engine === "DiceDarts" ? { ...d, gameType: { ...d.gameType, config: JSON.stringify(cleanOptions(dice)) } } : d;
-  }
-  function chosenSetup(): SetupData {
     const fmt = formatProps();
     if (mode === "2p") return { p1: p1!, p2: p2!, gameType: selectedGame!, solo: false, bullUp, ...fmt };
     if (mode === "group") return { p1: p1!, p2: null, gameType: selectedGame!, solo: false, group: groupPlayers as Player[], ...fmt };
@@ -829,7 +819,6 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
         <p>{selectedGame.description}</p>
         <button type="button" onClick={() => setRulesGame(selectedGame)}><Info className="w-3.5 h-3.5" /> Full rules</button>
       </div>
-      {selectedGame.engine === "DiceDarts" && <DiceSetup value={dice} onChange={pickDice} players={mode === "group" ? groupCount : 2} />}
       {mode === "solo" && selectedGame.engine === "X01" && (formatMode !== "sets" && selectedLegs <= 1) && (
         <div className="pw-note"><Ghost className="w-4 h-4" /> Ghost race on: you'll race your best leg of this game.</div>
       )}
@@ -1025,7 +1014,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
 }
 
 // ── Practice Over Screen ───────────────────────────────────────────────────────
-function PracticeOverScreen({ result, data, stats, onBack }: {
+export function PracticeOverScreen({ result, data, stats, onBack }: {
   result: GameResult; data: SetupData; stats: PracticeStats | null; onBack: () => void;
 }) {
   const [saved, setSaved]   = useState(false);
@@ -1151,7 +1140,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
           <Trophy className="w-8 h-8" style={{ color: themeColor }} />
           {burstEffect && <CheckoutBurst emoji={burstEffect.emoji} color={burstEffect.color} />}
         </div>
-        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>Practice Complete</div>
+        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>{data.gameType.engine === "DiceDarts" ? "Dice Darts" : "Practice Complete"}</div>
         <div className="text-4xl font-black uppercase" style={{ fontFamily: "Oswald, sans-serif", color: "#fff", letterSpacing: "0.08em" }}>
           {data.soloPlay ? "Nice Work!" : data.solo ? (result.winnerIdx === 0 ? "You Win!" : `${p2Label ?? "CPU"} Wins!`) : `${winner} Wins!`}
         </div>
@@ -1205,7 +1194,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
         }}>
         <div className="flex items-center gap-2 justify-center text-sm"
           style={{ fontFamily: "Oswald, sans-serif", color: saved ? "#22c55e" : error ? "#ff005c" : waiting ? "#ffd24a" : "rgba(255,255,255,0.3)" }}>
-          {saved ? "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
+          {saved ? data.gameType.engine === "DiceDarts" ? "✓ Saved to everyone's profile" : "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
         </div>
       </div>
 
@@ -1361,7 +1350,7 @@ export default function Practice() {
           topBanner={ghost ? <GhostBanner ghost={ghost} start={x01Cfg.startingScore ?? 501} doubleOut={x01Cfg.doubleOut !== false} myValues={myDarts.values} myMults={myDarts.mults} /> : undefined}
         />
         </SnapStateProvider>
-        {setupData.gameType.engine !== "DiceDarts" && <PracticeBoardCam />}
+        <PracticeBoardCam />
       </div>,
       document.body
     );

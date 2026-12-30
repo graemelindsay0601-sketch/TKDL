@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SIDES, DICE, DEFAULT_OPTIONS, LONG_BLOCKED, blocked, brief, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
+import { SIDES, DICE, DEFAULT_OPTIONS, LEAFLET, LONG_BLOCKED, blocked, brief, canRepick, coloursOf, diceNow, isLeaflet, legChoices, pickDice, repick, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
 
 const S = (n: number): D => ({ segment: n, multiplier: 1 }), Db = (n: number): D => ({ segment: n, multiplier: 2 }), T = (n: number): D => ({ segment: n, multiplier: 3 }), M = S(0);
 const ALL: D[] = [M, ...Array.from({ length: 20 }, (_, i) => [S(i + 1), Db(i + 1), T(i + 1)]).flat(), S(25), Db(25)];
@@ -8,7 +8,7 @@ const ALL: D[] = [M, ...Array.from({ length: 20 }, (_, i) => [S(i + 1), Db(i + 1
 const by = DICE.map(d => [null, ...SIDES.filter(s => s.die === d.key).map(s => s.key)]);
 const ROLLS: Side[][] = by[0].flatMap(a => by[1].flatMap(b => by[2].map(c => [a, b, c].filter((x): x is Side => !!x))));
 const run = (roll: Side[], left: number, ...ds: D[]) => { let v = startVisit(roll, left), t = null as ReturnType<typeof throwDart> | null; for (const d of ds) { t = throwDart(roll, v, d); if (t.kind !== "refused") v = t.visit; } return t!; };
-const opt = (o: Partial<DiceOptions> = {}): DiceOptions => cleanOptions({ ...DEFAULT_OPTIONS, dice: ["noob", "casual", "corrupt"], use: "choose", ...o });
+const opt = (o: Partial<DiceOptions> = {}): DiceOptions => cleanOptions({ ...DEFAULT_OPTIONS, dice: ["noob", "casual", "corrupt"], use: "choose", ...o }); // the leaflet's way has its own tests below
 
 test("18 sides, six to a dice, 343 different rolls", () => { assert.equal(SIDES.length, 18); assert.equal(ROLLS.length, 343); for (const d of DICE) assert.equal(SIDES.filter(s => s.die === d.key).length, 6); });
 
@@ -109,7 +109,7 @@ test("a roll for the leg stays on, gives way on a finish, comes back if you're k
   m = say(o, m, M, M, M); assert.equal(m.turn, 1);
   m = { ...m, seats: m.seats.map((s, i) => (i ? s : { ...s, left: 300 })) }; m = say(o, m, M, M, M); assert.deepEqual([m.phase, m.roll], ["throw", ["extra_turn"]]);
   m = { ...m, seats: m.seats.map((s, i) => (i ? s : { ...s, left: 40 })), visit: startVisit(["extra_turn"], 40) }; m = play(o, m, Db(20));
-  assert.deepEqual([m.phase, m.splash, m.turn, m.leg], ["splash", { kind: "leg", by: 0, set: false }, 1, 2]);
+  assert.deepEqual([m.phase, m.splash, m.turn, m.leg], ["splash", { kind: "leg", by: 0, set: false, colour: null }, 1, 2]);
   m = carryOn(o, m); assert.deepEqual([m.phase, m.seats[0].held, m.seats.map(s => s.left)], ["roll", null, [501, 501]]);
 });
 test("sets, rolls for the set and the match, and the match being won", () => {
@@ -135,19 +135,20 @@ test("rolling: right number of sides, one per dice, none that are left out; a wr
   assert.equal(rollReady(long, newMatch(long, 2), ["odd"]), true);
 });
 test("options from an old phone are made safe", () => {
-  assert.deepEqual(cleanOptions(null), DEFAULT_OPTIONS); assert.equal(cleanOptions({ every: "set", sets: 0 }).every, "match");
+  assert.deepEqual(cleanOptions(null), DEFAULT_OPTIONS); assert.equal(cleanOptions({ use: "stack", every: "set", sets: 0 }).every, "match");
   const all = cleanOptions({ dice: ["noob"], out: SIDES.map(s => s.key) }); assert.ok(SIDES.some(s => s.die === "noob" && !all.out.includes(s.key)), "a dice can't have nowhere to land");
 });
 test("a thousand random matches always end, with every sum right", () => {
   let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, pick = <A,>(a: A[]) => a[Math.floor(rnd() * a.length)];
   for (let g = 0; g < 1000; g++) {
-    const o = cleanOptions({ start: pick([301, 501, 701]), dice: DICE.map(d => d.key).filter(() => rnd() < .6), use: pick(["stack", "choose"]), every: pick(["visit", "leg", "set", "match"]), finishRoll: rnd() < .5, placeWins: rnd() < .5, legs: pick([1, 2]), sets: pick([0, 0, 2]), out: rnd() < .3 ? [pick(SIDES).key] : [] });
+    const o = cleanOptions({ start: pick([301, 501, 701]), dice: DICE.map(d => d.key).filter(() => rnd() < .6), use: pick(["leg", "leg", "stack", "choose"]), normal: rnd() < .5, colours: rnd() < .4 ? pick([1, 2]) : 0, every: pick(["visit", "leg", "set", "match"]), finishRoll: rnd() < .5, placeWins: rnd() < .5, legs: pick([1, 2]), sets: pick([0, 0, 2]), out: rnd() < .3 ? [pick(SIDES).key] : [] });
     const n = 2 + Math.floor(rnd() * 4); let m = newMatch(o, n), steps = 0;
     while (m.phase !== "done" && steps++ < 40000) {
       if (m.phase === "splash") m = carryOn(o, m);
+      else if (m.phase === "pick") { const c = pick(legChoices(o, m)); m = pickDice(o, m, c); assert.equal(m.legWith, c); }
       else if (m.phase === "roll") {
         const long = o.every !== "visit" && !(o.finishRoll && m.seats[m.turn].left <= 170), from = (d: string) => SIDES.filter(s => s.die === d && !blocked(o, s.key, long, heldByOthers(m))).map(s => s.key);
-        const roll = o.use === "stack" ? o.dice.map(d => pick(from(d))) : [pick(from(pick(o.dice)))]; const next = setRoll(o, m, roll); assert.notEqual(next, m); m = next;
+        const now = diceNow(o, m), roll = o.use === "stack" ? now.map(d => pick(from(d))) : [pick(from(pick(now)))]; const next = setRoll(o, m, roll); assert.notEqual(next, m); m = next;
       } else {
         const best = m.visit!.left <= 170 ? route(m.roll, m.visit!, o.placeWins)?.[0] : null;
         const was = m, d = rnd() < .55 ? best ?? T(20) : pick(ALL); m = play(o, m, d);
@@ -156,10 +157,47 @@ test("a thousand random matches always end, with every sum right", () => {
       assert.ok(m.seats.every(s => s.left >= 0 && s.left !== 1 && Number.isInteger(s.left)));
     }
     assert.equal(m.phase, "done", `never ended: ${JSON.stringify(o)}`);
+    if (o.colours) assert.ok(coloursOf(o).every(c => m.seats[m.winner!].wins[c]! >= o.colours));
   }
 });
 test("the line under the scores says it plainly", () => {
   assert.equal(brief(["extra_turn", "kneel"], startVisit([], 501)), "6 darts this visit. Throw kneeling or sitting.");
   assert.equal(brief(["bonus50"], startVisit(["bonus50"], 40)), "Too low for the 50, so no bonus.");
   for (const s of SIDES) assert.ok(brief([s.key], startVisit([s.key], 501)).length > 5, side(s.key).name);
+});
+
+test("the leaflet's way: one dice picked for each leg, by whoever throws first, and rolled before every visit", () => {
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, legs: 2 }); assert.ok(isLeaflet(o)); assert.ok(isLeaflet(cleanOptions(LEAFLET)));
+  let m = newMatch(o, 2); assert.deepEqual([m.phase, legChoices(o, m)], ["pick", ["noob", "casual", "corrupt"]]);
+  m = pickDice(o, m, "casual"); assert.deepEqual([m.phase, diceNow(o, m), rollReady(o, m, ["even"]), rollReady(o, m, ["extra_dart"])], ["roll", ["casual"], false, true]);
+  assert.ok(canRepick(o, m)); assert.equal(repick(o, m).phase, "pick");
+  m = say(o, setRoll(o, m, ["lose_dart"]), M, M); assert.equal(canRepick(o, m), false, "not once someone has thrown");
+  m = say(o, setRoll(o, m, ["off_hand"]), M, M, M); assert.deepEqual([m.phase, m.turn], ["roll", 0], "a new roll every visit");
+  m = { ...m, seats: m.seats.map((s, i) => (i ? s : { ...s, left: 40 })) }; m = play(o, setRoll(o, m, ["off_hand"]), Db(20));
+  assert.deepEqual([m.phase, m.seats[0].wins, m.turn], ["splash", { casual: 1 }, 1]);
+  m = carryOn(o, m); assert.deepEqual([m.phase, m.legWith, m.turn], ["pick", null, 1]);
+});
+test("a normal leg has no dice in it at all", () => {
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, normal: true }); let m = pickDice(o, newMatch(o, 2), "normal");
+  assert.deepEqual([m.phase, m.roll, m.rolls], ["throw", [], []]); assert.ok(canRepick(o, m));
+  m = say(o, m, T(20), T(20), T(20)); assert.deepEqual([m.phase, m.turn, m.seats[0].left], ["throw", 1, 321]); assert.equal(canRepick(o, m), false);
+});
+test("wins on every colour: extra wins on one don't help, finished colours drop out, and you need them all", () => {
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, dice: ["noob"], normal: true, colours: 2, legs: 3, sets: 2 }); assert.deepEqual([o.legs, o.sets, coloursOf(o)], [1, 0, ["normal", "noob"]]);
+  let m = newMatch(o, 2);
+  const win = (who: number, c: "normal" | "noob") => {
+    if (m.phase === "splash") m = carryOn(o, m);
+    if (m.phase === "pick") m = pickDice(o, m, c);
+    assert.equal(m.legWith, c);
+    for (;;) { if (m.phase === "roll") m = setRoll(o, m, ["place"]); if (m.turn === who) break; m = say(o, m, M, M, M); }
+    m = { ...m, seats: m.seats.map((s, i) => (i === who ? { ...s, left: 40 } : s)), visit: startVisit(m.roll, 40) }; m = play(o, m, Db(20));
+  };
+  win(0, "normal"); win(0, "normal"); win(0, "normal"); assert.notEqual(m.phase, "done");
+  win(1, "normal"); win(1, "normal"); assert.deepEqual(legChoices(o, m), ["noob"], "everyone has their normal wins"); assert.equal(carryOn(o, m).phase, "roll", "so there's nothing to pick");
+  win(1, "noob"); win(0, "noob"); assert.notEqual(m.phase, "done"); win(0, "noob");
+  assert.deepEqual([m.phase, m.winner, m.seats.map(s => s.wins)], ["done", 0, [{ normal: 3, noob: 2 }, { normal: 2, noob: 1 }]]);
+});
+test("a roll can't outlast a dice that changes every leg", () => {
+  assert.deepEqual(["visit", "leg", "set", "match"].map(e => cleanOptions({ ...DEFAULT_OPTIONS, every: e, sets: 2 }).every), ["visit", "leg", "leg", "leg"]);
+  assert.deepEqual([cleanOptions({ ...DEFAULT_OPTIONS, use: "stack", normal: true, colours: 3 })].map(o => [o.normal, o.colours]), [[false, 0]]);
 });

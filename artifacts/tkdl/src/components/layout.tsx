@@ -8,7 +8,7 @@ import { ResumeNudge } from "@/components/ResumeNudge";
 import { SeasonalTheme } from "@/components/SeasonalTheme";
 import { WelcomeTour } from "@/components/WelcomeTour";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, Clapperboard, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, Gift, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
+import { Camera, Clapperboard, Dices, Globe, Volume2, Gauge, Trophy, Users, History, Medal, Shield, Plus, Target, LayoutDashboard, BookOpen, Menu, X, Swords, Dumbbell, CircuitBoard, Star, Award, UserCircle, LogIn, MessageSquare, Bell, Skull, Flame, Tv, Sparkles, Gift, ChevronLeft, CalendarDays, Download, RefreshCw, Radio, Images, Briefcase, ChevronDown, ChevronRight, ScrollText } from "lucide-react";
 import { ReactNode, useEffect, useRef, useState } from "react";
 import { useGetStatsSummary, useGetLeaderboard } from "@workspace/api-client-react";
 import { useAuth } from "@/context/auth";
@@ -290,6 +290,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const wrappedOn = useFeature("wrapped");
   const clipsOn = useFeature("clips");
   const trainingOn = useFeature("training");
+  const diceOn = useFeature("dice_darts");
   const autoscoreOn = useFeature("autoscore_lab");
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
@@ -300,7 +301,7 @@ export function Layout({ children }: { children: ReactNode }) {
   const toggleCaller = () => { const on = !isCallerOn(); setCallerOn(on); if (on) callerCall(["game_on"]); else stopCalls(); };
   // Inside a Career save, Career has its own bottom bar; the league ticker and app nav would pull you out of it.
   const inCareerSave = /^\/career\/[^/]+/.test(location);
-  const matchInProgressRoute = /^\/(play|practice|master501|card-clash|boss-battle|board-curse)(\/|$)/.test(location) || /^\/tour\/[^/]+/.test(location);
+  const matchInProgressRoute = /^\/(play|practice|dice-darts|master501|card-clash|boss-battle|board-curse)(\/|$)/.test(location) || /^\/tour\/[^/]+/.test(location);
 
   useEffect(() => {
     const onInstallPrompt = (event: Event) => {
@@ -416,7 +417,7 @@ export function Layout({ children }: { children: ReactNode }) {
       ...leagueNav.filter(i => i.href === "/rules"),
     ] },
     { key: "practice", label: "Practice & Arcade", color: "#00e5a0", show: true, items: [
-      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
+      ...practiceNav, ...(trainingOn ? [{ href: "/training", label: "Training", icon: Dumbbell }] : []), ...(diceOn ? [{ href: "/dice-darts", label: "Dice Darts", icon: Dices }] : []), ...master501Nav, ...dynamicBotNav, ...dynamicBossBattleNav, ...dynamicBoardCurseNav,
     ] },
     // Career (A6) is listed only when the tour_career_2 flag makes it available to this account.
     { key: "tour", label: "Tour", color: "#6366f1", show: true, items: careerAvailable ? tourModeNav : tourModeNav.filter(i => i.href !== "/career") },

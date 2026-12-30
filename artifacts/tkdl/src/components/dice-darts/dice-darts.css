@@ -1,6 +1,6 @@
 /* Dice Darts. The scorer sits in the X01 scorer's frame (modern-x01.css); set-up sits on the practice Ready step. */
 .dd-root,.dd-setup{--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c}
-.noob{--c:var(--noob);--ct:#a6ebba}.casual{--c:var(--casual);--ct:#b5d8ff}.corrupt{--c:var(--corrupt);--ct:#ffaca5}
+.noob{--c:var(--noob);--ct:#a6ebba}.casual{--c:var(--casual);--ct:#b5d8ff}.corrupt{--c:var(--corrupt);--ct:#ffaca5}.normal{--c:#e8e5f2;--ct:#fff}
 .dd-die{display:grid;place-items:center;width:var(--f);height:var(--f);flex:none;border-radius:calc(var(--f)*.27);background:linear-gradient(160deg,#2a2833,#111017);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 14px rgba(0,0,0,.45)}
 .dd-die i{display:grid;align-content:center;justify-items:center;width:86%;height:86%;box-sizing:border-box;border-radius:50%;border:max(2.5px,calc(var(--f)*.03)) solid var(--c);font-style:normal;text-align:center}
 .dd-die b{font:700 calc(var(--f)*.155)/1.1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;white-space:nowrap}
@@ -68,7 +68,7 @@
 /* Between visits */
 .dd-splash{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto}
 .dd-boom{--f:min(34vw,16vh,140px);display:grid;justify-items:center;gap:6px;margin-top:clamp(6px,2vh,24px);text-align:center}
-.dd-boom .dd-die{--c:var(--noob)}.dd-boom p{margin:8px 0 0;font-size:16px;color:#d3cfdf}
+.dd-splash.counter .dd-boom .dd-die{--c:var(--noob)}.dd-splash.leg .dd-boom .dd-die{--f:84px}.dd-boom p{margin:8px 0 0;font-size:16px;color:#d3cfdf}
 .dd-boom strong{font:700 clamp(64px,24vw,104px)/.95 Oswald,sans-serif;color:#ffd24a}.dd-boom .nm{font-size:clamp(40px,14vw,64px);text-transform:uppercase;overflow-wrap:anywhere}
 .dd-splash ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .dd-splash li{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;border:1.5px solid rgba(255,0,92,.55);background:rgba(255,0,92,.13)}
@@ -105,3 +105,45 @@
 .dd-back article{padding:14px;border-radius:18px;border:1px solid rgba(255,255,255,.1);background:#120e1b}
 .dd-back header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.dd-back header b{font:700 1.05rem Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
 .dd-back header span{font-size:12.5px;color:#b9b5c9}.dd-back .dd-chips{margin-top:10px;--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c}.dd-back .dd-chips span{height:26px;font-size:12.5px}
+
+/* One dice a leg, and wins on each colour */
+.dd-legpick{justify-content:flex-start;overflow-y:auto}
+.dd-cols{display:grid;gap:10px;margin-top:6px}
+.dd-cols button{--f:clamp(52px,8.4vh,72px);display:flex;align-items:center;gap:16px;padding:clamp(8px,1.3vh,14px) 16px;border-radius:20px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 13%,#100e17);color:#fff;text-align:left}
+.dd-cols button b{display:block;font:700 23px/1.2 Oswald,sans-serif;letter-spacing:.03em}.dd-cols button small{font-size:14px;color:#d3cfdf}
+.dd-root .dd-cols button:disabled{opacity:1;border-color:rgba(255,255,255,.14);background:transparent}.dd-cols button:disabled .dd-die{opacity:.35}.dd-cols button:disabled b{color:#a9a6b8}
+.dd-table{list-style:none;margin:6px 0 0;padding:4px 14px;border-radius:16px;background:rgba(255,255,255,.05)}
+.dd-table li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}.dd-table li+li{border-top:1px solid rgba(255,255,255,.08)}
+.dd-table li>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.dd-tally{display:inline-flex;gap:4px;flex:none}
+.dd-tally i{display:grid;place-items:center;min-width:18px;height:18px;box-sizing:border-box;border-radius:6px;border:1.5px solid var(--c);color:var(--ct);font:700 12px/1 Oswald,sans-serif;font-style:normal}
+.dd-tally i.full{background:var(--c);color:#0b0a12}
+.dd-tally.big{gap:6px}.dd-tally.big i{display:flex;align-items:baseline;justify-content:center;gap:1px;min-width:40px;height:30px;line-height:27px;padding:0 6px;border-radius:9px;font-size:17px}.dd-tally.big i.full{align-items:center}.dd-tally.big small{font-size:11.5px;opacity:.75}
+.dd-scores.lots .dd-tally{gap:2px}.dd-scores.lots .dd-tally i{min-width:15px;height:16px;border-radius:5px;font-size:11px}
+.dd-splash li .dd-tally{margin-left:auto}
+
+.dd-scores:not(.lots) .dd-tally{margin-top:4px}
+
+/* Its own page */
+.dd-page{--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c;max-width:560px;margin:0 auto;padding:8px 4px 110px;color:#fff}
+.dd-hero{display:flex;align-items:center;gap:16px;margin:6px 0 20px}.dd-hero h1{margin:0;font:700 clamp(34px,10vw,46px)/1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.dd-hero p{margin:6px 0 0;font-size:14.5px;line-height:1.4;color:#cfcbdc}.dd-hero .trio{position:relative;flex:none;width:112px;height:94px}.dd-hero .trio .dd-die{--f:48px;position:absolute}.dd-hero .trio .dd-die:nth-child(1){left:0;bottom:0;transform:rotate(-9deg)}.dd-hero .trio .dd-die:nth-child(2){right:0;bottom:2px;transform:rotate(8deg)}.dd-hero .trio .dd-die:nth-child(3){left:33px;top:0}
+.dd-page h3{margin:0 0 8px;font:600 14px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#c9c5d8}
+.dd-who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.dd-who button{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 2px 10px;border-radius:16px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:#dcd8e8;cursor:pointer}
+.dd-who button.on{border-color:#ffd24a;background:rgba(255,210,74,.12);color:#fff}.dd-who button:disabled{opacity:.45;cursor:default}
+.dd-who .av{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;overflow:hidden;background:#2a2638;font:700 19px Oswald,sans-serif}.dd-who .av img{width:100%;height:100%;object-fit:cover}
+.dd-who b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.dd-who em{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd24a;color:#1a1200;font:700 13px Oswald,sans-serif;font-style:normal}
+.dd-start{position:sticky;bottom:0;z-index:5;width:100%;height:58px;border:0;border-radius:16px;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 10px 30px rgba(0,0,0,.6);color:#1a1200;font:700 20px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.dd-start:disabled{background:#2b2833;color:#b9b5c9;cursor:default}
+.dd-mode{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:#17151f}.dd-mode span{flex:1;font-size:14px;line-height:1.4;color:#dcd8e8}.dd-mode b{display:block;font-size:15px;color:#fff}
+.dd-mode button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#ffd24a;color:#1a1200;font:700 13px Inter,sans-serif;cursor:pointer}
+.dd-cw{display:grid;gap:10px}.dd-cw .dd-tally{justify-self:start}
+
+/* A crowd: the dice dot sits beside the score, clear of the wins, and a leg won still shows everyone and the button. */
+.dd-scores.lots .mx-card:has(.dd-tally) .dd-dots{bottom:30px}
+.dd-splash.leg:has(li:nth-child(6)) .dd-boom .dd-die{display:none}
+.dd-splash.leg:has(li:nth-child(6)) .dd-boom .nm{font-size:40px;line-height:1.1}
+.dd-splash.leg:has(li:nth-child(6)) ul{gap:5px}
+.dd-splash.leg:has(li:nth-child(6)) li{padding-top:4px;padding-bottom:4px;min-height:0}

@@ -31,8 +31,8 @@ router.get("/game-types", async (req, res): Promise<void> => {
   const gauntletOn = await isFeatureAvailable(FEATURES.GAUNTLET, (req.session as any)?.isAdmin === true).catch(() => false);
   // The training games (Two Thirds, Big Fish...) likewise wait for the "training" switch.
   const trainingOn = await isFeatureAvailable(FEATURES.TRAINING, (req.session as any)?.isAdmin === true).catch(() => false);
-  // Dice Darts is Practice only (and waits for its own switch), so only the Practice page asks for it.
-  const diceOn = req.query.for === "practice" && await isFeatureAvailable(FEATURES.DICE_DARTS, (req.session as any)?.isAdmin === true).catch(() => false);
+  // Dice Darts has its own page (and waits for its own switch), so nothing else lists it.
+  const diceOn = req.query.for === "dice" && await isFeatureAvailable(FEATURES.DICE_DARTS, (req.session as any)?.isAdmin === true).catch(() => false);
   const rows = all.filter(g => (g.key !== "gauntlet" || gauntletOn) && (g.engine !== "DiceDarts" || diceOn) && (g.engine !== "Training" || trainingOn));
   const plays = gamePopularity(await playCounts(), rows);
   res.set("Cache-Control", "private, max-age=300");

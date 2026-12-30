@@ -134,7 +134,7 @@ export async function initializeFeatureFlags() {
         featureName: FEATURES.DICE_DARTS,
         enabled: false,
         adminTestMode: true,
-        description: "Dice Darts - 301/501/701 in Practice with challenge dice: roll the real dice, tap the side, and the scorer applies it (admin preview only until switched live for everyone)",
+        description: "Dice Darts - 301/501/701 with challenge dice: roll the real dice, tap the side, and the scorer applies it (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SCOUTING_REPORTS,
