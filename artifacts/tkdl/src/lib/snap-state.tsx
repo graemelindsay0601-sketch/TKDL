@@ -16,11 +16,15 @@
  * Keys are "<Component>.<variable>", written by hand-free conversion, so two
  * scorers never share a key. Outside a provider useSnapState is just useState.
  */
-import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from "react";
 
 export type SnapValues = Record<string, unknown>;
 
-type SnapStore = { values: SnapValues; changed: () => void };
+type SnapStore = {
+  values: SnapValues; changed: () => void;
+  /** Undo (see useGameUndo): how to put each value back, what to clear, timers still to go off, and the game before each dart. */
+  put: Map<string, (v: unknown) => void>; cleared: Set<() => void>; timers: Set<ReturnType<typeof setTimeout>>; before: SnapValues[];
+};
 
 const SnapCtx = createContext<SnapStore | null>(null);
 
@@ -51,7 +55,7 @@ export function SnapStateProvider({ initial, onChange, children }: {
     let timer: number | null = null;
     const flush = () => { timer = null; onChangeRef.current({ ...values }); };
     return {
-      values,
+      values, put: new Map(), cleared: new Set(), timers: new Set(), before: [],
       changed: () => {
         if (timer !== null) return;
         timer = window.setTimeout(flush, 120);
@@ -75,12 +79,14 @@ export function useSnapState<T>(key: string, init?: T | (() => T)): [T, Dispatch
     if (store && Object.prototype.hasOwnProperty.call(store.values, key)) return store.values[key] as T;
     return typeof init === "function" ? (init as () => T)() : (init as T);
   });
-  useEffect(() => {
+  // Before other effects, so "Next player" (which throws the rest of the visit from an effect) sees where things stand.
+  useLayoutEffect(() => {
     if (!store) return;
     if (isPlain(value)) store.values[key] = value;
     else delete store.values[key];
     store.changed();
   }, [store, key, value]);
+  usePut(store, key, setValue as (v: unknown) => void);
   return [value, setValue];
 }
 
@@ -92,6 +98,57 @@ export function useSnapState<T>(key: string, init?: T | (() => T)): [T, Dispatch
 export function useSnapRef<T>(key: string, init: () => T): MutableRefObject<T> {
   const store = useContext(SnapCtx);
   const [ref] = useState<MutableRefObject<T>>(() => ({ current: store && Object.prototype.hasOwnProperty.call(store.values, key) ? structuredClone(store.values[key]) as T : init() }));
-  useEffect(() => { if (store) store.values[key] = ref.current; });
+  useLayoutEffect(() => { if (store) store.values[key] = ref.current; });
+  usePut(store, key, v => { ref.current = v as T; });
   return ref;
+}
+
+function usePut(store: SnapStore | null, key: string, put: (v: unknown) => void) {
+  const latest = useRef(put); latest.current = put;
+  useLayoutEffect(() => {
+    if (!store) return;
+    const f = (v: unknown) => latest.current(v);
+    store.put.set(key, f);
+    return () => { if (store.put.get(key) === f) store.put.delete(key); };
+  }, [store, key]);
+}
+
+/** Is this inside a provider already? (GameScorer brings its own when the page has none.) */
+export const useHasSnapState = () => useContext(SnapCtx) !== null;
+/** The game's pending timers, so Undo can call off what the undone dart had set going. */
+export const useSnapTimers = () => useContext(SnapCtx)?.timers ?? null;
+/** For a message on screen that isn't part of the game: clear it when a dart is undone. */
+export function useOnUndo(clear: () => void) {
+  const store = useContext(SnapCtx);
+  const latest = useRef(clear); latest.current = clear;
+  useEffect(() => { if (!store) return; const f = () => latest.current(); store.cleared.add(f); return () => { store.cleared.delete(f); }; }, [store]);
+}
+
+/**
+ * One Undo for every party and group game (Graeme, 30 Dec 2026: "if a dart is undone it should just correct"). Many of
+ * them only took the dart off the screen and kept what it had done. The whole game is remembered before each dart and
+ * put back as it was, into the previous player's turn if need be. `undo` is false when there is nothing to go back to
+ * (straight after reopening the app), and the game's own Undo is used instead.
+ */
+export function useGameUndo(): { remember: () => void; undo: () => boolean } | null {
+  const store = useContext(SnapCtx);
+  if (!store) return null;
+  return {
+    remember: () => {
+      try { store.before.push(structuredClone(store.values)); if (store.before.length > 60) store.before.shift(); } catch { store.before.length = 0; }
+      store.changed(); // a dart that changes nothing on screen is still a dart thrown
+    },
+    undo: () => {
+      const was = store.before.pop();
+      if (!was) return false;
+      store.timers.forEach(clearTimeout); store.timers.clear();
+      for (const [key, put] of store.put) {
+        if (!Object.prototype.hasOwnProperty.call(was, key)) continue;
+        if (JSON.stringify(was[key]) !== JSON.stringify(store.values[key])) { store.values[key] = was[key]; put(was[key]); }
+      }
+      store.cleared.forEach(f => f());
+      store.changed();
+      return true;
+    },
+  };
 }
