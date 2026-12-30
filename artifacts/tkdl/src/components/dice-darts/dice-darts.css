@@ -45,7 +45,7 @@
 .dd-chips button{margin:-7px 0 -7px auto;min-height:44px;padding:0 4px;border:0;background:transparent;color:#d3cfdf;font-size:13.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .dd-slots{flex:none;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px}
 .dd-slots div{display:grid;place-items:center;height:40px;border-radius:11px;background:#08070c;border:1.5px solid rgba(255,255,255,.12);font:700 16px Oswald,sans-serif;color:#8e8aa0}
-.dd-slots .done{color:#fff}.dd-slots .nil{color:#9a96ab;text-decoration:line-through}.dd-slots .next{border-color:#ffd24a}
+.dd-slots .done{color:#fff}.dd-slots .nil{color:#9a96ab}.dd-slots .next{border-color:#ffd24a}
 .dd-note{flex:none;min-height:20px;text-align:center;font:600 15.5px/1.25 Oswald,sans-serif;letter-spacing:.03em;color:#d3cfdf}.dd-note.way{color:#ffd24a;font-size:18px;white-space:pre-wrap}.dd-note.bust{color:#ff8db3}
 .dd-root .mx-grid .hi,.dd-root .mx-row4 .hi{border-color:#ffd24a;background:linear-gradient(180deg,rgba(255,210,74,.34),#1d1708);box-shadow:0 0 14px rgba(255,210,74,.3)}
 .dd-root .dd-dead:not(.hi){background:#100f15;border-color:rgba(255,255,255,.08)}.dd-root .dd-dead:not(.hi) span{background:none;color:#77738a}.dd-root .mx-row4 .dd-dead:not(.hi){color:#77738a}
@@ -147,3 +147,10 @@
 .dd-splash.leg:has(li:nth-child(6)) .dd-boom .nm{font-size:40px;line-height:1.1}
 .dd-splash.leg:has(li:nth-child(6)) ul{gap:5px}
 .dd-splash.leg:has(li:nth-child(6)) li{padding-top:4px;padding-bottom:4px;min-height:0}
+
+/* What each dart was worth once the dice had its say, and the +50 as it comes off */
+.dd-slots div{align-content:center;line-height:1.05}.dd-slots small{font:600 11.5px/1.1 Inter,sans-serif;color:#cbc7d8}.dd-slots .nil small{color:#a9a5b9}
+.dd-slots .bonus{border-color:#58a9ff;background:rgba(88,169,255,.18);color:#fff}.dd-slots .bonus small{color:#cfe5ff}
+.dd-now p em{font-style:normal;color:#ffd24a}
+.dd-root .dd-dead:not(.hi):disabled{opacity:.45}
+@media (max-height:700px){.dd-slots div{height:34px}.dd-slots small{font-size:10.5px}}

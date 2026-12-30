@@ -178,8 +178,10 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
   const v = m.visit!, n = dartsFor(m.roll), sides = m.roll.map(side);
   useEffect(() => { setMult(1); }, [m.darts.length, m.turn]);
   const way = useMemo(() => (v.left <= 340 && m.phase === "throw" ? route(m.roll, v, o.placeWins) : null), [m.roll, v, o.placeWins, m.phase]);
-  const fire = (segment: number, multiplier: 1 | 2 | 3) => { if (busy) return; onDart({ segment, multiplier, value: segment * multiplier, label: dartName({ segment, multiplier }) }); setMult(1); };
+  const fire = (segment: number, multiplier: 1 | 2 | 3) => { if (busy) return; onDart({ segment, multiplier, value: segment * multiplier, label: dartName({ segment, multiplier }) }); };
+  // Graeme, 30 Dec 2026: faded numbers could still be tapped, so it looked like the dice did nothing. What can't count can't be tapped.
   const dead = (segment: number, multiplier: number) => counts(m.roll, v, { segment, multiplier }) === 0 && !(multiplier === 2 && !v.open);
+  const anyDead = !v.open || Array.from({ length: 20 }, (_, i) => i + 1).some(x => dead(x, 1)) || dead(25, 1);
   const next = way?.[0], placing = m.roll.includes("place") && v.thrown === 0;
   const sofar = m.seats[m.turn].left - v.left, togo = n - v.thrown;
   const note = m.note && m.note !== "bust" ? m.note : way ? `${way.map(dartName).join("  ")} to win`
@@ -190,21 +192,22 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
       <div className="dd-now">
         <div className="dd-chips">{sides.map(s => <span key={s.key} className={s.die}><i />{s.name}</span>)}{!sides.length && <span className="normal"><i />Normal leg</span>}
           {(sides.length ? m.fresh && !m.darts.length : canRepick(o, m)) && <button onClick={onChange}>Change</button>}</div>
-        <p>{sides.length ? brief(m.roll, v) : "No dice this leg, just darts."}{sides.some(s => s.clear) && <b> Keep everyone well back.</b>}</p>
+        <p>{sides.length ? brief(m.roll, v) : "No dice this leg, just darts."}{sides.some(s => s.clear) && <b> Keep everyone well back.</b>}{anyDead && <em> {v.open ? "Hit anything else? Tap Miss." : "Tap Double first. Anything else is a Miss."}</em>}</p>
       </div>
-      <div className="dd-slots" style={{ ["--n" as string]: n }} aria-live="polite">
-        {Array.from({ length: n }, (_, i) => { const x = m.darts[i]; return <div key={i} className={x ? x.c || !x.d.segment ? "done" : "done nil" : i === m.darts.length ? "next" : ""}>{x ? dartName(x.d) : i + 1}</div>; })}
+      <div className="dd-slots" style={{ ["--n" as string]: n + (v.bonus ? 1 : 0) }} aria-live="polite">
+        {v.bonus > 0 && <div className="bonus">+50<small>off</small></div>}
+        {Array.from({ length: n }, (_, i) => { const x = m.darts[i]; return <div key={i} className={x ? x.c || !x.d.segment ? "done" : "done nil" : i === m.darts.length ? "next" : ""}>{x ? <>{dartName(x.d)}<small>{x.c}</small></> : i + 1}</div>; })}
       </div>
       <div className={`dd-note${m.note ? " bust" : ""}${way ? " way" : ""}`}>{note}</div>
       <div className="mx-mult" role="group" aria-label="Ring">
         {([1, 2, 3] as const).map(x => <button key={x} className={`m${x}${mult === x ? " on" : ""}`} aria-pressed={mult === x} disabled={busy} onClick={() => setMult(mult === x ? 1 : x)}>{["Single", "Double", "Treble"][x - 1]}</button>)}
       </div>
       <div className={`mx-grid mult-${mult}`}>
-        {Array.from({ length: 20 }, (_, i) => 20 - i).map(s => <button key={s} disabled={busy} className={`${next?.segment === s && next.multiplier === mult ? "hi" : ""}${dead(s, mult) ? " dd-dead" : ""}`} onClick={() => fire(s, mult)}><span>{s}</span></button>)}
+        {Array.from({ length: 20 }, (_, i) => 20 - i).map(s => <button key={s} disabled={busy || dead(s, mult)} className={`${next?.segment === s && next.multiplier === mult ? "hi" : ""}${dead(s, mult) ? " dd-dead" : ""}`} onClick={() => fire(s, mult)}><span>{s}</span></button>)}
       </div>
       <div className="mx-row4">
-        <button className={`bull25${next?.segment === 25 && next.multiplier === 1 ? " hi" : ""}${dead(25, 1) ? " dd-dead" : ""}`} disabled={busy} onClick={() => fire(25, 1)}>25</button>
-        <button className={`bull50${next?.segment === 25 && next.multiplier === 2 ? " hi" : ""}${dead(25, 2) ? " dd-dead" : ""}`} disabled={busy} onClick={() => fire(25, 2)}>Bull</button>
+        <button className={`bull25${next?.segment === 25 && next.multiplier === 1 ? " hi" : ""}${dead(25, 1) ? " dd-dead" : ""}`} disabled={busy || dead(25, 1)} onClick={() => fire(25, 1)}>25</button>
+        <button className={`bull50${next?.segment === 25 && next.multiplier === 2 ? " hi" : ""}${dead(25, 2) ? " dd-dead" : ""}`} disabled={busy || dead(25, 2)} onClick={() => fire(25, 2)}>Bull</button>
         <button className="ghost" disabled={busy} onClick={onMiss}>Miss</button>
         <button className="ghost" onClick={onUndo}>Undo</button>
       </div>
