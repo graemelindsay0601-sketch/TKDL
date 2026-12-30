@@ -3,10 +3,10 @@
 .dd-scene::before{content:"";position:absolute;inset:0;background:radial-gradient(75% 46% at 50% 30%,color-mix(in srgb,var(--lit) 34%,#07060b),#07060b 78%);animation:dds-in .3s both}
 .dd-scene>*{position:relative}
 .dd-scene .rays{position:absolute;left:50%;top:26%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:repeating-conic-gradient(color-mix(in srgb,var(--lit) 16%,transparent) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(closest-side,#000 4%,transparent 42%);mask:radial-gradient(closest-side,#000 4%,transparent 42%);animation:dds-spin 26s linear infinite,dds-in .5s .8s both}
-.dd-scene .flash{position:absolute;inset:0;background:radial-gradient(60% 34% at 50% 28%,#fff,transparent);opacity:0;animation:dds-flash .5s 1.02s}
+.dd-scene .flash{position:absolute;inset:0;background:radial-gradient(60% 34% at 50% 28%,#fff,transparent);opacity:0;animation:dds-flash .5s var(--hit)}
 .dd-scene .who{margin:0;font:600 18px Oswald,sans-serif;letter-spacing:.04em;color:#ece8f6}
 .dd-root .dd-scene .dd-stage{flex:none;min-height:0;width:100%;height:clamp(110px,27vh,260px);max-height:none}.dd-root .dd-scene.multi .dd-stage{height:clamp(86px,20vh,200px)}
-.dd-scene .shake{width:100%;display:grid;justify-items:center;gap:inherit;animation:dds-shake .34s 1.02s}
+.dd-scene .shake{width:100%;display:grid;justify-items:center;gap:inherit;animation:dds-shake .34s var(--hit)}
 .dd-scene .one{display:grid;justify-items:center;width:100%;gap:clamp(4px,1vh,10px)}
 .dd-scene h2{margin:0;font:700 clamp(38px,12.4vw,60px)/1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--ct);text-shadow:0 0 30px color-mix(in srgb,var(--c) 85%,transparent),0 3px 0 rgba(0,0,0,.5);animation:dds-slam .36s var(--at) both cubic-bezier(.2,.9,.3,1.1)}
 .dd-scene .one p{margin:0;font-size:17px;line-height:1.35;color:#f3f0fa;animation:dds-in .3s calc(var(--at) + .3s) both}
@@ -14,7 +14,7 @@
 .dd-scene .rows{display:grid;gap:8px;width:100%;margin:0;padding:0;list-style:none}
 .dd-scene .rows li{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:18px;border:1.5px solid color-mix(in srgb,var(--c) 75%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 30%,#0f0d15),#0f0d15 80%);text-align:left;animation:dds-row .4s var(--at) both cubic-bezier(.2,.9,.3,1.1)}
 .dd-scene .rows b{display:block;font:700 21px/1.12 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--ct)}.dd-scene .rows small{display:block;margin-top:3px;font-size:13.5px;line-height:1.3;color:#ece8f6}
-.dd-scene .safe{margin:0;font-size:14.5px;font-weight:600;color:#ffaca5}
+.dd-scene .safe{animation:dds-in .3s calc(var(--hit) + .4s) both;margin:0;font-size:14.5px;font-weight:600;color:#ffaca5}
 .dd-scene .go{display:grid;justify-items:center;gap:9px;margin-top:clamp(2px,1vh,12px);font:600 16px Oswald,sans-serif;letter-spacing:.04em;color:#ffd24a}
 .dd-scene .go i{display:block;width:150px;height:4px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.dd-scene .go i::after{content:"";display:block;height:100%;background:#ffd24a;transform-origin:0 50%;animation:dds-bar var(--len) linear both}
 .dd-scene.leg h2{font-size:clamp(52px,17vw,84px)}.dd-root .dd-scene.leg .dd-stage{height:clamp(150px,34vh,330px)}
@@ -61,3 +61,7 @@
 @media (min-width:700px) and (min-height:900px){.dd-root .dd-scene{padding-left:max(30px,calc(50% - 340px));padding-right:max(30px,calc(50% - 340px))}.dd-scene .who{font-size:30px}.dd-scene h2{font-size:96px}.dd-scene .one p{font-size:28px}.dda{width:min(100%,600px)}.dd-scene .rows li{padding:16px 26px 16px 16px;gap:24px}.dd-scene .rows b{font-size:38px}.dd-scene .rows small{font-size:23px}.dd-scene .go{font-size:25px}.dd-scene .safe{font-size:24px}}
 .lite-motion .dd-scene .rays{display:none}.lite-motion .dda .only-dbl .bed,.lite-motion .dda .only-dbl .trb,.lite-motion .dda .only-bull .bed,.lite-motion .dda .only-bull .ring{opacity:.16}.lite-motion .dda :is(.drop,.stand){display:none}
 .lite-motion .dda .bare .fl{display:none}.lite-motion .dda .flip{transform:rotate(180deg)}.lite-motion .dda .swap{transform:translateX(44px) scaleX(-1)}.lite-motion .dda .back{transform:translateX(-62px)}.lite-motion .dda :is(.tile.no text,.fade,.old){opacity:.4}.lite-motion .dda .only-dbl .dbl{fill:#ffd24a}
+.dd-scene .rows li:has(>i){grid-template-columns:26px minmax(0,1fr);padding:12px 16px}.dd-scene .rows li>i{width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:4px solid var(--c)}
+.dd-root .dd-scene.thrown .dd-stage{height:clamp(120px,30vh,290px)}.dd-root .dd-scene.thrown.multi .dd-stage{height:clamp(96px,24vh,240px)}
+.dd-scene.thrown .rays{animation-delay:0s,calc(var(--hit) - .2s)}
+.dd-scene .dd-stage{animation:dds-shake .34s var(--hit)}

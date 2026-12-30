@@ -293,3 +293,36 @@
 .dd-splash:has(li:nth-child(4)) .dd-stage{height:clamp(84px,14vh,170px)}.dd-splash:has(li:nth-child(4)) .dd-boom{margin-top:0}
 @media (max-height:700px){.dd-splash .dd-stage{height:104px}.dd-splash:has(li:nth-child(4)) .dd-stage{height:76px}.dd-splash:has(li:nth-child(4)) li{padding:7px 14px}.dd-splash:has(li:nth-child(4)) .dd-boom strong:not(.nm){font-size:54px}}
 @media (max-height:600px){.dd-splash:has(li:nth-child(4)) .dd-stage{display:none}}
+
+/* The "i" beside each choice, and its sheet */
+.dd-opt{position:relative;display:grid;grid-template-columns:minmax(0,1fr);min-width:0}
+.dd-opt>button.dd-i{position:absolute;right:4px;top:50%;width:48px;height:48px;min-height:0;margin-top:-24px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
+.dd-opt>.dd-i span{display:grid;place-items:center;box-sizing:border-box;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.6);color:#fff;font:700 15px/1 Georgia,serif;font-style:italic}
+.dd-i:focus-visible{outline:2px solid #ffd24a;outline-offset:-4px;border-radius:50%}
+.dd-opt.die>button.dd-i{top:-4px;right:-5px;margin:0}.dd-opt.die>.dd-i span{width:22px;height:22px;font-size:13px}
+.dd-ways .dd-opt>button:first-child,.dd-cols .dd-opt>button:first-child{padding-right:56px}
+.dd-sheet{--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c;width:min(100vw,520px);max-width:none;max-height:88dvh;margin:auto auto 0;padding:0;border:0;background:none;color:#fff;overflow:visible}
+.dd-sheet::backdrop{background:rgba(4,3,8,.78)}
+.dd-sheet>div{max-height:88dvh;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding:18px 20px calc(18px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;border:1px solid color-mix(in srgb,var(--c,#ffd24a) 60%,transparent);border-bottom:0;background:linear-gradient(170deg,color-mix(in srgb,var(--c,#ffd24a) 22%,#131019),#131019 42%);animation:dd-up .26s both cubic-bezier(.2,.8,.3,1)}
+@keyframes dd-up{from{transform:translateY(60px);opacity:0}}
+.dd-sheet header{display:flex;align-items:center;justify-content:space-between;gap:12px}.dd-sheet h2{margin:0;font:700 30px/1.1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff}
+.dd-sheet header button{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-8px;border:0;border-radius:50%;background:rgba(255,255,255,.09);color:#fff;cursor:pointer}
+.dd-sheet p{margin:8px 0 0;font-size:15.5px;line-height:1.45;color:#e9e5f3}
+.dd-sheet ol{display:grid;gap:12px;margin:14px 0 0;padding:0;list-style:none;counter-reset:n}.dd-sheet ol li{counter-increment:n;display:grid;grid-template-columns:28px 1fr;gap:12px;font-size:16px;line-height:1.45;color:#f1eef8}
+.dd-sheet ol li::before{content:counter(n);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--c,#ffd24a);color:#14101c;font:700 16px Oswald,sans-serif}
+.dd-sheet ul{display:grid;gap:4px;margin:12px 0 0;padding:0;list-style:none;--f:54px}.dd-sheet ul li{display:flex;align-items:center;gap:14px;padding:5px 0}.dd-sheet ul li>span>b{display:block;font:700 18px/1.2 Oswald,sans-serif;letter-spacing:.02em;color:var(--ct)}.dd-sheet ul li>span>small{font-size:14.5px;line-height:1.35;color:#e4e0ef}
+.dd-sheet .dd-go{position:sticky;bottom:0;width:100%;margin-top:18px;box-shadow:0 0 0 20px #131019;cursor:pointer}
+@media (min-width:700px) and (min-height:900px){.dd-sheet{width:640px;margin:auto}.dd-sheet>div{border-radius:26px;border-bottom:1px solid color-mix(in srgb,var(--c,#ffd24a) 60%,transparent)}}
+
+/* Real dice, or the app rolls */
+.dd-got{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dd-got button{display:grid;align-content:start;gap:4px;min-height:84px;padding:13px 14px;border-radius:18px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);color:#fff;text-align:left;cursor:pointer}
+.dd-got button.on{border-color:#ffd24a;background:linear-gradient(140deg,rgba(255,210,74,.22),rgba(255,210,74,.05))}.dd-got b{font:700 18px/1.2 Oswald,sans-serif;letter-spacing:.02em}.dd-got small{font-size:13.5px;line-height:1.35;color:#cbc7d8}
+.dd-virtual .dd-stage{flex:1 1 220px;max-height:none}.dd-virtual .dd-cols{flex:none}
+.dd-has{display:flex;align-items:center;gap:14px;min-height:62px;box-sizing:border-box;padding:10px 56px 10px 16px;border-radius:20px;border:1.5px solid color-mix(in srgb,var(--c) 60%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 26%,#100e17),#100e17 72%)}
+.dd-has>i{flex:none;width:26px;height:26px;box-sizing:border-box;border-radius:50%;border:4px solid var(--c)}.dd-has b{display:block;font:700 19px/1.2 Oswald,sans-serif;letter-spacing:.03em}.dd-has small{display:block;font-size:13px;line-height:1.35;color:#d3cfdf}
+.dd-virtual .dd-cols .dd-opt>button:not(.on):not(.dd-i){border-color:rgba(255,255,255,.16);background:#100e17}
+.dd-go.big{height:66px;font-size:23px!important}
+@media (max-height:700px){.dd-virtual .dd-cols{gap:6px}.dd-has{min-height:48px;padding-top:5px;padding-bottom:5px}.dd-has small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dd-has>span{min-width:0}.dd-go.big{height:54px}}
+@media (min-width:700px) and (min-height:900px){.dd-go.big{height:96px;font-size:34px!important}.dd-has{padding:18px 64px 18px 24px}.dd-has b{font-size:28px}.dd-has small{font-size:18px}.dd-opt>.dd-i span{width:34px;height:34px;font-size:19px}.dd-cols .dd-opt>button.dd-i{right:14px}}
+@media (max-width:350px){.dd-got b{font-size:16px}.dd-got button{padding:11px 11px}}
+@media (max-width:350px){.dd-splash.leg li:has(.dd-tally)>span:not(.dd-tally){display:none}}

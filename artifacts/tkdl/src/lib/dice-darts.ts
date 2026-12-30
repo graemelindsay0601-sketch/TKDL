@@ -44,10 +44,12 @@ export type DiceOptions = {
   start: 301 | 501 | 701;
   dice: DieKey[];
   /**
-   * "leg" is the leaflet's way: one dice is picked for each leg, and everyone rolls that one. Or roll all of them and add
+   * "leg" is the official way: one dice is picked for each leg, and everyone rolls that one. Or roll all of them and add
    * the effects together ("stack"), or roll whichever one you like each time ("choose").
    */
   use: "leg" | "stack" | "choose";
+  /** No dice to hand: the app rolls them (Graeme, 30 Dec 2026). What it rolls stands. */
+  virtual: boolean;
   /** One dice a leg: plain legs with no dice can be picked too. */
   normal: boolean;
   /** Wins on every colour (Graeme, 30 Dec 2026): first to win this many legs on each dice in play, normal legs too if they are. 0 = ordinary legs and sets. */
@@ -64,8 +66,8 @@ export type DiceOptions = {
   /** First to this many sets; 0 = just legs. */
   sets: number;
 };
-export const DEFAULT_OPTIONS: DiceOptions = { start: 501, dice: ["noob", "casual", "corrupt"], use: "leg", normal: false, colours: 0, every: "visit", finishRoll: true, placeWins: true, out: [], legs: 1, sets: 0 };
-/** The dice as the leaflet has them: one for each leg, rolled before every visit. Length, start and players are up to whoever's playing. */
+export const DEFAULT_OPTIONS: DiceOptions = { start: 501, dice: ["noob", "casual", "corrupt"], use: "leg", virtual: false, normal: false, colours: 0, every: "visit", finishRoll: true, placeWins: true, out: [], legs: 1, sets: 0 };
+/** The official rules, as the leaflet has them: one for each leg, rolled before every visit. Length, start and players are up to whoever's playing. */
 export const LEAFLET: Partial<DiceOptions> = { dice: ["noob", "casual", "corrupt"], use: "leg", normal: false, colours: 0, every: "visit", placeWins: true, out: [] };
 export const isLeaflet = (o: DiceOptions) => (Object.keys(LEAFLET) as (keyof DiceOptions)[]).every(k => JSON.stringify(o[k]) === JSON.stringify(LEAFLET[k]));
 
@@ -82,7 +84,7 @@ export function cleanOptions(x: unknown): DiceOptions {
   const dice = DICE.map(d => d.key).filter(k => Array.isArray(o.dice) && o.dice.includes(k));
   const int = (n: unknown, lo: number, hi: number, d: number) => (Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi ? n as number : d);
   const out: DiceOptions = {
-    start: o.start === 301 || o.start === 701 ? o.start : 501, dice: dice.length ? dice : [...DEFAULT_OPTIONS.dice], use: o.use === "choose" || o.use === "stack" ? o.use : "leg", normal: o.normal === true, colours: int(o.colours, 0, 5, 0),
+    start: o.start === 301 || o.start === 701 ? o.start : 501, dice: dice.length ? dice : [...DEFAULT_OPTIONS.dice], use: o.use === "choose" || o.use === "stack" ? o.use : "leg", virtual: o.virtual === true, normal: o.normal === true, colours: int(o.colours, 0, 5, 0),
     every: o.every === "leg" || o.every === "set" || o.every === "match" ? o.every : "visit", finishRoll: o.finishRoll !== false, placeWins: o.placeWins !== false,
     out: SIDES.map(s => s.key).filter(k => Array.isArray(o.out) && o.out.includes(k)), legs: int(o.legs, 1, 6, 1), sets: int(o.sets, 0, 5, 0),
   };
@@ -238,6 +240,8 @@ export type Match = {
   fresh: boolean;
   /** Nobody has thrown in this leg yet. */
   untouched: boolean;
+  /** A roll has gone in this leg, so its dice can't be swapped for an easier one (Graeme, 30 Dec 2026). */
+  locked?: boolean;
   /** Every roll of the match, in order: who, and what. */
   rolls: [number, Side[]][]; winner: number | null;
 };
@@ -256,13 +260,14 @@ export const legChoices = (o: DiceOptions, m: Match): Colour[] => coloursOf(o).f
 
 /** A new leg: whoever throws first picks the dice, unless there's only one it can be. */
 function beginLeg(o: DiceOptions, m: Match): Match {
+  m = { ...m, locked: false };
   if (o.use !== "leg") return beginTurn(o, m);
   const can = legChoices(o, m);
   return can.length === 1 ? beginTurn(o, { ...m, legWith: can[0] }) : { ...m, legWith: null, phase: "pick", roll: [], visit: null, darts: [], fresh: false };
 }
 export const pickDice = (o: DiceOptions, m: Match, c: Colour): Match => (m.phase === "pick" && legChoices(o, m).includes(c) ? beginTurn(o, { ...m, legWith: c }) : m);
-/** Picked the wrong one: only before anything has been rolled or thrown in the leg. */
-export const canRepick = (o: DiceOptions, m: Match) => o.use === "leg" && legChoices(o, m).length > 1 && m.turn === m.starter && !m.darts.length
+/** Picked the wrong one: only before the leg's first roll goes in. After that everyone is stuck with it. */
+export const canRepick = (o: DiceOptions, m: Match) => o.use === "leg" && !m.locked && legChoices(o, m).length > 1 && m.turn === m.starter && !m.darts.length
   && (m.phase === "roll" || (m.phase === "throw" && m.legWith === "normal")) && m.seats.every(s => s.left === o.start) && m.untouched;
 export const repick = (o: DiceOptions, m: Match): Match => (canRepick(o, m) ? { ...m, legWith: null, phase: "pick", visit: null, roll: [] } : m);
 
@@ -293,8 +298,13 @@ export function rollReady(o: DiceOptions, m: Match, picked: Side[]): boolean {
 export function setRoll(o: DiceOptions, m: Match, picked: Side[]): Match {
   if (!rollReady(o, m, picked)) return m;
   const roll = SIDES.map(s => s.key).filter(k => picked.includes(k)), s = m.seats[m.turn], long = rollIsLong(o, m);
-  return { ...m, phase: "throw", roll, visit: startVisit(roll, s.left), note: null, fresh: true, rolls: [...m.rolls, [m.turn, roll]],
+  return { ...m, phase: "throw", roll, visit: startVisit(roll, s.left), note: null, fresh: !o.virtual, locked: true, rolls: [...m.rolls, [m.turn, roll]],
     seats: long ? m.seats.map((x, i) => (i === m.turn ? { ...x, held: roll } : x)) : m.seats };
+}
+/** The app's own roll: one fair side for each of these dice, leaving out any that can't be used right now (you'd roll again). */
+export function rollFor(o: DiceOptions, m: Match, dice: DieKey[], rnd: (n: number) => number = n => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }): Side[] {
+  const long = rollIsLong(o, m), held = heldByOthers(m);
+  return dice.map(d => { const can = sidesOf(d).map(s => s.key).filter(k => !blocked(o, k, long, held)); return can[rnd(can.length)]; });
 }
 /** Tapped the wrong side: only before the first dart. */
 export function rollAgain(o: DiceOptions, m: Match): Match {

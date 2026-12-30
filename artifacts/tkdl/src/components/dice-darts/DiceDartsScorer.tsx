@@ -9,12 +9,13 @@ import type { PracticeStats } from "@/lib/stats-types";
 import { useSnapState } from "@/lib/snap-state";
 import { useRecordedInput } from "@/lib/dart-recorder";
 import {
-  average, blocked, brief, canRepick, carryOn, cleanOptions, colourName, coloursOf, counts, DICE, dartName, dartsFor, diceNow, heldByOthers, legChoices, newMatch, pickDice, play, record, repick, rollAgain, rollIsLong, rollReady, route, setRoll, side, sidesOf,
+  average, blocked, brief, canRepick, carryOn, cleanOptions, colourName, coloursOf, counts, DICE, dartName, dartsFor, diceNow, heldByOthers, legChoices, newMatch, pickDice, play, record, repick, rollAgain, rollFor, rollIsLong, rollReady, route, setRoll, side, sidesOf,
   throwDart, type Colour, type D, type DiceOptions, type DieKey, type Match, type Side,
 } from "@/lib/dice-darts";
 import { isLite } from "@/lib/motion-mode";
 import { DieFace } from "./DieFace";
 import { DiceStage } from "./DiceStage";
+import { DIE_INFO, InfoButton } from "./DiceInfo";
 import { LegScene, RollScene, scenesOn, setScenes } from "./Cutscene";
 import "@/lib/modern-x01.css";
 import "./dice-darts.css";
@@ -74,6 +75,7 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
   const where = o.colours ? `Leg ${m.leg}, first to ${o.colours} on every colour` : [o.sets ? `Set ${m.set}, leg ${m.legInSet}` : o.legs > 1 ? `Leg ${m.leg}` : `${o.start}`, o.sets ? `first to ${o.sets} sets` : o.legs > 1 ? `first to ${o.legs}` : null].filter(Boolean).join(", ");
   const bustBy = m.note === "bust" ? (m.turn + names.length - 1) % names.length : null;
   const common = { o, m, names, onUndo: rec.onUndo };
+  const Roll = o.virtual ? VirtualRoll : RollScreen;
   return (
     <div className={`mx-root dd-root lit-${m.phase === "throw" ? lit(m.roll) : m.phase === "splash" ? (m.splash?.kind === "counter" ? "noob" : m.splash?.colour ?? "mix") : m.phase === "roll" && diceNow(o, m).length === 1 ? diceNow(o, m)[0] : "mix"}`} role="application" aria-label="Dice Darts scorer">
       <div className="mx-col">
@@ -88,10 +90,10 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
           <button role="menuitem" className="danger" onClick={() => { setMenu(false); if (window.confirm("Abandon this match?")) onAbandon(); }}>Abandon match</button>
           <button role="menuitem" className="close" onClick={() => setMenu(false)}>Close</button>
         </div>}
-        {scene === "roll" && m.phase === "throw" && m.visit && m.roll.length ? <RollScene name={names[m.turn]} roll={m.roll} visit={m.visit} others={names.filter((_, i) => i !== m.turn)} onDone={endScene} />
+        {scene === "roll" && m.phase === "throw" && m.visit && m.roll.length ? <RollScene name={names[m.turn]} roll={m.roll} visit={m.visit} others={names.filter((_, i) => i !== m.turn)} thrown={o.virtual} short={!scenes} onDone={endScene} />
           : scene === "leg" && m.legWith && m.phase !== "pick" ? <LegScene colour={m.legWith} name={names[m.turn]} onDone={endScene} />
           : m.phase === "pick" ? <PickScreen {...common} onPick={c => { setM(pickDice(o, m, c)); if (scenes) setScene("leg"); }} />
-          : m.phase === "roll" ? <RollScreen key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => { setM(setRoll(o, m, picked)); if (scenes) setScene("roll"); }} onRepick={() => setM(repick(o, m))} />
+          : m.phase === "roll" ? <Roll key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => { setM(setRoll(o, m, picked)); if (scenes || o.virtual) setScene("roll"); }} onRepick={() => setM(repick(o, m))} />
           : m.phase === "splash" ? <SplashScreen {...common} onGo={() => setM(carryOn(o, m))} />
           : <ThrowScreen {...common} busy={misses > 0 || m.phase === "done"} bustBy={bustBy} onDart={throwIt} onMiss={rec.onMiss} onRest={() => setMisses(Math.max(1, dartsFor(m.roll) - m.darts.length))} onChange={() => setM(m.roll.length ? rollAgain(o, m) : repick(o, m))} />}
       </div>
@@ -117,10 +119,10 @@ function PickScreen({ o, m, names, onUndo, onPick }: Shared & { onPick: (c: Colo
   return (
     <div className="dd-roll dd-legpick">
       <DiceStage dice={can.map(c => ({ die: c, side: null }))} />
-      <div className="dd-ask"><h1>{names[m.turn]}, pick the dice</h1><p>You throw first this leg, so it's your choice.</p></div>
+      <div className="dd-ask"><h1>{names[m.turn]}, pick the dice</h1><p>You throw first, so it's your choice. {o.dice.length > 1 || o.normal ? "Everyone's stuck with it until the leg is won." : null}</p></div>
       <div className="dd-cols">
-        {coloursOf(o).map(c => <button key={c} className={c} disabled={!can.includes(c)} onClick={() => onPick(c)}>
-          <i aria-hidden="true" /><span><b>{c === "normal" ? "Normal leg" : colourName(c)}</b><small>{can.includes(c) ? FEEL[c] : "Everyone has these wins"}</small></span></button>)}
+        {coloursOf(o).map(c => <div className="dd-opt" key={c}><button className={c} disabled={!can.includes(c)} onClick={() => onPick(c)}>
+          <i aria-hidden="true" /><span><b>{c === "normal" ? "Normal leg" : colourName(c)}</b><small>{can.includes(c) ? FEEL[c] : "Everyone has these wins"}</small></span></button><InfoButton info={DIE_INFO(c)} /></div>)}
       </div>
       {(o.colours > 0 || m.leg > 1) && <ul className="dd-table">{names.map((nm, i) => <li key={i}><b>{nm}</b><Tally o={o} wins={m.seats[i].wins} big /></li>)}</ul>}
       {m.leg > 1 && <div className="dd-small"><button onClick={onUndo}>Undo last dart</button></div>}
@@ -129,6 +131,28 @@ function PickScreen({ o, m, names, onUndo, onPick }: Shared & { onPick: (c: Colo
 }
 
 // ── Roll ─────────────────────────────────────────────────────────────────────
+
+/** No real dice: the app rolls them. Press and they're thrown; what comes up stands. */
+function VirtualRoll({ o, m, names, onUndo, bustBy, onRoll, onRepick }: Shared & { bustBy: number | null; onRoll: (picked: Side[]) => void; onRepick: () => void }) {
+  const dice = diceNow(o, m), choose = o.use === "choose" && dice.length > 1, [die, setDie] = useState<DieKey>(dice[0]), rolling = choose ? [die] : dice;
+  const long = rollIsLong(o, m), left = m.seats[m.turn].left;
+  return (
+    <div className="dd-roll dd-virtual">
+      <div className="dd-ask">
+        <h1>{names[m.turn]}, you're up</h1>
+        <p>{bustBy !== null ? <b className="bust">{names[bustBy]} bust. </b> : null}<b className="left">{left}</b> left. {choose ? "Pick a dice, then roll it." : dice.length > 1 ? "Roll them and see what you get." : `Roll the ${colourName(dice[0])} dice and see what you get.`}</p>
+        {o.every !== "visit" && <p className="dd-lasts">{long ? `It stays on you for ${LASTS[o.every]}.` : "You're on a finish, so it's just for this visit."}</p>}
+      </div>
+      <DiceStage dice={rolling.map(d => ({ die: d, side: null }))} />
+      <div className="dd-cols">{dice.map(d => <div className="dd-opt" key={d}>
+        {choose ? <button className={`${d}${die === d ? " on" : ""}`} aria-pressed={die === d} onClick={() => setDie(d)}><i aria-hidden="true" /><span><b>{colourName(d)}</b><small>{die === d ? "Rolling this one" : FEEL[d]}</small></span></button>
+          : <div className={`dd-has ${d}`}><i aria-hidden="true" /><span><b>{colourName(d)}</b><small>{sidesOf(d).filter(s => !o.out.includes(s.key)).map(s => s.name).join(", ")}</small></span></div>}
+        <InfoButton info={DIE_INFO(d)} /></div>)}</div>
+      <button className="dd-go big" onClick={() => onRoll(rollFor(o, m, rolling))}>Roll the dice</button>
+      <div className="dd-small">{canRepick(o, m) ? <button onClick={onRepick}>Change dice</button> : <button disabled={!m.rolls.length && m.untouched} onClick={onUndo}>Undo last dart</button>}</div>
+    </div>
+  );
+}
 
 function RollScreen({ o, m, names, onUndo, bustBy, onRoll, onRepick }: Shared & { bustBy: number | null; onRoll: (picked: Side[]) => void; onRepick: () => void }) {
   const dice = diceNow(o, m);

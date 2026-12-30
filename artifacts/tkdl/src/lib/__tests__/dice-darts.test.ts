@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SIDES, DICE, DEFAULT_OPTIONS, LEAFLET, LONG_BLOCKED, blocked, brief, canRepick, coloursOf, diceNow, isLeaflet, legChoices, pickDice, repick, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
+import { SIDES, DICE, DEFAULT_OPTIONS, LEAFLET, LONG_BLOCKED, blocked, brief, canRepick, coloursOf, diceNow, isLeaflet, legChoices, pickDice, repick, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, rollFor, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
 
 const S = (n: number): D => ({ segment: n, multiplier: 1 }), Db = (n: number): D => ({ segment: n, multiplier: 2 }), T = (n: number): D => ({ segment: n, multiplier: 3 }), M = S(0);
 const ALL: D[] = [M, ...Array.from({ length: 20 }, (_, i) => [S(i + 1), Db(i + 1), T(i + 1)]).flat(), S(25), Db(25)];
@@ -200,4 +200,32 @@ test("wins on every colour: extra wins on one don't help, finished colours drop 
 test("a roll can't outlast a dice that changes every leg", () => {
   assert.deepEqual(["visit", "leg", "set", "match"].map(e => cleanOptions({ ...DEFAULT_OPTIONS, every: e, sets: 2 }).every), ["visit", "leg", "leg", "leg"]);
   assert.deepEqual([cleanOptions({ ...DEFAULT_OPTIONS, use: "stack", normal: true, colours: 3 })].map(o => [o.normal, o.colours]), [[false, 0]]);
+});
+
+test("one dice for the whole leg: no swapping to an easier one, whoever is throwing and however low they are", () => {
+  for (const colours of [0, 1]) {
+    const o = cleanOptions({ ...DEFAULT_OPTIONS, colours, legs: 2 }); let m = pickDice(o, newMatch(o, 2), "corrupt");
+    assert.ok(canRepick(o, m), "a slip of the finger can be put right before the first roll");
+    m = setRoll(o, m, ["kneel"]); assert.equal(canRepick(o, m), false);
+    m = rollAgain(o, m); assert.equal(m.phase, "roll"); assert.equal(canRepick(o, m), false, "not after seeing what you rolled"); assert.equal(repick(o, m).legWith, "corrupt");
+    m = setRoll(o, m, ["kneel"]); m = say(o, m, M, M, M);
+    m = { ...m, seats: m.seats.map(s => ({ ...s, left: 40 })) };
+    for (let v = 0; v < 6; v++) {
+      assert.deepEqual([m.phase, m.legWith, diceNow(o, m)], ["roll", "corrupt", ["corrupt"]]);
+      assert.equal(pickDice(o, m, "noob"), m); assert.equal(repick(o, m), m); assert.equal(setRoll(o, m, ["place"]), m, "a side of another dice isn't taken"); assert.equal(rollReady(o, m, ["extra_dart"]), false);
+      m = say(o, setRoll(o, m, ["steps_back"]), M, M, M);
+    }
+    m = play(o, setRoll(o, m, ["kneel"]), Db(20)); m = carryOn(o, m); assert.deepEqual([m.phase, m.legWith], ["pick", null], "a new leg is a new choice"); assert.ok(canRepick(o, pickDice(o, m, "noob")));
+  }
+});
+test("the app rolls when there are no dice: fair, one side a dice, never one that can't be used, and it stands", () => {
+  assert.equal(cleanOptions({}).virtual, false);
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, use: "stack", virtual: true, out: ["kneel"] }), m0 = newMatch(o, 2), n = new Map<string, number>();
+  for (let i = 0; i < 12000; i++) { const r = rollFor(o, m0, diceNow(o, m0)); assert.ok(rollReady(o, m0, r)); for (const k of r) n.set(k, (n.get(k) ?? 0) + 1); }
+  assert.equal(n.size, 17); assert.equal(n.has("kneel"), false);
+  for (const s of SIDES) if (s.key !== "kneel") { const want = 12000 / (s.die === "corrupt" ? 5 : 6); assert.ok(Math.abs(n.get(s.key)! - want) < want * .13, `${s.key} ${n.get(s.key)}`); }
+  const m = setRoll(o, m0, ["odd", "off_hand", "steps_back"]); assert.equal(rollAgain(o, m), m, "no second go");
+  const long = cleanOptions({ ...DEFAULT_OPTIONS, use: "choose", dice: ["noob"], every: "leg", finishRoll: false, virtual: true }), x = newMatch(long, 2);
+  const held = { ...x, seats: x.seats.map((s, i) => (i ? { ...s, held: ["counter"] as Side[] } : s)) };
+  for (let i = 0; i < 500; i++) assert.ok(!["even", "counter"].includes(rollFor(long, held, ["noob"])[0]));
 });
