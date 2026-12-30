@@ -9,6 +9,7 @@ import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
 import { getPositionChanges } from "../lib/leaderboardRank";
 import { seasonStats } from "../lib/season-stats-db";
+import { teamSeason, teamSeasonCounts } from "../lib/team-seasons";
 import { FEATURES, ensureFlagRow, isFeatureAvailable } from "../services/feature-flags-service";
 import { logger } from "../lib/logger";
 
@@ -28,8 +29,10 @@ router.get("/seasons", async (req, res): Promise<void> => {
     .orderBy(desc(seasonsTable.id));
   const allPlayers = await db.select({ id: playersTable.id, name: playersTable.name }).from(playersTable);
   const playerMap = new Map(allPlayers.map(p => [p.id, p.name]));
+  const counts = leagueType === "singles" ? null : await teamSeasonCounts(db, leagueType);
   const enriched = seasons.map(s => ({
     ...s,
+    ...(counts ? { totalMatches: counts.get(s.id) ?? 0 } : {}),
     // Doubles and Shift Wars championId values identify teams, not players.
     // Looking them up in playerMap can accidentally replace a saved team
     // name when a team id happens to match a player id. Singles is the only
@@ -156,12 +159,24 @@ router.get("/seasons/:id/preview", async (req, res): Promise<void> => {
   res.json({ defendingChampion, eloFavorite, hottestStreak });
 });
 
+/** A Doubles or Shift Wars season in full (lib/team-seasons.ts). */
+router.get("/seasons/:id/team-season", async (req, res): Promise<void> => {
+  const params = GetSeasonParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [season] = await db.select().from(seasonsTable).where(eq(seasonsTable.id, params.data.id));
+  if (!season || season.leagueType === "singles") { res.status(404).json({ error: "Season not found" }); return; }
+  const full = await teamSeason(db, season);
+  res.json({ season: { ...season, totalMatches: full.matches.length }, ...full });
+});
+
 router.get("/seasons/:id", async (req, res): Promise<void> => {
   const params = GetSeasonParams.safeParse(req.params);
   if (!params.success) { res.status(400).json({ error: "Invalid id" }); return; }
 
   const [season] = await db.select().from(seasonsTable).where(eq(seasonsTable.id, params.data.id));
   if (!season) { res.status(404).json({ error: "Season not found" }); return; }
+  // Team leagues have no player table: this used to answer with the Singles one. See /team-season above.
+  if (season.leagueType !== "singles") { res.json({ season, standings: [] }); return; }
 
   const allPlayers = await db.select().from(playersTable);
   const playerMap = new Map(allPlayers.map(p => [p.id, p]));
