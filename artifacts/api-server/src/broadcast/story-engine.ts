@@ -130,6 +130,7 @@ import { detectShadowBotPromo, detectShadowCall, detectPracticeActivity, detectF
 import { listEnabledFeatureSpotlights } from "./feature-spotlight-registry";
 import { factsWithSnapshotCutoff } from "./cutoff-snapshot-math";
 import { logger } from "../lib/logger";
+import { practiceSeats } from "../lib/practice-seats";
 
 const MODEL_VERSION = "story-engine-v1";
 const DEFAULT_GAME_TYPE = "501";
@@ -1678,16 +1679,20 @@ const PRACTICE_ACTIVITY_WINDOW_DAYS = 7;
 async function gatherPracticeActivityFacts(cutoffEnd: Date): Promise<PracticeActivityFacts> {
   const windowStart = new Date(cutoffEnd.getTime() - PRACTICE_ACTIVITY_WINDOW_DAYS * 24 * 60 * 60 * 1000);
   const rows = (await db.execute(sql`
-    SELECT player1_id, COUNT(*)::int AS session_count
-    FROM practice_sessions
+    SELECT ps.player1_id, COUNT(*)::int AS session_count
+    FROM ${practiceSeats} ps
     WHERE created_at > ${windowStart} AND created_at <= ${cutoffEnd}
       AND session_data->>'shadowPlayerId' IS NULL
       AND player1_id IS NOT NULL
-    GROUP BY player1_id
-    ORDER BY session_count DESC
+    GROUP BY ps.player1_id
+    ORDER BY session_count DESC, ps.player1_id
   `)).rows as { player1_id: number; session_count: number }[];
 
-  const sessionCount = rows.reduce((sum, r) => sum + r.session_count, 0);
+  // Games, not player-games: two people playing each other is one session.
+  const sessionCount = Number((await db.execute(sql`
+    SELECT COUNT(*)::int AS n FROM practice_sessions
+    WHERE created_at > ${windowStart} AND created_at <= ${cutoffEnd} AND session_data->>'shadowPlayerId' IS NULL AND player1_id IS NOT NULL
+  `)).rows[0]?.n ?? 0);
   const top = rows[0] ?? null;
 
   return {

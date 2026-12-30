@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { MoreHorizontal, X } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
 import "./modern-x01.css";
+import { useRecordedInput } from "./dart-recorder";
 import "./modern-party.css";
 import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
@@ -43,6 +44,8 @@ export type ModernPartyProps = {
   note?: ReactNode;
   noteTone?: "gold" | "bust" | "plain";
   visitDarts: Dart[];
+  /** Darts thrown this turn, for a game that doesn't show them in visitDarts (Shooting Gallery). */
+  dartNo?: number;
   visitLabel?: string;
   visitValue?: ReactNode;
   disabled?: boolean;
@@ -79,7 +82,9 @@ export const PartyClassicContext = createContext<(() => void) | null>(null);
 /** GameScorer provides "open this game's full rules" (the same rules sheet as the game list). */
 export const PartyRulesContext = createContext<(() => void) | null>(null);
 
-export function ModernParty(p: ModernPartyProps) {
+export function ModernParty(props: ModernPartyProps) {
+  // Every dart goes down against whoever is throwing (lib/dart-recorder.tsx).
+  const p = { ...props, ...useRecordedInput(props.turn, props.dartNo ?? props.visitDarts.length, props, props.dartNo === undefined ? 3 : 99) };
   const ctxClassic = useContext(PartyClassicContext);
   const onClassic = p.onClassic ?? ctxClassic ?? undefined;
   const openRules = useContext(PartyRulesContext);

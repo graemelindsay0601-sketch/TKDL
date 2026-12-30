@@ -1,3 +1,4 @@
+import { useRecordedInput } from "./dart-recorder";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useDartHit } from "@/components/dartboard-bg";
 
@@ -95,7 +96,7 @@ const MULT_CFG = {
 
 // ── DartInputBoard ─────────────────────────────────────────────────────────────
 export function DartInputBoard({
-  onDart, onMiss, onUndo,
+  onDart: onDartProp, onMiss: onMissProp, onUndo: onUndoProp, seat, visitMax = 3,
   activeSegments,
   highlightSegments,
   markedSegments,
@@ -105,6 +106,10 @@ export function DartInputBoard({
   fatBull = false,
 }: {
   onDart: (dart: Dart) => void;
+  /** Whose turn it is, in games that don't keep their own darts: each one is recorded against them (lib/dart-recorder.tsx). */
+  seat?: number;
+  /** Most darts in one turn (Shooting Gallery allows nine). */
+  visitMax?: number;
   /** Soft-tip fat bull: the outer bull also scores 50, so its button says so. */
   fatBull?: boolean;
   onMiss: () => void;
@@ -145,6 +150,7 @@ export function DartInputBoard({
   }[];
   disabled?: boolean;
 }) {
+  const { onDart, onMiss, onUndo } = useRecordedInput(seat, visitDartCount ?? 0, { onDart: onDartProp, onMiss: onMissProp, onUndo: onUndoProp }, visitMax);
   const [mult, setMult] = useState<1 | 2 | 3>(1);
   const [singleRing, setSingleRing] = useState<"inner" | "outer">("outer");
 

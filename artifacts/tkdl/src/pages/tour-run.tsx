@@ -1,4 +1,5 @@
 import { Glow, DartboardBackdrop } from "@/components/premium/Premium";
+import { saveSafely } from "@/lib/save-outbox";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import { createPortal } from "react-dom";
@@ -396,15 +397,13 @@ export default function TourRun() {
   async function handleMatchResult(playerWon: boolean) {
     if (!run) return;
 
-    // Save practice session (fire-and-forget)
+    // Save practice session (kept on the phone until the server has it)
     const stats = pendingStatsRef.current;
     pendingStatsRef.current = null;
     if (stats) {
       const opp = getCurrentOpponent();
-      fetch("/api/practice/sessions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      void saveSafely("/api/practice/sessions", {
+          playedAt:           Date.now(),
           player1Id:          run.player_id,
           gameTypeKey:        run.game_type_key,
           gameTypeName:       run.tour_name,
@@ -424,8 +423,7 @@ export default function TourRun() {
             opponent:   opp?.name,
             dartLog:    stats.dartLog,
           },
-        }),
-      }).catch(() => {});
+      }, "Tour game");
     }
 
     setScoring(false);

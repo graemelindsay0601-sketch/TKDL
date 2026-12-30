@@ -35,6 +35,15 @@ export function cleanLegs(x: unknown): SavedLeg[] | null {
   return out;
 }
 
+/** A party or group game's darts as the app saves them, by visit; anything malformed drops the lot (it came from a phone). */
+export type ThrownVisit = [seat: number, darts: [number, number][]];
+export function cleanThrows(x: unknown): ThrownVisit[] | null {
+  if (!Array.isArray(x) || !x.length || x.length > 2000) return null;
+  for (const v of x) if (!Array.isArray(v) || !isInt(v[0], 0, 7) || !Array.isArray(v[1]) || !v[1].length || v[1].length > 3
+    || !v[1].every((d: unknown) => Array.isArray(d) && isInt(d[0], 0, 25) && isInt(d[1], 0, 3))) return null;
+  return x as ThrownVisit[];
+}
+
 const label = (d: { segment: number; multiplier: number }) => d.segment === 25 ? (d.multiplier === 2 ? "Bull" : "25") : `${d.multiplier === 3 ? "T" : d.multiplier === 2 ? "D" : ""}${d.segment}`;
 
 /** Legs from the ordered dart stream, replayed through the X01 rules. */
@@ -101,23 +110,24 @@ function withDarts(legs: SavedLeg[], row: SessionRow): ViewLeg[] {
   return out;
 }
 
-export type SessionView = { legs: ViewLeg[] | null; stats: TournamentStats | null; report: { headline: string; standfirst: string; paragraphs: string[] } | null };
+export type SessionView = { throws: ThrownVisit[] | null; legs: ViewLeg[] | null; stats: TournamentStats | null; report: { headline: string; standfirst: string; paragraphs: string[] } | null };
 /** What the look-back screen needs on top of the session row: legs, the tournament-style stats and the report. */
 export function sessionView(row: SessionRow): SessionView {
+  const throws = cleanThrows(row.session_data?.throws);
   const plain = sessionLegs(row);
-  if (!plain) return { legs: null, stats: null, report: null };
+  if (!plain) return { throws, legs: null, stats: null, report: null };
   const legs = withDarts(plain, row);
   const co: [string, string] = [`${row.p1_checkout_hits ?? 0}/${row.p1_checkout_attempts ?? 0}`, `${row.p2_checkout_hits ?? 0}/${row.p2_checkout_attempts ?? 0}`];
   // The same sums as a tournament night. Seats stand in for entries: "0" is player 1, "1" the other side.
   const stats = tournamentStats([{ sideA: "0", sideB: "1", winner: row.winner_idx == null ? null : String(row.winner_idx),
     stats: { legs: plain, summary: { rows: [{ label: "Checkouts", a: co[0], b: co[1] }] } } }]);
   const names: [string | null | undefined, string | null | undefined] = [row.p1_name, row.p2_name];
-  if (!names[0] || !names[1] || (row.winner_idx !== 0 && row.winner_idx !== 1)) return { legs, stats, report: null };
+  if (!names[0] || !names[1] || (row.winner_idx !== 0 && row.winner_idx !== 1)) return { throws, legs, stats, report: null };
   const len = row.session_data?.length as { bestOf?: number; setsBestOf?: number; legsPerSet?: number } | undefined;
   const f = row.session_data?.x01EvidenceCandidate?.format as { bestOfLegs?: number; bestOfSets?: number; bestOfLegsPerSet?: number } | undefined;
   try {
     const r = nightReport({ key: `practice:${row.id}`, gameType: row.game_type_key ?? "501", names: [names[0], names[1]], winnerSeat: row.winner_idx, legs: plain,
       setsBestOf: len?.setsBestOf ?? f?.bestOfSets ?? null, legsPerSet: len?.legsPerSet ?? f?.bestOfLegsPerSet ?? null, bestOf: len?.bestOf ?? f?.bestOfLegs ?? null, checkouts: co });
-    return { legs, stats, report: r ? { headline: r.headline, standfirst: r.standfirst, paragraphs: r.paragraphs } : null };
-  } catch { return { legs, stats, report: null }; }
+    return { throws, legs, stats, report: r ? { headline: r.headline, standfirst: r.standfirst, paragraphs: r.paragraphs } : null };
+  } catch { return { throws, legs, stats, report: null }; }
 }

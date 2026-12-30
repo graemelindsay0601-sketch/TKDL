@@ -18,8 +18,8 @@ export const ensureMatchGameStats = () => (ready ??= db.execute(sql`CREATE TABLE
 router.post("/matches/:id/game-stats", async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Bad match" }); return; }
-  // Only for a match recorded in the last few hours, and only once.
-  const m = (await db.execute(sql`SELECT id, game_type FROM matches WHERE id = ${id} AND played_at >= NOW() - INTERVAL '6 hours'`)).rows[0] as { game_type: string } | undefined;
+  // Only for a match recorded in the last three days (a phone with no signal sends them late), and only once.
+  const m = (await db.execute(sql`SELECT id, game_type FROM matches WHERE id = ${id} AND played_at >= NOW() - INTERVAL '3 days'`)).rows[0] as { game_type: string } | undefined;
   if (!m) { res.status(404).json({ error: "Match not found or too old" }); return; }
   const kind = gameStatsKind(m.game_type);
   const w = kind && cleanGameStats(kind, req.body?.winner), l = kind && cleanGameStats(kind, req.body?.loser);

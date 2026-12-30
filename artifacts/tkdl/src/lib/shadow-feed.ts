@@ -5,6 +5,7 @@
  */
 import { useRef } from "react";
 import type { PracticeStats } from "./stats-types";
+import { saveSafely } from "./save-outbox";
 import { useCurrentPlayerId } from "@/context/auth";
 
 export type ShadowSource = "tournament" | "online" | "career" | "boss_battle" | "board_curse" | "mirror_season" | "shadow_doubles" | "gauntlet" | "team";
@@ -25,14 +26,11 @@ export function shadowSides(feed: ResolvedFeed, s: PracticeStats): Side[] {
   return out;
 }
 
-/** Best effort: the game itself is already saved wherever it belongs; this only feeds Shadow. */
+/** Kept on the phone until sent: the game itself is already saved wherever it belongs; this only feeds Shadow. */
 export function sendShadowDarts(feed: ResolvedFeed, game: { key?: string; name?: string } | null | undefined, s: PracticeStats): void {
   const players = shadowSides(feed, s);
   if (!players.length) return;
-  void fetch("/api/shadow-darts", {
-    method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source: feed.source, ref: feed.ref, gameTypeKey: game?.key ?? null, gameTypeName: game?.name ?? null, players }),
-  }).catch(() => {});
+  void saveSafely("/api/shadow-darts", { source: feed.source, ref: feed.ref, gameTypeKey: game?.key ?? null, gameTypeName: game?.name ?? null, players }, "Shadow darts");
 }
 
 /** For screens that use a raw scorer against a bot: send the logged-in player's darts (seat 1) once this game ends. */
@@ -56,8 +54,5 @@ export function sendTeamShadowDarts(ref: string, game: { key?: string; name?: st
       checkoutHits: st.checkoutHits, checkoutAttempts: st.checkoutAttempts, dartLog: st.dartLog }] : [];
   });
   if (!players.length) return;
-  void fetch("/api/shadow-darts", {
-    method: "POST", credentials: "include", keepalive: true, headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source: "team", ref, gameTypeKey: game?.key ?? null, gameTypeName: game?.name ?? null, players }),
-  }).catch(() => {});
+  void saveSafely("/api/shadow-darts", { source: "team", ref, gameTypeKey: game?.key ?? null, gameTypeName: game?.name ?? null, players }, "Shadow darts");
 }

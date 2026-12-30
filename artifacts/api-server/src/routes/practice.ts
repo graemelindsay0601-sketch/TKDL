@@ -14,6 +14,7 @@ import { quarantineOne, pendingConfirmations, respondToSession, setPracticePause
 import { myPracticeEvidence } from "../shadow/practice-x01-evidence-profile";
 
 import { practiceModeName } from "../lib/practice-mode-name";
+import { playedAtOf } from "../lib/played-at";
 import { practiceSeats } from "../lib/practice-seats";
 import { practiceHub } from "../lib/practice-hub";
 import { sessionView, type SessionRow } from "../lib/practice-session-view";
@@ -29,6 +30,8 @@ const SessionBody = z.object({
   dartsThrown:           z.number().int().min(0).optional(),
   durationSeconds:       z.number().int().min(0).optional(),
   sessionData:           z.record(z.string(), z.unknown()).optional(),
+  // When the game finished on the phone (ms). A game kept back by a lost signal keeps its real date.
+  playedAt:              z.number().int().positive().optional(),
   // P1 X01 stats
   p1Darts:              z.number().int().min(0).optional(),
   p1Score:              z.number().int().min(0).optional(),
@@ -103,7 +106,11 @@ router.get("/players/:id/practice-hub", async (req, res): Promise<void> => {
 // intended shared-device UX.
 router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promise<void> => {
   try {
-    const body = SessionBody.parse(req.body);
+    const parsed = SessionBody.safeParse(req.body);
+    // 400, not 500: the phone keeps trying a game the server couldn't take, but not one that can never be saved.
+    if (!parsed.success) { req.log.warn({ issues: parsed.error.issues.slice(0, 5) }, "Practice session refused"); res.status(400).json({ error: "That session doesn't look right" }); return; }
+    const body = parsed.data;
+    const playedAt = playedAtOf(body.playedAt);
     // Merge both dart logs into session_data JSONB
     const sd = { ...(body.sessionData ?? {}) };
     // Shadow evidence attribution: the server, never the client, records which logged-in account
@@ -130,7 +137,7 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
          darts_thrown, duration_seconds, session_data,
          p1_darts, p1_score, p1_180s, p1_checkout_attempts, p1_checkout_hits,
          p2_darts, p2_score, p2_180s, p2_checkout_attempts, p2_checkout_hits,
-         idempotency_key)
+         idempotency_key, created_at)
       VALUES
         (${body.player1Id ?? null}, ${body.player2Id ?? null},
          ${body.gameTypeKey}, ${body.gameTypeName},
@@ -141,7 +148,7 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
          ${body.p1_180s ?? 0}, ${body.p1CheckoutAttempts ?? 0}, ${body.p1CheckoutHits ?? 0},
          ${body.p2Darts ?? null}, ${body.p2Score ?? null},
          ${body.p2_180s ?? 0}, ${body.p2CheckoutAttempts ?? 0}, ${body.p2CheckoutHits ?? 0},
-         ${idempotencyKey})
+         ${idempotencyKey}, ${playedAt ? sql`${playedAt.toISOString()}::timestamptz` : sql`NOW()`})
       ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
       RETURNING id
     `)).rows;

@@ -63,7 +63,7 @@ test("with only each player's own darts (typed totals too), the legs are right w
 test("the report names both players; no legs means no report, and nothing is made up", () => {
   const g = play(5, 0), v = sessionView(row(g.w, { legs: g.legs }));
   assert.match(JSON.stringify(v.report), /Graeme/); assert.match(JSON.stringify(v.report), /Sean/);
-  assert.deepEqual(sessionView(row(0, { mode: "cricket" })), { legs: null, stats: null, report: null });
+  assert.deepEqual(sessionView(row(0, { mode: "cricket" })), { throws: null, legs: null, stats: null, report: null });
   assert.equal(sessionLegs(row(0, { dartLog: g.logs[0] })), null);
 });
 

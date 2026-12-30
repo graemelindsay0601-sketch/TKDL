@@ -11,6 +11,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { Swords, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, AlertCircle, User, Building2, Radio } from "lucide-react";
 import { FEATURED_GAMES, condenseGames } from "@/lib/game-list";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
+import { saveSafely } from "@/lib/save-outbox";
 import { sendTeamShadowDarts } from "@/lib/shadow-feed";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { teamVersion, onTeamScorer } from "@/lib/team-games";
@@ -2409,21 +2410,19 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
           } : {}),
         } });
         setSubmittedMatchId(createdMatch.id);
-        // Keep every dart of the match (dart map + match report). Best effort: the match is already saved.
+        // Keep every dart of the match (dart map + match report). Held on this phone until the server has them.
         const p1Log = stats?.dartLog ?? [], p2Log = stats?.p2DartLog ?? [];
         if (p1Log.length || p2Log.length) {
-          fetch(`/api/matches/${createdMatch.id}/darts`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-            body: JSON.stringify({ winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log,
+          void saveSafely(`/api/matches/${createdMatch.id}/darts`, { winnerDarts: wIdx === 0 ? p1Log : p2Log, loserDarts: wIdx === 0 ? p2Log : p1Log,
               // The full match: every leg (with its set, who threw first, visits and finish) and the
               // length chosen before the match, so the match page, report and player card are exact.
               legLog: gauntlet ? [] : stats?.legLog ?? [], winnerIdx: wIdx,
-              format: data.setsToWin ? { unit: "sets", bestOfSets: data.setsToWin, bestOfLegsPerSet: data.legsToWinSet ?? 3 } : { unit: "legs", bestOf: data.legs ?? 1 } }) }).catch(() => {});
+              format: data.setsToWin ? { unit: "sets", bestOfSets: data.setsToWin, bestOfLegsPerSet: data.legsToWinSet ?? 3 } : { unit: "legs", bestOf: data.legs ?? 1 } }, "League match darts");
         }
-        // Cricket / Around the World: per-player game stats for League Records. Best effort too.
+        // Cricket / Around the World: per-player game stats for League Records. Held safely too.
         const gs = (stats?.sessionData as any)?.gameStats;
         if (Array.isArray(gs) && gs.length === 2) {
-          fetch(`/api/matches/${createdMatch.id}/game-stats`, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include",
-            body: JSON.stringify({ winner: gs[wIdx], loser: gs[wIdx === 0 ? 1 : 0] }) }).catch(() => {});
+          void saveSafely(`/api/matches/${createdMatch.id}/game-stats`, { winner: gs[wIdx], loser: gs[wIdx === 0 ? 1 : 0] }, "League match stats");
         }
         setViewerRankChange(createdMatch.winnerRankChange ?? 0);
         setViewerNewRank(createdMatch.newWinnerRank ?? null);
@@ -2608,6 +2607,9 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
   useEffect(() => {
     if (!autoFired) { setAutoFired(true); void submit(); }
   }, []);
+  // The signal came back after a failed save: try again without being asked (the same key, so it can't count twice).
+  const retryRef = useRef(() => {}); retryRef.current = () => { if (error && !submitted && !isSubmitting) void submit(); };
+  useEffect(() => { const go = () => retryRef.current(); window.addEventListener("online", go); return () => window.removeEventListener("online", go); }, []);
 
   const formatLabel = data.format === "1v1" ? "1v1" : data.format === "2v2" ? "2v2 Doubles" : data.format === "3v3" ? "3v3 Triples" : data.format === "uneven-teams" ? `Uneven Teams (${data.team1.length}v${data.team2.length})` : data.format === "doubles-event" ? (data.combinedMatch ? `Doubles Event (Combined, ${data.team1.length}v${data.team2.length})` : data.unevenTurnOrder ? `Doubles Event (${data.team1.length}v${data.team2.length})` : "Doubles Event") : data.format === "shift-wars" ? (data.combinedMatch ? `Shift Wars (Combined, ${data.team1.length}v${data.team2.length})` : data.unevenTurnOrder ? `Shift Wars (${data.team1.length}v${data.team2.length})` : "Shift Wars") : data.format === "doubles-multi" ? `Doubles Multi-Team (${data.team1.length} pairings)` : data.format === "shift-wars-multi" ? `Shift Wars 3-Way` : data.gameType.engine === "MultiKiller" ? `Killer ${data.team1.length}-player` : `Free-for-all · ${data.team1.length} players`;
 
@@ -2914,8 +2916,9 @@ export default function Play() {
               setPlayer1Equipment(interrupted.player1Equipment);
               setPlayer2Equipment(interrupted.player2Equipment);
               setEquipmentPhase(interrupted.equipmentPhase);
+              // Every route from here ends in a live match, so its darts are kept from the first one ("Restart matchup" used not to).
+              scorerLiveRef.current = true;
               if (interrupted.scorerState || interrupted.scorerValues) {
-                scorerLiveRef.current = true;
                 setPhase("playing");
               } else if (cardClashEnabled && data.format !== "shift-wars" && (data.gameType.key === "x01" || data.gameType.key === "cricket")) {
                 setPhase("equipment");

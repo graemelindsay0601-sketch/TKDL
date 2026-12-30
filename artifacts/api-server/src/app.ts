@@ -1985,6 +1985,9 @@ async function initRuntime() {
   await runInitStep("initializeCardMasteryScheduler", async () => {
     void backfillMatchLegs()
       .catch(err => logger.warn({ err }, "Match legs backfill failed"))
+      // Then take undone darts out of old match totals (lib/stat-check.ts), before anything is judged on them.
+      .then(async () => { const { correctOldStats } = await import("./lib/stat-check"); logger.info(await correctOldStats(db as never), "Old match stats checked for undone darts"); })
+      .catch(err => logger.warn({ err }, "Old match stats check failed"))
       .finally(() => initializeCardMasteryScheduler());
   });
   await runInitStep("initializeProfileLevelScheduler", initializeProfileLevelScheduler);

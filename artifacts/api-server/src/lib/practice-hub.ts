@@ -4,7 +4,7 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
-import { practiceSeats } from "./practice-seats";
+import { practiceSeats, thrownDarts } from "./practice-seats";
 import { practiceModeName } from "./practice-mode-name";
 
 type Row = Record<string, any>;
@@ -19,7 +19,7 @@ async function sessions(playerId: number, q: HubQuery) {
   const rows = (await db.execute(sql`
     SELECT s.id, s.seat, s.game_type_key, s.game_type_name, gt.name AS gt_name, gt.engine, s.winner_idx, s.detail, s.created_at, s.p1_darts, s.p1_score, s.p1_180s, s.p1_checkout_hits, s.p1_checkout_attempts,
       s.player2_id AS opp_id, o.name AS opp_name, s.session_data->>'opponentName' AS bot, s.session_data->>'shadowPlayerId' AS shadow,
-      s.session_data->'group' AS grp, s.session_data->>'winnerId' AS winner_id, s.session_data->'gameStats' AS gs,
+      s.session_data->'group' AS grp, s.session_data->>'winnerId' AS winner_id, s.session_data->'gameStats' AS gs, ${thrownDarts("s")} AS thrown,
       CASE WHEN s.seat = 1 THEN raw.p2_darts ELSE raw.p1_darts END AS od, CASE WHEN s.seat = 1 THEN raw.p2_score ELSE raw.p1_score END AS os
     FROM ${practiceSeats} s JOIN practice_sessions raw ON raw.id = s.id LEFT JOIN players o ON o.id = s.player2_id LEFT JOIN game_types gt ON gt.key = s.game_type_key
     WHERE s.player1_id = ${playerId} AND COALESCE(s.session_data->>'mode', '') NOT IN ('tour', 'master501') AND s.game_type_key <> 'master501'
@@ -34,7 +34,7 @@ async function sessions(playerId: number, q: HubQuery) {
       won: r.winner_idx == null || (!r.opp_id && !r.bot && !r.shadow && !group) ? null : n(r.winner_idx) === 0,
       detail: r.detail ?? null, at: r.created_at, opponentId: orNull(r.opp_id), opponent: r.opp_name ?? r.bot ?? null,
       group: group ? group.map(g => g.name) : null, groupWinner: group?.find(g => Number(g.id) === Number(r.winner_id))?.name ?? null,
-      avg: avg(r.p1_darts, r.p1_score), oppAvg: avg(r.od, r.os), mpr: mpr(mine), oppMpr: mpr(theirs), darts: orNull(r.p1_darts) ?? orNull(mine?.darts), s180: n(r.p1_180s),
+      avg: avg(r.p1_darts, r.p1_score), oppAvg: avg(r.od, r.os), mpr: mpr(mine), oppMpr: mpr(theirs), darts: orNull(r.p1_darts) ?? orNull(mine?.darts) ?? orNull(r.thrown), s180: n(r.p1_180s),
       coHits: n(r.p1_checkout_hits), coAttempts: n(r.p1_checkout_attempts) };
   });
   return { sessions: list, more: rows.length > PAGE };
@@ -47,7 +47,7 @@ export async function practiceHub(playerId: number, q: HubQuery) {
   const x01 = sql`gt.engine = 'X01' AND s.p1_darts > 0 AND s.p1_score IS NOT NULL`;
   const [totals, form, games, rivals] = await Promise.all([
     db.execute(sql`SELECT COUNT(*)::int sessions, COUNT(*) FILTER (WHERE s.player2_id IS NOT NULL)::int played, COUNT(*) FILTER (WHERE s.player2_id IS NOT NULL AND s.winner_idx = 0)::int won,
-        COALESCE(SUM(s.p1_darts), 0)::int darts, COALESCE(SUM(s.p1_180s), 0)::int s180, COALESCE(SUM(s.p1_checkout_hits), 0)::int co_hits, COALESCE(SUM(s.p1_checkout_attempts), 0)::int co_att,
+        COALESCE(SUM(COALESCE(s.p1_darts, ${thrownDarts("s")})), 0)::int darts, COALESCE(SUM(s.p1_180s), 0)::int s180, COALESCE(SUM(s.p1_checkout_hits), 0)::int co_hits, COALESCE(SUM(s.p1_checkout_attempts), 0)::int co_att,
         ROUND(SUM(s.p1_score) FILTER (WHERE ${x01}) * 3.0 / NULLIF(SUM(s.p1_darts) FILTER (WHERE ${x01}), 0), 1) avg,
         MAX(ROUND(s.p1_score * 3.0 / NULLIF(s.p1_darts, 0), 1)) FILTER (WHERE ${x01} AND s.p1_darts >= 9) best,
         COUNT(DISTINCT (s.created_at AT TIME ZONE 'Europe/London')::date)::int days ${base}`),

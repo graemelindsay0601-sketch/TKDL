@@ -1,5 +1,5 @@
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -12,6 +12,8 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { lazyWithRetry } from "@/lib/lazy-with-retry";
 import { TkdlLoader } from "@/components/TkdlLoader";
 import { ClipToastHost } from "@/features/clips/ClipCam";
+import { startSaveOutbox } from "@/lib/save-outbox";
+import { useToast } from "@/hooks/use-toast";
 
 const Dashboard = lazyWithRetry(() => import("@/pages/dashboard"), "dashboard");
 const Leaderboard = lazyWithRetry(() => import("@/pages/leaderboard"), "leaderboard");
@@ -316,10 +318,21 @@ export default function App() {
           </WouterRouter>
           <Toaster />
           <ClipToastHost />
+          <LateSavesHost />
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>
   );
+}
+
+/** Games kept on this phone while there was no signal: sends them, and says so when they get through. */
+function LateSavesHost() {
+  const { toast } = useToast();
+  useEffect(() => startSaveOutbox(items => {
+    const games = items.filter(i => i.url.endsWith("/practice/sessions"));
+    if (games.length) toast({ title: games.length === 1 ? "Your game has been saved" : `${games.length} games have been saved`, description: `${[...new Set(games.map(g => g.label))].join(", ")}, played while there was no signal.` });
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
 }
 
 function CardClashBenched() {
