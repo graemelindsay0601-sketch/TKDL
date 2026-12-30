@@ -31,15 +31,17 @@ function facePicture(colour: string, words: string[]): THREE.CanvasTexture {
 type Die = {
   root: THREE.Group; body: THREE.Group; ring: THREE.Mesh; glow: THREE.PointLight; colour: Colour; side: Side | null; x: number;
   /** Tumbling since; null when it's settled or waiting. */
-  from: number | null; delay: number; axis: THREE.Vector3; end: THREE.Quaternion; turns: number; phase: number; faces: THREE.MeshBasicMaterial[]; dim: boolean;
+  from: number | null; quick: THREE.Quaternion | null; axis: THREE.Vector3; end: THREE.Quaternion; turns: number; phase: number; faces: THREE.MeshBasicMaterial[]; dim: boolean;
 };
-const TUMBLE = 1150;
+const TUMBLE = 1150, TURN = 340;
+/** How a dice gets to its side: thrown across the table, or just turned to it (while a roll is being tapped in). */
+export type How = "tumble" | "turn";
 
 export class DiceEngine {
   readonly canvas: HTMLCanvasElement;
   private gl: THREE.WebGLRenderer; private scene = new THREE.Scene(); private camera = new THREE.PerspectiveCamera(26, 1, .1, 60);
   private box = new RoundedBoxGeometry(1, 1, 1, 6, R); private plane = new THREE.PlaneGeometry(.86, .86); private ringShape = new THREE.RingGeometry(.86, .94, 64);
-  private dice: Die[] = []; private host: HTMLElement | null = null; private raf = 0; private last = 0; private watch: ResizeObserver;
+  private dice: Die[] = []; private host: HTMLElement | null = null; private raf = 0; private bounce = 1; private last = 0; private watch: ResizeObserver;
   private pictures = new Map<string, THREE.CanvasTexture>(); private gone = false;
   onLand: (() => void) | null = null;
 
@@ -62,7 +64,7 @@ export class DiceEngine {
   detach(el: HTMLElement) { if (this.host !== el) return; this.host = null; this.watch.disconnect(); this.canvas.remove(); cancelAnimationFrame(this.raf); this.raf = 0; }
 
   /** What's on the table. A dice whose side has just been named tumbles to it; one with no side waits, turning slowly. */
-  show(want: Shown[], roll = true) {
+  show(want: Shown[], how: How = "tumble", again = false) {
     if (want.length !== this.dice.length || want.some((w, i) => w.die !== this.dice[i].colour)) {
       this.dice.forEach(d => this.drop(d));
       this.dice = want.map((w, i) => this.make(w.die, i, want.length));
@@ -71,13 +73,15 @@ export class DiceEngine {
     want.forEach((w, i) => {
       const d = this.dice[i];
       if (d.dim !== !!w.dim) { d.dim = !!w.dim; d.faces.forEach(f => { f.opacity = w.dim ? .22 : 1; }); }
-      if (w.side === d.side) return;
+      if (w.side === d.side && !(again && w.side)) return;
+      const was = d.side ? d.body.quaternion.clone() : null;
       d.side = w.side; d.from = null;
       if (!w.side || w.die === "normal") return;
       const face = FACES[sidesOf(w.die).findIndex(s => s.key === w.side)];
       d.end = quat(0, (Math.random() - .5) * .3).multiply(quat(-HALF, 0)).multiply(face.clone().invert());
       d.axis.set(-1 - Math.random(), (Math.random() - .5) * .8, (Math.random() - .2) * 1.6).normalize(); d.turns = Math.PI * (4.4 + Math.random());
-      if (roll && !this.still()) { d.from = performance.now(); d.delay = 0; } else this.settle(d);
+      d.quick = how === "turn" ? was ?? d.body.quaternion.clone() : null;
+      if (this.still()) this.settle(d); else d.from = performance.now() + (how === "tumble" ? i * 130 : 0);
     });
     this.wake();
   }
@@ -96,10 +100,10 @@ export class DiceEngine {
     const ring = new THREE.Mesh(this.ringShape, new THREE.MeshBasicMaterial({ color: HEX[colour], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -HALF; ring.position.y = .01;
     const glow = new THREE.PointLight(HEX[colour], 5, 4.5, 1.6); glow.position.set(.1, .5, 1.15);
     const x = (i - (n - 1) / 2) * 1.62; root.position.x = x; root.add(body, ring, glow); this.scene.add(root);
-    return { root, body, ring, glow, colour, side: null, x, from: null, delay: 0, axis: new THREE.Vector3(1, 0, 0), end: new THREE.Quaternion(), turns: 0, phase: i * 1.7, faces, dim: false };
+    return { root, body, ring, glow, colour, side: null, x, from: null, quick: null, axis: new THREE.Vector3(1, 0, 0), end: new THREE.Quaternion(), turns: 0, phase: i * 1.7, faces, dim: false };
   }
   private drop(d: Die) { this.scene.remove(d.root); d.body.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) (m.material as THREE.Material).dispose(); }); (d.ring.material as THREE.Material).dispose(); d.glow.dispose(); }
-  private settle(d: Die) { d.from = null; d.body.quaternion.copy(d.end); d.body.position.set(0, .5, 0); (d.ring.material as THREE.MeshBasicMaterial).opacity = 0; d.glow.intensity = 6; }
+  private settle(d: Die) { d.from = null; d.body.visible = true; d.body.quaternion.copy(d.end); d.body.position.set(0, .5, 0); (d.ring.material as THREE.MeshBasicMaterial).opacity = 0; d.glow.intensity = 6; }
 
   private fit() {
     const w = this.host?.clientWidth ?? 0, h = this.host?.clientHeight ?? 0;
@@ -107,7 +111,9 @@ export class DiceEngine {
     this.gl.setSize(w, h); this.camera.aspect = w / h;
     // Far enough back for the row of dice, or for one dice's height with room to bounce.
     const wide = Math.max(1, this.dice.length) * 1.62 + .45, t = Math.tan(THREE.MathUtils.degToRad(13)), far = Math.max(wide / (2 * t * this.camera.aspect), 2.15 / (2 * t)) + .6;
-    const up = THREE.MathUtils.degToRad(57); this.camera.position.set(0, .45 + Math.sin(up) * far, Math.cos(up) * far); this.camera.lookAt(0, .42, 0); this.camera.updateProjectionMatrix(); this.wake();
+    const up = THREE.MathUtils.degToRad(57); this.camera.position.set(0, .45 + Math.sin(up) * far, Math.cos(up) * far); this.camera.lookAt(0, .42, 0); this.camera.updateProjectionMatrix();
+    // Only bounce as high as the picture has room for. And a resize wipes the picture, so draw again now, not next frame.
+    this.bounce = Math.min(1, Math.max(.22, (t * far - .72) / 1.25)); this.gl.render(this.scene, this.camera); this.wake();
   }
   private wake() { if (!this.raf && this.host && !this.gone) { this.last = 0; this.raf = requestAnimationFrame(this.tick); } }
 
@@ -115,12 +121,16 @@ export class DiceEngine {
     this.raf = 0; if (!this.host || this.gone) return;
     let busy = false, waiting = false, landed = false;
     for (const d of this.dice) {
-      if (d.from !== null) {
-        const t = Math.min(1, (now - d.from) / TUMBLE), out = 1 - (1 - t) ** 2.6; busy = true;
+      if (d.from !== null && d.quick) {
+        busy = true; const t = Math.min(1, (now - d.from) / TURN), e = 1 - (1 - t) ** 3;
+        d.body.quaternion.copy(d.quick).slerp(d.end, e); d.body.position.set(0, .5 + Math.sin(Math.PI * e) * .35, 0);
+        if (t >= 1) this.settle(d);
+      } else if (d.from !== null) {
+        const t = Math.max(0, Math.min(1, (now - d.from) / TUMBLE)), out = 1 - (1 - t) ** 2.6; busy = true;
         // Three hops, each lower than the last; it's flat on the table by the end.
         const hop = t < .42 ? 1.55 * (1 - (t / .42) ** 2) : t < .72 ? .55 * (1 - ((t - .57) / .15) ** 2) : t < .9 ? .16 * (1 - ((t - .81) / .09) ** 2) : 0;
         const spin = new THREE.Quaternion().setFromAxisAngle(d.axis, d.turns * (1 - out)), tilt = 1 - out;
-        d.body.quaternion.copy(spin).multiply(d.end); d.body.position.set(2.3 * (1 - out) ** 1.5, .5 + Math.max(0, hop) + .2 * Math.abs(Math.sin(d.turns * tilt * 2)) * (1 - t), -.5 * (1 - out));
+        d.body.quaternion.copy(spin).multiply(d.end); d.body.visible = now >= d.from; d.body.position.set(2.3 * (1 - out) ** 1.5, .5 + (Math.max(0, hop) + .2 * Math.abs(Math.sin(d.turns * tilt * 2)) * (1 - t)) * this.bounce, -.5 * (1 - out));
         d.glow.intensity = 5 + 16 * Math.max(0, 1 - Math.abs(t - .92) * 7);
         const m = d.ring.material as THREE.MeshBasicMaterial, k = Math.max(0, (t - .72) / .28); m.opacity = k > 0 ? .85 * (1 - k) : 0; d.ring.scale.setScalar(.7 + k * 1.1);
         if (t >= 1) { this.settle(d); landed = true; }
