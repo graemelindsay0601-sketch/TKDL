@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import { useListPlayers } from "@workspace/api-client-react";
 import { GameScorer, type GameResult, type GameTypeOption, type PracticeStats } from "@/components/game-scorer";
 import { DiceSetup } from "@/components/dice-darts/DiceSetup";
+import { DiceFinish } from "@/components/dice-darts/DiceFinish";
+import { DiceProvider, DiceStage } from "@/components/dice-darts/DiceStage";
 import { ResumeMatchCard } from "@/components/ResumeMatchCard";
 import { PracticeOverScreen, type SetupData } from "@/pages/practice";
 import { cleanOptions, type DiceOptions } from "@/lib/dice-darts";
@@ -17,6 +19,7 @@ import { useFeature } from "@/lib/useFeature";
 import "@/components/dice-darts/dice-darts.css";
 
 const RUN = "tkdl_dice_darts_run", LAST = "tkdl_dice_darts", MAX = 8;
+const HERO = ["noob", "corrupt", "casual"] as const;
 type Run = { setupData: SetupData; scorer: SnapValues };
 type P = SetupData["p1"] & { avatarUpdatedAt?: string | null };
 const load = (): { options: DiceOptions; ids: number[] } => {
@@ -59,31 +62,35 @@ export default function DiceDartsPage() {
 
   if (!on) return <div className="dd-page"><p>Dice Darts isn't switched on yet.</p></div>;
 
-  if (playing && setup) return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#06040e" }}>
-      <SnapStateProvider key={runId} initial={initial} onChange={scorer => { if (live.current) writeMatchSnapshot(RUN, { setupData: setup, scorer } satisfies Run); }}>
-        <GameScorer p1Name={setup.p1.name} p2Name={setup.p2?.name ?? ""} playerNames={setup.group?.map(p => p.name)} gameType={setup.gameType} bullUp={setup.bullUp}
-          onWin={r => { end(); setResult(r); setPhase("done"); }} onAbandon={() => { end(); setPhase("setup"); }} onPracticeStats={setStats} />
-      </SnapStateProvider>
-    </div>, document.body);
-
-  if (phase === "done" && result && setup) return <PracticeOverScreen result={result} data={setup} stats={stats} onBack={() => { setPhase("setup"); setResult(null); setSetup(null); setStats(null); }} />;
-
   const tap = (id: number) => setIds(l => (l.includes(id) ? l.filter(x => x !== id) : l.length < MAX ? [...l, id] : l));
-  return (
-    <div className="dd-page">
-      {resume && <ResumeMatchCard title="Dice Darts" players={(resume.setupData.group ?? [resume.setupData.p1, resume.setupData.p2]).map(p => p?.name ?? "")}
-        onResume={() => begin(resume.setupData, resume.scorer)} onDiscard={() => { clearMatchSnapshot(RUN); setResume(null); }} />}
-      <header className="dd-hero">
-        <div className="trio" aria-hidden="true"><span className="dd-die noob"><i /></span><span className="dd-die corrupt"><i /></span><span className="dd-die casual"><i /></span></div>
-        <div><h1>Dice Darts</h1><p>Roll the dice, do what it says, then try to finish.</p></div>
-      </header>
-      <h3>Who's playing, in throwing order</h3>
-      <div className="dd-who">{players.map(p => { const at = who.indexOf(p); return (
-        <button type="button" key={p.id} aria-pressed={at >= 0} className={at >= 0 ? "on" : ""} disabled={at < 0 && who.length >= MAX} onClick={() => tap(p.id)}>
-          {at >= 0 && <em>{at + 1}</em>}<span className="av">{p.avatarUpdatedAt ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" /> : p.name[0]?.toUpperCase()}</span><b>{p.name}</b></button>); })}</div>
-      <DiceSetup value={options} onChange={setOptions} players={who.length} bullUp={who.length === 2 ? { on: bullUp, flip: () => setBullUp(x => !x) } : undefined} />
-      <button type="button" className="dd-start" disabled={!game || who.length < 2} onClick={start}>{who.length < 2 ? "Pick at least two players" : "Start the match"}</button>
-    </div>
-  );
+  const sum = [`${options.start}`, options.colours ? `${options.colours} on every colour` : options.sets ? `first to ${options.sets} sets` : options.legs > 1 ? `first to ${options.legs} legs` : "one leg", options.every === "visit" ? "roll every visit" : `one roll a ${options.every}`].join(" · ");
+  const again = () => { if (setup) begin({ ...setup, startedAt: Date.now() }, null); setResult(null); };
+
+  return <DiceProvider>
+    {playing && setup ? createPortal(
+      <div style={{ position: "fixed", inset: 0, zIndex: 9999, background: "#06040e" }}>
+        <SnapStateProvider key={runId} initial={initial} onChange={scorer => { if (live.current) writeMatchSnapshot(RUN, { setupData: setup, scorer } satisfies Run); }}>
+          <GameScorer p1Name={setup.p1.name} p2Name={setup.p2?.name ?? ""} playerNames={setup.group?.map(p => p.name)} gameType={setup.gameType} bullUp={setup.bullUp}
+            onWin={r => { end(); setResult(r); setPhase("done"); window.scrollTo(0, 0); }} onAbandon={() => { end(); setPhase("setup"); }} onPracticeStats={setStats} />
+        </SnapStateProvider>
+      </div>, document.body)
+    : phase === "done" && result && setup ? <PracticeOverScreen key={runId} result={result} data={setup} stats={stats} onBack={() => {}}>
+        {state => <DiceFinish dice={(stats?.sessionData as { dice?: unknown } | undefined)?.dice} players={setup.group ?? [setup.p1, setup.p2].filter((p): p is NonNullable<typeof p> => !!p)} winner={result.winnerIdx} detail={result.detail} state={state}
+          onAgain={again} onSetup={() => { setPhase("setup"); setResult(null); setSetup(null); setStats(null); window.scrollTo(0, 0); }} />}
+      </PracticeOverScreen>
+    : <div className="dd-page">
+        {resume && <ResumeMatchCard title="Dice Darts" players={(resume.setupData.group ?? [resume.setupData.p1, resume.setupData.p2]).map(p => p?.name ?? "")}
+          onResume={() => begin(resume.setupData, resume.scorer)} onDiscard={() => { clearMatchSnapshot(RUN); setResume(null); }} />}
+        <header className="dd-hero">
+          <DiceStage dice={HERO.map(d => ({ die: d, side: null, dim: !options.dice.includes(d) }))} />
+          <h1>Dice Darts</h1><p>Roll the dice, do what it says, then try to finish.</p>
+        </header>
+        <h3>Who's playing, in throwing order</h3>
+        <div className="dd-who">{players.map(p => { const at = who.indexOf(p); return (
+          <button type="button" key={p.id} aria-pressed={at >= 0} className={at >= 0 ? "on" : ""} disabled={at < 0 && who.length >= MAX} onClick={() => tap(p.id)}>
+            {at >= 0 && <em>{at + 1}</em>}<span className="av">{p.avatarUpdatedAt ? <img src={`/api/players/${p.id}/avatar-image?v=${encodeURIComponent(p.avatarUpdatedAt)}`} alt="" /> : p.name[0]?.toUpperCase()}</span><b>{p.name}</b></button>); })}</div>
+        <DiceSetup value={options} onChange={setOptions} players={who.length} bullUp={who.length === 2 ? { on: bullUp, flip: () => setBullUp(x => !x) } : undefined} />
+        <div className="dd-start-bar"><small>{sum}</small><button type="button" className="dd-start" disabled={!game || who.length < 2} onClick={start}>{who.length < 2 ? "Pick at least two players" : "Start the match"}</button></div>
+      </div>}
+  </DiceProvider>;
 }

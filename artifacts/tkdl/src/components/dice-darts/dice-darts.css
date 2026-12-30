@@ -183,3 +183,114 @@
   .dd-splash li{padding:20px 26px}.dd-splash li b{font-size:30px}.dd-splash li s,.dd-splash li span{font-size:22px}.dd-splash li strong{font-size:50px}.dd-boom p{font-size:24px}
 }
 @media (min-width:700px) and (min-height:900px){.dd-roll.many .dd-told{font-size:20px}}
+
+/* ── Premium pass (30 Dec 2026): real 3D dice, and the room takes the colour of the dice in play ───────────────── */
+.dd-root,.dd-page{--lit:#b9a6ff;--lit2:#6b4dff}
+.lit-noob{--lit:#46d472;--lit2:#0f8a3c}.lit-casual{--lit:#4aa3ff;--lit2:#1557c9}.lit-corrupt{--lit:#ff5146;--lit2:#b3140c}.lit-normal{--lit:#e8e2ff;--lit2:#6f6793}.lit-mix{--lit:#ffd24a;--lit2:#8a5cff}
+.mx-root.dd-root{background:radial-gradient(90% 42% at 50% -4%,color-mix(in srgb,var(--lit2) 62%,#0a0911) 0%,color-mix(in srgb,var(--lit2) 16%,#0a0911) 46%,#08070d 78%)}
+.dd-root .mx-card.is-on{background:linear-gradient(165deg,color-mix(in srgb,var(--lit) 30%,#14121c),#14121c 62%);border-color:color-mix(in srgb,var(--lit) 80%,transparent);box-shadow:0 0 30px color-mix(in srgb,var(--lit) 26%,transparent),inset 0 1px 0 rgba(255,255,255,.12)}
+.dd-root .mx-card.is-on::before{background:var(--lit)}.dd-root .mx-card.is-on .mx-score{filter:drop-shadow(0 2px 0 rgba(0,0,0,.55)) drop-shadow(0 0 16px color-mix(in srgb,var(--lit) 50%,transparent))}
+.dd-ask h1,.dd-fin h1,.dd-hero h1,.dd-boom .nm{background:linear-gradient(180deg,#fff 0%,#f4f1fb 44%,#a9a3bf 53%,#ece9f5 80%,#fff 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 rgba(0,0,0,.5))}
+.dd-boom strong:not(.nm){background:linear-gradient(180deg,#fff6cf 0%,#ffd24a 46%,#b67f00 55%,#ffe28a 82%,#fff1b8 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 rgba(0,0,0,.5))}
+
+/* The table the dice land on */
+.dd-stage{position:relative;flex:1 1 170px;min-height:104px;max-height:250px;overflow:hidden}
+.dd-stage::before{content:"";position:absolute;left:50%;bottom:6%;width:min(92%,420px);height:46%;transform:translateX(-50%);border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--lit) 34%,transparent),transparent)}
+.dd-stage canvas{position:relative}
+.dd-stage .flat{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;--f:84px}
+
+/* Roll */
+.dd-roll .dd-stage{margin:-4px 0 -8px}
+.dd-ask p .left{font:700 17px Oswald,sans-serif;color:#fff}
+.dd-root .dd-dice{flex:none;display:block;overflow:visible;padding:0;-webkit-mask:none;mask:none}
+.dd-root .dd-dice .dd-faces,.dd-root .dd-roll.many .dd-dice .dd-faces{--f:min(27vw,11.6vh,112px);grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dd-root .dd-tabs~.dd-dice .dd-faces{--f:min(26vw,10.6vh,106px)}
+.dd-root .dd-faces button{padding:6px 0;border:1.5px solid rgba(255,255,255,.08);border-radius:18px;background:rgba(255,255,255,.035);transition:transform .12s}
+.dd-root .dd-faces button:active{transform:scale(.95)}.dd-root .dd-faces button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
+.dd-root .dd-told{flex:none;min-height:54px;background:none;padding:0 6px;gap:4px}
+.dd-root .dd-told.got span{display:grid;gap:1px;animation:dd-rise .42s .72s both cubic-bezier(.2,.9,.3,1.2)}
+.dd-root .dd-told.got b{margin:0;font:700 30px/1.08 Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ct);text-shadow:0 0 22px color-mix(in srgb,var(--c) 75%,transparent)}
+.dd-root .dd-told.got em{font-style:normal;font-size:15px;color:#e9e5f3}
+.dd-root .dd-roll.many .dd-told{font-size:14px;padding:0}.dd-root .dd-roll.many .dd-told.got{gap:3px;min-height:66px}
+.dd-root .dd-roll.many .dd-told.got span{display:block;text-align:left;font-size:13.5px;line-height:1.3}.dd-root .dd-roll.many .dd-told.got b{font-size:16px;margin-right:7px;text-shadow:none}.dd-root .dd-roll.many .dd-told.got em{font-size:13px}
+.dd-root .dd-told .dd-hint{animation:none;font-size:15px;color:#cfcade}
+.dd-tabs button{display:flex;align-items:center;justify-content:center;gap:5px}
+.dd-root .dd-go:not(:disabled),.dd-start:not(:disabled){box-shadow:0 8px 26px rgba(224,168,0,.28),inset 0 1px 0 rgba(255,255,255,.7)}
+@keyframes dd-rise{from{opacity:0;transform:translateY(12px) scale(.92)}to{opacity:1;transform:none}}
+
+/* Pick the dice */
+.dd-legpick .dd-stage{flex:1 1 210px;max-height:none}.dd-root .dd-legpick .dd-cols{flex:none}
+.dd-cols button{gap:14px;background:linear-gradient(100deg,color-mix(in srgb,var(--c) 34%,#100e17),#100e17 72%);min-height:62px}
+.dd-cols button>i{flex:none;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:4px solid var(--c);box-shadow:0 0 14px color-mix(in srgb,var(--c) 60%,transparent)}
+.dd-root .dd-cols button:disabled>i{opacity:.3;box-shadow:none}
+
+/* Throw: what you rolled is the headline */
+.dd-now{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:18px;border-color:color-mix(in srgb,var(--lit) 55%,transparent);background:linear-gradient(105deg,color-mix(in srgb,var(--lit) 24%,#100e17),#100e17 70%)}
+.dd-now .tx{flex:1;min-width:0;display:grid;gap:3px}.dd-bf{flex:none;display:flex;--f:60px;animation:dd-land .45s both cubic-bezier(.2,.9,.3,1.3)}
+.dd-now .dd-chips{gap:2px 10px}.dd-now .dd-chips span{height:auto;padding:0;border:0;background:none;color:var(--ct);font-size:22px;line-height:1.15;text-transform:uppercase;text-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}.dd-now.mixed .dd-chips{gap:3px 14px}.dd-now.mixed .dd-chips span{font-size:17px;gap:6px}.dd-now.mixed .dd-chips i{width:13px;height:13px}
+.dd-now>button{flex:none;align-self:center;min-height:44px;padding:0 6px;border:0;background:transparent;color:#e0dcea;font-size:13.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+@keyframes dd-land{from{opacity:0;transform:scale(1.7) rotate(-14deg)}to{opacity:1;transform:none}}
+.dd-slots .done{border-color:color-mix(in srgb,var(--lit) 65%,transparent);background:color-mix(in srgb,var(--lit) 16%,#08070c);animation:dd-pop .24s both}.dd-slots .nil{border-color:rgba(255,255,255,.12);background:#08070c}
+.dd-slots .next{box-shadow:0 0 14px rgba(255,210,74,.3)}
+@keyframes dd-pop{from{transform:scale(.7)}60%{transform:scale(1.08)}to{transform:none}}
+.dd-note.way{justify-self:stretch;padding:4px 0;border-radius:12px;background:linear-gradient(90deg,transparent,rgba(255,210,74,.2),transparent)}
+
+/* The big moments */
+.dd-splash .dd-stage{width:100%;height:clamp(110px,24vh,210px);flex:none}
+.dd-splash.counter .dd-boom .dd-die{animation:dd-land .5s both cubic-bezier(.2,.9,.3,1.3)}.dd-boom strong{animation:dd-rise .5s .16s both cubic-bezier(.2,.9,.3,1.2)}
+.dd-splash li{animation:dd-hit .4s both}.dd-splash li:nth-child(2){animation-delay:.07s}.dd-splash li:nth-child(3){animation-delay:.14s}.dd-splash li:nth-child(n+4){animation-delay:.2s}
+@keyframes dd-hit{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+
+/* The end */
+.dd-fin{display:grid;gap:18px;text-align:center}
+.dd-fin header{position:relative;padding:8px 16px 22px;border-radius:28px;border:1px solid color-mix(in srgb,var(--lit) 50%,transparent);background:radial-gradient(110% 80% at 50% 8%,color-mix(in srgb,var(--lit2) 70%,#0c0a14),#0c0a14 74%);overflow:hidden}
+.dd-fin header .dd-stage{height:210px;max-height:none}
+.dd-fin header p{display:inline-flex;align-items:center;gap:7px;margin:4px 0 0;font:600 17px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#ffd24a}
+.dd-fin h1{margin:0;font:700 clamp(52px,17vw,84px)/1.05 Oswald,sans-serif;text-transform:uppercase;overflow-wrap:anywhere;animation:dd-rise .6s .5s both}
+.dd-fin header>span{display:block;margin-top:4px;font-size:16px;color:#efeaf8}.dd-fin header em{display:block;margin-top:6px;font:600 16px Oswald,sans-serif;letter-spacing:.03em;color:color-mix(in srgb,var(--lit) 55%,#fff)}
+.dd-fin section{display:grid;gap:10px;text-align:left}.dd-fin h3{margin:0}
+.dd-fin article{padding:14px 16px;border-radius:20px;border:1px solid rgba(255,255,255,.12);background:#13111b}.dd-fin article.won{border-color:rgba(255,210,74,.55);background:linear-gradient(150deg,rgba(255,210,74,.14),#13111b 60%)}
+.dd-fin .top{display:flex;align-items:center;justify-content:space-between;gap:10px}.dd-fin .top b{font:700 23px Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase;min-width:0;overflow-wrap:anywhere}.dd-fin .top>span:not(.dd-tally){font-size:15px;color:#d9d5e6}
+.dd-fin dl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 0}.dd-fin dt{font-size:12.5px;color:#b9b5c9}.dd-fin dd{margin:0;font:700 25px/1.15 Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.dd-fin .most{display:flex;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.09);--f:54px}.dd-fin .most span{display:grid;justify-items:center;gap:3px}.dd-fin .most small{font:600 14px Oswald,sans-serif;color:#d9d5e6}
+.dd-saved{display:flex;align-items:center;justify-content:center;gap:6px;margin:0;font-size:14.5px;color:#cfcbdc}.dd-saved.saved{color:#5fe08a}.dd-saved.waiting{color:#ffd24a}.dd-saved.error{color:#ff8db3}
+.dd-ends{display:grid;gap:8px}.dd-ends button:last-child{min-height:50px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:#fff;font:600 16px Oswald,sans-serif;letter-spacing:.04em;cursor:pointer}.dd-ends .dd-go{cursor:pointer}
+
+/* The page */
+.dd-hero{position:relative;display:block;margin:0 -4px 22px;padding:0 16px 18px;border-radius:28px;text-align:center;border:1px solid rgba(255,255,255,.12);background:radial-gradient(110% 90% at 50% 0,#33235f,#0f0c1a 72%);overflow:hidden}
+.dd-hero .dd-stage{height:200px;max-height:none}.dd-hero h1{font-size:clamp(46px,14.5vw,68px)}
+.dd-ways{display:grid;gap:8px}.dd-ways button{display:flex;align-items:center;gap:14px;min-height:66px;padding:10px 16px;border-radius:18px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);color:#fff;text-align:left;cursor:pointer}
+.dd-ways button.on{border-color:#ffd24a;background:linear-gradient(100deg,rgba(255,210,74,.2),rgba(255,210,74,.05))}
+.dd-ways b{display:block;font:700 19px/1.25 Oswald,sans-serif;letter-spacing:.03em}.dd-ways small{font-size:13.5px;line-height:1.35;color:#cbc7d8}
+.dd-ways .pips{position:relative;flex:none;width:44px;height:40px}.dd-ways .pips i{position:absolute;width:20px;height:20px;box-sizing:border-box;border-radius:6px;border:3px solid var(--c);background:#0d0c13}
+.dd-ways .pips i:nth-child(1){left:0;top:10px}.dd-ways .pips i:nth-child(2){left:12px;top:10px;opacity:.45}.dd-ways .pips i:nth-child(3){left:24px;top:10px;opacity:.25}
+.dd-ways .stack .pips i:nth-child(1){left:2px;top:20px}.dd-ways .stack .pips i:nth-child(2){left:22px;top:20px;opacity:1}.dd-ways .stack .pips i:nth-child(3){left:12px;top:0;opacity:1}
+.dd-ways .colours .pips i{opacity:1!important;background:var(--c);width:12px;height:26px;top:7px}.dd-ways .colours .pips i:nth-child(1){left:0}.dd-ways .colours .pips i:nth-child(2){left:16px}.dd-ways .colours .pips i:nth-child(3){left:32px}
+.dd-setup .own{color:#ffd24a}
+.dd-more{border-radius:18px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.025)}.dd-more summary{display:grid;gap:2px;padding:14px 16px;font:700 18px Oswald,sans-serif;letter-spacing:.03em;cursor:pointer;list-style:none;position:relative}.dd-more summary::-webkit-details-marker{display:none}
+.dd-more summary small{font:400 13.5px Inter,sans-serif;letter-spacing:0;color:#cbc7d8}.dd-more summary::after{content:"";position:absolute;right:20px;top:24px;width:9px;height:9px;border-right:2.5px solid #ffd24a;border-bottom:2.5px solid #ffd24a;transform:rotate(45deg);transition:transform .2s}.dd-more[open] summary::after{transform:translateY(4px) rotate(225deg)}
+.dd-more>div{display:grid;gap:18px;padding:4px 14px 16px}
+.dd-start-bar{position:sticky;bottom:0;z-index:5;display:grid;gap:7px;padding:12px 0 4px;background:linear-gradient(transparent,#08070d 26%)}.dd-start-bar small{text-align:center;font-size:13.5px;color:#d3cfdf}.dd-start-bar .dd-start{position:static}
+
+@media (max-height:740px){
+  .dd-root .dd-stage{min-height:84px}.dd-root .dd-told{min-height:46px}.dd-root .dd-told.got b{font-size:24px}.dd-root .dd-told.got em{font-size:13.5px}
+  .dd-root .dd-dice .dd-faces,.dd-root .dd-roll.many .dd-dice .dd-faces,.dd-root .dd-tabs~.dd-dice .dd-faces{--f:min(24vw,10.4vh,92px);gap:4px}.dd-root .dd-faces button{padding:3px 0}
+  .dd-now{padding:7px 10px;gap:10px}.dd-bf{--f:48px}.dd-now .dd-chips span{font-size:18px}.dd-now.mixed .dd-chips span{font-size:13.5px}
+}
+@media (max-height:600px){
+  .dd-root .dd-stage{min-height:0;flex-basis:0}.dd-root .dd-legpick .dd-stage{display:none}.dd-bf{--f:40px}
+}
+@media (min-width:700px) and (min-height:900px){
+  .dd-stage{max-height:420px}.dd-root .dd-dice .dd-faces,.dd-root .dd-roll.many .dd-dice .dd-faces,.dd-root .dd-tabs~.dd-dice .dd-faces{--f:min(22vw,12vh,150px);gap:10px}
+  .dd-root .dd-told.got b{font-size:46px}.dd-root .dd-told.got em{font-size:22px}.dd-root .dd-roll.many .dd-told.got b{font-size:24px}.dd-root .dd-roll.many .dd-told.got em{font-size:19px}.dd-root .dd-told .dd-hint{font-size:21px}
+  .dd-tabs button{height:60px;font-size:22px}.dd-ask p .left{font-size:26px}.dd-legpick .dd-stage{flex-basis:360px}
+  .dd-bf{--f:104px}.dd-now .dd-chips span{height:auto;padding:0;font-size:36px}.dd-now.mixed .dd-chips span{font-size:25px}.dd-now>button{font-size:19px}
+}
+.lite-motion :is(.dd-root,.dd-page) *{animation:none!important}
+@media (prefers-reduced-motion:reduce){.dd-root *,.dd-page *{animation:none!important}}
+
+/* The way on is always in reach, however many are playing */
+.dd-splash .dd-go{position:sticky;bottom:0;z-index:2}
+.dd-splash:has(li:nth-child(4)) .dd-stage{height:clamp(84px,14vh,170px)}.dd-splash:has(li:nth-child(4)) .dd-boom{margin-top:0}
+@media (max-height:700px){.dd-splash .dd-stage{height:104px}.dd-splash:has(li:nth-child(4)) .dd-stage{height:76px}.dd-splash:has(li:nth-child(4)) li{padding:7px 14px}.dd-splash:has(li:nth-child(4)) .dd-boom strong:not(.nm){font-size:54px}}
+@media (max-height:600px){.dd-splash:has(li:nth-child(4)) .dd-stage{display:none}}
