@@ -43,6 +43,7 @@ export const FEATURES = {
   TRAINING: "training",
   AUTOSCORE_LAB: "autoscore_lab",
   SEASON_STATS: "season_stats",
+  TOURNAMENT_CALL_IT: "tournament_call_it",
 } as const;
 
 /**
@@ -253,6 +254,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "Season stats tab - each month's stats for Singles, Doubles, Shift Wars and Showdown (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.TOURNAMENT_CALL_IT,
+        enabled: false,
+        adminTestMode: true,
+        description: "Call it here in tournament matches - end a match that is running too long and save the score as it stands, darts and stats included (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.WRAPPED,

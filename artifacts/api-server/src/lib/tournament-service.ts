@@ -262,7 +262,7 @@ export type ResultInput = {
   setsBestOf?: number | null; legsPerSet?: number | null;
   /** Typed-in results: the night the person was entering. If someone saved it first, this is refused instead of landing on the next night. */
   expectNight?: { kind: "night" | "decider"; number: number } | null;
-  source: "scorer" | "admin" | "player";
+  source: "scorer" | "admin" | "players";
 };
 
 /** The display name of a player on either side of this match, or null if they aren't in it. */

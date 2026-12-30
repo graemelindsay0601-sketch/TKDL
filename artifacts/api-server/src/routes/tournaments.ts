@@ -19,6 +19,12 @@ router.use("/admin/tournaments", requireAdminSession);
 router.use("/admin/tournament-formats", requireAdminSession);
 
 const isAdmin = (req: Request) => (req.session as any)?.isAdmin === true;
+/** A hand-entered score set by set (legs each, side A first): up to 9 sets, 0–9 legs each. Anything else is dropped. */
+const setScoresOf = (x: unknown): [number, number][] | null => {
+  if (!Array.isArray(x) || x.length < 1 || x.length > 9) return null;
+  const ok = x.every(r => Array.isArray(r) && r.length === 2 && r.every(n => Number.isInteger(n) && n >= 0 && n <= 9));
+  return ok ? (x as [number, number][]).map(([a, b]) => [a, b]) : null;
+};
 const enabled = (req: Request) => isFeatureAvailable(FEATURES.TOURNAMENT_CREATOR, isAdmin(req));
 
 /** Run a handler behind the switch, turning TournamentError into its status and message. */
@@ -54,6 +60,8 @@ router.get("/tournaments/:id/fixtures/:fixtureId/played", handle(async req => ge
 /** Result from the scorer. No login needed (the shared tablet), like league match saves; admins can correct. */
 router.post("/tournaments/:id/fixtures/:fixtureId/result", matchSubmitRateLimit, handle(async req => {
   const b = req.body ?? {};
+  // Typed-in scores need a login and go through player-result (Graeme, 29 Dec 2026); this is only a page loaded before that.
+  if (b.entered === true) throw new TournamentError(401, "Refresh the page, then log in to enter a score");
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
     detail: b.detail, stats: b.stats, bestOf: b.bestOf, key: b.key, source: "scorer", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null });
 }));
@@ -66,7 +74,8 @@ router.post("/tournaments/:id/fixtures/:fixtureId/player-result", matchSubmitRat
   const by = await playerInFixture(String(req.params.id), String(req.params.fixtureId), playerId);
   if (!by) throw new TournamentError(403, "Only the two players in this match can enter its result");
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: `Entered by ${by}`, stats: null, bestOf: b.bestOf, key: b.key, source: "player", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null,
+    detail: typeof b.detail === "string" ? b.detail : `Entered by ${by}`, stats: { enteredBy: by, ...(setScoresOf(b.setScores) ? { setScores: setScoresOf(b.setScores) } : {}) },
+    bestOf: b.bestOf, key: b.key, source: "players", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null,
     expectNight: b.expectNight ?? null });
 }));
 
@@ -106,7 +115,7 @@ router.post("/admin/tournaments/:id/start", handle(async req => { await startTou
 router.post("/admin/tournaments/:id/fixtures/:fixtureId/result", handle(async req => {
   const b = req.body ?? {};
   return recordResult(String(req.params.id), { fixtureId: String(req.params.fixtureId), winner: b.winner, legsA: b.legsA, legsB: b.legsB,
-    detail: b.detail ?? "Entered by admin", stats: null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null,
+    detail: b.detail ?? "Entered by admin", stats: setScoresOf(b.setScores) ? { setScores: setScoresOf(b.setScores) } : null, bestOf: b.bestOf, key: b.key, source: "admin", gameKey: b.gameKey ?? null, setsBestOf: b.setsBestOf ?? null, legsPerSet: b.legsPerSet ?? null,
     expectNight: b.expectNight ?? null });
 }));
 /** Change the game (fixed, or Players' choice) even while the tournament is running. */

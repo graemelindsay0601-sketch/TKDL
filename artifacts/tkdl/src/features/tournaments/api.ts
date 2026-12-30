@@ -20,7 +20,7 @@ export type Entry = { id: string; playerId: number; name: string; seed: number |
 export type Fixture = {
   id: string; number: number; stage: "group" | "knockout"; groupKey: string | null; round: number | null;
   sideA: string | null; sideB: string | null; winner: string | null; status: "pending" | "ready" | "completed" | "bye" | "in_progress" | "cancelled";
-  legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | "player" | null; playedAt: string | null;
+  legsA: number | null; legsB: number | null; detail: string | null; source: "scorer" | "admin" | "players" | null; playedAt: string | null;
   next: { number: number; slot: "a" | "b" } | null;
   gameKey?: string | null; gameName?: string | null;
   setsBestOf?: number | null; legsPerSet?: number | null;
@@ -46,7 +46,7 @@ async function req<T>(method: string, url: string, body?: unknown): Promise<T> {
 }
 
 /** A result typed in by hand. expectNight: the night on the form, so two people entering the same night can't fill two. */
-type TypedResult = { winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null;
+type TypedResult = { detail?: string; setScores?: [number, number][]; setsBestOf?: number; legsPerSet?: number; winner: "a" | "b"; legsA?: number | null; legsB?: number | null; bestOf?: number; key: string; gameKey?: string | null;
   expectNight?: { kind: "night" | "decider"; number: number } | null };
 
 export const api = {
