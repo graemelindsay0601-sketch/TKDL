@@ -31,11 +31,14 @@ function facePicture(colour: string, words: string[]): THREE.CanvasTexture {
 type Die = {
   root: THREE.Group; body: THREE.Group; ring: THREE.Mesh; glow: THREE.PointLight; colour: Colour; side: Side | null; x: number;
   /** Tumbling since; null when it's settled or waiting. */
-  from: number | null; quick: THREE.Quaternion | null; axis: THREE.Vector3; end: THREE.Quaternion; turns: number; phase: number; faces: THREE.MeshBasicMaterial[]; dim: boolean;
+  from: number | null; long: boolean; quick: THREE.Quaternion | null; axis: THREE.Vector3; end: THREE.Quaternion; turns: number; phase: number; faces: THREE.MeshBasicMaterial[]; dim: boolean;
 };
+/** A long throw: bounces from, to, how high. */
+const HOPS = [[-.24, .24, 1.6], [.24, .46, 1.05], [.46, .64, .6], [.64, .78, .3], [.78, .88, .13]];
 const TUMBLE = 1150, TURN = 340;
 /** How a dice gets to its side: thrown across the table, or just turned to it (while a roll is being tapped in). */
-export type How = "tumble" | "turn";
+export type How = "tumble" | "turn" | "throw"; // "throw": the app is rolling, so take longer over it
+export const THROW_MS = 2150;
 
 export class DiceEngine {
   readonly canvas: HTMLCanvasElement;
@@ -80,8 +83,9 @@ export class DiceEngine {
       const face = FACES[sidesOf(w.die).findIndex(s => s.key === w.side)];
       d.end = quat(0, (Math.random() - .5) * .3).multiply(quat(-HALF, 0)).multiply(face.clone().invert());
       d.axis.set(-1 - Math.random(), (Math.random() - .5) * .8, (Math.random() - .2) * 1.6).normalize(); d.turns = Math.PI * (4.4 + Math.random());
+      d.long = how === "throw"; if (d.long) d.turns = Math.PI * (9 + Math.random() * 2);
       d.quick = how === "turn" ? was ?? d.body.quaternion.clone() : null;
-      if (this.still()) this.settle(d); else d.from = performance.now() + (how === "tumble" ? i * 130 : 0);
+      if (this.still()) this.settle(d); else d.from = performance.now() + (how === "tumble" ? i * 130 : how === "throw" ? i * 260 : 0);
     });
     this.wake();
   }
@@ -100,7 +104,7 @@ export class DiceEngine {
     const ring = new THREE.Mesh(this.ringShape, new THREE.MeshBasicMaterial({ color: HEX[colour], transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false })); ring.rotation.x = -HALF; ring.position.y = .01;
     const glow = new THREE.PointLight(HEX[colour], 5, 4.5, 1.6); glow.position.set(.1, .5, 1.15);
     const x = (i - (n - 1) / 2) * 1.62; root.position.x = x; root.add(body, ring, glow); this.scene.add(root);
-    return { root, body, ring, glow, colour, side: null, x, from: null, quick: null, axis: new THREE.Vector3(1, 0, 0), end: new THREE.Quaternion(), turns: 0, phase: i * 1.7, faces, dim: false };
+    return { root, body, ring, glow, colour, side: null, x, from: null, long: false, quick: null, axis: new THREE.Vector3(1, 0, 0), end: new THREE.Quaternion(), turns: 0, phase: i * 1.7, faces, dim: false };
   }
   private drop(d: Die) { this.scene.remove(d.root); d.body.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) (m.material as THREE.Material).dispose(); }); (d.ring.material as THREE.Material).dispose(); d.glow.dispose(); }
   private settle(d: Die) { d.from = null; d.body.visible = true; d.body.quaternion.copy(d.end); d.body.position.set(0, .5, 0); (d.ring.material as THREE.MeshBasicMaterial).opacity = 0; d.glow.intensity = 6; }
@@ -126,11 +130,11 @@ export class DiceEngine {
         d.body.quaternion.copy(d.quick).slerp(d.end, e); d.body.position.set(0, .5 + Math.sin(Math.PI * e) * .35, 0);
         if (t >= 1) this.settle(d);
       } else if (d.from !== null) {
-        const t = Math.max(0, Math.min(1, (now - d.from) / TUMBLE)), out = 1 - (1 - t) ** 2.6; busy = true;
+        const t = Math.max(0, Math.min(1, (now - d.from) / (d.long ? THROW_MS : TUMBLE))), out = 1 - (1 - t) ** (d.long ? 2.1 : 2.6); busy = true;
         // Three hops, each lower than the last; it's flat on the table by the end.
-        const hop = t < .42 ? 1.55 * (1 - (t / .42) ** 2) : t < .72 ? .55 * (1 - ((t - .57) / .15) ** 2) : t < .9 ? .16 * (1 - ((t - .81) / .09) ** 2) : 0;
+        const hop = d.long ? HOPS.reduce((h, [a, b, top]) => (t >= a && t < b ? top * (1 - ((t - (a + b) / 2) / ((b - a) / 2)) ** 2) : h), 0) : t < .42 ? 1.55 * (1 - (t / .42) ** 2) : t < .72 ? .55 * (1 - ((t - .57) / .15) ** 2) : t < .9 ? .16 * (1 - ((t - .81) / .09) ** 2) : 0;
         const spin = new THREE.Quaternion().setFromAxisAngle(d.axis, d.turns * (1 - out)), tilt = 1 - out;
-        d.body.quaternion.copy(spin).multiply(d.end); d.body.visible = now >= d.from; d.body.position.set(2.3 * (1 - out) ** 1.5, .5 + (Math.max(0, hop) + .2 * Math.abs(Math.sin(d.turns * tilt * 2)) * (1 - t)) * this.bounce, -.5 * (1 - out));
+        d.body.quaternion.copy(spin).multiply(d.end); d.body.visible = now >= d.from; d.body.position.set((d.long ? 4.2 : 2.3) * (1 - out) ** 1.5, .5 + (Math.max(0, hop) + .2 * Math.abs(Math.sin(d.turns * tilt * 2)) * (1 - t)) * this.bounce, -.5 * (1 - out));
         d.glow.intensity = 5 + 16 * Math.max(0, 1 - Math.abs(t - .92) * 7);
         const m = d.ring.material as THREE.MeshBasicMaterial, k = Math.max(0, (t - .72) / .28); m.opacity = k > 0 ? .85 * (1 - k) : 0; d.ring.scale.setScalar(.7 + k * 1.1);
         if (t >= 1) { this.settle(d); landed = true; }
