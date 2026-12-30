@@ -1,0 +1,149 @@
+/* Dice Darts. The scorer sits in the X01 scorer's frame (modern-x01.css); set-up sits on the practice Ready step. */
+.dd-root,.dd-setup{--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c}
+.noob{--c:var(--noob);--ct:#a6ebba}.casual{--c:var(--casual);--ct:#b5d8ff}.corrupt{--c:var(--corrupt);--ct:#ffaca5}.normal{--c:#e8e5f2;--ct:#fff}
+.dd-die{display:grid;place-items:center;width:var(--f);height:var(--f);flex:none;border-radius:calc(var(--f)*.27);background:linear-gradient(160deg,#2a2833,#111017);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 6px 14px rgba(0,0,0,.45)}
+.dd-die i{display:grid;align-content:center;justify-items:center;width:86%;height:86%;box-sizing:border-box;border-radius:50%;border:max(2.5px,calc(var(--f)*.03)) solid var(--c);font-style:normal;text-align:center}
+.dd-die b{font:700 calc(var(--f)*.155)/1.1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:#fff;white-space:nowrap}
+
+/* Roll */
+.dd-roll{flex:1;min-height:0;display:flex;flex-direction:column;gap:clamp(6px,1.2vh,12px)}
+.dd-ask{text-align:center;display:grid;gap:3px}
+.dd-ask h1{margin:0;font:700 clamp(24px,8vw,34px)/1.1 Oswald,sans-serif;letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere}
+.dd-ask p{margin:0;font-size:14.5px;line-height:1.4;color:#d3cfdf}.dd-ask .bust{color:#ff8db3}.dd-ask .dd-lasts{color:#ffd24a;font-weight:600}
+.dd-tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+.dd-tabs button{height:44px;border-radius:12px;border:1.5px solid var(--c);background:transparent;color:#fff;font:700 16px Oswald,sans-serif;letter-spacing:.04em}
+.dd-tabs button.on{background:var(--c);color:#0b0a12}
+.dd-dice{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe center;gap:clamp(3px,.8vh,10px);overflow-y:auto;overscroll-behavior:contain}
+.dd-dice h2{margin:0 0 1px;font:700 15px/1.2 Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--ct)}
+.dd-faces{--f:min(38vw,max(100px,16.2vh),150px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.dd-roll.many .dd-faces{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+.dd-tabs~.dd-dice .dd-faces{--f:min(38vw,max(84px,13.4vh),150px)}
+.dd-dice.n2 .dd-faces{--f:min(27vw,max(78px,10.6vh),116px)}.dd-dice.n3 .dd-faces{--f:min(23vw,max(66px,8.2vh),96px)}
+.dd-dice.n3 h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.dd-dice.n3 .dd-die b{font-size:calc(var(--f)*.168)}.dd-dice.n3 .dd-faces button{padding:2px 0;border-radius:16px}
+.dd-faces button{display:grid;place-items:center;padding:clamp(3px,.7vh,8px) 0;border:2px solid transparent;border-radius:20px;background:transparent}
+.dd-faces button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 24%,transparent)}
+.dd-faces button.no .dd-die{opacity:.32}
+.dd-told{min-height:52px;display:grid;align-content:center;gap:3px;padding:8px 14px;border-radius:14px;background:rgba(255,255,255,.07);font-size:14px;line-height:1.35;color:#e4e1ee;text-align:center}
+.dd-told b{font-family:Oswald,sans-serif;font-weight:700;letter-spacing:.03em;color:var(--ct);margin-right:3px}.dd-told .dd-hint{color:#b9b5c9}
+.dd-go{flex:none;height:56px;border:0;border-radius:16px;background:linear-gradient(180deg,#ffe58a,#e0a800);color:#1a1200;font:700 19px Oswald,sans-serif!important;letter-spacing:.07em;text-transform:uppercase}
+.dd-root .dd-go:disabled{opacity:1;background:#2b2833;color:#a9a6b8}
+.dd-small{flex:none;display:flex;justify-content:center;gap:8px}
+.dd-small button{min-height:44px;padding:0 14px;border:0;background:transparent;color:#d3cfdf;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+
+/* Throw */
+.dd-scores{flex:none;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:6px}
+.dd-scores .mx-score{font-size:clamp(44px,15vw,66px)}
+.dd-scores.lots .mx-card{padding:7px 8px 6px;border-radius:14px;gap:1px}.dd-scores.lots .mx-name{font-size:13px;letter-spacing:.03em}.dd-scores.lots .mx-score{font-size:clamp(24px,8vw,34px);line-height:1.05}
+.dd-scores.lots .dd-dots{position:absolute;right:7px;bottom:8px;gap:2px}.dd-scores.lots .dd-dots i{width:8px;height:8px;border-width:2px}
+.dd-scores .mx-last{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dd-dots{display:flex;gap:3px;flex:none}.dd-dots i{width:9px;height:9px;border-radius:50%;box-sizing:border-box;border:2.5px solid var(--c)}
+.dd-now{flex:none;display:grid;gap:6px;padding:9px 11px;border-radius:15px;background:#121019;border:1px solid rgba(255,255,255,.14)}
+.dd-now p{margin:0;font-size:13.5px;line-height:1.35;color:#e0dcea}.dd-now p b{color:#ffaca5}
+.dd-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.dd-chips span{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 8px;border-radius:99px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 18%,transparent);font:700 14px Oswald,sans-serif;letter-spacing:.03em}
+.dd-chips i{width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:3px solid var(--c)}
+.dd-chips button{margin:-7px 0 -7px auto;min-height:44px;padding:0 4px;border:0;background:transparent;color:#d3cfdf;font-size:13.5px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+.dd-slots{flex:none;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:5px}
+.dd-slots div{display:grid;place-items:center;height:40px;border-radius:11px;background:#08070c;border:1.5px solid rgba(255,255,255,.12);font:700 16px Oswald,sans-serif;color:#8e8aa0}
+.dd-slots .done{color:#fff}.dd-slots .nil{color:#9a96ab;text-decoration:line-through}.dd-slots .next{border-color:#ffd24a}
+.dd-note{flex:none;min-height:20px;text-align:center;font:600 15.5px/1.25 Oswald,sans-serif;letter-spacing:.03em;color:#d3cfdf}.dd-note.way{color:#ffd24a;font-size:18px;white-space:pre-wrap}.dd-note.bust{color:#ff8db3}
+.dd-root .mx-grid .hi,.dd-root .mx-row4 .hi{border-color:#ffd24a;background:linear-gradient(180deg,rgba(255,210,74,.34),#1d1708);box-shadow:0 0 14px rgba(255,210,74,.3)}
+.dd-root .dd-dead:not(.hi){background:#100f15;border-color:rgba(255,255,255,.08)}.dd-root .dd-dead:not(.hi) span{background:none;color:#77738a}.dd-root .mx-row4 .dd-dead:not(.hi){color:#77738a}
+.dd-root .mx-mult button{height:40px}.dd-root .mx-row4 button{height:46px}.dd-next{height:46px}
+
+.dd-roll.many .dd-told{font-size:13px;padding:7px 10px;gap:2px}
+/* Short phones (iPhone SE and the like): everything still on one screen. */
+@media (max-height:740px){
+  .dd-root .mx-col{gap:5px}.dd-root .mx-head{min-height:40px}.dd-root .mx-icon{height:40px}
+  .dd-scores .mx-card{padding:6px 10px 5px;gap:0}.dd-scores .mx-score{font-size:40px;line-height:1}.dd-scores.lots .mx-score{font-size:24px}
+  .dd-now{padding:7px 10px;gap:4px}.dd-now p{font-size:12.5px;line-height:1.3}.dd-chips{gap:5px}.dd-chips span{height:25px;font-size:12.5px;padding:0 9px 0 7px}
+  .dd-slots div{height:32px;font-size:14px}.dd-note{font-size:14px;min-height:18px}.dd-note.way{font-size:16px}
+  .dd-root .mx-mult button{height:36px}.dd-root .mx-grid{grid-template-rows:repeat(4,minmax(28px,1fr));gap:5px}.dd-root .mx-grid button{font-size:20px}.dd-root .mx-row4 button{height:38px}.dd-next{height:40px}
+  .dd-go{height:48px}.dd-ask h1{font-size:24px}.dd-ask p{font-size:13.5px}
+  .dd-dice{-webkit-mask:linear-gradient(#000 calc(100% - 22px),transparent);mask:linear-gradient(#000 calc(100% - 22px),transparent);padding-bottom:16px}.dd-dice.n1{-webkit-mask:none;mask:none;padding-bottom:0}
+  .dd-dice.n1 .dd-faces{--f:min(38vw,14.6vh,150px)}
+  .dd-tabs~.dd-dice .dd-faces{--f:min(38vw,11.4vh,150px)}.dd-tabs button{height:40px}
+}
+
+/* Between visits */
+.dd-splash{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.dd-boom{--f:min(34vw,16vh,140px);display:grid;justify-items:center;gap:6px;margin-top:clamp(6px,2vh,24px);text-align:center}
+.dd-splash.counter .dd-boom .dd-die{--c:var(--noob)}.dd-splash.leg .dd-boom .dd-die{--f:84px}.dd-boom p{margin:8px 0 0;font-size:16px;color:#d3cfdf}
+.dd-boom strong{font:700 clamp(64px,24vw,104px)/.95 Oswald,sans-serif;color:#ffd24a}.dd-boom .nm{font-size:clamp(40px,14vw,64px);text-transform:uppercase;overflow-wrap:anywhere}
+.dd-splash ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.dd-splash li{display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:16px;border:1.5px solid rgba(255,0,92,.55);background:rgba(255,0,92,.13)}
+.dd-splash li.by{border-color:rgba(70,196,107,.6);background:rgba(70,196,107,.14)}.dd-splash.leg li:not(.by){border-color:rgba(255,255,255,.14);background:rgba(255,255,255,.04)}
+.dd-splash li b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 20px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.dd-splash li s{font:500 19px Oswald,sans-serif;color:#d9bfcb}.dd-splash li span{font-size:14px;color:#d3cfdf}.dd-splash li strong{min-width:64px;text-align:right;font:700 34px/1 Oswald,sans-serif}
+.dd-splash.lots li{padding:6px 14px}.dd-splash.lots li strong{font-size:24px}.dd-splash.lots .dd-boom{--f:min(24vw,10vh,90px);margin-top:0}.dd-splash.lots .dd-boom strong{font-size:60px}
+.dd-over{margin:0;text-align:center;font-size:14px;color:#d3cfdf}.dd-splash .dd-go{margin-top:auto}
+
+/* Set-up */
+.dd-setup{display:grid;gap:18px;margin:4px 0 14px;color:#fff}
+.dd-setup h3{margin:0 0 8px;font:600 14px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#c9c5d8}
+.dd-setup p{margin:8px 0 0;font-size:13px;line-height:1.45;color:#b9b5c9}
+.dd-pick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.dd-pick button{--f:58px;display:grid;justify-items:center;gap:6px;padding:14px 0 12px;border-radius:18px;border:1.5px solid rgba(255,255,255,.14);background:rgba(255,255,255,.03);color:#c9c5d8;cursor:pointer}
+.dd-pick button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:#fff}.dd-pick button:not(.on) .dd-die{opacity:.55}
+.dd-pick strong{font:700 17px Oswald,sans-serif;letter-spacing:.04em}.dd-pick small{font-size:12px;color:#b9b5c9}.dd-pick .on small{color:var(--ct)}
+.dd-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;padding:4px;border-radius:14px;background:rgba(255,255,255,.06)}
+.dd-seg button{min-height:44px;padding:0 4px;border:0;border-radius:11px;background:transparent;color:#dcd8e8;font:600 14px Inter,sans-serif;cursor:pointer}
+.dd-seg button.on{background:#ffd24a;color:#1a1200;font-weight:700}.dd-seg button:disabled{color:#77738a;cursor:default}
+.dd-switch{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:#17151f;color:#fff;text-align:left;cursor:pointer}
+.dd-switch>span:first-child{flex:1;display:grid;gap:3px}.dd-switch b{font-size:15px}.dd-switch small{font-size:13px;line-height:1.4;color:#c9c5d8}
+.dd-switch em{flex:none;width:52px;height:30px;box-sizing:border-box;padding:3px;border-radius:99px;background:#4a4658;display:flex}.dd-switch em i{width:24px;height:24px;border-radius:50%;background:#fff}
+.dd-switch[aria-checked=true]{border-color:rgba(255,210,74,.45);background:rgba(255,210,74,.08)}.dd-switch[aria-checked=true] em{background:#ffd24a;justify-content:flex-end}.dd-switch[aria-checked=true] em i{background:#1a1200}
+.dd-out{display:flex;flex-wrap:wrap;gap:6px}
+.dd-out button{min-height:44px;padding:0 13px;border-radius:99px;border:1.5px solid var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);color:#fff;font:600 14px Oswald,sans-serif;letter-spacing:.02em;cursor:pointer}
+.dd-out button.off{border-color:rgba(255,255,255,.16);background:transparent;color:#9a96ab;text-decoration:line-through}
+.dd-tip{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,210,74,.45);background:rgba(255,210,74,.08);font-size:13.5px;line-height:1.4}
+.dd-tip span{flex:1}.dd-tip button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#ffd24a;color:#1a1200;font:700 13px Inter,sans-serif;cursor:pointer}
+.dd-two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* Looking back */
+.dd-back{display:grid;gap:8px;margin:14px 0}
+.dd-back article{padding:14px;border-radius:18px;border:1px solid rgba(255,255,255,.1);background:#120e1b}
+.dd-back header{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.dd-back header b{font:700 1.05rem Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.dd-back header span{font-size:12.5px;color:#b9b5c9}.dd-back .dd-chips{margin-top:10px;--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c}.dd-back .dd-chips span{height:26px;font-size:12.5px}
+
+/* One dice a leg, and wins on each colour */
+.dd-legpick{justify-content:flex-start;overflow-y:auto}
+.dd-cols{display:grid;gap:10px;margin-top:6px}
+.dd-cols button{--f:clamp(52px,8.4vh,72px);display:flex;align-items:center;gap:16px;padding:clamp(8px,1.3vh,14px) 16px;border-radius:20px;border:2px solid var(--c);background:color-mix(in srgb,var(--c) 13%,#100e17);color:#fff;text-align:left}
+.dd-cols button b{display:block;font:700 23px/1.2 Oswald,sans-serif;letter-spacing:.03em}.dd-cols button small{font-size:14px;color:#d3cfdf}
+.dd-root .dd-cols button:disabled{opacity:1;border-color:rgba(255,255,255,.14);background:transparent}.dd-cols button:disabled .dd-die{opacity:.35}.dd-cols button:disabled b{color:#a9a6b8}
+.dd-table{list-style:none;margin:6px 0 0;padding:4px 14px;border-radius:16px;background:rgba(255,255,255,.05)}
+.dd-table li{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}.dd-table li+li{border-top:1px solid rgba(255,255,255,.08)}
+.dd-table li>b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 17px Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+.dd-tally{display:inline-flex;gap:4px;flex:none}
+.dd-tally i{display:grid;place-items:center;min-width:18px;height:18px;box-sizing:border-box;border-radius:6px;border:1.5px solid var(--c);color:var(--ct);font:700 12px/1 Oswald,sans-serif;font-style:normal}
+.dd-tally i.full{background:var(--c);color:#0b0a12}
+.dd-tally.big{gap:6px}.dd-tally.big i{display:flex;align-items:baseline;justify-content:center;gap:1px;min-width:40px;height:30px;line-height:27px;padding:0 6px;border-radius:9px;font-size:17px}.dd-tally.big i.full{align-items:center}.dd-tally.big small{font-size:11.5px;opacity:.75}
+.dd-scores.lots .dd-tally{gap:2px}.dd-scores.lots .dd-tally i{min-width:15px;height:16px;border-radius:5px;font-size:11px}
+.dd-splash li .dd-tally{margin-left:auto}
+
+.dd-scores:not(.lots) .dd-tally{margin-top:4px}
+
+/* Its own page */
+.dd-page{--noob:#46c46b;--casual:#58a9ff;--corrupt:#f0463c;max-width:560px;margin:0 auto;padding:8px 4px 110px;color:#fff}
+.dd-hero{display:flex;align-items:center;gap:16px;margin:6px 0 20px}.dd-hero h1{margin:0;font:700 clamp(34px,10vw,46px)/1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase}
+.dd-hero p{margin:6px 0 0;font-size:14.5px;line-height:1.4;color:#cfcbdc}.dd-hero .trio{position:relative;flex:none;width:112px;height:94px}.dd-hero .trio .dd-die{--f:48px;position:absolute}.dd-hero .trio .dd-die:nth-child(1){left:0;bottom:0;transform:rotate(-9deg)}.dd-hero .trio .dd-die:nth-child(2){right:0;bottom:2px;transform:rotate(8deg)}.dd-hero .trio .dd-die:nth-child(3){left:33px;top:0}
+.dd-page h3{margin:0 0 8px;font:600 14px Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#c9c5d8}
+.dd-who{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.dd-who button{position:relative;display:grid;justify-items:center;gap:6px;padding:12px 2px 10px;border-radius:16px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:#dcd8e8;cursor:pointer}
+.dd-who button.on{border-color:#ffd24a;background:rgba(255,210,74,.12);color:#fff}.dd-who button:disabled{opacity:.45;cursor:default}
+.dd-who .av{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;overflow:hidden;background:#2a2638;font:700 19px Oswald,sans-serif}.dd-who .av img{width:100%;height:100%;object-fit:cover}
+.dd-who b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.dd-who em{position:absolute;top:6px;right:6px;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#ffd24a;color:#1a1200;font:700 13px Oswald,sans-serif;font-style:normal}
+.dd-start{position:sticky;bottom:0;z-index:5;width:100%;height:58px;border:0;border-radius:16px;background:linear-gradient(180deg,#ffe58a,#e0a800);box-shadow:0 10px 30px rgba(0,0,0,.6);color:#1a1200;font:700 20px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.dd-start:disabled{background:#2b2833;color:#b9b5c9;cursor:default}
+.dd-mode{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.14);background:#17151f}.dd-mode span{flex:1;font-size:14px;line-height:1.4;color:#dcd8e8}.dd-mode b{display:block;font-size:15px;color:#fff}
+.dd-mode button{flex:none;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:#ffd24a;color:#1a1200;font:700 13px Inter,sans-serif;cursor:pointer}
+.dd-cw{display:grid;gap:10px}.dd-cw .dd-tally{justify-self:start}
+
+/* A crowd: the dice dot sits beside the score, clear of the wins, and a leg won still shows everyone and the button. */
+.dd-scores.lots .mx-card:has(.dd-tally) .dd-dots{bottom:30px}
+.dd-splash.leg:has(li:nth-child(6)) .dd-boom .dd-die{display:none}
+.dd-splash.leg:has(li:nth-child(6)) .dd-boom .nm{font-size:40px;line-height:1.1}
+.dd-splash.leg:has(li:nth-child(6)) ul{gap:5px}
+.dd-splash.leg:has(li:nth-child(6)) li{padding-top:4px;padding-bottom:4px;min-height:0}

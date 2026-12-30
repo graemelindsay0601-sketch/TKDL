@@ -44,7 +44,7 @@ import "@/features/practice/practice.css";
 
 type Player = { id: number; name: string; points: number; elo: number; status: string; isActive: boolean };
 
-type SetupData = {
+export type SetupData = {
   p1: Player;
   p2: Player | null;
   gameType: GameTypeOption;
@@ -1014,7 +1014,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
 }
 
 // ── Practice Over Screen ───────────────────────────────────────────────────────
-function PracticeOverScreen({ result, data, stats, onBack }: {
+export function PracticeOverScreen({ result, data, stats, onBack }: {
   result: GameResult; data: SetupData; stats: PracticeStats | null; onBack: () => void;
 }) {
   const [saved, setSaved]   = useState(false);
@@ -1140,7 +1140,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
           <Trophy className="w-8 h-8" style={{ color: themeColor }} />
           {burstEffect && <CheckoutBurst emoji={burstEffect.emoji} color={burstEffect.color} />}
         </div>
-        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>Practice Complete</div>
+        <div className="text-xs font-bold uppercase tracking-widest mb-1" style={{ color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}>{data.gameType.engine === "DiceDarts" ? "Dice Darts" : "Practice Complete"}</div>
         <div className="text-4xl font-black uppercase" style={{ fontFamily: "Oswald, sans-serif", color: "#fff", letterSpacing: "0.08em" }}>
           {data.soloPlay ? "Nice Work!" : data.solo ? (result.winnerIdx === 0 ? "You Win!" : `${p2Label ?? "CPU"} Wins!`) : `${winner} Wins!`}
         </div>
@@ -1194,7 +1194,7 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
         }}>
         <div className="flex items-center gap-2 justify-center text-sm"
           style={{ fontFamily: "Oswald, sans-serif", color: saved ? "#22c55e" : error ? "#ff005c" : waiting ? "#ffd24a" : "rgba(255,255,255,0.3)" }}>
-          {saved ? "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
+          {saved ? data.gameType.engine === "DiceDarts" ? "✓ Saved to everyone's profile" : "✓ Practice session saved for analytics" : error ? `⚠ ${error}` : waiting ? "Kept safe on this phone. It will send by itself when the signal's back." : "Saving…"}
         </div>
       </div>
 

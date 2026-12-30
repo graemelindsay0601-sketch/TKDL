@@ -49,6 +49,7 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   tour_career_2: "Career 2.0 BETA",
   // Newer features that shipped behind admin preview (Dec 2026). Shadow flags live on the Shadow page; Card Clash's shop and coins stay benched.
   gauntlet: "The Gauntlet",
+  dice_darts: "Dice Darts",
   scouting_reports: "Scouting Reports",
   career_achievements: "Career Achievements",
   boss_extras: "Boss Battle Extras (Krampus, 3D arena)",
@@ -71,7 +72,7 @@ const STAGED_FLAG_LABELS: Record<string, string> = {
   tournament_call_it: "Tournaments: Call it here",
 };
 const STAGED_FLAG_ORDER = ["card_clash", "tkdl_live", "new_scoring_ui", "clubhouse", "league_target", "gaffer", "tour_career_2",
-  "gauntlet", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
+  "gauntlet", "dice_darts", "scouting_reports", "career_achievements", "boss_extras", "tournament_live", "tournament_creator", "m501_bosses", "m501_cup",
   "match_of_the_week", "h2h_depth", "aim_recording", "caller_voice", "late_joiners", "online_play", "showdown",
   "autoscore_lab", "training", "clips", "wrapped", "season_stats", "tournament_call_it"];
 

@@ -57,6 +57,7 @@ const Broadcast = lazyWithRetry(() => import("@/pages/broadcast"), "broadcast");
 const TkdlLive = lazyWithRetry(() => import("@/pages/tkdl-live"), "tkdl-live");
 const Wrapped = lazyWithRetry(() => import("@/pages/wrapped"), "wrapped");
 const Clips = lazyWithRetry(() => import("@/pages/clips"), "clips");
+const DiceDarts = lazyWithRetry(() => import("@/pages/dice-darts"), "dice-darts");
 const Training = lazyWithRetry(() => import("@/pages/training"), "training");
 const AutoscoreLab = lazyWithRetry(() => import("@/pages/autoscore-lab"), "autoscore-lab");
 const AutoscoreCams = lazyWithRetry(() => import("@/pages/autoscore-cams"), "autoscore-cams");
@@ -211,6 +212,9 @@ function AppRoutes() {
             </Route>
             <Route path="/board-curse">
               <RoutePage><BoardCurse /></RoutePage>
+            </Route>
+            <Route path="/dice-darts">
+              <RoutePage><DiceDarts /></RoutePage>
             </Route>
             <Route path="/practice">
               <RoutePage><Practice /></RoutePage>
