@@ -1,5 +1,7 @@
-import { useListSeasons } from "@workspace/api-client-react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
+import { championOf, isLeague, type League } from "@/lib/season-leagues";
+import { useLeagues, useLeagueSeasons } from "@/features/seasons/leagues";
+import { TeamTable, useTeamSeason } from "@/features/seasons/TeamSeason";
 import { format } from "date-fns";
 import { useState, useEffect, useMemo, type CSSProperties } from "react";
 import { Archive, ArrowDown, ArrowUp, CalendarDays, CircleDot, Trophy, Hash, Search, Clock, ChevronDown, ChevronUp, Plus, Check, X, Target } from "lucide-react";
@@ -318,10 +320,12 @@ function PlayoffSection({ seasonId, standings }: { seasonId: number; standings: 
   );
 }
 
-function SeasonCard({ season, idx }: { season: any; idx: number }) {
+function SeasonCard({ season, idx, league }: { season: any; idx: number; league: League }) {
+  const singles = league === "singles";
   const [expanded, setExpanded] = useState(false);
-  const detail = useSeasonDetail(expanded ? season.id : 0);
-  const mvp    = useSeasonMvp(season.id, !season.isActive && !!season.championName);
+  const detail = useSeasonDetail(expanded && singles ? season.id : 0);
+  const team = useTeamSeason(expanded && !singles ? season.id : 0);
+  const mvp    = useSeasonMvp(season.id, singles && !season.isActive && !!season.championName);
 
   const isLive      = season.isActive;
   const hasChampion = !!season.championName;
@@ -370,7 +374,7 @@ function SeasonCard({ season, idx }: { season: any; idx: number }) {
             <div className="summary-divider" />
             <div className="summary-champion">
               <span className="summary-label">{isLive ? "Title status" : "Season champion"}</span>
-              <strong className={hasChampion ? "" : "awaiting"}>{season.championName ?? "Not decided"}</strong>
+              <strong className={hasChampion ? "" : "awaiting"}>{season.championName ?? (isLive ? "Not decided" : "Nobody played")}</strong>
               {mvp && mvp.playerId !== season.championId && (
                 <span className="summary-mvp">Season MVP · {mvp.playerName} ({mvp.wins}W)</span>
               )}
@@ -412,7 +416,7 @@ function SeasonCard({ season, idx }: { season: any; idx: number }) {
               <div className="detail-cell">
                 <span className="detail-label">Champion</span>
                 <span className={`detail-value ${hasChampion ? "gold-value" : "quiet-value"}`}>
-                  {hasChampion ? <><Trophy size={14} /> {season.championName}</> : <><Clock size={14} /> Yet to be decided</>}
+                  {hasChampion ? <><Trophy size={14} /> {season.championName}</> : <><Clock size={14} /> {isLive ? "Yet to be decided" : "Nobody played"}</>}
                 </span>
               </div>
               {format301 && (
@@ -538,6 +542,10 @@ function SeasonCard({ season, idx }: { season: any; idx: number }) {
             </div>
           )}
 
+          {!singles && team.data && <TeamTable d={team.data} />}
+          {!singles && team.isError && <p className="ts-none">Couldn't load the table. Close this and open it again.</p>}
+          <Link href={`/seasons/${season.id}`} className="ts-more">See the whole season</Link>
+
           {/* Playoff section — admin only */}
           {isAdmin && showPlayoff && detail?.standings && (
             <PlayoffSection seasonId={season.id} standings={detail.standings} />
@@ -552,7 +560,12 @@ function SeasonCard({ season, idx }: { season: any; idx: number }) {
 type SeasonFilter = "all" | "live" | "completed";
 
 export default function Seasons() {
-  const { data: seasons, isLoading } = useListSeasons();
+  const leagues = useLeagues();
+  const [, go] = useLocation();
+  const asked = new URLSearchParams(useSearch()).get("league");
+  const league: League = isLeague(asked) && leagues.some(l => l.key === asked) ? asked : "singles";
+  const { data, isLoading, isError } = useLeagueSeasons(league);
+  const seasons = useMemo(() => data?.map(s => ({ ...s, championName: championOf(s, league) })), [data, league]);
   const [filter, setFilter] = useState<SeasonFilter>("all");
   const [query, setQuery] = useState("");
   const [ascending, setAscending] = useState(false);
@@ -586,6 +599,11 @@ export default function Seasons() {
           <div className="masthead-location"><span className="masthead-dot" /> Match night records</div>
         </header>
 
+        <div className="sl-switch" role="group" aria-label="League">
+          {leagues.map(l => <button type="button" key={l.key} aria-pressed={league === l.key} style={{ "--l": l.colour } as CSSProperties}
+            onClick={() => go(l.key === "singles" ? "/seasons" : `/seasons?league=${l.key}`, { replace: true })}>{l.label}</button>)}
+        </div>
+
         <section className="archive-intro" aria-labelledby="archive-title">
           <div>
             <div className="eyebrow"><span className="eyebrow-line" /> The record room</div>
@@ -598,7 +616,7 @@ export default function Seasons() {
             <div><b className="gold">{String(seasons?.length ?? 0).padStart(2, "0")}</b><span>Seasons</span></div>
             <div><b className="green">{completedCount}</b><span>Done</span></div>
             <div><b className="pink">{(seasons ?? []).reduce((t: number, x: any) => t + (x.totalMatches ?? 0), 0)}</b><span>Matches</span></div>
-            <div><b className="blue">{new Set((seasons ?? []).map((x: any) => x.championId).filter(Boolean)).size}</b><span>Winners</span></div>
+            <div><b className="blue">{new Set((seasons ?? []).map((x: any) => x.championName).filter(Boolean)).size}</b><span>Winners</span></div>
           </div>
           {liveSeason && (
             <div className="archive-live"><span className="live-dot" /><span>Live now · <b>{liveSeason.name}</b> · {liveSeason.totalMatches ?? 0} {(liveSeason.totalMatches ?? 0) === 1 ? "match" : "matches"} so far</span></div>
@@ -675,12 +693,12 @@ export default function Seasons() {
         ) : (
           <section className="timeline" aria-label="Seasons">
             {visibleSeasons.length > 0 ? visibleSeasons.map((season: any, idx: number) => (
-              <SeasonCard key={season.id} season={season} idx={idx} />
+              <SeasonCard key={season.id} season={season} idx={idx} league={league} />
             )) : (
               <div className="empty-state">
                 <Search size={18} aria-hidden="true" />
-                <strong>{seasons?.length ? "No season found" : "No seasons recorded"}</strong>
-                <span>{seasons?.length ? "Try another month, champion, or format." : "Season records will appear here once available."}</span>
+                <strong>{isError ? "Couldn't load the seasons" : seasons?.length ? "No season found" : "No seasons recorded"}</strong>
+                <span>{seasons?.length ? "Try another month, champion, or format." : isError ? "Check your signal and try again." : "Season records will appear here once available."}</span>
               </div>
             )}
           </section>

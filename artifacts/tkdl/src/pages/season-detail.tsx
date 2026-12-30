@@ -6,8 +6,10 @@ import { RankChange } from "@/components/rank-change";
 import { format } from "date-fns";
 import { SeasonStats, SeasonStatsError, useSeasonStats } from "@/features/seasons/SeasonStats";
 import { useState, useEffect, type ReactElement } from "react";
-import { Trophy, Calendar, Hash, ArrowLeft, Medal, Flame, Zap, Crown, BarChart3, Swords, Users, Skull, Building2, Coins, BookOpen, TrendingUp } from "lucide-react";
-import { useSettings } from "@/hooks/use-settings";
+import { Trophy, Calendar, Hash, ArrowLeft, Medal, Flame, Zap, Crown, BarChart3, Swords, Coins, BookOpen, TrendingUp } from "lucide-react";
+import { TeamSeason } from "@/features/seasons/TeamSeason";
+import { LeagueSwitch } from "@/features/seasons/leagues";
+import type { SeasonLite } from "@/lib/season-leagues";
 import { useCosmeticsCatalog, nameStyleCSS, nameStyleClassName } from "@/lib/cosmetics";
 import { ShareCardButton } from "@/components/ShareCardButton";
 import { readableGameType } from "@/lib/darts-rules";
@@ -60,83 +62,21 @@ function useSeasonPreview(seasonId: number) {
   return data;
 }
 
-// Doubles and Shift Wars each run their own independent monthly season now
-// (see db/migrations/add_season_league_type.ts) — their season ids no longer
-// line up with whichever Singles season this page happens to be showing, so
-// rather than pretend a fixed historical relationship these tabs always
-// reflect the CURRENT Doubles/Shift Wars season, whichever Singles season
-// you're browsing. This mirrors how Shift Wars was already treated here
-// ("a standing 3-team competition") — Doubles now gets the same treatment.
-function useCurrentLeagueSeasonId(leagueType: "doubles" | "shift_wars"): number | null {
-  const [id, setId] = useState<number | null>(null);
-  useEffect(() => {
-    apiFetchJson<any>(`/api/seasons/current?leagueType=${leagueType}`)
-      .then(d => setId(d?.id ?? null))
-      .catch(() => setId(null));
-  }, [leagueType]);
-  return id;
+/** Singles here; a Doubles or Shift Wars season has its own page (features/seasons/TeamSeason.tsx). */
+export default function SeasonPage() {
+  const params = useParams();
+  const id = parseInt(params.id || "0", 10);
+  const { data } = useGetSeason(id, { query: { enabled: !!id, queryKey: getGetSeasonQueryKey(id) } });
+  const league = (data?.season as { leagueType?: string } | undefined)?.leagueType;
+  return league === "doubles" || league === "shift_wars" ? <TeamSeason key={id} id={id} /> : <SeasonDetail />;
 }
 
-function useDoublesTeams() {
-  const currentSeasonId = useCurrentLeagueSeasonId("doubles");
-  const [data, setData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    if (currentSeasonId === null) return;
-    if (!currentSeasonId) { setData([]); setLoading(false); return; }
-    setLoading(true);
-    apiFetchJson<any[]>(`/api/seasons/${currentSeasonId}/doubles/teams`)
-      .then(d => { setData(Array.isArray(d) ? d : []); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [currentSeasonId]);
-  return { data, loading };
-}
-
-function useDoublesMatches() {
-  const currentSeasonId = useCurrentLeagueSeasonId("doubles");
-  const [data, setData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    if (currentSeasonId === null) return;
-    if (!currentSeasonId) { setData([]); setLoading(false); return; }
-    setLoading(true);
-    apiFetchJson<any[]>(`/api/seasons/${currentSeasonId}/doubles/matches`)
-      .then(d => { setData(Array.isArray(d) ? d : []); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, [currentSeasonId]);
-  return { data, loading };
-}
-
-// Always the live current Shift Wars standings, regardless of which Singles
-// season is being browsed — see the comment above useCurrentLeagueSeasonId.
-// Past Shift Wars seasons are still browsable via /api/shift-wars/history
-// (the "recent champions" list) elsewhere; this tab is just "what's
-// happening right now".
-function useSeasonShiftWars() {
-  const [data, setData] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  useEffect(() => {
-    setLoading(true);
-    apiFetchJson<any[]>("/api/shift-wars/teams")
-      .then(d => { setData(Array.isArray(d) ? d : []); setLoading(false); })
-      .catch(() => setLoading(false));
-  }, []);
-  return { data, loading, isLive: true };
-}
-
-export default function SeasonDetail() {
+function SeasonDetail() {
   const params = useParams();
   const seasonId = parseInt(params.id || "0", 10);
-  // A doubles/shift-wars card elsewhere in the app (e.g. a player's profile)
-  // links here with ?tab=doubles / ?tab=shiftwars since those seasons now
-  // have their own ids, separate from whichever Singles season this page's
-  // :id refers to — see useCurrentLeagueSeasonId above.
   const search = useSearch();
   const requestedTab = new URLSearchParams(search).get("tab");
-  const [activeTab, setActiveTab] = useState<"standings" | "matches" | "doubles" | "shiftwars">(
-    requestedTab === "doubles" || requestedTab === "shiftwars" ? requestedTab : "standings"
-  );
-  const [doublesView, setDoublesView] = useState<"standings" | "matches">("standings");
+  const [activeTab, setActiveTab] = useState<"standings" | "matches">("standings");
   // Standings or the season's stats, picked with the switch at the top of the Standings tab.
   const [standingsView, setStandingsView] = useState<"table" | "stats">(requestedTab === "stats" ? "stats" : "table");
 
@@ -145,11 +85,6 @@ export default function SeasonDetail() {
   });
   const { data: matches, loading: matchesLoading } = useSeasonMatches(seasonId);
   const preview = useSeasonPreview(seasonId);
-  const { data: doublesTeams, loading: doublesTeamsLoading } = useDoublesTeams();
-  const { data: doublesMatches, loading: doublesMatchesLoading } = useDoublesMatches();
-  const { data: shiftWarsRows, loading: shiftWarsLoading, isLive: shiftWarsIsLive } = useSeasonShiftWars();
-  const { data: appSettings } = useSettings();
-  const shiftWarsEnabled = appSettings?.shift_wars_enabled ?? false;
   // Season stats: only once the API answers (it's behind the season_stats switch).
   const statsState = useSeasonStats(seasonId);
   const seasonStats = statsState.status === "ready" || statsState.status === "error";
@@ -195,6 +130,8 @@ export default function SeasonDetail() {
       <Link href="/seasons" className="flex items-center gap-1 text-xs hover:underline" style={{ color: "rgba(255,255,255,0.35)" }}>
         <ArrowLeft className="w-3 h-3" /> All Seasons
       </Link>
+
+      <LeagueSwitch season={season as unknown as SeasonLite} league="singles" />
 
       {/* Header */}
       <div className="pdc-card p-6">
@@ -477,7 +414,7 @@ export default function SeasonDetail() {
 
       {/* Tabs */}
       <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-        {(["standings", "matches", "doubles", ...(shiftWarsEnabled ? ["shiftwars" as const] : [])] as const).map(tab => (
+        {(["standings", "matches"] as const).map(tab => (
           <button
             key={tab}
             onClick={() => setActiveTab(tab)}
@@ -490,7 +427,7 @@ export default function SeasonDetail() {
               letterSpacing: "0.08em",
             }}
           >
-            {tab === "standings" ? "Standings" : tab === "matches" ? `Matches${matches.length > 0 ? ` (${matches.length})` : ""}` : tab === "doubles" ? "Doubles" : "Shift Wars"}
+            {tab === "standings" ? "Standings" : `Matches${matches.length > 0 ? ` (${matches.length})` : ""}`}
           </button>
         ))}
       </div>
@@ -646,230 +583,6 @@ export default function SeasonDetail() {
         </div>
       )}
 
-      {/* Doubles tab */}
-      {activeTab === "doubles" && (
-        <div className="space-y-3">
-          <div className="flex gap-1 p-1 rounded-xl" style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)" }}>
-            {(["standings", "matches"] as const).map(v => (
-              <button
-                key={v}
-                onClick={() => setDoublesView(v)}
-                className="flex-1 py-1.5 px-4 rounded-lg text-xs font-bold uppercase tracking-wider transition-all"
-                style={{
-                  fontFamily: "Oswald, sans-serif",
-                  background: doublesView === v ? "#0066ff" : "transparent",
-                  color: doublesView === v ? "#fff" : "rgba(255,255,255,0.4)",
-                  letterSpacing: "0.08em",
-                }}
-              >
-                {v === "standings" ? "Team Standings" : `Match Log${doublesMatches.length > 0 ? ` (${doublesMatches.length})` : ""}`}
-              </button>
-            ))}
-          </div>
-
-          {doublesView === "standings" && (
-            <div className="pdc-card overflow-hidden">
-              <div className="px-4 py-3 border-b flex items-center gap-2" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
-                <Users className="w-4 h-4" style={{ color: "#0066ff" }} />
-                <h2 className="font-bold uppercase text-sm tracking-wider" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.7)" }}>
-                  Doubles Standings
-                </h2>
-              </div>
-
-              {doublesTeamsLoading ? (
-                <div className="py-10 flex justify-center">
-                  <div className="w-6 h-6 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: "#0066ff" }} />
-                </div>
-              ) : doublesTeams.length === 0 ? (
-                <div className="px-4 py-10 text-center text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>
-                  Doubles draw pending — the new season teams will appear automatically when the draw completes.
-                </div>
-              ) : (
-                <>
-                  <div
-                    className="grid sd-grid text-xs uppercase font-bold px-4 py-2 border-b"
-                    style={{ borderColor: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}
-                  >
-                    <div className="text-center">#</div>
-                    <div>Team</div>
-                    <div className="text-center sd-tier justify-center">Tier</div>
-                    <div className="text-center">Record</div>
-                    <div className="text-right">Elo</div>
-                    <div className="text-right">Points</div>
-                  </div>
-                  {doublesTeams.map((team: any, idx: number) => (
-                    <div
-                      key={team.id}
-                      className="grid sd-grid items-center px-4 py-3 border-b transition-colors hover:bg-white/[0.025]"
-                      style={{
-                        borderColor: "rgba(255,255,255,0.05)",
-                        background: idx === 0 && !team.isEliminated ? "rgba(0,102,255,0.05)" : undefined,
-                        opacity: team.isEliminated ? 0.5 : 1,
-                      }}
-                    >
-                      <div className="text-center">
-                        <span className="font-bold text-xl leading-none" style={{ fontFamily: "Oswald, sans-serif", color: posColors[idx] ?? "rgba(255,255,255,0.4)" }}>
-                          {team.position}
-                        </span>
-                        {team.isEliminated && <div className="flex justify-center mt-0.5"><Skull className="w-3 h-3" style={{ color: "rgba(255,255,255,0.3)" }} /></div>}
-                      </div>
-                      <div className="min-w-0 pr-2">
-                        <div className="font-bold text-base truncate" style={{ fontFamily: "Oswald, sans-serif", color: idx === 0 ? "#0066ff" : "rgba(255,255,255,0.85)" }}>
-                          {team.players.map((p: any, i: number) => (
-                            <span key={p.id}>
-                              {i > 0 && <span style={{ color: "rgba(255,255,255,0.25)" }}> & </span>}
-                              <Link href={`/players/${p.id}`} className="hover:underline">{p.name}</Link>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                      <div className="sd-tier justify-center">
-                        <TierBadge tier={team.tier} />
-                      </div>
-                      <div className="text-center text-sm font-mono" style={{ color: "rgba(255,255,255,0.5)" }}>
-                        <span style={{ color: "#22c55e" }}>{team.wins}</span>
-                        <span style={{ color: "rgba(255,255,255,0.25)" }}>-</span>
-                        <span style={{ color: "#ff005c" }}>{team.losses}</span>
-                      </div>
-                      <div className="text-right font-mono text-sm tabular-nums" style={{ color: "#0066ff" }}>
-                        {team.elo}
-                      </div>
-                      <div className="text-right">
-                        <span className="font-bold text-lg" style={{ fontFamily: "Oswald, sans-serif", color: idx === 0 ? "#0066ff" : "#ff005c" }}>
-                          {team.points}
-                        </span>
-                        <span className="text-xs ml-0.5" style={{ color: "rgba(255,255,255,0.2)" }}>pts</span>
-                      </div>
-                    </div>
-                  ))}
-                </>
-              )}
-            </div>
-          )}
-
-          {doublesView === "matches" && (
-            <div className="pdc-card overflow-hidden">
-              <div className="px-4 py-3 border-b flex items-center gap-2" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
-                <Swords className="w-4 h-4" style={{ color: "#0066ff" }} />
-                <h2 className="font-bold uppercase text-sm tracking-wider" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.7)" }}>
-                  Doubles Matches
-                </h2>
-              </div>
-
-              {doublesMatchesLoading ? (
-                <div className="py-10 flex justify-center">
-                  <div className="w-6 h-6 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: "#0066ff" }} />
-                </div>
-              ) : doublesMatches.length === 0 ? (
-                <div className="py-10 text-center text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>No doubles matches recorded yet.</div>
-              ) : (
-                <div className="divide-y" style={{ borderColor: "rgba(255,255,255,0.05)" }}>
-                  {doublesMatches.map((m: any) => (
-                    <div key={m.id} className="px-4 py-3 flex items-center gap-3 hover:bg-white/[0.02] transition-colors">
-                      <div className="shrink-0 w-14 text-xs font-mono" style={{ color: "rgba(255,255,255,0.3)" }}>
-                        {format(new Date(m.playedAt), "dd MMM")}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 text-sm flex-wrap">
-                          <span className="font-bold" style={{ fontFamily: "Oswald, sans-serif", color: "#22c55e" }}>{m.winnerTeamName}</span>
-                          <span className="text-xs" style={{ color: "rgba(255,255,255,0.25)" }}>beat</span>
-                          <span className="font-bold" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.5)" }}>{m.loserTeamName}</span>
-                        </div>
-                        <div className="text-xs mt-0.5" style={{ color: "rgba(255,255,255,0.3)" }}>{readableGameType(m.gameType)}</div>
-                      </div>
-                      <div className="shrink-0 text-right">
-                        <div className="text-xs font-bold font-mono" style={{ color: "#ffd24a" }}>±{m.eloChange}</div>
-                        {m.stake > 0 && (
-                          <div className="text-xs" style={{ color: "rgba(255,255,255,0.2)" }}>{m.stake}pts</div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Shift Wars tab */}
-      {activeTab === "shiftwars" && (
-        <div className="pdc-card overflow-hidden">
-          <div className="px-4 py-3 border-b flex items-center gap-2" style={{ borderColor: "rgba(255,255,255,0.07)" }}>
-            <Building2 className="w-4 h-4" style={{ color: "#22c55e" }} />
-            <h2 className="font-bold uppercase text-sm tracking-wider" style={{ fontFamily: "Oswald, sans-serif", color: "rgba(255,255,255,0.7)" }}>
-              Shift Wars Standings
-            </h2>
-            {shiftWarsIsLive && (
-              <span className="text-xs font-bold uppercase tracking-widest px-2 py-0.5 rounded ml-auto"
-                style={{ background: "rgba(34,197,94,0.15)", color: "#22c55e", fontFamily: "Oswald, sans-serif", border: "1px solid rgba(34,197,94,0.3)" }}>
-                Live
-              </span>
-            )}
-          </div>
-
-          {shiftWarsLoading ? (
-            <div className="py-10 flex justify-center">
-              <div className="w-6 h-6 rounded-full border-2 border-transparent animate-spin" style={{ borderTopColor: "#22c55e" }} />
-            </div>
-          ) : shiftWarsRows.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm" style={{ color: "rgba(255,255,255,0.3)" }}>
-              No Shift Wars data yet.
-            </div>
-          ) : (
-            <>
-              <div
-                className="grid text-xs uppercase font-bold px-4 py-2 border-b"
-                style={{ gridTemplateColumns: "3rem 1fr 5rem 5rem", borderColor: "rgba(255,255,255,0.07)", color: "rgba(255,255,255,0.3)", fontFamily: "Oswald, sans-serif" }}
-              >
-                <div className="text-center">#</div>
-                <div>Team</div>
-                <div className="text-center">Record</div>
-                <div className="text-right">Points</div>
-              </div>
-              {shiftWarsRows.map((team: any, idx: number) => (
-                <div
-                  key={team.teamId ?? team.id}
-                  className="grid items-center px-4 py-3 border-b transition-colors hover:bg-white/[0.025]"
-                  style={{
-                    gridTemplateColumns: "3rem 1fr 5rem 5rem",
-                    borderColor: "rgba(255,255,255,0.05)",
-                    background: idx === 0 ? "rgba(34,197,94,0.05)" : undefined,
-                  }}
-                >
-                  <div className="text-center">
-                    <span className="font-bold text-xl leading-none" style={{ fontFamily: "Oswald, sans-serif", color: posColors[idx] ?? "rgba(255,255,255,0.4)" }}>
-                      {team.position}
-                    </span>
-                    {team.isChampion && <div className="text-xs" style={{ color: "#ffd24a" }}>🏆</div>}
-                  </div>
-                  <div className="min-w-0 pr-2">
-                    <div className="font-bold text-base truncate" style={{ fontFamily: "Oswald, sans-serif", color: idx === 0 ? "#22c55e" : "rgba(255,255,255,0.85)" }}>
-                      {team.teamName ?? team.name}
-                    </div>
-                    {Array.isArray(team.players) && team.players.length > 0 && (
-                      <div className="text-xs truncate" style={{ color: "rgba(255,255,255,0.3)" }}>
-                        {team.players.map((p: any) => p.name).join(", ")}
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-center text-sm font-mono" style={{ color: "rgba(255,255,255,0.5)" }}>
-                    <span style={{ color: "#22c55e" }}>{team.wins}</span>
-                    <span style={{ color: "rgba(255,255,255,0.25)" }}>-</span>
-                    <span style={{ color: "#ff005c" }}>{team.losses}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="font-bold text-lg" style={{ fontFamily: "Oswald, sans-serif", color: idx === 0 ? "#22c55e" : "#ff005c" }}>
-                      {team.points}
-                    </span>
-                    <span className="text-xs ml-0.5" style={{ color: "rgba(255,255,255,0.2)" }}>pts</span>
-                  </div>
-                </div>
-              ))}
-            </>
-          )}
-        </div>
-      )}
     </div>
   );
 }
