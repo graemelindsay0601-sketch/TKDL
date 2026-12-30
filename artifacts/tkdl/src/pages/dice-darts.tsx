@@ -63,7 +63,7 @@ export default function DiceDartsPage() {
   if (!on) return <div className="dd-page"><p>Dice Darts isn't switched on yet.</p></div>;
 
   const tap = (id: number) => setIds(l => (l.includes(id) ? l.filter(x => x !== id) : l.length < MAX ? [...l, id] : l));
-  const sum = [`${options.start}`, options.colours ? `${options.colours} on every colour` : options.sets ? `first to ${options.sets} sets` : options.legs > 1 ? `first to ${options.legs} legs` : "one leg", options.every === "visit" ? "roll every visit" : `one roll a ${options.every}`].join(" · ");
+  const sum = [`${options.start}`, options.colours ? `${options.colours} on every colour` : options.sets ? `first to ${options.sets} ${options.sets === 1 ? "set" : "sets"} of ${options.legs}` : options.legs > 1 ? `first to ${options.legs} legs` : "one leg", options.every === "visit" ? "roll every visit" : `one roll a ${options.every}`].join(" · ");
   const again = () => { if (setup) begin({ ...setup, startedAt: Date.now() }, null); setResult(null); };
 
   return <DiceProvider>

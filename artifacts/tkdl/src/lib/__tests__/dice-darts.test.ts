@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SIDES, DICE, DEFAULT_OPTIONS, LEAFLET, LONG_BLOCKED, blocked, brief, canRepick, coloursOf, diceNow, isLeaflet, legChoices, pickDice, repick, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, rollFor, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
+import { SIDES, DICE, DEFAULT_OPTIONS, LEAFLET, LONG_BLOCKED, blocked, brief, canRepick, coloursOf, diceNow, isLeaflet, legChoices, pickDice, repick, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, rollFor, rolledBy, readRecord, record, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
+import { starterFor } from "../darts-rules.ts";
 
 const S = (n: number): D => ({ segment: n, multiplier: 1 }), Db = (n: number): D => ({ segment: n, multiplier: 2 }), T = (n: number): D => ({ segment: n, multiplier: 3 }), M = S(0);
 const ALL: D[] = [M, ...Array.from({ length: 20 }, (_, i) => [S(i + 1), Db(i + 1), T(i + 1)]).flat(), S(25), Db(25)];
@@ -228,4 +229,31 @@ test("the app rolls when there are no dice: fair, one side a dice, never one tha
   const long = cleanOptions({ ...DEFAULT_OPTIONS, use: "choose", dice: ["noob"], every: "leg", finishRoll: false, virtual: true }), x = newMatch(long, 2);
   const held = { ...x, seats: x.seats.map((s, i) => (i ? { ...s, held: ["counter"] as Side[] } : s)) };
   for (let i = 0; i < 500; i++) assert.ok(!["even", "counter"].includes(rollFor(long, held, ["noob"])[0]));
+});
+
+test("legs and sets the same as the main scorer: up to first to 15 legs, or 5 sets of 5, and each set's first throw alternates by set", () => {
+  const len = (o: Partial<DiceOptions>) => { const c = cleanOptions({ ...DEFAULT_OPTIONS, ...o }); return [c.sets, c.legs]; };
+  assert.deepEqual([len({ legs: 15 }), len({ legs: 16 }), len({ sets: 5, legs: 5 }), len({ sets: 5, legs: 6 }), len({ sets: 6, legs: 3 }), len({ sets: 1, legs: 1 })], [[0, 15], [0, 1], [5, 5], [5, 1], [0, 3], [1, 1]]);
+  for (const [first, other] of [[0, 1], [1, 0]] as const) for (const [sets, legs] of [[3, 2], [2, 3], [5, 5]]) {
+    const o = cleanOptions({ ...DEFAULT_OPTIONS, dice: ["corrupt"], sets, legs }), fmt = { unit: "SETS" } as never; let m = newMatch(o, 2, first), n = 0, x = first + 7;
+    while (m.phase !== "done") {
+      assert.equal(m.starter, starterFor(fmt, first, m.set, m.legInSet).legStarter, `set ${m.set} leg ${m.legInSet}`); assert.equal(m.turn, m.starter);
+      const w = (x = (x * 5 + 3) % 17) % 2; // some sets go the distance, some don't
+      while (m.turn !== w) m = say(o, setRoll(o, m, ["kneel"]), M, M, M);
+      m = { ...m, seats: m.seats.map(s => ({ ...s, left: 40 })) }; m = play(o, setRoll(o, m, ["kneel"]), Db(20)); n++;
+      if (m.phase === "splash") m = carryOn(o, m);
+    }
+    assert.equal(m.seats[m.winner!].sets, sets); assert.equal(m.seats[0].total! + m.seats[1].total!, n); assert.ok(other !== first);
+  }
+  // Three players: it goes round, by set.
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, dice: ["corrupt"], sets: 3, legs: 2 }); let m = newMatch(o, 3); const starts: number[] = [];
+  for (let i = 0; i < 6; i++) { starts.push(m.starter); const w = Math.floor(i / 2); while (m.turn !== w) m = say(o, setRoll(o, m, ["kneel"]), M, M, M); m = { ...m, seats: m.seats.map(s => ({ ...s, left: 40 })) }; m = carryOn(o, play(o, setRoll(o, m, ["kneel"]), Db(20))); }
+  assert.deepEqual(starts, [0, 1, 1, 2, 2, 0]);
+});
+test("a very long match keeps its winning roll and every count", () => {
+  const o = cleanOptions({ ...DEFAULT_OPTIONS, dice: ["corrupt"] }); let m = newMatch(o, 2);
+  for (let i = 0; i < 900; i++) m = say(o, setRoll(o, m, [i % 2 ? "kneel" : "steps_back"]), M, M, M);
+  m = { ...m, seats: m.seats.map(s => ({ ...s, left: 50 })) }; m = play(o, setRoll(o, m, ["bull_only"]), { segment: 25, multiplier: 2 }); assert.equal(m.phase, "done");
+  const r = readRecord(JSON.parse(JSON.stringify(record(o, m))))!; assert.deepEqual(r.last, ["bull_only"]); assert.deepEqual(rolledBy(r, 0), [["steps_back", 450], ["bull_only", 1]]); assert.deepEqual(rolledBy(r, 1), [["kneel", 450]]); assert.ok(r.rolls.length <= 600);
+  assert.deepEqual(rolledBy({ ...r, counts: undefined, rolls: [[0, ["kneel"]], [0, ["kneel"]]] }, 0), [["kneel", 2]], "games saved before");
 });

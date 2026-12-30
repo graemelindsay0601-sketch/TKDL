@@ -86,7 +86,7 @@ export function cleanOptions(x: unknown): DiceOptions {
   const out: DiceOptions = {
     start: o.start === 301 || o.start === 701 ? o.start : 501, dice: dice.length ? dice : [...DEFAULT_OPTIONS.dice], use: o.use === "choose" || o.use === "stack" ? o.use : "leg", virtual: o.virtual === true, normal: o.normal === true, colours: int(o.colours, 0, 5, 0),
     every: o.every === "leg" || o.every === "set" || o.every === "match" ? o.every : "visit", finishRoll: o.finishRoll !== false, placeWins: o.placeWins !== false,
-    out: SIDES.map(s => s.key).filter(k => Array.isArray(o.out) && o.out.includes(k)), legs: int(o.legs, 1, 6, 1), sets: int(o.sets, 0, 5, 0),
+    out: SIDES.map(s => s.key).filter(k => Array.isArray(o.out) && o.out.includes(k)), legs: int(o.legs, 1, int(o.sets, 0, 5, 0) ? 5 : 15, 1), sets: int(o.sets, 0, 5, 0),
   };
   if (out.use !== "leg") { out.normal = false; out.colours = 0; }
   if (out.colours) { out.legs = 1; out.sets = 0; }
@@ -218,6 +218,8 @@ export function route(roll: Side[], v: Visit, placeWins = true): D[] | null {
 
 export type Seat = {
   left: number; legs: number; sets: number;
+  /** Every leg won in the match; `legs` starts again with each set. */
+  total?: number;
   /** The roll they're keeping (leg, set or match). */
   held: Side[] | null;
   darts: number; scored: number; best: number; busts: number;
@@ -238,6 +240,8 @@ export type Match = {
   splash: Splash | null; note: string | null;
   /** This visit's roll was made just now, not kept from an earlier visit. */
   fresh: boolean;
+  /** Who threw first in the match. Missing from games saved before 30 Dec 2026. */
+  first?: number;
   /** Nobody has thrown in this leg yet. */
   untouched: boolean;
   /** A roll has gone in this leg, so its dice can't be swapped for an easier one (Graeme, 30 Dec 2026). */
@@ -283,7 +287,7 @@ function beginTurn(o: DiceOptions, m: Match): Match {
 export function newMatch(o: DiceOptions, players: number, first = 0): Match {
   return beginLeg(o, {
     seats: Array.from({ length: players }, () => ({ left: o.start, legs: 0, sets: 0, held: null, darts: 0, scored: 0, best: 0, busts: 0, wins: {} })),
-    turn: first, starter: first, leg: 1, set: 1, legInSet: 1, legWith: null, untouched: true, phase: "roll", roll: [], visit: null, darts: [], splash: null, note: null, fresh: false, rolls: [], winner: null,
+    turn: first, starter: first, first, leg: 1, set: 1, legInSet: 1, legWith: null, untouched: true, phase: "roll", roll: [], visit: null, darts: [], splash: null, note: null, fresh: false, rolls: [], winner: null,
   });
 }
 
@@ -336,12 +340,13 @@ export function play(o: DiceOptions, m: Match, d: D): Match {
   }
   // Leg won.
   const colour = o.use === "leg" ? m.legWith : null;
-  let seats = mine(s => ({ left: 0, legs: s.legs + 1, wins: colour ? { ...s.wins, [colour]: (s.wins[colour] ?? 0) + 1 } : s.wins, darts: s.darts + threw, scored: s.scored + t.scored, best: Math.max(s.best, t.scored) }));
+  let seats = mine(s => ({ left: 0, legs: s.legs + 1, total: (s.total ?? s.legs) + 1, wins: colour ? { ...s.wins, [colour]: (s.wins[colour] ?? 0) + 1 } : s.wins, darts: s.darts + threw, scored: s.scored + t.scored, best: Math.max(s.best, t.scored) }));
   const wonSet = !o.colours && o.sets > 0 && seats[p].legs >= o.legs;
   if (wonSet) seats = seats.map((s, i) => ({ ...s, legs: 0, sets: s.sets + (i === p ? 1 : 0) }));
   const won = o.colours ? coloursOf(o).every(c => (seats[p].wins[c] ?? 0) >= o.colours) : o.sets > 0 ? seats[p].sets >= o.sets : seats[p].legs >= o.legs;
   if (won) return { ...m, seats, darts, visit: t.visit, phase: "done", winner: p, note: null };
-  const starter = nextSeat(m, m.starter);
+  // As in the main scorer: the first throw passes on each leg, and each set is started by the next player after whoever started the last one.
+  const starter = o.sets > 0 && m.first !== undefined ? (m.first + (m.set - 1) + (wonSet ? 1 : m.legInSet)) % m.seats.length : nextSeat(m, m.starter);
   // A new leg: a roll for the leg goes, one for the set goes when the set does, one for the match stays.
   const drop = o.every === "leg" || (o.every === "set" && wonSet);
   return { ...m, seats: seats.map(s => ({ ...s, left: o.start, held: drop ? null : s.held })), turn: starter, starter, leg: m.leg + 1,
@@ -362,9 +367,19 @@ export function brief(roll: Side[], v: Visit): string {
 }
 
 /** What a finished game keeps for the look-back (session_data.dice). */
-export type DiceRecord = { start: number; every: Every; seats: { legs: number; sets: number; avg: number; best: number; busts: number; darts: number; wins?: Partial<Record<Colour, number>> }[]; colours?: number; rolls: [number, Side[]][] };
-export const record = (o: DiceOptions, m: Match): DiceRecord => ({ start: o.start, every: o.every, colours: o.colours, rolls: m.rolls.slice(0, 600),
-  seats: m.seats.map(s => ({ legs: s.legs, sets: s.sets, avg: Math.round(average(s) * 10) / 10, best: s.best, busts: s.busts, darts: s.darts, wins: s.wins })) });
+export type DiceRecord = { start: number; every: Every; seats: { legs: number; sets: number; avg: number; best: number; busts: number; darts: number; wins?: Partial<Record<Colour, number>>; total?: number }[]; colours?: number; bySets?: boolean; rolls: [number, Side[]][];
+  /** How often each player rolled each side, over the whole match however long, and the roll that won it. */
+  counts?: Partial<Record<Side, number>>[]; last?: Side[] };
+const countRolls = (rolls: [number, Side[]][], players: number) => {
+  const out: Partial<Record<Side, number>>[] = Array.from({ length: players }, () => ({}));
+  for (const [who, roll] of rolls) for (const k of roll) if (out[who]) out[who][k] = (out[who][k] ?? 0) + 1;
+  return out;
+};
+/** A player's rolls, most first. */
+export const rolledBy = (r: DiceRecord, i: number): [Side, number][] => (Object.entries((r.counts ?? countRolls(r.rolls, r.seats.length))[i] ?? {}) as [Side, number][])
+  .filter(([k, n]) => SIDES.some(s => s.key === k) && Number.isFinite(n)).sort((a, b) => b[1] - a[1]);
+export const record = (o: DiceOptions, m: Match): DiceRecord => ({ start: o.start, every: o.every, colours: o.colours, bySets: o.sets > 0 && !o.colours, rolls: m.rolls.slice(0, 600), counts: countRolls(m.rolls, m.seats.length), last: m.winner === null ? [] : m.roll,
+  seats: m.seats.map(s => ({ legs: s.legs, sets: s.sets, avg: Math.round(average(s) * 10) / 10, best: s.best, busts: s.busts, darts: s.darts, wins: s.wins, total: s.total ?? s.legs })) });
 /** The same, read back from the server; null when it isn't one. */
 export function readRecord(x: unknown): DiceRecord | null {
   const r = x as DiceRecord | null;
