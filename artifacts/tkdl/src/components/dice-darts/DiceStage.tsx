@@ -1,7 +1,7 @@
 /** Where the 3D dice are shown. The dice (dice-engine.ts, three.js) load the first time one is needed and are shared by every Dice Darts screen; until then, or on a phone that can't draw them, flat dice stand in. */
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isLite } from "@/lib/motion-mode";
-import type { DiceEngine, Shown } from "./dice-engine";
+import type { DiceEngine, How, Shown } from "./dice-engine";
 import { DieFace } from "./DieFace";
 
 const Ctx = createContext<{ engine: DiceEngine | null; failed: boolean }>({ engine: null, failed: true });
@@ -18,12 +18,12 @@ export function DiceProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>;
 }
 
-export function DiceStage({ dice, roll = true, className = "", onLand }: { dice: Shown[]; roll?: boolean; className?: string; onLand?: () => void }) {
+export function DiceStage({ dice, how = "tumble", again = false, className = "", onLand }: { dice: Shown[]; how?: How; /** Throw them even if they already show these sides. */ again?: boolean; className?: string; onLand?: () => void }) {
   const { engine, failed } = useContext(Ctx), host = useRef<HTMLDivElement>(null), land = useRef(onLand);
   land.current = onLand;
   const key = useMemo(() => JSON.stringify(dice), [dice]);
   useEffect(() => { const el = host.current; if (!engine || !el) return; engine.attach(el); engine.onLand = () => land.current?.(); return () => { engine.onLand = null; engine.detach(el); }; }, [engine]);
-  useEffect(() => { engine?.show(JSON.parse(key) as Shown[], roll); }, [engine, key, roll]);
+  useEffect(() => { engine?.show(JSON.parse(key) as Shown[], how, again); }, [engine, key, how, again]);
   return <div ref={host} className={`dd-stage n${dice.length} ${className}`} aria-hidden="true">
     {failed && <div className="flat">{dice.map(d => (d.side ? <DieFace key={d.die} k={d.side} /> : <span key={d.die} className={`dd-die ${d.die}`}><i /></span>))}</div>}
   </div>;

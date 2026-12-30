@@ -1,0 +1,63 @@
+/* The cutscenes: the roll lands, then each side acts out what it does. --at is when a scene starts. */
+.dd-root .dd-scene{position:fixed;inset:0;z-index:80;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(6px,1.6vh,16px);width:100%;padding:max(10px,env(safe-area-inset-top)) max(16px,calc(50% - 224px)) max(12px,env(safe-area-inset-bottom));border:0;background:#07060b;color:#fff;text-align:center;overflow:hidden;cursor:pointer}
+.dd-scene::before{content:"";position:absolute;inset:0;background:radial-gradient(75% 46% at 50% 30%,color-mix(in srgb,var(--lit) 34%,#07060b),#07060b 78%);animation:dds-in .3s both}
+.dd-scene>*{position:relative}
+.dd-scene .rays{position:absolute;left:50%;top:26%;width:170vmax;height:170vmax;margin:-85vmax 0 0 -85vmax;background:repeating-conic-gradient(color-mix(in srgb,var(--lit) 16%,transparent) 0 5deg,transparent 5deg 15deg);-webkit-mask:radial-gradient(closest-side,#000 4%,transparent 42%);mask:radial-gradient(closest-side,#000 4%,transparent 42%);animation:dds-spin 26s linear infinite,dds-in .5s .8s both}
+.dd-scene .flash{position:absolute;inset:0;background:radial-gradient(60% 34% at 50% 28%,#fff,transparent);opacity:0;animation:dds-flash .5s 1.02s}
+.dd-scene .who{margin:0;font:600 18px Oswald,sans-serif;letter-spacing:.04em;color:#ece8f6}
+.dd-root .dd-scene .dd-stage{flex:none;min-height:0;width:100%;height:clamp(110px,27vh,260px);max-height:none}.dd-root .dd-scene.multi .dd-stage{height:clamp(86px,20vh,200px)}
+.dd-scene .shake{width:100%;display:grid;justify-items:center;gap:inherit;animation:dds-shake .34s 1.02s}
+.dd-scene .one{display:grid;justify-items:center;width:100%;gap:clamp(4px,1vh,10px)}
+.dd-scene h2{margin:0;font:700 clamp(38px,12.4vw,60px)/1 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--ct);text-shadow:0 0 30px color-mix(in srgb,var(--c) 85%,transparent),0 3px 0 rgba(0,0,0,.5);animation:dds-slam .36s var(--at) both cubic-bezier(.2,.9,.3,1.1)}
+.dd-scene .one p{margin:0;font-size:17px;line-height:1.35;color:#f3f0fa;animation:dds-in .3s calc(var(--at) + .3s) both}
+.dda{display:block;width:min(100%,340px);height:auto;overflow:visible}
+.dd-scene .rows{display:grid;gap:8px;width:100%;margin:0;padding:0;list-style:none}
+.dd-scene .rows li{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:18px;border:1.5px solid color-mix(in srgb,var(--c) 75%,transparent);background:linear-gradient(100deg,color-mix(in srgb,var(--c) 30%,#0f0d15),#0f0d15 80%);text-align:left;animation:dds-row .4s var(--at) both cubic-bezier(.2,.9,.3,1.1)}
+.dd-scene .rows b{display:block;font:700 21px/1.12 Oswald,sans-serif;letter-spacing:.02em;text-transform:uppercase;color:var(--ct)}.dd-scene .rows small{display:block;margin-top:3px;font-size:13.5px;line-height:1.3;color:#ece8f6}
+.dd-scene .safe{margin:0;font-size:14.5px;font-weight:600;color:#ffaca5}
+.dd-scene .go{display:grid;justify-items:center;gap:9px;margin-top:clamp(2px,1vh,12px);font:600 16px Oswald,sans-serif;letter-spacing:.04em;color:#ffd24a}
+.dd-scene .go i{display:block;width:150px;height:4px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.dd-scene .go i::after{content:"";display:block;height:100%;background:#ffd24a;transform-origin:0 50%;animation:dds-bar var(--len) linear both}
+.dd-scene.leg h2{font-size:clamp(52px,17vw,84px)}.dd-root .dd-scene.leg .dd-stage{height:clamp(150px,34vh,330px)}
+
+/* The drawings */
+.dda{--on:1s;font-family:Oswald,sans-serif;font-weight:700}
+.dda text{fill:#fff;text-anchor:middle;font-size:28px}.dda .sm{font-size:16px}.dda .xs{font-size:15px}.dda .big{font-size:46px}.dda .mid{font-size:26px}.dda .gold{fill:#ffd24a}.dda .plus{font-size:32px;fill:var(--c)}
+.dda g,.dda text,.dda path,.dda circle{transform-box:fill-box;transform-origin:center}
+.dda .tip{fill:#e9e6f3}.dda .brl{fill:#c9c4da}.dda .grip{stroke:#6d6883;stroke-width:1.6;fill:none}.dda .sft{fill:#8e89a5}.dda .fl{fill:var(--c)}.dda .hot .brl{fill:#ffd24a}.dda .hot .grip{stroke:#a67a00}
+.dda .rim{fill:#0c0b11;stroke:#3a3648;stroke-width:1.5}.dda .dark .bed{fill:#1b1923}.dda .pale .bed{fill:#d9d2bf}.dda .dark .ring{fill:#c8323a}.dda .pale .ring{fill:#1f8f4d}.dda .b25{fill:#1f8f4d}.dda .b50{fill:#e0353f}
+.dda .tile rect{fill:#1f1c2a;stroke:rgba(255,255,255,.3);stroke-width:1.5}.dda .tile.yes rect{stroke:var(--c);fill:color-mix(in srgb,var(--c) 30%,#14121b);stroke-width:2.5}
+.dda .strike{stroke:#ff4d5e;stroke-width:5;stroke-linecap:round;fill:none}
+.dda .tile.no{animation:a-dull .4s calc(var(--at) + .55s) both}.dda .tile.no .strike{animation:a-draw .25s calc(var(--at) + .5s) both;stroke-dasharray:60}.dda .tile.hit-then{animation-delay:calc(var(--at) + .75s)}.dda .tile.hit-then .strike{animation-delay:calc(var(--at) + .7s)}
+.dda .fly-in{animation:a-fly .4s calc(var(--at) + .25s) both cubic-bezier(.5,0,.9,.6)}
+.dda .in-l{animation:a-inl .32s calc(var(--at) + .1s) both cubic-bezier(.2,.8,.3,1)}.dda .in-r{animation:a-inr .32s calc(var(--at) + .1s) both cubic-bezier(.2,.8,.3,1)}
+.dda .d1{animation-delay:calc(var(--at) + .2s)}.dda .d2{animation-delay:calc(var(--at) + .3s)}.dda .d4{animation-delay:calc(var(--at) + .6s)}.dda .d5{animation-delay:calc(var(--at) + .7s)}.dda .d6{animation-delay:calc(var(--at) + .8s)}
+.dda .late{animation:dds-in .3s calc(var(--at) + .5s) both}.dda .late2{animation:a-pop .35s calc(var(--at) + .8s) both}
+.dda .burst circle{fill:var(--c)}.dda .burst text{fill:#07120a}.dda .burst{animation:a-pop .35s calc(var(--at) + .1s) both}
+.dda .bolt{fill:none;stroke:var(--c);stroke-width:4;stroke-linecap:round;stroke-dasharray:1;animation:a-bolt .35s calc(var(--at) + .4s) both}.dda .victim rect{fill:rgba(255,0,92,.24);stroke:#ff3b7c;stroke-width:1.5}.dda .victim{animation:a-hit .4s calc(var(--at) + .7s) both}
+.dda .bolt.d1{animation-delay:calc(var(--at) + .5s)}.dda .bolt.d2{animation-delay:calc(var(--at) + .6s)}.dda .victim.d1{animation-delay:calc(var(--at) + .8s)}.dda .victim.d2{animation-delay:calc(var(--at) + .9s)}
+.dda .aim{fill:none;stroke:#ffd24a;stroke-width:2.5;animation:a-pulse .7s var(--at) infinite alternate}.dda .slow-place{animation:a-place 1s calc(var(--at) + .2s) both ease-out}
+.dda .slam{animation:dds-slam .34s calc(var(--at) + .35s) both}.dda .slam:not(.gold){fill:#ffd24a}.dda .old{animation:a-old .4s calc(var(--at) + .55s) both}.dda .new{animation:a-pop .4s calc(var(--at) + .75s) both;fill:var(--ct)}
+.dda .arrow{fill:none;stroke:#ffd24a;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.dda .hand{fill:#1f1c2a;stroke:rgba(255,255,255,.35);stroke-width:2}.dda .hand.on{stroke:var(--c);fill:color-mix(in srgb,var(--c) 32%,#14121b);stroke-width:3}.dda .fade{animation:a-dull .4s calc(var(--at) + .5s) both}.dda .light{animation:a-pop .4s calc(var(--at) + .65s) both}.dda .swap{animation:a-swap .7s calc(var(--at) + .25s) both ease-in-out}
+.dda .drop{animation:a-drop .9s calc(var(--at) + .4s) both cubic-bezier(.5,0,.9,.5)}
+.dda .only-dbl .bed,.dda .only-dbl .trb,.dda .only-dbl .b25,.dda .only-dbl .b50,.dda .only-bull .bed,.dda .only-bull .ring{animation:a-dim .4s calc(var(--at) + .2s) both}.dda .only-dbl .dbl{animation:a-glow .55s calc(var(--at) + .3s) infinite alternate}.dda .to-dbl{animation:a-fly .35s calc(var(--at) + .6s) both}
+.dda .bare .fl{animation:a-off .7s calc(var(--at) + .45s) both}.dda .bare.d1 .fl{animation-delay:calc(var(--at) + .55s)}.dda .bare.d2 .fl{animation-delay:calc(var(--at) + .65s)}.dda .dart.bare{animation:none}
+.dda .flip{animation:a-flip .6s calc(var(--at) + .4s) both cubic-bezier(.4,0,.2,1.2)}.dda .volley{animation:a-volley .45s calc(var(--at) + .35s) both cubic-bezier(.5,0,.8,.5)}
+.dda .man{stroke:#fff;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;fill:none}.dda .man circle{fill:#fff;stroke:none}.dda .floor{stroke:rgba(255,255,255,.35);stroke-width:2}.dda .oche{stroke:#ffd24a;stroke-width:4}
+.dda .stand{animation:a-gone .15s calc(var(--at) + .6s) both}.dda .down{animation:a-down .3s calc(var(--at) + .6s) both}.dda .back{animation:a-back .8s calc(var(--at) + .4s) both steps(2,jump-end)}
+.dda .halo{fill:none;stroke:#ffd24a;stroke-width:3;animation:a-pulse .5s var(--at) infinite alternate}
+@keyframes dds-in{from{opacity:0}}@keyframes dds-spin{to{transform:rotate(1turn)}}@keyframes dds-bar{from{transform:scaleX(0)}}
+@keyframes dds-flash{0%{opacity:0}18%{opacity:.4}to{opacity:0}}
+@keyframes dds-shake{0%,to{transform:none}20%{transform:translate(-7px,4px)}40%{transform:translate(6px,-3px)}60%{transform:translate(-4px,2px)}80%{transform:translate(3px,-1px)}}
+@keyframes dds-slam{from{opacity:0;transform:scale(2.3)}70%{opacity:1;transform:scale(.95)}to{transform:none}}
+@keyframes dds-row{from{opacity:0;transform:translateX(70px)}}
+@keyframes a-dull{to{opacity:.36}}@keyframes a-draw{from{stroke-dashoffset:60}}@keyframes a-fly{from{opacity:0;transform:translateX(-90px)}}@keyframes a-inl{from{opacity:0;transform:translateX(-60px)}}@keyframes a-inr{from{opacity:0;transform:translateX(70px)}}
+@keyframes a-pop{from{opacity:0;transform:scale(.4)}65%{transform:scale(1.14)}}@keyframes a-bolt{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}@keyframes a-hit{from{opacity:.35}40%{transform:translateX(8px);opacity:1}}
+@keyframes a-pulse{to{transform:scale(1.55);opacity:.45}}@keyframes a-place{from{opacity:0;transform:translate(-56px,12px)}}@keyframes a-old{to{opacity:.35;transform:scale(.82)}}@keyframes a-swap{from{transform:translateX(-46px) scaleX(1)}to{transform:translateX(44px) scaleX(-1)}}
+@keyframes a-drop{35%{opacity:1;transform:rotate(12deg)}to{opacity:0;transform:translate(10px,90px) rotate(110deg)}}@keyframes a-dim{to{opacity:.16}}@keyframes a-glow{to{fill:#ffd24a}}@keyframes a-off{to{opacity:0;transform:translate(-52px,-26px) rotate(-150deg)}}
+@keyframes a-flip{to{transform:rotate(180deg)}}@keyframes a-volley{from{opacity:0;transform:translateX(-120px)}}@keyframes a-gone{to{opacity:0}}@keyframes a-down{from{opacity:0;transform:translateY(-22px)}}@keyframes a-back{to{transform:translateX(-62px)}}
+@media (max-height:700px){.dd-scene .rows{gap:6px}.dd-scene .rows li{padding:4px 12px 4px 6px;grid-template-columns:minmax(0,36%) minmax(0,1fr)}.dd-scene .rows b{font-size:17px}.dd-scene .rows small{font-size:12.5px}.dd-root .dd-scene.multi .dd-stage{height:96px}.dd-scene .one .dda{width:min(100%,270px)}}
+@media (max-height:600px){.dd-root .dd-scene.multi .dd-stage{height:80px}.dd-scene .one .dda{width:min(100%,220px)}}
+@media (min-width:700px) and (min-height:900px){.dd-root .dd-scene{padding-left:max(30px,calc(50% - 340px));padding-right:max(30px,calc(50% - 340px))}.dd-scene .who{font-size:30px}.dd-scene h2{font-size:96px}.dd-scene .one p{font-size:28px}.dda{width:min(100%,600px)}.dd-scene .rows li{padding:16px 26px 16px 16px;gap:24px}.dd-scene .rows b{font-size:38px}.dd-scene .rows small{font-size:23px}.dd-scene .go{font-size:25px}.dd-scene .safe{font-size:24px}}
+.lite-motion .dd-scene .rays{display:none}.lite-motion .dda .only-dbl .bed,.lite-motion .dda .only-dbl .trb,.lite-motion .dda .only-bull .bed,.lite-motion .dda .only-bull .ring{opacity:.16}.lite-motion .dda :is(.drop,.stand){display:none}
+.lite-motion .dda .bare .fl{display:none}.lite-motion .dda .flip{transform:rotate(180deg)}.lite-motion .dda .swap{transform:translateX(44px) scaleX(-1)}.lite-motion .dda .back{transform:translateX(-62px)}.lite-motion .dda :is(.tile.no text,.fade,.old){opacity:.4}.lite-motion .dda .only-dbl .dbl{fill:#ffd24a}

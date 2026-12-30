@@ -208,7 +208,7 @@
 .dd-root .dd-faces button{padding:6px 0;border:1.5px solid rgba(255,255,255,.08);border-radius:18px;background:rgba(255,255,255,.035);transition:transform .12s}
 .dd-root .dd-faces button:active{transform:scale(.95)}.dd-root .dd-faces button.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 26%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--c) 40%,transparent)}
 .dd-root .dd-told{flex:none;min-height:54px;background:none;padding:0 6px;gap:4px}
-.dd-root .dd-told.got span{display:grid;gap:1px;animation:dd-rise .42s .72s both cubic-bezier(.2,.9,.3,1.2)}
+.dd-root .dd-told.got span{display:grid;gap:1px;animation:dd-rise .3s both cubic-bezier(.2,.9,.3,1.2)}
 .dd-root .dd-told.got b{margin:0;font:700 30px/1.08 Oswald,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--ct);text-shadow:0 0 22px color-mix(in srgb,var(--c) 75%,transparent)}
 .dd-root .dd-told.got em{font-style:normal;font-size:15px;color:#e9e5f3}
 .dd-root .dd-roll.many .dd-told{font-size:14px;padding:0}.dd-root .dd-roll.many .dd-told.got{gap:3px;min-height:66px}
@@ -287,7 +287,6 @@
   .dd-bf{--f:104px}.dd-now .dd-chips span{height:auto;padding:0;font-size:36px}.dd-now.mixed .dd-chips span{font-size:25px}.dd-now>button{font-size:19px}
 }
 .lite-motion :is(.dd-root,.dd-page) *{animation:none!important}
-@media (prefers-reduced-motion:reduce){.dd-root *,.dd-page *{animation:none!important}}
 
 /* The way on is always in reach, however many are playing */
 .dd-splash .dd-go{position:sticky;bottom:0;z-index:2}

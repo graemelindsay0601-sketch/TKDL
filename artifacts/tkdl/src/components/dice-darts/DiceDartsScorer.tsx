@@ -15,6 +15,7 @@ import {
 import { isLite } from "@/lib/motion-mode";
 import { DieFace } from "./DieFace";
 import { DiceStage } from "./DiceStage";
+import { LegScene, RollScene, scenesOn, setScenes } from "./Cutscene";
 import "@/lib/modern-x01.css";
 import "./dice-darts.css";
 
@@ -46,6 +47,9 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
   const o = useMemo(() => cleanOptions(config), [config]);
   const [m, setM] = useSnapState<Match>("DiceDarts.match", () => newMatch(o, names.length, starter));
   const [menu, setMenu] = useState(false);
+  // Only ever on screen, never part of the saved game: a reload or an undo goes straight to the darts.
+  const [scene, setScene] = useState<"roll" | "leg" | null>(null), [scenes, setOn] = useState(scenesOn);
+  const endScene = () => setScene(null);
 
   const finish = (x: Match) => {
     const w = x.winner!, by = o.sets > 0 ? "sets" as const : "legs" as const, tally = x.seats.map(s => s[by]), most = Math.max(...tally.filter((_, i) => i !== w));
@@ -80,11 +84,14 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
         </header>
         {menu && <div className="mx-menu" role="menu">
           {openRules && <button role="menuitem" onClick={() => { setMenu(false); openRules(); }}>How to play</button>}
+          <button role="menuitem" onClick={() => { setScenes(!scenes); setOn(!scenes); setMenu(false); }}>{scenes ? "Turn cutscenes off" : "Turn cutscenes on"}</button>
           <button role="menuitem" className="danger" onClick={() => { setMenu(false); if (window.confirm("Abandon this match?")) onAbandon(); }}>Abandon match</button>
           <button role="menuitem" className="close" onClick={() => setMenu(false)}>Close</button>
         </div>}
-        {m.phase === "pick" ? <PickScreen {...common} onPick={c => setM(pickDice(o, m, c))} />
-          : m.phase === "roll" ? <RollScreen key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => setM(setRoll(o, m, picked))} onRepick={() => setM(repick(o, m))} />
+        {scene === "roll" && m.phase === "throw" && m.visit && m.roll.length ? <RollScene name={names[m.turn]} roll={m.roll} visit={m.visit} others={names.filter((_, i) => i !== m.turn)} onDone={endScene} />
+          : scene === "leg" && m.legWith && m.phase !== "pick" ? <LegScene colour={m.legWith} name={names[m.turn]} onDone={endScene} />
+          : m.phase === "pick" ? <PickScreen {...common} onPick={c => { setM(pickDice(o, m, c)); if (scenes) setScene("leg"); }} />
+          : m.phase === "roll" ? <RollScreen key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => { setM(setRoll(o, m, picked)); if (scenes) setScene("roll"); }} onRepick={() => setM(repick(o, m))} />
           : m.phase === "splash" ? <SplashScreen {...common} onGo={() => setM(carryOn(o, m))} />
           : <ThrowScreen {...common} busy={misses > 0 || m.phase === "done"} bustBy={bustBy} onDart={throwIt} onMiss={rec.onMiss} onRest={() => setMisses(Math.max(1, dartsFor(m.roll) - m.darts.length))} onChange={() => setM(m.roll.length ? rollAgain(o, m) : repick(o, m))} />}
       </div>
@@ -150,10 +157,10 @@ function RollScreen({ o, m, names, onUndo, bustBy, onRoll, onRepick }: Shared & 
     <div className={`dd-roll${many ? " many" : ""}`}>
       <div className="dd-ask">
         <h1>{names[m.turn]}, roll</h1>
-        <p>{bustBy !== null ? <b className="bust">{names[bustBy]} bust. </b> : null}<b className="left">{left}</b> left. {many ? "Tap the side each dice landed on." : `Roll ${o.use === "leg" ? `the ${colourName(dice[0])} dice` : "it"} and tap where it landed.`}</p>
+        <p>{bustBy !== null ? <b className="bust">{names[bustBy]} bust. </b> : null}<b className="left">{left}</b> left. {many ? `Roll ${dice.length === 3 ? "all three" : "both"}, then tap what they landed on.` : `Roll ${o.use === "leg" ? `the ${colourName(dice[0])} dice` : "your dice"}, then tap what it landed on.`}</p>
         {o.every !== "visit" && <p className="dd-lasts">{long ? `It stays on you for ${LASTS[o.every]}.` : "You're on a finish, so it's just for this visit."}</p>}
       </div>
-      <DiceStage dice={(many ? dice : [die]).map(d => ({ die: d, side: picked.find(k => side(k).die === d) ?? null }))} />
+      <DiceStage dice={(many ? dice : [die]).map(d => ({ die: d, side: picked.find(k => side(k).die === d) ?? null }))} how="turn" />
       <div className={`dd-told${info.length ? " got" : ""}`} aria-live="polite">{told ?? (info.length ? info.map(s => <span key={s.key} className={s.die}><b>{s.name}</b><em>{s.rule}</em></span>) : <span className="dd-hint">{many ? "One side for each dice" : "What did it land on?"}</span>)}</div>
       {tabs && <div className="dd-tabs" role="tablist" aria-label="Which dice">{dice.map(d => { const got = many && picked.some(k => side(k).die === d); return <button key={d} role="tab" aria-selected={die === d} className={`${d}${die === d ? " on" : ""}`} onClick={() => { setDie(d); setTold(null); if (!many) setPicked([]); }}>{got && <Check size={15} strokeWidth={3.5} aria-label="Done" />}{DICE.find(x => x.key === d)!.name}</button>; })}</div>}
       <section className={`dd-dice ${die}`} aria-label={`${DICE.find(x => x.key === die)!.name} dice`}>
@@ -162,8 +169,8 @@ function RollScreen({ o, m, names, onUndo, bustBy, onRoll, onRepick }: Shared & 
           return <button key={s.key} className={`${picked.includes(s.key) ? "on" : ""}${no ? " no" : ""}`} aria-pressed={picked.includes(s.key)} aria-label={`${s.name}. ${no ? why[no] : s.rule}`} onClick={() => tap(s.key)}><DieFace k={s.key} /></button>;
         })}</div>
       </section>
-      <button className="dd-go" disabled={!ready} onClick={() => onRoll(picked)}>Start throwing</button>
-      <div className="dd-small">{canRepick(o, m) ? <button onClick={onRepick}>Change dice</button> : <button disabled={!rolled && m.untouched} onClick={onUndo}>Undo last dart</button>}<button onClick={rollForMe}>No dice? Roll for me</button></div>
+      <button className="dd-go" disabled={!ready} onClick={() => onRoll(picked)}>That's my roll</button>
+      <div className="dd-small">{canRepick(o, m) ? <button onClick={onRepick}>Change dice</button> : <button disabled={!rolled && m.untouched} onClick={onUndo}>Undo last dart</button>}<button onClick={rollForMe}>No dice with you? Roll for me</button></div>
     </div>
   );
 }
