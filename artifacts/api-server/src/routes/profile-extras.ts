@@ -9,6 +9,7 @@ import { db } from "@workspace/db";
 import { aimSummary, type AimedDart } from "../lib/aim-stats";
 import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
 import { scoutingReport } from "../lib/scouting-db";
+import { practiceSeats } from "../lib/practice-seats";
 
 const router = Router();
 const rows = async <T = Record<string, unknown>>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
@@ -60,7 +61,7 @@ router.get("/players/:id/dart-map", async (req, res): Promise<void> => {
   if (!Number.isInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid id" }); return; }
   await ensureMatchDartLogs();
   const cells = await rows<{ seg: number; mult: number; n: number }>(sql`SELECT (d->>'seg')::int seg, COALESCE((d->>'mult')::int, 1) mult, COUNT(*)::int n
-    FROM (SELECT jsonb_array_elements(session_data->'dartLog') d FROM practice_sessions WHERE player1_id = ${id} AND session_data ? 'dartLog'
+    FROM (SELECT jsonb_array_elements(session_data->'dartLog') d FROM ${practiceSeats} ps WHERE player1_id = ${id} AND session_data ? 'dartLog'
       UNION ALL SELECT jsonb_array_elements(CASE WHEN m.winner_id = ${id} THEN l.winner_darts ELSE l.loser_darts END) d
       FROM match_dart_logs l JOIN matches m ON m.id = l.match_id WHERE m.winner_id = ${id} OR m.loser_id = ${id}) t
     WHERE NOT (d ? 'typed') AND (d->>'seg') IS NOT NULL GROUP BY 1, 2`);

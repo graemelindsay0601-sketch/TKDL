@@ -38,6 +38,7 @@ import { sendShadowDarts, type ShadowFeed } from "@/lib/shadow-feed";
 import { TrainingScorer } from "@/lib/training-scorer";
 import { isTrainingKey } from "@/lib/training-games";
 import { useCurrentPlayerId } from "@/context/auth";
+import { swapSeats } from "@/lib/swap-seats";
 export type { PracticeStats };
 
 export type GameTypeOption = {
@@ -289,13 +290,14 @@ export function GameScorer({
   // Shadow: when the game ends, each human seat's darts go to that player's Shadow. Non-X01/Cricket
   // engines swap seats when Player 2 wins the bull-up, so the ids swap with them.
   const meId = useCurrentPlayerId();
+  const swapped = starterIdx === 1 && !swapless;
   const onPracticeStats = shadowFeed || onPracticeStatsProp ? (st: PracticeStats) => {
     if (shadowFeed) {
       const ids: [number | null, number | null] = shadowFeed.playerIds === "me" ? [meId, null] : shadowFeed.playerIds;
-      const swapped = starterIdx === 1 && !swapless;
       sendShadowDarts({ ...shadowFeed, playerIds: swapped ? [ids[1], ids[0]] : ids }, gameType, st);
     }
-    onPracticeStatsProp?.(st);
+    // Pages know the players by their own seats, so put the numbers back (Player 2 winning the bull-up used to swap them).
+    onPracticeStatsProp?.(swapped ? swapSeats(st) : st);
   } : undefined;
   const gameOnCalled = useRef(!!initialRecovery);
   useEffect(() => {

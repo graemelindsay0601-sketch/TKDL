@@ -8,6 +8,7 @@ import { fastest, biggestCheckout } from "./leg-records";
 import { ensureMatchDartLogs } from "../routes/match-darts";
 import { ensureMatchGameStats } from "../routes/match-game-stats";
 import { CARD_GAMES, cardGameOf, gameCard, type CardGame, type CardMatch } from "../shared/darts-rules/player-ratings";
+import { practiceSeats } from "./practice-seats";
 
 async function rows(q: ReturnType<typeof sql>): Promise<any[]> { return (await db.execute(q)).rows as any[]; }
 const iso = (v: unknown) => (v ? new Date(String(v)).toISOString() : null);
@@ -41,8 +42,8 @@ export async function personalBests(pid: number): Promise<PB[]> {
   // Highest checkout: the visit that won any leg (including legs won in a match lost).
   { const f = biggestCheckout(legs); fromLeg("checkout", "Highest checkout", f, f?.checkout, v => String(v), biggestCheckout(allLegs)?.checkout); }
   if (!out.some(p => p.key === "checkout")) {
-    await one("checkout", "Highest checkout", sql`WITH s AS (SELECT ps.id, ps.created_at, ps.session_data->'dartLog' log FROM practice_sessions ps
-        WHERE ps.player1_id = ${pid} AND ps.session_data ? 'dartLog' AND ps.p1_checkout_hits > 0 AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01'))
+    await one("checkout", "Highest checkout", sql`WITH s AS (SELECT ps.id, ps.created_at, ps.session_data->'dartLog' log FROM ${practiceSeats} ps
+        WHERE ps.player1_id = ${pid} AND ps.session_data ? 'dartLog' AND ps.p1_checkout_hits > 0 AND ps.winner_idx = 0 AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01'))
       SELECT NULL::int id, s.created_at at, NULL opp, (SELECT SUM((d->>'val')::int) FROM jsonb_array_elements(s.log) WITH ORDINALITY t(d, ord)
         WHERE ord > jsonb_array_length(s.log) - ((jsonb_array_length(s.log) - 1) % 3 + 1)) v FROM s ORDER BY v DESC NULLS LAST LIMIT 1`,
       v => String(v), "practice");
@@ -70,7 +71,7 @@ export async function signatureFinish(pid: number) {
     SELECT l.winner_darts log FROM match_dart_logs l JOIN matches m ON m.id = l.match_id
       WHERE m.winner_id = ${pid} AND m.game_type ~* '^(501|301)' AND jsonb_array_length(l.winner_darts) > 0
     UNION ALL
-    SELECT ps.session_data->'dartLog' FROM practice_sessions ps
+    SELECT ps.session_data->'dartLog' FROM ${practiceSeats} ps
       WHERE ps.player1_id = ${pid} AND ps.session_data ? 'dartLog' AND ps.winner_idx = 0 AND ps.p1_checkout_hits > 0
         AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01')`);
   const doubles = new Map<string, number>(), checkouts = new Map<number, number>();
@@ -89,7 +90,7 @@ export async function signatureFinish(pid: number) {
     if (co >= 2 && co <= 170) checkouts.set(co, (checkouts.get(co) ?? 0) + 1);
   }
   const trebles = await rows(sql`SELECT (d->>'seg')::int seg, COUNT(*)::int n FROM (
-      SELECT jsonb_array_elements(session_data->'dartLog') d FROM practice_sessions WHERE player1_id = ${pid} AND session_data ? 'dartLog'
+      SELECT jsonb_array_elements(session_data->'dartLog') d FROM ${practiceSeats} ps WHERE player1_id = ${pid} AND session_data ? 'dartLog'
       UNION ALL SELECT jsonb_array_elements(CASE WHEN m.winner_id = ${pid} THEN l.winner_darts ELSE l.loser_darts END)
       FROM match_dart_logs l JOIN matches m ON m.id = l.match_id WHERE m.winner_id = ${pid} OR m.loser_id = ${pid}) t
     WHERE NOT (d ? 'typed') AND (d->>'mult')::int = 3 GROUP BY 1 ORDER BY n DESC LIMIT 3`);

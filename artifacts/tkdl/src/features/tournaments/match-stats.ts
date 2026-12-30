@@ -57,10 +57,11 @@ export type SavedLeg = { set?: number; leg: number; w: 0 | 1; s?: 0 | 1; f?: str
 /** The scorer's leg log, made compact enough to keep a long sets match (Graeme, 21 Dec 2026). */
 export function compactLegs(legLog: unknown): SavedLeg[] | undefined {
   if (!Array.isArray(legLog) || !legLog.length) return undefined;
-  return (legLog as { winner: 0 | 1; set?: number; legInSet?: number; starter?: 0 | 1; finish?: string; visits: { p: 0 | 1; score: number; left: number; darts: unknown[] }[] }[])
+  return (legLog as { winner: 0 | 1; set?: number; legInSet?: number; starter?: 0 | 1; finish?: string; visits: { p: 0 | 1; score: number; left: number; darts: unknown[]; typed?: boolean }[] }[])
     .map((l, i) => ({
       ...(l.set ? { set: l.set } : {}), leg: l.legInSet ?? i + 1, w: l.winner,
-      ...(l.starter !== undefined ? { s: l.starter } : {}), ...(l.finish ? { f: l.finish } : {}),
+      ...(l.starter !== undefined ? { s: l.starter } : {}), // A checkout typed as a total never said which double it was.
+      ...(l.finish && !l.visits?.at(-1)?.typed ? { f: l.finish } : {}),
       v: (l.visits ?? []).map(v => [v.p, v.score, v.left, Array.isArray(v.darts) ? v.darts.length : 3] as [0 | 1, number, number, number]),
     }));
 }

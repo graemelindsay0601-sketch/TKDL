@@ -22,6 +22,7 @@ import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } 
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
 import { RulesModal } from "@/components/rules-modal";
 import { MatchStatsCard } from "@/components/match-stats-card";
+import { compactLegs } from "@/features/tournaments/match-stats";
 import {
   BOT_PERSONAS, BOT_LEVELS, getBotConfig, botLevelForAverage, numLevelConfig, numLevelLabel, numLevelColor,
   type BotPersona, type BotConfig, type ShadowProfile,
@@ -1086,6 +1087,11 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
       if (data.gameType.engine === "Cricket" && stats.cricketEvidenceCandidate) {
         sd.cricketEvidenceCandidate = stats.cricketEvidenceCandidate;
       }
+      // Every leg and visit, for the look-back (the same as a tournament night).
+      const legs = compactLegs(stats.legLog);
+      if (legs)                     sd.legs           = legs;
+      if (legs && (data.setsToWin || data.legs)) sd.length = data.setsToWin ? { setsBestOf: data.setsToWin, legsPerSet: data.legsToWinSet ?? 3 } : { bestOf: data.legs };
+      if (data.botName)             sd.opponentName   = data.botName;
       if (data.shadowPlayerId)      sd.shadowPlayerId  = data.shadowPlayerId;
       if (data.shadowLegendId)      sd.shadowLegendId  = data.shadowLegendId;
       if (Object.keys(sd).length)   body.sessionData  = sd;

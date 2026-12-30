@@ -8,6 +8,7 @@ import { buildNarrativeCards } from "../lib/narrative";
 import { getPositionChanges } from "../lib/leaderboardRank";
 import { loadH2HDepth } from "../lib/h2h-depth-db";
 import { isFeatureAvailable, FEATURES } from "../services/feature-flags-service";
+import { practiceSeats } from "../lib/practice-seats";
 
 const router = Router();
 
@@ -495,7 +496,7 @@ router.get("/stats/checkout-records", async (req, res): Promise<void> => {
           ordinality::int                    AS pos,
           COUNT(*) OVER (PARTITION BY ps.id)::int AS total_darts
         FROM players p
-        JOIN practice_sessions ps ON ps.player1_id = p.id,
+        JOIN ${practiceSeats} ps ON ps.player1_id = p.id,
              jsonb_array_elements(ps.session_data->'dartLog') WITH ORDINALITY AS t(dart, ordinality)
         -- This is a practice-session record, not the ranked singles ladder —
         -- only players who've left the league (INACTIVE) should drop off
@@ -503,7 +504,7 @@ router.get("/stats/checkout-records", async (req, res): Promise<void> => {
         -- the singles ladder this season can still set a practice record.
         WHERE p.status != 'INACTIVE'
           AND ps.session_data ? 'dartLog'
-          AND ps.p1_checkout_hits > 0
+          AND ps.p1_checkout_hits > 0 AND ps.winner_idx = 0
           AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01')
       ),
       last_visits AS (
