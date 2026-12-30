@@ -12,7 +12,7 @@ export const NightViewCtx = createContext<(p: NightPick) => void>(() => {});
 export const useOpenNight = () => useContext(NightViewCtx);
 
 type Played = { winner: string | null; legsA: number | null; legsB: number | null; detail: string | null; setsBestOf: number | null; legsPerSet: number | null;
-  bestOf: number | null; source: string | null; stats: { summary?: MatchSummary; legs?: SavedLeg[]; setScores?: [number, number][] } | null;
+  bestOf: number | null; source: string | null; stats: { summary?: MatchSummary; legs?: SavedLeg[]; setScores?: [number, number][]; enteredBy?: string } | null;
   /** The night told like a league match report (from its saved legs). */
   report?: { headline: string; standfirst: string; paragraphs: string[] } | null };
 type PlayedResp = { match: Played & { sideA: string | null; sideB: string | null }; nights: (Played & { kind: string; number: number })[] };
@@ -42,7 +42,8 @@ export function NightView({ tournamentId, pick, onClose }: { tournamentId: strin
         {p && <>
           <h2>{names[wIdx]} {score ? `won ${score}${p.setsBestOf ? " in sets" : ""}` : "won"}</h2>
           <p className="tn-note" style={{ margin: "4px 0 0" }}>
-            {(p.setsBestOf ? setsLabel(p.setsBestOf, p.legsPerSet ?? 5) : p.bestOf ? lengthLabel(p.bestOf) : "").replace(/^./, c => c.toUpperCase())}{p.source === "admin" ? " · entered by admin" : p.source === "players" ? " · score entered by the players" : ""}
+            {[p.setsBestOf ? setsLabel(p.setsBestOf, p.legsPerSet ?? 5) : p.bestOf ? lengthLabel(p.bestOf) : "",
+              p.source === "admin" ? "entered by admin" : p.source === "players" ? `score entered by ${p.stats?.enteredBy ?? "the players"}` : ""].filter(Boolean).join(" · ").replace(/^./, c => c.toUpperCase())}
           </p>
           {p.report && <Report r={p.report} />}
           {p.stats?.summary && <>

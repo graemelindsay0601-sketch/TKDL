@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ChevronDown, ChevronRight, Crown, Play, Swords } from "lucide-react";
 import { PageHero, PmCard, Chapter } from "@/components/premium/Premium";
 import { useAuth } from "@/context/auth";
-import { api, formatLabel, lengthLabel, newKey, nightLabel, roundName, setsLabel, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
+import { api, formatLabel, isInMatch, lengthLabel, newKey, nightLabel, roundName, setsLabel, PLAYERS_CHOICE, type Fixture, type TournamentDetail } from "@/features/tournaments/api";
 import { LiveTie } from "@/features/tournaments/LiveTie";
 import { NightView, NightViewCtx, useOpenNight, type NightPick } from "@/features/tournaments/NightView";
 import { TournamentStats } from "@/features/tournaments/TournamentStats";
@@ -67,7 +67,7 @@ export default function TournamentPage() {
         )}
       </PageHero>
       {!admin && user?.isAdmin && <p className="tn-note">To manage this tournament, unlock <Link href="/admin" style={{ color: "#ffd24a" }}>Admin</Link> with your PIN first.</p>}
-      {err && <p className="tn-err">{err}</p>}
+      {err && !entering && <p className="tn-err">{err}</p>}
       {t.lifecycle === "in_progress" && <LiveTie tournamentId={id} onFinished={refresh} />}
       {champion && (
         <div className="tn-champion"><small><Crown size={12} style={{ display: "inline", verticalAlign: -2 }} /> Champion</small><b>{champion.name}</b></div>
@@ -111,7 +111,7 @@ export default function TournamentPage() {
                     <p className="tn-note">Top {t.settings.qualifiersPerGroup} go through. 2 points a win; ties split on leg difference, legs won, then the match between them.</p>
                     <div className="tn-fixtures">
                       {d.fixtures.filter(f => f.stage === "group" && f.groupKey === g.key).map(f => (
-                        <FixtureRow key={f.id} f={f} d={d} admin={admin} busy={busy} onEnter={() => setEntering(f)}
+                        <FixtureRow key={f.id} f={f} d={d} admin={admin} busy={busy} onEnter={() => { setErr(null); setEntering(f); }}
                           onReset={() => void act(() => api.reset(id, f.id))} />
                       ))}
                     </div>
@@ -120,16 +120,17 @@ export default function TournamentPage() {
               </section>
             ))
           ) : (
-            <Bracket d={d} admin={admin} busy={busy} onEnter={setEntering} onReset={f => void act(() => api.reset(id, f.id))} waiting={hasGroups && !groupDone} />
+            <Bracket d={d} admin={admin} busy={busy} onEnter={f => { setErr(null); setEntering(f); }} onReset={f => void act(() => api.reset(id, f.id))} waiting={hasGroups && !groupDone} />
           )}
         </>
       )}
-      {entering && <EnterResult d={d} f={entering} onClose={() => setEntering(null)}
+      {entering && <EnterResult d={d} f={entering} busy={busy} err={err} onClose={() => { setErr(null); setEntering(null); }}
         onSave={(winner, legsA, legsB, gameKey, sets) => act(async () => {
-          // Admins keep their own route; players enter it themselves on the shared device (behind tournament_call_it).
+          const expectNight = entering.tie?.next ? { kind: entering.tie.next, number: entering.tie.nextNight } : null;
           const extra = sets ? { setsBestOf: sets.setsBestOf, legsPerSet: sets.legsPerSet, ...(sets.setScores ? { setScores: sets.setScores, detail: sets.detail } : {}) } : {};
-          if (admin) await api.adminResult(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey, ...extra });
-          else await api.result(id, entering.id, { entered: true, winner, legsA, legsB, detail: "Entered by the players", key: newKey(), gameKey, ...extra });
+          // Admins keep their own route; the two players use theirs. If it's refused (the other player got there first), refresh so the page behind shows what's saved.
+          try { await (admin ? api.adminResult : api.playerResult)(id, entering.id, { winner, legsA, legsB, key: newKey(), gameKey, expectNight, ...extra }); }
+          catch (e) { refresh(); throw e; }
           setEntering(null);
         })} />}
       {t.settings.trophyName && t.lifecycle !== "draft" && <p className="tn-note" style={{ textAlign: "center" }}>The winner takes the <b style={{ color: "#ffd24a" }}>{t.settings.trophyName}</b>, shown on their profile.</p>}
@@ -174,7 +175,10 @@ function tieStatus(f: Fixture, d: TournamentDetail): string {
 }
 
 function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: TournamentDetail; admin: boolean; busy: boolean; onEnter: () => void; onReset: () => void }) {
-  const playersEnter = useFeature("tournament_call_it");
+  // The two players can type in their own score when logged in; clearing one stays with the admin.
+  const { user } = useAuth();
+  const canEnter = admin || isInMatch(d, f, user?.playerId);
+  const resumeOn = useFeature("tournament_call_it");
   // A decided tie with nights left: they can still be played, for the stats only.
   const rubber = !!f.tie?.deadRubber && d.tournament.lifecycle !== "cancelled";
   const ready = (f.status === "ready" && d.tournament.lifecycle === "in_progress") || rubber;
@@ -188,8 +192,8 @@ function MatchActions({ f, d, admin, busy, onEnter, onReset }: { f: Fixture; d: 
       <small>{multi ? tieStatus(f, d) : done ? (f.source === "admin" ? "Entered by admin" : f.source === "players" ? "Score entered by the players" : "Played on the scorer") : "Ready to play"}</small>
       <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
         {ready && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}`} className={`tn-btn small${rubber ? " ghost" : ""}`}><Play size={12} /> {rubber ? `Play night ${f.tie!.nextNight} (for stats)` : next ? `Play ${next.replace(/^Night/, "night").replace(/^Deciding/, "the deciding")}` : "Play"}</Link>}
-        {ready && !rubber && playersEnter && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}?resume=1`} className="tn-btn ghost small">Resume match</Link>}
-        {ready && !rubber && (admin || playersEnter) && <button className="tn-btn ghost small" disabled={busy} onClick={onEnter}>Enter score</button>}
+        {ready && !rubber && resumeOn && <Link href={`/tournaments/${d.tournament.id}/play/${f.id}?resume=1`} className="tn-btn ghost small">Resume match</Link>}
+        {ready && !rubber && canEnter && <button className="tn-btn ghost small" disabled={busy} onClick={onEnter}>Enter score</button>}
         {canClear && <button className="tn-btn ghost small" disabled={busy} onClick={() => { if (confirm(multi ? "Clear the last night played?" : "Clear this result so it can be played again?")) onReset(); }}>{multi ? "Clear last night" : "Clear result"}</button>}
       </span>
     </div>
@@ -272,7 +276,7 @@ function Bracket({ d, admin, busy, onEnter, onReset, waiting }: { d: TournamentD
 }
 
 type SetsPlayed = { setsBestOf: number; legsPerSet: number; setScores?: [number, number][]; detail?: string };
-function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixture; onClose: () => void; onSave: (w: "a" | "b", a: number | null, b: number | null, gameKey: string | null, sets: SetsPlayed | null) => void }) {
+function EnterResult({ d, f, busy, err, onClose, onSave }: { d: TournamentDetail; f: Fixture; busy: boolean; err: string | null; onClose: () => void; onSave: (w: "a" | "b", a: number | null, b: number | null, gameKey: string | null, sets: SetsPlayed | null) => void }) {
   const [winner, setWinner] = useState<"a" | "b" | null>(null);
   const [game, setGame] = useState("");
   const [a, setA] = useState(""); const [b, setB] = useState("");
@@ -355,9 +359,10 @@ function EnterResult({ d, f, onClose, onSave }: { d: TournamentDetail; f: Fixtur
             </select>
           </label>
         )}
+        {err && <p className="tn-err" role="alert">{err}</p>}
         {wrongWay && <p className="tn-err" style={{ margin: 0 }}>The winner needs more {word} than the loser. If it was called level, leave the score blank.</p>}
         <div className="tn-actions" style={{ marginTop: 0 }}>
-          <button className="tn-btn" disabled={!w || !!wrongWay || (setsMode && (rowBad || tooMany))} onClick={() => w && onSave(w, na, nb, game || null, setsMode
+          <button className="tn-btn" disabled={!w || busy || !!wrongWay || (setsMode && (rowBad || tooMany))} onClick={() => w && onSave(w, na, nb, game || null, setsMode
             ? { setsBestOf: setsTo * 2 - 1, legsPerSet: legsTo * 2 - 1, ...(filled.length ? { setScores: filled, detail: setDetail() } : {}) } : null)}>Save result</button>
           <button className="tn-btn ghost" onClick={onClose}>Cancel</button>
         </div>
