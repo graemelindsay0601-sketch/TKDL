@@ -8,16 +8,18 @@
  * is certain. Otherwise there are no legs, just the totals.
  */
 import { replayPracticeX01Candidate } from "../shadow/practice-x01-candidate-replay.ts";
-import { rebuildLegs, x01Start, type LogDart } from "./leg-rebuild.ts";
+import { rebuildLegs, rebuildSets, x01Start, type LogDart } from "./leg-rebuild.ts";
 import { nightReport } from "./tournament-report.ts";
-import type { SavedLeg } from "./tournament-stats.ts";
+import { tournamentStats, type SavedLeg, type TournamentStats } from "./tournament-stats.ts";
 
 export type SessionRow = {
   id: number | string; game_type_key: string | null; winner_idx: number | null;
   p1_name?: string | null; p2_name?: string | null;
   p1_checkout_hits?: number | null; p1_checkout_attempts?: number | null; p2_checkout_hits?: number | null; p2_checkout_attempts?: number | null;
-  session_data: Record<string, any> | null;
+  session_data: Record<string, any> | null; detail?: string | null;
 };
+/** A leg with, when they are known for certain, the darts of each visit ("T20 T20 5"), in the same order as v. */
+export type ViewLeg = SavedLeg & { d?: string[] };
 
 const isInt = (n: unknown, lo: number, hi: number) => Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi;
 /** Legs as the app saves them; anything malformed is dropped (this came from a phone). */
@@ -47,7 +49,7 @@ function fromStream(candidate: unknown): SavedLeg[] | null {
     const pre = d.preState as { scores: number[]; setNo: number; legNo: number; totalLegs: number[] };
     const post = d.postState as { scores: number[]; totalLegs: number[] };
     const k = `${pre.setNo}-${pre.legNo}`;
-    if (k !== key || !leg) { key = k; leg = { ...(sets ? { set: pre.setNo } : {}), leg: pre.legNo, w: 0, s: d.thrower, v: [] }; legs.push(leg); visit = ""; }
+    if (k !== key || !leg) { key = k; leg = { ...(sets ? { set: pre.setNo } : {}), leg: sets ? legs.filter(l => l.set === pre.setNo).length + 1 : pre.legNo, w: 0, s: d.thrower, v: [] }; legs.push(leg); visit = ""; }
     if (visit !== `${d.thrower}-${d.visitNumber}`) { visit = `${d.thrower}-${d.visitNumber}`; from = pre.scores[d.thrower]; leg.v.push([d.thrower, 0, from, 0]); }
     const won = post.totalLegs[d.thrower] > pre.totalLegs[d.thrower];
     const v = leg.v[leg.v.length - 1];
@@ -67,23 +69,55 @@ export function sessionLegs(row: SessionRow): SavedLeg[] | null {
   if (!start || !logs[0]?.length || !logs[1]?.length || (row.winner_idx !== 0 && row.winner_idx !== 1)) return null;
   const w = row.winner_idx, l = (w === 0 ? 1 : 0) as 0 | 1;
   const seat = (s: "W" | "L") => (s === "W" ? w : l);
-  const log = rebuildLegs(logs[w]!, logs[l]!, start, { typed: true });
+  const sets = /^(\d)\s*[–-]\s*(\d) sets/.exec(row.detail ?? "");
+  const log = sets ? rebuildSets(logs[w]!, logs[l]!, start, [Number(sets[1]), Number(sets[2])], { typed: true }) : rebuildLegs(logs[w]!, logs[l]!, start, { typed: true });
   // Who threw first is uncertain: the loser's visits would be a guess, so leave the legs out.
   if (!log || log.legs.some(x => x.loserVisits === false)) return null;
-  return log.legs.map(x => ({ leg: x.leg, w: seat(x.winner), ...(x.starter ? { s: seat(x.starter) } : {}), ...(x.finish ? { f: x.finish } : {}),
+  return log.legs.map(x => ({ ...(x.set ? { set: x.set } : {}), leg: x.leg, w: seat(x.winner), ...(x.starter ? { s: seat(x.starter) } : {}), ...(x.finish ? { f: x.finish } : {}),
     v: x.visits.map(v => [seat(v.by), v.score, v.left, v.n] as [0 | 1, number, number, number]) }));
 }
 
-/** What the look-back screen needs on top of the session row. */
-export function sessionView(row: SessionRow): { legs: SavedLeg[] | null; report: { headline: string; standfirst: string; paragraphs: string[] } | null } {
-  const legs = sessionLegs(row);
+/** Each visit's darts, read off in order. Only when every dart is accounted for (an undone dart in an old log would shift them). */
+function withDarts(legs: SavedLeg[], row: SessionRow): ViewLeg[] {
+  const sd = row.session_data ?? {}, ordered = sd.x01EvidenceCandidate?.darts as { segment: number; multiplier: number; value: number }[] | undefined;
+  const total = (p: 0 | 1) => legs.reduce((n, l) => n + l.v.reduce((m, v) => m + (v[0] === p ? v[3] : 0), 0), 0);
+  type D = { label: string; val: number };
+  const own = [sd.dartLog, sd.p2DartLog].map(log => (Array.isArray(log) ? log as LogDart[] : []).map((d): D => ({ label: d.typed ? "" : label({ segment: d.seg, multiplier: d.mult }), val: d.val })));
+  const from: (() => D | undefined)[] = [];
+  if (Array.isArray(ordered) && ordered.length === total(0) + total(1)) { let i = 0; const next = () => { const d = ordered[i++]; return d && { label: label(d), val: d.value }; }; from.push(next, next); }
+  else for (const p of [0, 1] as const) { if (own[p].length !== total(p)) return legs; let i = 0; from.push(() => own[p][i++]); }
+  const out: ViewLeg[] = [];
+  for (const l of legs) {
+    const d: string[] = [];
+    for (const v of l.v) {
+      const darts = Array.from({ length: v[3] }, () => from[v[0]]());
+      if (darts.some(x => !x)) return legs;
+      const sum = darts.reduce((n, x) => n + x!.val, 0);
+      if (v[1] !== 0 && sum !== v[1]) return legs; // 0 is a bust (or three misses)
+      d.push(darts.some(x => !x!.label) ? "" : darts.map(x => (x!.label === "0" ? "Miss" : x!.label)).join(" "));
+    }
+    out.push({ ...l, d });
+  }
+  return out;
+}
+
+export type SessionView = { legs: ViewLeg[] | null; stats: TournamentStats | null; report: { headline: string; standfirst: string; paragraphs: string[] } | null };
+/** What the look-back screen needs on top of the session row: legs, the tournament-style stats and the report. */
+export function sessionView(row: SessionRow): SessionView {
+  const plain = sessionLegs(row);
+  if (!plain) return { legs: null, stats: null, report: null };
+  const legs = withDarts(plain, row);
+  const co: [string, string] = [`${row.p1_checkout_hits ?? 0}/${row.p1_checkout_attempts ?? 0}`, `${row.p2_checkout_hits ?? 0}/${row.p2_checkout_attempts ?? 0}`];
+  // The same sums as a tournament night. Seats stand in for entries: "0" is player 1, "1" the other side.
+  const stats = tournamentStats([{ sideA: "0", sideB: "1", winner: row.winner_idx == null ? null : String(row.winner_idx),
+    stats: { legs: plain, summary: { rows: [{ label: "Checkouts", a: co[0], b: co[1] }] } } }]);
   const names: [string | null | undefined, string | null | undefined] = [row.p1_name, row.p2_name];
-  if (!legs || !names[0] || !names[1] || (row.winner_idx !== 0 && row.winner_idx !== 1)) return { legs, report: null };
+  if (!names[0] || !names[1] || (row.winner_idx !== 0 && row.winner_idx !== 1)) return { legs, stats, report: null };
   const len = row.session_data?.length as { bestOf?: number; setsBestOf?: number; legsPerSet?: number } | undefined;
+  const f = row.session_data?.x01EvidenceCandidate?.format as { bestOfLegs?: number; bestOfSets?: number; bestOfLegsPerSet?: number } | undefined;
   try {
-    const r = nightReport({ key: `practice:${row.id}`, gameType: row.game_type_key ?? "501", names: [names[0], names[1]], winnerSeat: row.winner_idx, legs,
-      setsBestOf: len?.setsBestOf ?? null, legsPerSet: len?.legsPerSet ?? null, bestOf: len?.bestOf ?? null,
-      checkouts: [`${row.p1_checkout_hits ?? 0}/${row.p1_checkout_attempts ?? 0}`, `${row.p2_checkout_hits ?? 0}/${row.p2_checkout_attempts ?? 0}`] });
-    return { legs, report: r ? { headline: r.headline, standfirst: r.standfirst, paragraphs: r.paragraphs } : null };
-  } catch { return { legs, report: null }; }
+    const r = nightReport({ key: `practice:${row.id}`, gameType: row.game_type_key ?? "501", names: [names[0], names[1]], winnerSeat: row.winner_idx, legs: plain,
+      setsBestOf: len?.setsBestOf ?? f?.bestOfSets ?? null, legsPerSet: len?.legsPerSet ?? f?.bestOfLegsPerSet ?? null, bestOf: len?.bestOf ?? f?.bestOfLegs ?? null, checkouts: co });
+    return { legs, stats, report: r ? { headline: r.headline, standfirst: r.standfirst, paragraphs: r.paragraphs } : null };
+  } catch { return { legs, stats, report: null }; }
 }

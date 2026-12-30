@@ -23,7 +23,7 @@ const SCHEMA = `
     CREATE TABLE shift_wars_combined_matches (id serial primary key, played_at timestamp, solo_team_id int, solo_won boolean, stake int);
     CREATE TABLE shift_wars_combined_match_sides (id serial primary key, match_id int, team_id int);
     CREATE TABLE shift_wars_season_history (id serial primary key, season_id int, team_id int, is_champion boolean, recorded_at timestamptz);
-    CREATE TABLE practice_sessions (id serial primary key, player1_id int, game_type_key text, p1_darts int, p1_score int, p1_180s int, p1_checkout_attempts int, p1_checkout_hits int, winner_idx int, created_at timestamptz);
+    CREATE TABLE practice_sessions (id serial primary key, player1_id int, player2_id int, game_type_key text, game_type_name text, detail text, darts_thrown int, duration_seconds int, session_data jsonb, p1_darts int, p1_score int, p1_180s int, p1_checkout_attempts int, p1_checkout_hits int, p2_darts int, p2_score int, p2_180s int, p2_checkout_attempts int, p2_checkout_hits int, winner_idx int, created_at timestamptz);
     CREATE TABLE master501_runs (id serial primary key, player_id int, tier int, round int, dart_limit int, legs_format int, legs_won int, legs_lost int, result text, completed_at timestamptz);
     CREATE TABLE board_curse_records (player_id int, format text, wins int, losses int);
     CREATE TABLE board_curse_best (player_id int, game_type text, best_visits int, best_streak int);
@@ -142,4 +142,25 @@ test("keys added to the catalogue after launch are credited from history: no coi
   // the next sync treats it like any other key
   const known = await q(pg, "SELECT count(*)::int AS n FROM achievement_v2_catalogue_keys WHERE key = 'burns-night'");
   assert.equal(known[0].n, 1);
+});
+
+test("everyone in a practice game gets the progress: past games once with no coins, new ones paid as normal", async () => {
+  const { pg, db, setting, pay, paid } = await setup();
+  await pg.exec("DELETE FROM practice_sessions");
+  await syncAll(db as never, setting, pay);
+  // As it was on 29 Dec 2026: launched, Player 2's and group players' games never counted.
+  await pg.exec("INSERT INTO practice_sessions (player1_id,player2_id,game_type_key,p1_darts,p1_score,p2_darts,p2_score,p2_180s,winner_idx,created_at) SELECT 1,2,'501_double_out',30,501,30,480,1,1,'2026-01-08'::timestamptz + (g||' hours')::interval FROM generate_series(1,6) g");
+  const store = await import("../achievements-v2/store.ts");
+  await setting.set(store.PRACTICE_EVERYONE_KEY, "");
+  const before = paid.length, told: number[] = [];
+  await syncAll(db as never, setting, pay, new Date(), async pid => { told.push(pid); });
+  const bob = async () => (await q(pg, "SELECT key, level, coins, source FROM achievement_v2_unlocks WHERE player_id = 2 AND key IN ('practice-sessions','practice-wins','practice-180s') ORDER BY key, level"));
+  assert.deepEqual((await bob()).map((r: any) => [r.key, r.level, r.coins, r.source]), [["practice-180s", 1, 0, "history"], ["practice-180s", 2, 0, "history"], ["practice-sessions", 1, 0, "history"], ["practice-wins", 1, 0, "history"]]);
+  assert.equal(paid.length, before, "no coins for the catch-up"); assert.deepEqual(told, [], "and no notifications");
+  // Next: a group game, won by Carol who wasn't picked first, and enough for Bob's next session level.
+  await pg.exec(`INSERT INTO practice_sessions (player1_id,game_type_key,winner_idx,session_data,created_at) SELECT 1,'killer',1,'{"winnerId":3,"group":[{"id":1,"name":"A"},{"id":2,"name":"B"},{"id":3,"name":"C"}]}','2026-01-09'::timestamptz + (g||' hours')::interval FROM generate_series(1,5) g`);
+  await syncAll(db as never, setting, pay);
+  assert.ok(paid.some(p => p.pid === 2 && p.detail === "v2:practice-sessions:2"), "Bob is paid for new games");
+  assert.ok(paid.some(p => p.pid === 3 && p.detail === "v2:practice-wins:1"), "the group winner gets the wins");
+  assert.ok(!paid.some(p => p.pid === 1 && p.detail === "v2:practice-wins:1"), "Player 1 doesn't");
 });

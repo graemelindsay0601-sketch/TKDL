@@ -104,7 +104,9 @@ function winsFormat(log: MatchLog): boolean {
 
 // ── Rebuilt from saved darts (older matches) ─────────────────────────────────
 
-function simulate(logs: Record<Side, LogDart[]>, start: number, firstThrower: Side): LegStory[] | null {
+/** sets: first to this many legs wins a set, and the first throw of each set alternates (null = plain legs). */
+function simulate(logs: Record<Side, LogDart[]>, start: number, firstThrower: Side, sets: number | null = null): LegStory[] | null {
+  let set = 1, inSet: Record<Side, number> = { W: 0, L: 0 };
   const ptr: Record<Side, number> = { W: 0, L: 0 };
   const legs: LegStory[] = [];
   let starter = firstThrower;
@@ -126,8 +128,11 @@ function simulate(logs: Record<Side, LogDart[]>, start: number, firstThrower: Si
       visits.push({ by: turn, score: before - rem[turn], left: rem[turn], n, ...(bust ? { bust: true } : {}) });
       if (!winner) turn = other(turn);
     }
-    legs.push({ set: null, leg: legs.length + 1, starter, winner, visits, finish });
-    starter = other(starter);
+    if (sets === null) { legs.push({ set: null, leg: legs.length + 1, starter, winner, visits, finish }); starter = other(starter); continue; }
+    legs.push({ set, leg: inSet.W + inSet.L + 1, starter, winner, visits, finish });
+    inSet[winner]++;
+    if (inSet[winner] >= sets) { set++; inSet = { W: 0, L: 0 }; starter = set % 2 === 1 ? firstThrower : other(firstThrower); }
+    else starter = other(starter);
   }
   if (ptr.W !== logs.W.length || ptr.L !== logs.L.length) return null;
   return legs;
@@ -149,6 +154,23 @@ export function rebuildLegs(winnerDarts: LogDart[], loserDarts: LogDart[], start
     ? results[0].map(l => ({ ...l, starter: null, visits: l.visits.filter(v => v.by === l.winner), loserVisits: false as const }))
     : results[0];
   return { format: null, legs, source: "rebuilt" };
+}
+
+/**
+ * The same for a match played in sets, when its final sets score is known ("3–2 sets"). Tries every set length
+ * and both first throwers, and answers only when one version fits every dart and the score.
+ */
+export function rebuildSets(winnerDarts: LogDart[], loserDarts: LogDart[], start: number, setsScore: [number, number], opts: { typed?: boolean } = {}): MatchLog | null {
+  if (!winnerDarts.length || (!opts.typed && (winnerDarts.some(d => d.typed) || loserDarts.some(d => d.typed)))) return null;
+  const fits: MatchLog[] = [];
+  for (let firstTo = 1; firstTo <= 7; firstTo++) for (const first of ["W", "L"] as const) {
+    const legs = simulate({ W: winnerDarts, L: loserDarts }, start, first, firstTo);
+    if (!legs) continue;
+    const log: MatchLog = { format: { unit: "sets", bestOfSets: setsScore[0] * 2 - 1, bestOfLegsPerSet: firstTo * 2 - 1 }, legs, source: "rebuilt" };
+    const s = score(log).sets, last = legs.filter(l => l.set === legs[legs.length - 1].set && l.winner === "W").length;
+    if (s && s.W === setsScore[0] && s.L === setsScore[1] && last === firstTo) fits.push(log);
+  }
+  return fits.length === 1 ? fits[0] : null;
 }
 
 /** The starting score for a match's game type, if it's an X01 double-out game. */

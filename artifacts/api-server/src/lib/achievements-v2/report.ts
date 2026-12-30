@@ -6,6 +6,7 @@ import type { Area } from "./catalogue.ts";
 import type { AreaFacts } from "./evaluate.ts";
 import { evaluateCareer, type CareerData } from "./career.ts";
 import { evaluateLeague, type LeagueContext, type LeagueMatch, type LeagueSeason, type LeagueStanding } from "./league.ts";
+import { practiceSeats } from "../practice-seats.ts";
 
 export type Exec = { execute: (q: ReturnType<typeof sql>) => Promise<{ rows: Record<string, unknown>[] }> };
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
@@ -241,8 +242,9 @@ export async function loadAreas(db: Exec) {
   }
   const history = await q(sql`SELECT season_id, team_id, is_champion, recorded_at FROM shift_wars_season_history`);
 
+  // Everyone in the game gets the progress, not just whoever was picked first (Graeme, 30 Dec 2026).
   const practice = group((await q(sql`SELECT player1_id, game_type_key, p1_darts, p1_score, p1_180s, p1_checkout_attempts, p1_checkout_hits, winner_idx, created_at
-    FROM practice_sessions WHERE player1_id IS NOT NULL`)).map(r => ({ playerId: num(r.player1_id), gameTypeKey: String(r.game_type_key), darts: num(r.p1_darts), score: num(r.p1_score),
+    FROM ${practiceSeats} ps WHERE player1_id IS NOT NULL`)).map(r => ({ playerId: num(r.player1_id), gameTypeKey: String(r.game_type_key), darts: num(r.p1_darts), score: num(r.p1_score),
     s180: num(r.p1_180s), checkoutAttempts: num(r.p1_checkout_attempts), checkoutHits: num(r.p1_checkout_hits), won: r.winner_idx === null || r.winner_idx === undefined ? null : num(r.winner_idx) === 0,
     createdAt: ts(r.created_at) })), r => r.playerId);
   const m501 = group((await q(sql`SELECT * FROM master501_runs`)).map(r => ({ playerId: num(r.player_id), tier: num(r.tier), round: num(r.round), legsFormat: num(r.legs_format),

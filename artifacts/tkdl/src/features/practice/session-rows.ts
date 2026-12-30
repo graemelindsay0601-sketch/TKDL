@@ -1,4 +1,4 @@
-import { setAverageRows, summariseMatch, type SavedLeg, type StatRow } from "@/features/tournaments/match-stats";
+import { summariseMatch, type SavedLeg, type StatRow } from "@/features/tournaments/match-stats";
 
 /** A Practice session as the server sends it (player 1's columns are p1_*, player 2's p2_*). */
 export type PracticeSession = {
@@ -6,7 +6,8 @@ export type PracticeSession = {
   created_at: string; duration_seconds: number | null; player1_id: number | null; player2_id: number | null; p1_name: string | null; p2_name: string | null;
   p1_darts: number | null; p1_score: number | null; p1_180s: number | null; p1_checkout_attempts: number | null; p1_checkout_hits: number | null;
   p2_darts: number | null; p2_score: number | null; p2_180s: number | null; p2_checkout_attempts: number | null; p2_checkout_hits: number | null;
-  session_data: Record<string, any> | null; legs: SavedLeg[] | null;
+  session_data: Record<string, any> | null; legs: (SavedLeg & { d?: string[] })[] | null;
+  stats: { nightsPlayed: number; nightsWithDarts: number; players: any[]; awards: { key: string; label: string; entryId: string; value: string }[] } | null;
   report: { headline: string; standfirst: string; paragraphs: string[] } | null;
 };
 
@@ -36,7 +37,7 @@ export function sessionRows(s: PracticeSession): StatRow[] {
     const row = (label: string, k: Exclude<keyof typeof a, "played">, better?: "high" | "low"): StatRow => ({ label, a: a[k], b: b.played ? b[k] : "", ...(better ? { better } : {}) });
     const all = [row("3-dart average", "avg", "high"), row("Darts thrown", "darts"), row("100+", "s100", "high"), row("140+", "s140", "high"), row("180s", "s180", "high"),
       row("Checkouts", "co"), row("Highest checkout", "high", "high"), row("Best leg", "best", "low"), row("Best leg average", "bestAvg", "high")];
-    return [...all.filter(r => !(r.a === "–" && (r.b === "–" || r.b === ""))), ...(b.played ? setAverageRows(legs) : [])];
+    return all.filter(r => !(r.a === "–" && (r.b === "–" || r.b === "")));
   }
   const gs = sd.gameStats as Record<string, number | string>[] | undefined;
   if (gs?.length === 2) {
@@ -60,18 +61,17 @@ export function sessionRows(s: PracticeSession): StatRow[] {
   return rows;
 }
 
-/** "Graeme won 3–1": who won, and the leg (or set) score when the legs are known. */
-export function sessionHeadline(s: PracticeSession, names: [string, string | null]): string {
-  if (!names[1]) return s.detail || names[0];
-  if (s.winner_idx !== 0 && s.winner_idx !== 1) return `${names[0]} v ${names[1]}`;
-  const legs = s.legs ?? [], w = s.winner_idx;
-  let score: [number, number] = [0, 0];
+/** The score: sets if it was played in sets, else legs, else whatever the game saved ("3–2 sets"). null when there's none. */
+export function sessionScore(s: PracticeSession): { a: number; b: number; unit: string } | null {
+  const legs = s.legs ?? [];
+  const w = s.winner_idx === 1 ? 1 : 0;
   if (legs.some(l => l.set)) {
-    const by = new Map<number, [number, number]>();
-    for (const l of legs) { const t = by.get(l.set!) ?? [0, 0]; t[l.w] += 1; by.set(l.set!, t); }
-    for (const t of by.values()) score[t[0] > t[1] ? 0 : 1] += 1;
-    return `${names[w]} won ${score[w]}–${score[w === 0 ? 1 : 0]} in sets`;
+    const by = new Map<number, [number, number]>(), t = [0, 0];
+    for (const l of legs) { const x = by.get(l.set!) ?? [0, 0]; x[l.w] += 1; by.set(l.set!, x); }
+    for (const x of by.values()) t[x[0] > x[1] ? 0 : 1] += 1;
+    return { a: t[0], b: t[1], unit: "sets" };
   }
-  for (const l of legs) score[l.w] += 1;
-  return `${names[w]} won${legs.length > 1 ? ` ${score[w]}–${score[w === 0 ? 1 : 0]}` : ""}`;
+  if (legs.length > 1) return { a: legs.filter(l => l.w === 0).length, b: legs.filter(l => l.w === 1).length, unit: "legs" };
+  const m = /^(\d+)\s*[–-]\s*(\d+)\s*(sets|legs)/.exec(s.detail ?? "");
+  return m ? { a: Number(m[w === 0 ? 1 : 2]), b: Number(m[w === 0 ? 2 : 1]), unit: m[3] } : null;
 }

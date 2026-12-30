@@ -380,3 +380,10 @@ details.tn-nl[open]>summary{color:#ffd24a}
 .tn-setrow.head b{font:700 12px Oswald,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ddd;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tn-setrow .tn-input{text-align:center;padding:10px 6px}
 .tn-setsum{margin:2px 0 0;font:600 14px system-ui,sans-serif;color:#ccc}.tn-setsum b{font:700 20px Oswald,sans-serif;color:#ffd24a}.tn-setsum small{color:#888;margin-left:4px}
+
+/* Visits with their darts (Practice breakdown), and a checkout visit in green */
+.tn-nv-visits .r q{quotes:none;flex:1;min-width:0;text-align:center;font:500 .66rem Inter,system-ui,sans-serif;color:rgba(255,255,255,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tn-nv-visits .r q+small{margin-left:4px}
+.tn-nv-visits .r span.out b{color:#4ade80}
+.tn-nv-visits .r span{gap:6px}
+.tn-nv-savg+.tn-nv-savg{border-top:0;padding-top:3px}

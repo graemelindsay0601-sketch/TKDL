@@ -975,6 +975,21 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
   // P2 stats — only meaningful in human-vs-human (no bot) sessions
   const p2StatsRef = useSnapRef<X01StatsAccumulator>("X01Scorer.p2Stats", () => (initialRecovery?.p2Stats ?? { darts: 0, score: 0, s100s: 0, s140s: 0, s170s: 0, s180s: 0, coAttempts: 0, coHits: 0, dartLog: [] }));
   const isHumanVsHuman = !botConfig;
+  // Undo has to take a dart back out of both players' numbers too (it used to leave it in the averages and the
+  // saved darts). One entry per dart of this leg: the counts, and how long each dart log was, before it was thrown.
+  type StatMark = { a: Omit<X01StatsAccumulator, "dartLog">; b: Omit<X01StatsAccumulator, "dartLog">; la: number; lb: number };
+  const statMarksRef = useSnapRef<StatMark[]>("X01Scorer.statMarks", () => []);
+  const markStats = () => {
+    const { dartLog: da, ...a } = p1StatsRef.current, { dartLog: db, ...b } = p2StatsRef.current;
+    statMarksRef.current = [...statMarksRef.current, { a, b, la: da.length, lb: db.length }];
+  };
+  const unmarkStats = (darts: number) => {
+    const marks = statMarksRef.current, m = marks[marks.length - darts];
+    if (!m) return;
+    p1StatsRef.current = { ...m.a, dartLog: p1StatsRef.current.dartLog.slice(0, m.la) };
+    p2StatsRef.current = { ...m.b, dartLog: p2StatsRef.current.dartLog.slice(0, m.lb) };
+    statMarksRef.current = marks.slice(0, marks.length - darts);
+  };
 
   const recoveryCallbackRef = useRef(onRecoveryState);
   recoveryCallbackRef.current = onRecoveryState;
@@ -1071,6 +1086,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     // could land a moment later into the already-transitioning next leg.
     botTimersRef.current.forEach(clearTimeout);
     botTimersRef.current = [];
+    statMarksRef.current = []; // a finished leg can't be undone
     matchLoggerRef.current.log("leg_won", { winner: winnerIdx, finishingDarts: darts.map(d => d.label) });
     if (packOnRef.current) {
       // Recorded caller: "Game shot, and the leg / set / match", worked out before the counts move on.
@@ -1325,6 +1341,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     // favourite doubles) can leave them out: nobody actually threw them.
     const typedDart = !!(dart as Dart & { typed?: boolean }).typed;
     if (typedDart) { const { typed: _t, ...plain } = dart as Dart & { typed?: boolean }; dart = plain; typedDartsRef.current.add(plain); }
+    markStats();
     pushDartLog([...dartLogRef.current, dart]);
 
     // Double-in: before started, only doubles open the scoring. A dart that
@@ -1672,6 +1689,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
       const remaining = visitDarts.slice(0, -1);
       setVisitDarts(remaining);
       pushDartLog(dartLogRef.current.slice(0, -1));
+      unmarkStats(1);
       // A6.5: undoing the opening double un-opens the player again.
       if (doubleIn && !visitStartOpenedRef.current) {
         const stillOpen = remaining.some(d => opensLeg(d, "DOUBLE"));
@@ -1709,6 +1727,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
       setTurn(finalTurn);
       setVisitDarts([]);
       pushDartLog(dartLogRef.current.slice(0, dartLogRef.current.length - removedDarts));
+      unmarkStats(removedDarts);
       
       // CRITICAL FIX: When undoing to a different turn, clear activeEffects for the previous player
       // This prevents effects from leaking across turns

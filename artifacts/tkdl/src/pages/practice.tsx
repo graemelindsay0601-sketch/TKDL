@@ -39,6 +39,7 @@ import "./play-wizard.css";
 import "@/styles/practice-wizard.css";
 import { PlayerPickButton } from "@/components/PlayerPicker";
 import { useFeature } from "@/lib/useFeature";
+import "@/features/practice/practice.css";
 
 type Player = { id: number; name: string; points: number; elo: number; status: string; isActive: boolean };
 
@@ -62,6 +63,8 @@ type SetupData = {
   shadowLegendId?: number;
   /** Group game: every player in throwing order (3–8, p1 first). */
   group?: Player[];
+  /** When play started, for the match length (kept through a resume). */
+  startedAt?: number;
 };
 
 const TABS = [
@@ -508,6 +511,7 @@ function SetupScreen({ onStart }: { onStart: (d: SetupData) => void }) {
       </div>
 
       {pStep === 1 && (<>
+      {currentPlayer?.playerId && <Link href={`/players/${currentPlayer.playerId}?tab=practice`} className="ph-link" style={{ marginTop: 0, marginBottom: 12 }}>Your sessions and stats</Link>}
       <div className="msw-fmt pw-fmt" role="group" aria-label="Choose who is playing">
         {([["solo", "Solo"], ["2p", "2 players"], ["bot", "vs Bot"], ["group", "Group"]] as const).map(([v, l]) => (
           <button key={v} type="button" className={mode === v ? "on" : ""} onClick={() => setMode(v)}>{l}</button>
@@ -1050,7 +1054,9 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
   const burstEffect = viewerWon ? checkoutEffect(cosmeticsCatalog.find(c => c.id === equippedEffectId)) : null;
 
   useEffect(() => {
-    const duration = Math.round((Date.now() - startRef.current) / 1000);
+    // From the first throw to the last. A game left open for hours says nothing about how long it took.
+    const secs = Math.round((Date.now() - (data.startedAt ?? startRef.current)) / 1000);
+    const duration = secs > 0 && secs < 4 * 3600 ? secs : undefined;
     const body: Record<string, unknown> = {
       player1Id:       data.p1.id,
       player2Id:       data.p2?.id ?? null,
@@ -1181,7 +1187,9 @@ function PracticeOverScreen({ result, data, stats, onBack }: {
         </div>
       </div>
 
-      {saved && currentPlayer?.playerId && <NearlyThere players={[{ id: currentPlayer.playerId }]} areas={["PRACTICE"]} />}
+      {/* Everyone who played, not just whoever is logged in. */}
+      {saved && <NearlyThere players={data.group ? data.group.map(g => ({ id: g.id, name: g.name })) : [data.p1, data.p2].filter((x): x is Player => !!x).map(x => ({ id: x.id, name: x.name }))} areas={["PRACTICE"]} />}
+      {saved && <Link href={`/players/${data.p1.id}?tab=practice`} className="ph-link">See the full breakdown</Link>}
 
       <div className="grid grid-cols-2 gap-3">
         <button onClick={onBack} className="py-3 rounded-xl font-bold uppercase tracking-widest text-sm flex items-center justify-center gap-2"
@@ -1295,7 +1303,7 @@ export default function Practice() {
           mode: d.group ? "group" : d.solo ? (d.soloPlay ? "solo" : "bot") : "2p",
         }),
       }).catch(() => {});
-      setSetupData(d); setPhase("playing");
+      setSetupData({ ...d, startedAt: Date.now() }); setPhase("playing");
     }} />
     </>;
   }

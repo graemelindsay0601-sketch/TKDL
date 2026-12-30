@@ -18,6 +18,8 @@ import type { AchievementState } from "./evaluate.ts";
 export const WELCOME_COINS = 250;
 export const ENABLED_KEY = "achievements_v2_enabled";
 export const LAUNCHED_KEY = "achievements_v2_launched_at";
+/** Set once past practice games have been credited to everyone who played them, not just Player 1 (30 Dec 2026). */
+export const PRACTICE_EVERYONE_KEY = "achievements_v2_practice_everyone_at";
 
 export type Pay = (playerId: number, coins: number, detail: string) => Promise<void>;
 export type Setting = { get: (key: string) => Promise<string | null>; set: (key: string, value: string) => Promise<void> };
@@ -79,7 +81,11 @@ export async function syncAll(db: Exec, setting: Setting, pay: Pay, now = new Da
     for (const rows of chunks(before.map(k => sql`(${k})`))) await db.execute(sql`INSERT INTO achievement_v2_catalogue_keys (key) VALUES ${sql.join(rows, sql`, `)} ON CONFLICT DO NOTHING`);
     known = new Set(before);
   }
-  const modeFor = (key: string): "history" | "live" => (mode === "live" && known.has(key) ? "live" : "history");
+  // Counting Player 2 and group players brings in games from long ago: like the launch, those levels are credited
+  // with no coins or notifications, once. From the next sync on, practice pays everyone as normal.
+  const practiceCatchUp = mode === "live" && !(await setting.get(PRACTICE_EVERYONE_KEY));
+  const practiceKeys = new Set(CATALOGUE.filter(d => d.area === "PRACTICE").map(d => d.key));
+  const modeFor = (key: string): "history" | "live" => (mode === "live" && known.has(key) && !(practiceCatchUp && practiceKeys.has(key)) ? "live" : "history");
   const all = await computeAll(db, now);
 
   const items = new Map<string, { value: number; level: number; earned: boolean }>();
@@ -148,6 +154,8 @@ export async function syncAll(db: Exec, setting: Setting, pay: Pay, now = new Da
 
   for (const rows of chunks(CATALOGUE.map(d => sql`(${d.key})`))) await db.execute(sql`INSERT INTO achievement_v2_catalogue_keys (key) VALUES ${sql.join(rows, sql`, `)} ON CONFLICT DO NOTHING`);
   if (notify) for (const [pid, list] of landed) { try { await notify(pid, list); } catch { /* a notification never fails a sync */ } }
+
+  if (practiceCatchUp || mode === "history") await setting.set(PRACTICE_EVERYONE_KEY, now.toISOString());
 
   let welcomed = 0;
   if (mode === "history") {
