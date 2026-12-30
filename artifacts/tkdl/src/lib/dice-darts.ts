@@ -347,7 +347,7 @@ export const average = (s: Seat) => (s.darts ? (s.scored / s.darts) * 3 : 0);
 export function brief(roll: Side[], v: Visit): string {
   const n = dartsFor(roll), dares = roll.map(side).filter(s => s.dare).map(s => s.dare!);
   const rules = roll.map(side).filter(s => !s.dare && !["extra_turn", "extra_dart", "lose_dart", "bonus50"].includes(s.key)).map(s => s.rule);
-  const bits = [n !== 3 ? `${n} darts this visit` : null, ...dares, ...rules, roll.includes("bonus50") ? (v.bonus ? "50 already off" : "Too low for the 50, so no bonus") : null].filter(Boolean) as string[];
+  const bits = [n !== 3 ? `${n} darts this visit` : null, ...dares, ...rules, roll.includes("bonus50") ? (v.bonus ? "50 is already off your score" : "Too low for the 50, so no bonus") : null].filter(Boolean) as string[];
   return bits.map(b => `${b}.`).join(" ");
 }
 
