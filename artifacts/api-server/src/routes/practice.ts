@@ -15,6 +15,7 @@ import { myPracticeEvidence } from "../shadow/practice-x01-evidence-profile";
 
 import { practiceModeName } from "../lib/practice-mode-name";
 import { practiceSeats } from "../lib/practice-seats";
+import { practiceHub } from "../lib/practice-hub";
 import { sessionView, type SessionRow } from "../lib/practice-session-view";
 const router = Router();
 
@@ -74,6 +75,21 @@ router.get("/practice/sessions/:id", async (req, res): Promise<void> => {
   } catch (err) {
     req.log.error({ err }, "Failed to get practice session detail");
     res.status(500).json({ error: "Failed to get session" });
+  }
+});
+
+// GET /api/players/:id/practice-hub — everything the profile's Practice tab opens with, in one request.
+// ?before=<id> gives the next page of games only; ?game=, ?opponent= filter the games.
+router.get("/players/:id/practice-hub", async (req, res): Promise<void> => {
+  try {
+    const playerId = parseInt(req.params.id, 10);
+    if (!playerId) { res.status(400).json({ error: "Invalid player id" }); return; }
+    const num = (x: unknown) => { const n = Number(x); return Number.isSafeInteger(n) && n > 0 ? n : null; };
+    res.set("Cache-Control", "no-cache");
+    res.json(await practiceHub(playerId, { before: num(req.query.before), opponent: num(req.query.opponent), game: typeof req.query.game === "string" && req.query.game ? req.query.game.slice(0, 80) : null }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to get practice hub");
+    res.status(500).json({ error: "Failed to load practice" });
   }
 });
 
@@ -167,57 +183,28 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
         .catch(err => req.log.error({ err }, "Daily drill overtake alert error"));
     }
 
-    // Fire-and-forget: shadow bot achievement check for P1. Logged, not
-    // swallowed — a bare .catch(() => {}) here left zero diagnostic trail
-    // if this ever actually failed, unlike every other error path in this
-    // file (which all go through req.log.error).
-    if (body.player1Id) {
-      checkAndAwardShadowBotAchievements(body.player1Id)
-        .catch(err => req.log.error({ err }, "Shadow bot achievement check error"));
-    }
+    // Everyone in the game: both players, or the whole group. Achievements, challenges and coins used to
+    // follow Player 1 (and Player 2 for some), whoever else had played (Graeme, 30 Dec 2026).
+    const group = Array.isArray((body.sessionData as any)?.group) ? ((body.sessionData as any).group as { id?: unknown }[]).map(g => Number(g?.id)).filter(n => Number.isSafeInteger(n) && n > 0).slice(0, 8) : [];
+    const groupWinner = group.length ? Number((body.sessionData as any)?.winnerId) : null;
+    const everyone = [...new Set([body.player1Id, body.player2Id, ...group].filter((n): n is number => !!n))]
+      .map(id => ({ id, won: groupWinner !== null ? id === groupWinner : id === body.player1Id ? body.winnerIdx === 0 : body.winnerIdx === 1,
+        score: id === body.player1Id ? body.p1Score ?? 0 : id === body.player2Id ? body.p2Score ?? 0 : 0 }));
+
+    // Fire-and-forget: Shadow achievement check. Logged, not swallowed.
+    void (async () => { for (const p of everyone) await checkAndAwardShadowBotAchievements(p.id); })()
+      .catch(err => req.log.error({ err }, "Shadow bot achievement check error"));
 
     // Fire-and-forget: award practice coins
     void (async () => {
       try {
         const { addCoinsToPlayer } = await import("../services/card-shop-service");
-        // Award 10 coins per practice win
-        let winnerId: number | null = null;
-        if (body.winnerIdx === 0 && body.player1Id) {
-          await addCoinsToPlayer(body.player1Id, 10, "match_win", "Practice win");
-          winnerId = body.player1Id;
-        } else if (body.winnerIdx === 1 && body.player2Id) {
-          await addCoinsToPlayer(body.player2Id, 10, "match_win", "Practice win");
-          winnerId = body.player2Id;
-        }
-
-        // Update challenge progress for both players
-        if (body.player1Id) {
-          const { challengeManager } = await import("../services/challenge-manager");
-          // Determine game mode from gameTypeKey
-          let gameMode: "PRACTICE" | "X01" | "CRICKET" = "PRACTICE";
-          if (body.gameTypeKey?.includes("x01")) gameMode = "X01";
-          if (body.gameTypeKey?.includes("cricket")) gameMode = "CRICKET";
-          
-          const won = body.winnerIdx === 0;
-          await challengeManager.updateProgressFromGameResult(body.player1Id, {
-            gameMode,
-            won,
-            score: body.p1Score || 0,
-          });
-        }
-        
-        if (body.player2Id) {
-          const { challengeManager } = await import("../services/challenge-manager");
-          let gameMode: "PRACTICE" | "X01" | "CRICKET" = "PRACTICE";
-          if (body.gameTypeKey?.includes("x01")) gameMode = "X01";
-          if (body.gameTypeKey?.includes("cricket")) gameMode = "CRICKET";
-          
-          const won = body.winnerIdx === 1;
-          await challengeManager.updateProgressFromGameResult(body.player2Id, {
-            gameMode,
-            won,
-            score: body.p2Score || 0,
-          });
+        const { challengeManager } = await import("../services/challenge-manager");
+        const gameMode = body.gameTypeKey?.includes("cricket") ? "CRICKET" : body.gameTypeKey?.includes("x01") ? "X01" : "PRACTICE";
+        for (const p of everyone) {
+          // 10 coins for a practice win, to whoever actually won.
+          if (p.won) await addCoinsToPlayer(p.id, 10, "match_win", "Practice win");
+          await challengeManager.updateProgressFromGameResult(p.id, { gameMode, won: p.won, score: p.score });
         }
       } catch (err) {
         // Silently fail - don't disrupt practice session
@@ -578,116 +565,14 @@ router.get("/players/:id/practice-sessions", async (req, res): Promise<void> => 
     const gameTypeKey = typeof req.query.gameTypeKey === "string" ? req.query.gameTypeKey : null;
     const mode        = typeof req.query.mode        === "string" ? req.query.mode        : null;
 
-    const rows = (await db.execute(
-      gameTypeKey
-        ? sql`
-          SELECT
-            id, game_type_key, game_type_name, detail, duration_seconds, created_at,
-            session_data->>'mode' AS session_mode,
-            CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 0) END AS won,
-            p1_darts  AS darts,
-            p1_180s   AS s180s,
-            p1_checkout_attempts AS co_attempts,
-            p1_checkout_hits     AS co_hits,
-            CASE WHEN p1_darts IS NOT NULL AND p1_darts > 0
-              THEN ROUND(CAST(p1_score AS NUMERIC) * 3.0 / p1_darts, 1)
-              ELSE NULL END AS avg
-          FROM practice_sessions
-          WHERE player1_id = ${playerId}
-            AND game_type_key = ${gameTypeKey}
-
-          UNION ALL
-
-          SELECT
-            id, game_type_key, game_type_name, detail, duration_seconds, created_at,
-            session_data->>'mode' AS session_mode,
-            CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 1) END AS won,
-            p2_darts  AS darts,
-            p2_180s   AS s180s,
-            p2_checkout_attempts AS co_attempts,
-            p2_checkout_hits     AS co_hits,
-            CASE WHEN p2_darts IS NOT NULL AND p2_darts > 0
-              THEN ROUND(CAST(p2_score AS NUMERIC) * 3.0 / p2_darts, 1)
-              ELSE NULL END AS avg
-          FROM practice_sessions
-          WHERE player2_id = ${playerId}
-            AND game_type_key = ${gameTypeKey}
-
-          ORDER BY created_at DESC
-          LIMIT 50
-        `
-        : mode
-        ? sql`
-          SELECT
-            id, game_type_key, game_type_name, detail, duration_seconds, created_at,
-            session_data->>'mode' AS session_mode,
-            CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 0) END AS won,
-            p1_darts  AS darts,
-            p1_180s   AS s180s,
-            p1_checkout_attempts AS co_attempts,
-            p1_checkout_hits     AS co_hits,
-            CASE WHEN p1_darts IS NOT NULL AND p1_darts > 0
-              THEN ROUND(CAST(p1_score AS NUMERIC) * 3.0 / p1_darts, 1)
-              ELSE NULL END AS avg
-          FROM practice_sessions
-          WHERE player1_id = ${playerId}
-            AND session_data->>'mode' = ${mode}
-
-          UNION ALL
-
-          SELECT
-            id, game_type_key, game_type_name, detail, duration_seconds, created_at,
-            session_data->>'mode' AS session_mode,
-            CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 1) END AS won,
-            p2_darts  AS darts,
-            p2_180s   AS s180s,
-            p2_checkout_attempts AS co_attempts,
-            p2_checkout_hits     AS co_hits,
-            CASE WHEN p2_darts IS NOT NULL AND p2_darts > 0
-              THEN ROUND(CAST(p2_score AS NUMERIC) * 3.0 / p2_darts, 1)
-              ELSE NULL END AS avg
-          FROM practice_sessions
-          WHERE player2_id = ${playerId}
-            AND session_data->>'mode' = ${mode}
-
-          ORDER BY created_at DESC
-          LIMIT 50
-        `
-        : sql`
-          SELECT
-            id, game_type_key, game_type_name, detail, duration_seconds, created_at,
-            session_data->>'mode' AS session_mode,
-            CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 0) END AS won,
-            p1_darts  AS darts,
-            p1_180s   AS s180s,
-            p1_checkout_attempts AS co_attempts,
-            p1_checkout_hits     AS co_hits,
-            CASE WHEN p1_darts IS NOT NULL AND p1_darts > 0
-              THEN ROUND(CAST(p1_score AS NUMERIC) * 3.0 / p1_darts, 1)
-              ELSE NULL END AS avg
-          FROM practice_sessions
-          WHERE player1_id = ${playerId}
-
-          UNION ALL
-
-          SELECT
-            id, game_type_key, game_type_name, detail, duration_seconds, created_at,
-            session_data->>'mode' AS session_mode,
-            CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 1) END AS won,
-            p2_darts  AS darts,
-            p2_180s   AS s180s,
-            p2_checkout_attempts AS co_attempts,
-            p2_checkout_hits     AS co_hits,
-            CASE WHEN p2_darts IS NOT NULL AND p2_darts > 0
-              THEN ROUND(CAST(p2_score AS NUMERIC) * 3.0 / p2_darts, 1)
-              ELSE NULL END AS avg
-          FROM practice_sessions
-          WHERE player2_id = ${playerId}
-
-          ORDER BY created_at DESC
-          LIMIT 50
-        `
-    )).rows;
+    const rows = (await db.execute(sql`
+      SELECT id, game_type_key, game_type_name, detail, duration_seconds, created_at, session_data->>'mode' AS session_mode,
+        CASE WHEN winner_idx IS NULL THEN NULL ELSE (winner_idx = 0) END AS won,
+        p1_darts AS darts, p1_180s AS s180s, p1_checkout_attempts AS co_attempts, p1_checkout_hits AS co_hits,
+        CASE WHEN p1_darts > 0 THEN ROUND(CAST(p1_score AS NUMERIC) * 3.0 / p1_darts, 1) ELSE NULL END AS avg
+      FROM ${practiceSeats} ps
+      WHERE player1_id = ${playerId} ${gameTypeKey ? sql`AND game_type_key = ${gameTypeKey}` : mode ? sql`AND session_data->>'mode' = ${mode}` : sql``}
+      ORDER BY created_at DESC LIMIT 50`)).rows;
 
     res.json(rows);
   } catch (err) {

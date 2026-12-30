@@ -101,7 +101,7 @@ test("the full report reads every area's tables, saves nothing and gives one sec
     CREATE TABLE shift_wars_combined_matches (id serial primary key, played_at timestamp, solo_team_id int, solo_won boolean, stake int);
     CREATE TABLE shift_wars_combined_match_sides (id serial primary key, match_id int, team_id int);
     CREATE TABLE shift_wars_season_history (id serial primary key, season_id int, team_id int, is_champion boolean, recorded_at timestamptz);
-    CREATE TABLE practice_sessions (id serial primary key, player1_id int, game_type_key text, p1_darts int, p1_score int, p1_180s int, p1_checkout_attempts int, p1_checkout_hits int, winner_idx int, created_at timestamptz);
+    CREATE TABLE practice_sessions (id serial primary key, player1_id int, player2_id int, game_type_key text, game_type_name text, detail text, darts_thrown int, duration_seconds int, session_data jsonb, p1_darts int, p1_score int, p1_180s int, p1_checkout_attempts int, p1_checkout_hits int, p2_darts int, p2_score int, p2_180s int, p2_checkout_attempts int, p2_checkout_hits int, winner_idx int, created_at timestamptz);
     CREATE TABLE master501_runs (id serial primary key, player_id int, tier int, round int, dart_limit int, legs_format int, legs_won int, legs_lost int, result text, completed_at timestamptz);
     CREATE TABLE board_curse_records (player_id int, format text, wins int, losses int);
     CREATE TABLE board_curse_best (player_id int, game_type text, best_visits int, best_streak int);

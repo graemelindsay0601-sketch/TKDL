@@ -9,6 +9,7 @@ import { db } from "@workspace/db";
 import { logger } from "./logger";
 import { createNotification } from "./communityNotify";
 import { bandRank, peakBand } from "../shared/darts-rules/card-mastery";
+import { practiceSeats } from "./practice-seats";
 import {
   ACHIEVEMENT_XP, ALL_LEVEL_REWARDS, LEVEL_REWARDS, MASTERY_XP, MAX_LEVEL, PRESTIGE_REWARDS, XP_PER_PRESTIGE,
   levelState, levelUnlocks, roman, xpBreakdown, xpForLevel, type XpCounts,
@@ -43,7 +44,7 @@ export async function xpCounts(pid?: number): Promise<Map<number, XpCounts>> {
   add(await safe(sql`SELECT winner_id pid, COUNT(*)::int n FROM matches WHERE ${singles} AND ${only("winner_id")} GROUP BY 1`), "wins");
   add(await safe(sql`SELECT winner_id pid, COUNT(*)::int n FROM matches WHERE ${singles} AND was_upset_win AND ${only("winner_id")} GROUP BY 1`), "upsets");
   add(await safe(sql`SELECT player_id pid, SUM(20 + CASE WHEN won THEN 10 ELSE 0 END)::int n FROM team_match_players WHERE ${only("player_id")} GROUP BY 1`), "team");
-  add(await safe(sql`SELECT pid, SUM(LEAST(n, 6))::int n FROM (SELECT player1_id pid, created_at::date d, COUNT(*) n FROM practice_sessions WHERE ${only("player1_id")} GROUP BY 1, 2) x GROUP BY 1`), "practice");
+  add(await safe(sql`SELECT pid, SUM(LEAST(n, 6))::int n FROM (SELECT player1_id pid, created_at::date d, COUNT(*) n FROM ${practiceSeats} ps WHERE ${only("player1_id")} GROUP BY 1, 2) x GROUP BY 1`), "practice");
   add(await safe(sql`SELECT pid, SUM(LEAST(n, 5))::int n FROM (SELECT player_id pid, completed_at::date d, COUNT(*) n FROM drill_completions WHERE ${only("player_id")} GROUP BY 1, 2) x GROUP BY 1`), "drills");
   add(await safe(sql`SELECT player_id pid, COUNT(*)::int n FROM player_daily_challenges WHERE is_completed AND ${only("player_id")} GROUP BY 1`), "daily");
   add(await safe(sql`SELECT player_id pid, COUNT(*)::int n FROM player_weekly_challenges WHERE is_completed AND ${only("player_id")} GROUP BY 1`), "weekly");
