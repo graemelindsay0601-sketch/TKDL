@@ -7,6 +7,7 @@ const SAYS: Record<Every, string> = {
   visit: "A new roll before every visit.", leg: "Roll at the start of a leg and you're stuck with it until the next one.",
   set: "Roll at the start of a set and you're stuck with it until the next one.", match: "One roll each, for the whole match.",
 };
+const FIVE: [number, string][] = [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]];
 const HOW: Record<DiceOptions["use"], string> = {
   leg: "Whoever throws first picks the dice, and everyone is stuck with it for the whole leg.", stack: "Roll them all and every effect counts at once.", choose: "Roll whichever one you fancy each time.",
 };
@@ -24,7 +25,7 @@ const WAYS: { key: string; name: string; text: string; set: Partial<DiceOptions>
 const wayOf = (o: DiceOptions) => WAYS.find(w => (Object.keys(w.set) as (keyof DiceOptions)[]).every(k => (k === "colours" && w.key === "colours" ? o.colours > 0 : k === "normal" && w.key === "colours" ? true : JSON.stringify(o[k]) === JSON.stringify(w.set[k]))))?.key ?? null;
 /** Dice Darts choices, on its own page. */
 export function DiceSetup({ value: o, onChange, players, bullUp }: { value: DiceOptions; onChange: (o: DiceOptions) => void; players: number; bullUp?: { on: boolean; flip: () => void } }) {
-  const set = (x: Partial<DiceOptions>) => onChange(cleanOptions({ ...o, ...x }));
+  const set = (x: Partial<DiceOptions>) => onChange(cleanOptions({ ...o, ...x, ...(x.sets === 0 && o.every === "set" ? { every: "leg" as const } : {}) }));
   const toggleDie = (d: DieKey) => { const dice = o.dice.includes(d) ? o.dice.filter(x => x !== d) : DICE.map(x => x.key).filter(x => x === d || o.dice.includes(x)); if (dice.length) set({ dice }); };
   const toggleSide = (k: Side, d: DieKey) => {
     const out = o.out.includes(k) ? o.out.filter(x => x !== k) : [...o.out, k];
@@ -50,11 +51,19 @@ export function DiceSetup({ value: o, onChange, players, bullUp }: { value: Dice
         {!way && <p className="own">You're on your own mix. Tap one of these to go back to it.</p>}
       </section>
       {o.colours > 0 && <section><h3>Wins on each colour</h3>{Seg({ label: "Wins needed on each colour", items: [[1, "1"], [2, "2"], [3, "3"], [4, "4"], [5, "5"]], now: o.colours, pick: colours => set({ colours }) })}<p>That's at least {o.colours * coloursOf(o).length} legs.</p></section>}
+      {!o.colours && <section className="dd-len"><h3>Match length</h3>
+        {Seg({ label: "Legs or sets", items: [["legs", "Legs"], ["sets", "Sets"]], now: o.sets ? "sets" : "legs", pick: v => set(v === "sets" ? { sets: 3, legs: 3 } : { sets: 0, legs: 1 }) })}
+        {o.sets ? <>
+          <div className="row"><b>Sets to win</b>{Seg({ label: "Sets to win", items: FIVE, now: o.sets, pick: sets => set({ sets }) })}</div>
+          <div className="row"><b>Legs per set</b>{Seg({ label: "Legs per set", items: FIVE, now: o.legs, pick: legs => set({ legs }) })}</div>
+          <p>First to {o.sets} {o.sets === 1 ? "set" : "sets"}, first to {o.legs} {o.legs === 1 ? "leg" : "legs"} in each set.</p>
+        </> : <>
+          {Seg({ label: "Legs, first to", items: FIVE, now: o.legs, pick: legs => set({ legs }) })}
+          <div className="row"><b>Or first to</b><div className="step">
+            <button type="button" aria-label="Fewer legs" disabled={o.legs <= 1} onClick={() => set({ legs: o.legs - 1 })}>−</button><strong aria-live="polite">{o.legs}</strong><button type="button" aria-label="More legs" disabled={o.legs >= 15} onClick={() => set({ legs: o.legs + 1 })}>+</button></div></div>
+          <p>{o.legs === 1 ? "One leg." : players > 2 ? `First to ${o.legs} legs.` : `First to ${o.legs} legs (best of ${o.legs * 2 - 1}).`}</p>
+        </>}</section>}
       <section><h3>Start from</h3>{Seg({ label: "Start from", items: [[301, "301"], [501, "501"], [701, "701"]], now: o.start, pick: start => set({ start }) })}</section>
-      {!o.colours && <div className="dd-two">
-        <section><h3>Sets, first to</h3>{Seg({ label: "Sets, first to", items: [[0, "None"], [2, "2"], [3, "3"]], now: o.sets, pick: sets => set({ sets, ...(!sets && o.every === "set" ? { every: "leg" as const } : {}) }) })}</section>
-        <section><h3>Legs, first to</h3>{Seg({ label: "Legs, first to", items: [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], now: o.legs, pick: legs => set({ legs }) })}</section>
-      </div>}
       {bullUp && Switch({ on: bullUp.on, title: "Bull-up first", flip: bullUp.flip, text: "Closest to the bull throws first. Otherwise it's the order you picked." })}
       {counterTip && <div className="dd-tip"><span>With {players} players, Counter Attack can make a leg go on for a very long time.</span><button type="button" onClick={() => toggleSide("counter", "noob")}>Leave it out</button></div>}
       <details className="dd-more"><summary>Change the rules<small>Dice, rolls, finishes and sides</small></summary><div>

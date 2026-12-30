@@ -326,3 +326,11 @@
 @media (min-width:700px) and (min-height:900px){.dd-go.big{height:96px;font-size:34px!important}.dd-has{padding:18px 64px 18px 24px}.dd-has b{font-size:28px}.dd-has small{font-size:18px}.dd-opt>.dd-i span{width:34px;height:34px;font-size:19px}.dd-cols .dd-opt>button.dd-i{right:14px}}
 @media (max-width:350px){.dd-got b{font-size:16px}.dd-got button{padding:11px 11px}}
 @media (max-width:350px){.dd-splash.leg li:has(.dd-tally)>span:not(.dd-tally){display:none}}
+
+/* Match length, as on the Match Scorer */
+.dd-len{display:grid;gap:8px}.dd-len h3,.dd-len p{margin:0}.dd-len .row{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px}.dd-len .row>b{font:600 15px/1.2 Oswald,sans-serif;letter-spacing:.02em;color:#e4e0ef}
+.dd-len .step{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;padding:4px;border-radius:14px;background:rgba(255,255,255,.06);text-align:center}.dd-len .step button{height:44px;border:0;border-radius:11px;background:rgba(255,255,255,.1);color:#fff;font:600 24px/1 Inter,sans-serif;cursor:pointer}.dd-len .step button:disabled{opacity:.35;cursor:default}.dd-len .step strong{font:700 24px Oswald,sans-serif;font-variant-numeric:tabular-nums}
+.dd-boom p.set{font:600 20px Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#ffd24a}
+.dd-splash.leg li strong small{margin-left:5px;font:500 14px Inter,sans-serif;color:#d3cfdf}
+.sl-short{display:none}
+@media (max-height:680px){.sl-long{display:none}.sl-short{display:inline}.dd-scores:not(.lots) .mx-last:has(.sl-short){display:grid;justify-items:end;line-height:1.3;overflow:visible}}

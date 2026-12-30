@@ -72,7 +72,7 @@ export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, 
   useEffect(() => { setMisses(0); }, [m.turn, m.phase]);
   useEffect(() => { if (misses > 0) { setMisses(n => n - 1); missRef.current(); } }, [misses]);
 
-  const where = o.colours ? `Leg ${m.leg}, first to ${o.colours} on every colour` : [o.sets ? `Set ${m.set}, leg ${m.legInSet}` : o.legs > 1 ? `Leg ${m.leg}` : `${o.start}`, o.sets ? `first to ${o.sets} sets` : o.legs > 1 ? `first to ${o.legs}` : null].filter(Boolean).join(", ");
+  const where = o.colours ? `Leg ${m.leg}, first to ${o.colours} on every colour` : [o.sets ? `Set ${m.set}, leg ${m.legInSet}` : o.legs > 1 ? `Leg ${m.leg}` : `${o.start}`, o.sets ? `first to ${o.sets} ${o.sets === 1 ? "set" : "sets"} of ${o.legs}` : o.legs > 1 ? `first to ${o.legs}` : null].filter(Boolean).join(", ");
   const bustBy = m.note === "bust" ? (m.turn + names.length - 1) % names.length : null;
   const common = { o, m, names, onUndo: rec.onUndo };
   const Roll = o.virtual ? VirtualRoll : RollScreen;
@@ -212,7 +212,7 @@ function Scores({ o, m, names }: Shared | Omit<Shared, "onUndo">) {
           <div className="mx-card-top"><span className="mx-name">{nm}</span><span className="dd-dots">{sides.map(k => <i key={k} className={side(k).die} title={side(k).name} />)}</span></div>
           <div className="mx-score" data-v={on && m.visit ? m.visit.left : s.left}><Count n={on && m.visit ? m.visit.left : s.left} /></div>
           {tally && <Tally o={o} wins={s.wins} />}
-          {!(tally && n > 3) && <span className="mx-last">{o.colours ? null : o.sets ? `${s.sets}–${s.legs} · ` : o.legs > 1 ? `${s.legs} ${s.legs === 1 ? "leg" : "legs"} · ` : null}{n > 2 ? "" : "Avg "}<b>{s.darts ? average(s).toFixed(1) : "–"}</b></span>}
+          {!(tally && n > 3) && <span className="mx-last">{o.colours ? null : o.sets ? <>{n <= 2 && <span className="sl-long">{`Sets ${s.sets}, legs ${s.legs} · `}</span>}<span className={n > 2 ? undefined : "sl-short"}>{`S${s.sets} L${s.legs} · `}</span></> : o.legs > 1 ? `${s.legs} ${s.legs === 1 ? "leg" : "legs"} · ` : null}{n > 2 ? "" : "Avg "}<b>{s.darts ? average(s).toFixed(1) : "–"}</b></span>}
         </div>); })}
     </div>
   );
@@ -283,8 +283,8 @@ function SplashScreen({ o, m, names, onUndo, onGo }: Shared & { onGo: () => void
         <ul>{names.map((nm, i) => <li key={i} className={i === s.by ? "by" : ""}><b>{nm}</b><s>{s.before[i]}</s><strong data-v={s.after[i]}><Climb from={s.before[i]} to={s.after[i]} /></strong></li>)}</ul>
         {over.length > 0 && <p className="dd-over">{over.join(over.length > 2 ? ", " : " and ")} {over.length > 1 ? "are" : "is"} above {o.start}.</p>}
       </> : <>
-        <div className="dd-boom">{s.colour && <DiceStage dice={[{ die: s.colour, side: null }]} />}<p>{s.colour ? `${s.colour === "normal" ? "Normal leg" : `${colourName(s.colour)} leg`} to` : "Leg to"}{s.set ? ", and the set" : ""}</p><strong className="nm">{names[s.by]}</strong></div>
-        <ul>{names.map((nm, i) => <li key={i} className={i === s.by ? "by" : ""}><b>{nm}</b>{o.use === "leg" && coloursOf(o).length > 1 && <Tally o={o} wins={m.seats[i].wins} big />}{!o.colours && <span>{o.sets ? `${m.seats[i].sets} ${m.seats[i].sets === 1 ? "set" : "sets"}, ${m.seats[i].legs} ${m.seats[i].legs === 1 ? "leg" : "legs"}` : `Average ${average(m.seats[i]).toFixed(1)}`}</span>}{!o.sets && !o.colours && <strong>{m.seats[i].legs}</strong>}</li>)}</ul>
+        <div className="dd-boom">{s.colour && <DiceStage dice={[{ die: s.colour, side: null }]} />}<p className={s.set ? "set" : undefined}>{s.set ? `Set ${m.set - 1} goes to` : s.colour ? `${s.colour === "normal" ? "Normal leg" : `${colourName(s.colour)} leg`} to` : "Leg to"}</p><strong className="nm">{names[s.by]}</strong></div>
+        <ul>{names.map((nm, i) => <li key={i} className={i === s.by ? "by" : ""}><b>{nm}</b>{o.use === "leg" && coloursOf(o).length > 1 && <Tally o={o} wins={m.seats[i].wins} big />}{!o.colours && <span>{o.sets && !s.set ? `${m.seats[i].legs} ${m.seats[i].legs === 1 ? "leg" : "legs"} this set` : `Average ${average(m.seats[i]).toFixed(1)}`}</span>}{!o.colours && <strong>{o.sets ? <>{m.seats[i].sets}<small>{m.seats[i].sets === 1 ? "set" : "sets"}</small></> : m.seats[i].legs}</strong>}</li>)}</ul>
       </>}
       <button className="dd-go" onClick={onGo}>{s.kind === "leg" && o.use === "leg" && legChoices(o, m).length > 1 ? `${up} picks next` : `${up} is up`}</button>
       <div className="dd-small"><button onClick={onUndo}>Undo last dart</button></div>
