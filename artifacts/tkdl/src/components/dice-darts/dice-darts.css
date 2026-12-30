@@ -154,3 +154,32 @@
 .dd-now p em{font-style:normal;color:#ffd24a}
 .dd-root .dd-dead:not(.hi):disabled{opacity:.45}
 @media (max-height:700px){.dd-slots div{height:34px}.dd-slots small{font-size:10.5px}}
+
+/* Short screens (30 Dec 2026): the keys used to slide over 25, Bull, Miss and Undo. They keep their size now; when it really can't all fit, the page scrolls instead. */
+.dd-root .mx-col{overflow-y:auto;overscroll-behavior:contain}.dd-root .mx-col>*{flex-shrink:0}
+.dd-root .mx-grid{flex:1 0 auto;grid-template-rows:repeat(4,minmax(34px,1fr))}.dd-root .mx-grid button{min-height:0}
+.dd-root .dd-roll,.dd-root .dd-splash{flex-shrink:1}
+.dd-splash>*{flex-shrink:0;min-width:0}.dd-splash ul,.dd-splash li{min-width:0}.dd-splash li .dd-tally{flex-wrap:wrap;justify-content:flex-end}.dd-splash ul{grid-template-columns:minmax(0,1fr)}
+.dd-boom{grid-template-columns:minmax(0,1fr)}.dd-boom .nm{max-width:100%;overflow-wrap:anywhere}
+@media (max-height:680px){
+  .dd-root .mx-col{gap:4px}.dd-root .mx-head{min-height:34px}.dd-root .mx-icon{height:34px}.dd-root .mx-title small{display:none}
+  .dd-scores:not(.lots) .mx-card{display:grid;grid-template-columns:1fr auto;align-items:center}.dd-scores:not(.lots) .mx-card-top{grid-column:1/-1}.dd-scores:not(.lots) .dd-tally{grid-column:1/-1;grid-row:3}.dd-scores .mx-score{font-size:34px}
+  .dd-now{padding:5px 9px;gap:3px}.dd-chips span{height:23px;font-size:12px}.dd-chips button{min-height:40px}
+  .dd-slots div{height:29px}.dd-note.plain{display:none}
+  .dd-root .mx-mult button{height:32px}.dd-root .mx-row4 button{height:34px}.dd-next{height:36px}
+  .dd-root .mx-grid{gap:4px;grid-template-rows:repeat(4,minmax(31px,1fr))}
+}
+/* The work tablet, held upright: everything bigger, the keys no taller than they need to be. */
+@media (min-width:700px) and (min-height:900px){
+  .dd-root .mx-col{gap:14px}.dd-root .mx-title span{font-size:24px}.dd-root .mx-title small{font-size:16px}
+  .dd-scores .mx-name{font-size:26px}.dd-scores .mx-score{font-size:120px;line-height:1}.dd-scores .mx-last{font-size:20px}.dd-scores.lots .mx-name{font-size:20px}.dd-scores.lots .mx-score{font-size:60px}
+  .dd-now{padding:16px 20px;gap:10px}.dd-now p{font-size:20px}.dd-chips span{height:42px;font-size:20px;padding:0 18px 0 14px}.dd-chips button{font-size:18px}
+  .dd-slots div{height:64px;font-size:26px}.dd-slots small{font-size:16px}.dd-note{font-size:24px}.dd-note.way{font-size:30px}
+  .dd-tally i{min-width:30px;height:30px;font-size:19px}.dd-tally.big i{min-width:62px;height:44px;line-height:40px;font-size:25px}.dd-tally.big small{font-size:16px}
+  .dd-root .mx-mult button{height:62px;font-size:21px}.dd-root .mx-grid button{font-size:38px}.dd-root .mx-row4 button{height:76px;font-size:24px}.dd-next,.dd-go{height:74px;font-size:26px!important}
+  .dd-ask h1{font-size:56px}.dd-ask p{font-size:22px}.dd-told{font-size:21px;min-height:80px}.dd-small button{font-size:19px;min-height:54px}
+  .dd-dice.n1 .dd-faces{--f:min(30vw,17vh,240px)}.dd-dice.n2 .dd-faces{--f:min(22vw,11vh,170px)}.dd-dice.n3 .dd-faces{--f:min(20vw,8.4vh,140px)}
+  .dd-cols button{--f:96px;padding:20px 26px}.dd-cols button b{font-size:34px}.dd-cols button small{font-size:20px}.dd-table li{min-height:70px}.dd-table li>b{font-size:26px}
+  .dd-splash li{padding:20px 26px}.dd-splash li b{font-size:30px}.dd-splash li s,.dd-splash li span{font-size:22px}.dd-splash li strong{font-size:50px}.dd-boom p{font-size:24px}
+}
+@media (min-width:700px) and (min-height:900px){.dd-roll.many .dd-told{font-size:20px}}
