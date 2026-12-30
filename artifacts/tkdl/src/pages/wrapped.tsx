@@ -11,11 +11,20 @@ import { useFeature } from "@/lib/useFeature";
 import { shareCard } from "@/lib/share-card";
 
 type Moment = { kind: string; value: string; who: string; text: string; label: string; date: string; matchId?: number };
+type WL = { won: number; lost: number };
+type More = {
+  doubles: { matches: number; champions: { month: string; name: string }[]; top: (WL & { name: string; titles: number })[]; bestPair: (WL & { name: string }) | null } | null;
+  shiftWars: { champions: { month: string; name: string }[]; teams: (WL & { name: string; titles: number })[] } | null;
+  tournaments: { name: string; champion: string; month: string }[];
+  beyond: { key: string; label: string; name: string; detail: string }[];
+};
+type MineMore = { doubles: (WL & { titles: number; partner: string | null }) | null; shift: (WL & { team: string; titles: number }) | null; tournaments: number; m501Wins: number; practiceGames: number; showdownWins: number };
 type Wrapped = {
+  more: More | null;
   year: number;
   numbers: { darts: number; matches: number; s180: number; upsets: number; doubles: number; shiftWars: number; teamGames: number; tournaments: number;
     practiceSessions: number; achievements: number; players: number; busiest: { date: string; matches: number } | null };
-  champions: { month: string; name: string | null; live: boolean }[];
+  champions: { month: string; name: string | null; live: boolean; leader?: string | null }[];
   topTitles: { name: string; titles: number }[];
   closest: { month: string; name: string; by: number } | null;
   moments: Moment[];
@@ -24,12 +33,16 @@ type Wrapped = {
   me: null | { name: string; played: number; won: number; winRate: number; rank: number; titles: number;
     bestMonth: { month: string; won: number; lost: number } | null; nemesis: { name: string; beatYou: number; youBeat: number } | null;
     favouriteVictim: { name: string; youBeat: number } | null; double: { label: string; hits: number } | null;
-    s180: number; practiceDarts: number; shadowDarts: number };
+    s180: number; practiceDarts: number; shadowDarts: number; more: MineMore | null };
 };
 
 const fmt = (v: number) => v.toLocaleString("en-GB");
 const WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
+/** "Graeme", "Graeme and Sean", "Graeme, Sean and Ryan". */
+const list = (l: string[]) => (l.length < 2 ? l[0] ?? "" : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+const times = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const BEYOND_ICON: Record<string, string> = { practice: "🎯", "practice-180": "💥", variety: "🎲", m501: "👑", showdown: "⚔️" };
 const AWARD_ICON: Record<string, string> = { poty: "🏆", improved: "📈", max: "🎯", ice: "🧊", iron: "⚙️", pair: "🤝" };
 
 const CSS = `
@@ -57,7 +70,7 @@ const CSS = `
   -webkit-mask: radial-gradient(circle, transparent 0 34%, #000 34.5% 37%, transparent 37.5% 58%, #000 58.5% 62%, transparent 62.5%); mask: radial-gradient(circle, transparent 0 34%, #000 34.5% 37%, transparent 37.5% 58%, #000 58.5% 62%, transparent 62.5%);
   animation: wr-spin 60s linear infinite; }
 @keyframes wr-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
-.wr-big { font: 700 96px/.85 Oswald, sans-serif; letter-spacing: -.01em; }
+.wr-big { padding-bottom: .1em; font: 700 96px/.95 Oswald, sans-serif; letter-spacing: -.01em; }
 .wr-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wr-stat { padding: 18px 16px 16px; }
 .wr-stat b { display: block; font: 700 40px/1 Oswald, sans-serif; }
@@ -90,6 +103,13 @@ const CSS = `
 .wr-aw small { display: block; font: 600 9.5px/1 Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.45); }
 .wr-aw b { display: block; margin-top: 4px; font: 700 19px/1 Oswald, sans-serif; text-transform: uppercase; }
 .wr-aw em { margin-left: auto; font: 600 11.5px/1.2 Inter, sans-serif; font-style: normal; color: rgba(255,255,255,.5); text-align: right; }
+.wr-tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px 16px; }
+.wr-tr + .wr-tr { border-top: 1px solid rgba(255,255,255,.08); }
+.wr-tr b { font: 700 19px/1.1 Oswald, sans-serif; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wr-tr em { font: 700 12px/1 Inter, sans-serif; font-style: normal; color: #ffd24a; white-space: nowrap; }
+.wr-tr strong { font: 700 22px/1 Oswald, sans-serif; font-variant-numeric: tabular-nums; }
+.wr-fit { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+@media (max-height: 640px) { .wr-slide.tight { padding-bottom: 14px; } .wr-slide.tight h2 { font-size: 30px; margin-top: 6px; } .wr-slide.tight .wr-tr { padding: 8px 14px; } .wr-slide.tight .wr-aw { padding: 9px 12px; } .wr-slide.tight .wr-note { padding-top: 8px; } .wr-slide.tight .wr-row { padding: 9px 0; } .wr-slide.tight .wr-row b { font-size: 16px; } .wr-slide.tight .wr-big { font-size: 64px; } .wr-slide.tight .wr-m { padding: 8px 10px; } .wr-slide.tight .xtra { display: none; } .wr-slide.tight .wr-stat { padding: 11px 13px; } .wr-slide.tight .wr-stat b { font-size: 30px; } .wr-slide.tight .wr-grid2 { margin-top: 14px !important; gap: 8px; } }
 .wr-share { width: 100%; border-radius: 26px; padding: 26px 22px; background: radial-gradient(120% 80% at 0% 0%, #5a0d33 0%, #1a0717 55%, #0b0710 100%); border: 1px solid rgba(255,210,74,.35); overflow: hidden; }
 .wr-btn { width: 100%; padding: 16px; border-radius: 16px; text-align: center; font: 700 15px/1 Oswald, sans-serif; letter-spacing: .16em; text-transform: uppercase; position: relative; z-index: 4; }
 .wr-btn.g { background: linear-gradient(180deg, #ffe07a, #f2b521); color: #1a1205; }
@@ -103,6 +123,9 @@ const BG: Record<string, string> = {
   champions: "radial-gradient(90% 60% at 50% 0%, #3b2a06 0%, #120d05 45%, #07060a 100%)",
   moments: "linear-gradient(180deg, #1b0611 0%, #0a060d 55%, #06050a 100%)",
   rivalry: "linear-gradient(90deg, #2a0516 0%, #0b0710 50%, #06132a 100%)",
+  doubles: "radial-gradient(100% 60% at 20% 0%, #0b3a4a 0%, #071219 50%, #06070c 100%)",
+  shift: "radial-gradient(100% 60% at 80% 0%, #4a2408 0%, #160c07 50%, #07060a 100%)",
+  beyond: "radial-gradient(110% 60% at 50% 0%, #2a1258 0%, #0e0918 50%, #07060b 100%)",
   me: "radial-gradient(110% 60% at 50% 0%, #46081f 0%, #150612 50%, #07050b 100%)",
   awards: "linear-gradient(165deg, #121022 0%, #08070e 55%, #160a05 100%)",
   share: "#07060b",
@@ -126,6 +149,9 @@ export default function WrappedPage() {
     if (d.champions.some(c => c.name)) s.push("champions");
     if (d.moments.length) s.push("moments");
     if (d.rivalry) s.push("rivalry");
+    if (d.more?.doubles) s.push("doubles");
+    if (d.more?.shiftWars) s.push("shift");
+    if (d.more && (d.more.tournaments.length || d.more.beyond.length)) s.push("beyond");
     if (d.me) s.push("me");
     if (d.awards.length) s.push("awards");
     s.push("share");
@@ -155,7 +181,8 @@ export default function WrappedPage() {
   const km = (N.darts * 0.15) / 1000;
   const hours = Math.round(((N.darts / 3) * 30) / 3600);
   const top = d.topTitles[0];
-  const others = d.topTitles[1]?.titles ?? 0;
+  const joint = d.topTitles.filter(t => t.titles === top?.titles), others = d.topTitles.find(t => t.titles !== top?.titles)?.titles ?? 0;
+  const running = d.champions.find(c => c.live), leading = running?.leader ?? null;
   const me = d.me;
 
   const share = async () => {
@@ -169,9 +196,9 @@ export default function WrappedPage() {
 
   return (
     <div className="wr"><style>{CSS}</style>
-      <div key={kind} className="wr-slide" style={{ background: BG[kind] }}>
+      <div key={kind} className={`wr-slide${["numbers", "champions", "rivalry", "doubles", "shift", "beyond", "me", "awards"].includes(kind) ? " tight" : ""}`} style={{ background: BG[kind] }}>
         <div className="wr-bars">{slides.map((s, j) => <i key={s} className={j <= i ? "on" : ""} />)}</div>
-        <div className="wr-top"><span>{({ cover: "TKDL Wrapped", numbers: "The year in numbers", champions: "Champions", moments: "Moments", rivalry: "Rivalry of the year", me: "Your year", awards: `The ${d.year} awards`, share: "Share" } as Record<string, string>)[kind]}</span>
+        <div className="wr-top"><span>{({ cover: "TKDL Wrapped", numbers: "The year in numbers", champions: "Champions", moments: "Moments", rivalry: "Rivalry of the year", doubles: "Doubles", shift: "Shift Wars", beyond: "Away from the league", me: "Your year", awards: `The ${d.year} awards`, share: "Share" } as Record<string, string>)[kind]}</span>
           <button className="wr-x" onClick={close} aria-label="Close" style={{ position: "relative", zIndex: 5 }}><X className="w-5 h-5" /></button></div>
         {kind !== "share" && <>
           <button className="wr-tap" style={{ left: 0, width: "30%" }} aria-label="Back" onClick={() => go(-1)} />
@@ -213,13 +240,13 @@ export default function WrappedPage() {
         {kind === "champions" && <>
           <div className="wr-glow" style={{ width: 280, height: 220, left: "calc(50% - 140px)", top: 40, background: "#ffd24a", opacity: .25 }} />
           <div className="wr-kick wr-lead">{d.champions.filter(c => c.name).length >= 12 ? "Twelve months, twelve crowns" : "The monthly champions"}</div>
-          {top && <h2>{top.name} took <span className="wr-goldm">{top.titles > 1 ? (WORDS[top.titles] ?? top.titles) : "one"}</span></h2>}
-          <p className="wr-muted" style={{ marginTop: 8, fontSize: 13.5 }}>{top && top.titles > others ? (others ? `Nobody else won more than ${WORDS[others] ?? others}.` : "Nobody else won a month.") : "Shared out across the league."}</p>
+          {top && <h2>{joint.length > 3 ? "Shared all round" : <>{list(joint.map(t => t.name))} took <span className="wr-goldm">{WORDS[top.titles] ?? top.titles}{joint.length > 1 ? " each" : ""}</span></>}</h2>}
+          <p className="wr-muted" style={{ marginTop: 8, fontSize: 13.5 }}>{joint.length > 3 ? "Shared out across the league." : others ? `Nobody else won more than ${WORDS[others] ?? others}.` : "Nobody else won a month."}{running ? (leading ? ` ${leading} leads the month still being played.` : " One month is still being played.") : ""}</p>
           <div className="wr-months" style={{ marginTop: 22 }}>
-            {d.champions.map(c => <div key={c.month} className={`wr-m ${c.name && top && c.name === top.name ? "hot" : ""} ${!c.name && !c.live ? "none" : ""} ${c.live ? "live" : ""}`}>
-              <small>{c.month}</small><b>{c.name ?? (c.live ? "Live" : "–")}</b></div>)}
+            {d.champions.map(c => <div key={c.month} className={`wr-m ${c.name && joint.length <= 3 && joint.some(t => t.name === c.name) ? "hot" : ""} ${!c.name && !c.live ? "none" : ""} ${c.live ? "live" : ""}`}>
+              <small>{c.month}</small><b>{c.name ?? (c.live ? c.leader ?? "Live" : "–")}</b>{c.live && c.leader && <small style={{ marginTop: 6, letterSpacing: ".04em", color: "#ffd24a" }}>Leading</small>}</div>)}
           </div>
-          {d.closest && <div className="wr-card" style={{ marginTop: 14, padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
+          {d.closest && <div className="wr-card xtra" style={{ marginTop: 14, padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
             <span style={{ font: "700 12px/1 Oswald, sans-serif", letterSpacing: ".2em", color: "#ffd24a" }}>CLOSEST</span>
             <span style={{ fontSize: 13, color: "rgba(255,255,255,.75)" }}>{d.closest.month}: {d.closest.name} {d.closest.by === 0 ? <>won it <b style={{ color: "#fff" }}>level on points</b>.</> : <>won it by <b style={{ color: "#fff" }}>{d.closest.by} point{d.closest.by === 1 ? "" : "s"}</b>.</>}</span>
           </div>}
@@ -255,6 +282,37 @@ export default function WrappedPage() {
           <p className="wr-note">{r.lastRun.run >= 2 ? `${r.lastRun.name} won the last ${WORDS[r.lastRun.run] ?? r.lastRun.run}` : "Most-played pairing of the year"}</p>
         </>; })()}
 
+        {kind === "doubles" && d.more?.doubles && (() => { const x = d.more.doubles, most = Math.max(0, ...x.top.map(p => p.titles)), best = most ? x.top.filter(p => p.titles === most) : x.top.slice(0, 1); return <>
+          <div className="wr-kick wr-lead">{x.matches} {x.matches === 1 ? "match" : "matches"} in pairs</div>
+          <h2>{!most ? <>{best[0]?.name} won the most</> : best.length > 3 ? "Titles all round" : <>{list(best.map(p => p.name))} won <span className="wr-goldm">{most > 1 ? `${WORDS[most] ?? most} titles` : "a title"}</span>{best.length > 1 ? " each" : ""}</>}</h2>
+          <div className="wr-fit" style={{ marginTop: 20 }}>
+            {x.champions.length > 0 && <div className="wr-card">{x.champions.slice(-4).map(c => <div className="wr-tr" key={c.month}><b>{c.name}</b><span /><em>{c.month}</em></div>)}</div>}
+            <div className="wr-card">{x.top.slice(0, x.champions.length > 2 ? 3 : 5).map(p => <div className="wr-tr" key={p.name}><b>{p.name}</b><em>{p.titles ? times(p.titles, "title") : ""}</em><strong>{p.won}–{p.lost}</strong></div>)}</div>
+            {x.bestPair && <div className="wr-card wr-aw xtra"><div className="ico">🤝</div><div style={{ minWidth: 0 }}><small>Best pair</small><b>{x.bestPair.name}</b></div><em>{x.bestPair.won}–{x.bestPair.lost}</em></div>}
+          </div>
+          <p className="wr-note">Matches won and lost with any partner</p>
+        </>; })()}
+
+        {kind === "shift" && d.more?.shiftWars && (() => { const x = d.more.shiftWars, first = x.teams[0]; return <>
+          <div className="wr-kick wr-lead">Department against department</div>
+          <h2>{first.titles > 0 ? <>{list(x.teams.filter(t => t.titles === first.titles).map(t => t.name))} won <span className="wr-goldm">{first.titles > 1 ? `${WORDS[first.titles] ?? first.titles} titles` : "a title"}</span>{x.teams[1]?.titles === first.titles ? " each" : ""}</> : <>{first.name} lead the way</>}</h2>
+          <div className="wr-fit" style={{ marginTop: 20 }}>
+            <div className="wr-card">{x.teams.slice(0, 6).map(t => <div className="wr-tr" key={t.name}><b>{t.name}</b><em>{t.titles ? times(t.titles, "title") : ""}</em><strong>{t.won}–{t.lost}</strong></div>)}</div>
+            {x.champions.length > 0 && <div className="wr-card xtra">{x.champions.slice(-4).map(c => <div className="wr-tr" key={c.month}><b>{c.name}</b><span /><em>{c.month}</em></div>)}</div>}
+          </div>
+          <p className="wr-note">Every Shift Wars match of {d.year}</p>
+        </>; })()}
+
+        {kind === "beyond" && d.more && <>
+          <div className="wr-kick wr-lead">Cups, practice and the rest</div>
+          <h2>{d.more.tournaments[0] ? <>{d.more.tournaments[0].champion} won {/^the /i.test(d.more.tournaments[0].name) ? "" : "the "}<span className="wr-goldm">{d.more.tournaments[0].name}</span></> : "They kept throwing"}</h2>
+          <div className="wr-fit" style={{ marginTop: 20 }}>
+            {d.more.tournaments.length > 1 && <div className="wr-card">{d.more.tournaments.slice(1, 4).map(t => <div className="wr-tr" key={t.name + t.month}><b>{t.champion}</b><span /><em>{t.name}</em></div>)}</div>}
+            {d.more.beyond.map(a => <div key={a.key} className="wr-card wr-aw"><div className="ico">{BEYOND_ICON[a.key] ?? "⭐"}</div><div style={{ minWidth: 0 }}><small>{a.label}</small><b>{a.name}</b></div><em>{a.detail}</em></div>)}
+          </div>
+          <p className="wr-note">Tournaments, Practice and more</p>
+        </>}
+
         {kind === "me" && me && <>
           <div className="wr-glow" style={{ width: 260, height: 260, left: -50, top: 60, background: "#ff005c", opacity: .4 }} />
           <div className="wr-kick wr-lead">{me.name}, your {d.year}</div>
@@ -268,6 +326,10 @@ export default function WrappedPage() {
             {me.favouriteVictim && <div className="wr-row"><span>You had the beating of</span><b>{me.favouriteVictim.name} · {me.favouriteVictim.youBeat}</b></div>}
             {me.double && <div className="wr-row"><span>Most-hit double</span><b className="wr-gold">{me.double.label} · {me.double.hits}×</b></div>}
             <div className="wr-row"><span>180s</span><b>{me.s180}</b></div>
+            {me.more?.doubles && <div className="wr-row"><span>Doubles</span><b>{me.more.doubles.won}–{me.more.doubles.lost}{me.more.doubles.titles ? ` · ${times(me.more.doubles.titles, "title")}` : me.more.doubles.partner ? ` · best with ${me.more.doubles.partner}` : ""}</b></div>}
+            {me.more?.shift && <div className="wr-row"><span>Shift Wars</span><b>{me.more.shift.team} · {me.more.shift.won}–{me.more.shift.lost}</b></div>}
+            {!!me.more?.tournaments && <div className="wr-row"><span>Tournaments won</span><b className="wr-gold">{me.more.tournaments}</b></div>}
+            {!!me.more?.m501Wins && <div className="wr-row"><span>Master-501 wins</span><b>{me.more.m501Wins}</b></div>}
             {me.practiceDarts > 0 && <div className="wr-row"><span>Practice darts</span><b>{fmt(me.practiceDarts)}</b></div>}
             {me.shadowDarts > 0 && <div className="wr-row"><span>Your Shadow</span><b>{fmt(me.shadowDarts)} darts learned</b></div>}
           </div>

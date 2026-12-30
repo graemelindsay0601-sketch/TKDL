@@ -7,6 +7,8 @@
  */
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
+import { loadAreas } from "./achievements-v2/report.ts";
+import { wrappedMore } from "./wrapped-more.ts";
 
 type Row = Record<string, unknown>;
 const rows = async <T = Row>(q: ReturnType<typeof sql>) => (await db.execute(q)).rows as T[];
@@ -77,11 +79,14 @@ export async function buildWrapped(year: number) {
   // ── Monthly champions (singles league) ──
   const seasons = await rows(sql`SELECT id, start_date, champion_id, champion_name, is_active FROM seasons
     WHERE COALESCE(league_type, 'singles') = 'singles' AND start_date >= make_date(${year},1,1) AND start_date < make_date(${year + 1},1,1) ORDER BY start_date`);
+  // Who's out in front in a month that's still going. Nobody when it's level.
+  const lead = seasons.some(s => s.is_active) ? await rows(sql`SELECT name, points FROM players WHERE is_active AND COALESCE(season_wins,0) + COALESCE(season_losses,0) > 0 ORDER BY points DESC LIMIT 2`) : [];
+  const leader = lead[0] && n(lead[0].points) > n(lead[1]?.points) ? String(lead[0].name) : null;
   const champions = MONTHS.map((m, i) => {
     const s = seasons.find(x => new Date(String(x.start_date)).getMonth() === i);
-    if (!s) return { month: m, name: null as string | null, live: false };
+    if (!s) return { month: m, name: null as string | null, live: false, leader: null as string | null };
     const name = (s.champion_id ? nameOf(n(s.champion_id)) : null) ?? (s.champion_name as string | null);
-    return { month: m, name: s.is_active ? null : name, live: !!s.is_active };
+    return { month: m, name: s.is_active ? null : name, live: !!s.is_active, leader: s.is_active ? leader : null };
   });
   const titleCount = new Map<string, number>();
   for (const c of champions) if (c.name) titleCount.set(c.name, (titleCount.get(c.name) ?? 0) + 1);
@@ -168,9 +173,22 @@ export async function buildWrapped(year: number) {
     numbers: { darts, matches: ms.length, s180, upsets: ms.filter(m => m.upset).length, doubles, shiftWars, teamGames, tournaments,
       practiceSessions: n(practice.c), achievements, players,
       busiest: busiest ? { date: busiest[0], matches: busiest[1] } : null },
-    champions, topTitles: topTitles.slice(0, 3).map(([name, titles]) => ({ name, titles })), closest,
+    champions, topTitles: topTitles.slice(0, 6).map(([name, titles]) => ({ name, titles })), closest,
     moments, rivalry, awards,
   };
+}
+
+/** Doubles, Shift Wars and the rest of the year (wrapped-more.ts), and each player's own share of it. */
+export async function buildWrappedMore(year: number) {
+  const [areas, names, teamRows, shiftRows, seasonRows] = await Promise.all([loadAreas(db as never), playerNames(),
+    rows(sql`SELECT id, team_name FROM doubles_teams`), rows(sql`SELECT id, name FROM shift_wars_teams`),
+    rows(sql`SELECT id, league_type, start_date, champion_name, is_active FROM seasons WHERE league_type IN ('doubles', 'shift_wars') AND start_date IS NOT NULL`)]);
+  const cups = (await tableExists("tournaments")) ? await rows(sql`SELECT t.name, e.display_name, e.entry_type, e.entry_ref, COALESCE(t.ends_at, t.updated_at) at FROM tournaments t JOIN tournament_entries e ON e.id = t.champion_entry_id
+    WHERE t.lifecycle NOT IN ('draft', 'cancelled')`).catch(() => []) : [];
+  return wrappedMore({ year, names, departments: new Map(areas.players.map(p => [p.id, p.department])), teams: areas.teams, teamNames: new Map(teamRows.map(t => [n(t.id), String(t.team_name ?? "")])), doubles: areas.doubles,
+    shiftNames: new Map(shiftRows.map(t => [n(t.id), String(t.name)])), shift: areas.shift, seasons: seasonRows.map(s => ({ id: n(s.id), league: s.league_type as "doubles", start: new Date(String(s.start_date)), champion: (s.champion_name as string) ?? null, active: !!s.is_active })),
+    tournaments: cups.map(c => ({ name: String(c.name), champion: (c.display_name as string) ?? null, at: new Date(String(c.at)), championPlayers: String(c.entry_type).toLowerCase() === "player" ? [n(c.entry_ref)] : [...names].filter(([, x]) => String(c.display_name ?? "").split(/ & |, | and /).includes(x)).map(([id]) => id) })),
+    practice: areas.practice, m501: areas.m501, showdown: areas.showdown });
 }
 
 /** One player's year. */
