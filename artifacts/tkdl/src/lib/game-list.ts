@@ -3,7 +3,7 @@
 export type ListedGame = { key: string; plays?: number };
 
 /** Games always shown in the short list (new modes worth finding), with a "New" badge. */
-export const FEATURED_GAMES = new Set(["gauntlet"]);
+export const FEATURED_GAMES = new Set(["gauntlet", "dice_darts"]);
 
 /** Most played first; games never played keep their usual order. */
 export function byPopularity<T extends ListedGame>(games: T[]): T[] {

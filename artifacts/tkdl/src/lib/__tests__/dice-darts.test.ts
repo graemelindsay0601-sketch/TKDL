@@ -1,0 +1,165 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { SIDES, DICE, DEFAULT_OPTIONS, LONG_BLOCKED, blocked, brief, carryOn, cleanOptions, counts, dartName, dartsFor, heldByOthers, isDouble, newMatch, play, rollAgain, rollReady, route, setRoll, side, startVisit, throwDart, worth, type D, type DiceOptions, type Match, type Side, type Visit } from "../dice-darts.ts";
+
+const S = (n: number): D => ({ segment: n, multiplier: 1 }), Db = (n: number): D => ({ segment: n, multiplier: 2 }), T = (n: number): D => ({ segment: n, multiplier: 3 }), M = S(0);
+const ALL: D[] = [M, ...Array.from({ length: 20 }, (_, i) => [S(i + 1), Db(i + 1), T(i + 1)]).flat(), S(25), Db(25)];
+/** Every roll there can be: none or one side from each dice. */
+const by = DICE.map(d => [null, ...SIDES.filter(s => s.die === d.key).map(s => s.key)]);
+const ROLLS: Side[][] = by[0].flatMap(a => by[1].flatMap(b => by[2].map(c => [a, b, c].filter((x): x is Side => !!x))));
+const run = (roll: Side[], left: number, ...ds: D[]) => { let v = startVisit(roll, left), t = null as ReturnType<typeof throwDart> | null; for (const d of ds) { t = throwDart(roll, v, d); if (t.kind !== "refused") v = t.visit; } return t!; };
+const opt = (o: Partial<DiceOptions> = {}): DiceOptions => cleanOptions({ ...DEFAULT_OPTIONS, dice: ["noob", "casual", "corrupt"], use: "choose", ...o });
+
+test("18 sides, six to a dice, 343 different rolls", () => { assert.equal(SIDES.length, 18); assert.equal(ROLLS.length, 343); for (const d of DICE) assert.equal(SIDES.filter(s => s.die === d.key).length, 6); });
+
+test("darts in a visit", () => {
+  assert.deepEqual([[], ["extra_turn"], ["extra_dart"], ["lose_dart"], ["extra_turn", "extra_dart"], ["extra_turn", "lose_dart"]].map(r => dartsFor(r as Side[])), [3, 6, 4, 2, 8, 4]);
+});
+test("what counts under each side", () => {
+  const c = (roll: Side[], d: D, v: Partial<Visit> = {}) => counts(roll, { ...startVisit(roll, 501), ...v }, d);
+  assert.deepEqual([S(20), S(19), T(16), Db(5), S(25), Db(25)].map(d => c(["even"], d)), [20, 0, 48, 0, 0, 50]);
+  assert.deepEqual([S(20), S(19), T(16), Db(5), S(25), Db(25)].map(d => c(["odd"], d)), [0, 19, 0, 10, 25, 0]);
+  assert.deepEqual([T(20), S(25), Db(25)].map(d => c(["bull_only"], d)), [0, 25, 50]);
+  assert.deepEqual([c(["single_use"], T(20), { used: [20] }), c(["single_use"], T(19), { used: [20] }), c(["double_points"], T(20))], [0, 57, 120]);
+  assert.deepEqual([c(["double_in"], T(20)), c(["double_in"], Db(20)), c(["double_in"], T(20), { open: true })], [0, 40, 60]);
+});
+test("Double Points: the lowest win is 4, on double 1; 2 left is not a dead end", () => {
+  assert.equal(run(["double_points"], 4, Db(1)).kind, "win");
+  for (const d of ALL) assert.notEqual(run(["double_points"], 2, d).kind, "win");
+  assert.equal(run([], 2, Db(1)).kind, "win"); assert.equal(run(["double_points"], 40, Db(10)).kind, "win"); assert.equal(run(["double_points"], 40, S(20)).kind, "bust");
+});
+test("+50: comes off first, lowest win 52, skipped with 51 or less, and handed back on a bust", () => {
+  assert.equal(startVisit(["bonus50"], 501).left, 451); assert.equal(run(["bonus50"], 52, Db(1)).kind, "win");
+  for (const n of [51, 50, 2]) assert.deepEqual([startVisit(["bonus50"], n).left, startVisit(["bonus50"], n).bonus], [n, 0]);
+  const b = run(["bonus50"], 60, T(20)); assert.equal(b.kind, "bust"); assert.equal(b.kind === "bust" && b.visit.left, 60);
+  const e = run(["bonus50"], 501, M, M, M); assert.equal(e.kind === "end" && e.scored, 50);
+});
+test("a placed dart can win, unless that's switched off, when it has to go somewhere else", () => {
+  const v = startVisit(["place"], 40);
+  assert.equal(throwDart(["place"], v, Db(20), true).kind, "win"); assert.equal(throwDart(["place"], v, Db(20), false).kind, "refused");
+  assert.equal(throwDart(["place"], { ...v, thrown: 1 }, Db(20), false).kind, "win", "only the placed dart is held back");
+  assert.deepEqual(route(["place"], v, false)!.length, 2);
+});
+test("every roll, every score, every dart: the score never goes wrong", () => {
+  for (const roll of ROLLS) for (const left of [2, 3, 4, 25, 40, 50, 51, 52, 61, 170, 501, 760]) for (const d of ALL) for (const open of [true, false]) for (const used of [[], [20, 25]]) {
+    const v = { ...startVisit(roll, left), open: open || !roll.includes("double_in"), used }, t = throwDart(roll, v, d);
+    if (t.kind === "refused") assert.fail("only when switched off");
+    else if (t.kind === "bust") assert.equal(t.visit.left, left);
+    else if (t.kind === "win") { assert.ok(isDouble(d)); assert.equal(t.visit.left, 0); assert.equal(t.scored, left); }
+    else { assert.ok(t.visit.left >= 2 && t.visit.left <= v.left); assert.equal(t.scored, left - t.visit.left); assert.ok(v.left - t.visit.left <= worth(d) * 2); }
+  }
+});
+test("the finish it shows always wins, and it never misses a shorter one", () => {
+  for (const roll of ROLLS) for (let left = 2; left <= 170; left += roll.length > 1 ? 7 : 1) {
+    const v = startVisit(roll, left), r = route(roll, v);
+    if (r) {
+      let at = v; r.forEach((d, i) => { const t = throwDart(roll, at, d); assert.equal(t.kind, i === r.length - 1 ? "win" : "on", `${roll} ${left} ${r.map(dartName)}`); if (t.kind !== "refused") at = t.visit; });
+      assert.ok(r.length <= dartsFor(roll));
+    }
+    if (!r || r.length > 1) assert.ok(!ALL.some(d => throwDart(roll, v, d).kind === "win"), `${roll} ${left} has a one-dart finish`);
+  }
+  assert.deepEqual(route([], startVisit([], 170))!.map(dartName), ["T20", "T20", "Bull"]); assert.equal(route([], startVisit([], 169)), null);
+  const w = (n: number, roll: Side[] = []) => route(roll, startVisit(roll, n))!.map(dartName).join(" ");
+  assert.deepEqual([w(40), w(53), w(56), w(100), w(121).split(" ").length, w(40, ["double_points"]), w(4, ["double_points"])], ["D20", "13 D20", "16 D20", "T20 D20", 3, "D10", "D1"], "the finishes a player would pick");
+});
+
+/** Can a leg be won from `start` if this roll is on every visit? Best case, any darts you like. */
+function finishable(roll: Side[], start: number): boolean {
+  const seen = new Set<number>([start]), queue = [start];
+  while (queue.length) {
+    const from = queue.pop()!;
+    let at: Visit[] = [startVisit(roll, from)];
+    for (let n = 0; n < Math.min(3, dartsFor(roll)); n++) {
+      const next = new Map<string, Visit>();
+      for (const v of at) for (const d of ALL) { const t = throwDart(roll, v, d); if (t.kind === "win") return true; if (t.kind === "on" || t.kind === "end") next.set(`${t.visit.left}|${t.visit.open}|${roll.includes("single_use") ? t.visit.used.join() : ""}`, t.visit); }
+      at = [...next.values()].slice(0, 400);
+    }
+    for (const v of at) if (!seen.has(v.left) && v.left < from) { seen.add(v.left); queue.push(v.left); }
+  }
+  return false;
+}
+test("no long roll that's allowed can kill a leg; the three that would are the ones held back", () => {
+  for (const k of LONG_BLOCKED) for (const start of [301, 501, 701]) assert.equal(finishable([k], start), false, `${k} from ${start}`);
+  const o = opt({ every: "leg", finishRoll: false });
+  const ok = ROLLS.filter(r => r.length && r.every(k => !blocked(o, k, true)));
+  assert.equal(ok.length, 6 * 6 * 6 - 1, "none or five from each dice, less no roll at all");
+  for (const r of ok) assert.ok(finishable(r, 301), `${r} can't finish`);
+});
+test("on a finish, every score from 2 to 170 can be won with some fresh roll, whatever dice are in play", () => {
+  for (const d of DICE) for (let left = 2; left <= 170; left++) assert.ok(SIDES.filter(s => s.die === d.key).some(s => finishable([s.key], left)), `${d.key} ${left}`);
+});
+
+const say = (o: DiceOptions, m: Match, ...ds: D[]) => ds.reduce((x, d) => play(o, x, d), m);
+test("Counter Attack: on to everyone else, past the start, nothing on a bust, and nobody's average moves", () => {
+  const o = opt(); let m = setRoll(o, newMatch(o, 3), ["counter"]);
+  m = say(o, m, T(20), T(20), S(20));
+  assert.equal(m.phase, "splash"); assert.deepEqual(m.seats.map(s => s.left), [361, 641, 641]); assert.deepEqual(m.seats.map(s => s.darts), [3, 0, 0]);
+  m = carryOn(o, m); assert.deepEqual([m.phase, m.turn], ["roll", 1]);
+  let b: Match = { ...newMatch(o, 3), seats: newMatch(o, 3).seats.map((s, i) => ({ ...s, left: i ? 200 : 30 })) };
+  b = say(o, setRoll(o, b, ["counter"]), S(20), S(20)); assert.deepEqual([b.seats.map(s => s.left), b.phase, b.turn, b.seats[0].busts], [[30, 200, 200], "roll", 1, 1]);
+});
+test("a roll for the leg stays on, gives way on a finish, comes back if you're knocked above it, and goes with the leg", () => {
+  const o = opt({ every: "leg", legs: 2 }); let m = setRoll(o, newMatch(o, 2), ["extra_turn"]);
+  m = say(o, m, T(20), T(20), T(20), M, M, M); assert.deepEqual([m.phase, m.turn, m.seats[0].darts], ["roll", 1, 6]);
+  m = say(o, setRoll(o, m, ["kneel"]), M, M, M); assert.deepEqual([m.phase, m.turn, m.roll], ["throw", 0, ["extra_turn"]], "no second roll");
+  assert.equal(rollAgain(o, m), m, "a kept roll can't be changed");
+  m = say(o, m, T(20), T(20), T(20), M, M, M); assert.equal(m.seats[0].left, 141);
+  m = say(o, m, M, M, M); assert.deepEqual([m.phase, m.turn], ["roll", 0], "on a finish: fresh roll");
+  m = setRoll(o, m, ["even"]); assert.deepEqual(m.seats[0].held, ["extra_turn"], "the long one is kept in the background");
+  m = say(o, m, M, M, M); assert.equal(m.turn, 1);
+  m = { ...m, seats: m.seats.map((s, i) => (i ? s : { ...s, left: 300 })) }; m = say(o, m, M, M, M); assert.deepEqual([m.phase, m.roll], ["throw", ["extra_turn"]]);
+  m = { ...m, seats: m.seats.map((s, i) => (i ? s : { ...s, left: 40 })), visit: startVisit(["extra_turn"], 40) }; m = play(o, m, Db(20));
+  assert.deepEqual([m.phase, m.splash, m.turn, m.leg], ["splash", { kind: "leg", by: 0, set: false }, 1, 2]);
+  m = carryOn(o, m); assert.deepEqual([m.phase, m.seats[0].held, m.seats.map(s => s.left)], ["roll", null, [501, 501]]);
+});
+test("sets, rolls for the set and the match, and the match being won", () => {
+  for (const every of ["set", "match"] as const) {
+    const o = opt({ every, legs: 2, sets: 2 }); let m = newMatch(o, 2); const log: string[] = [];
+    for (let guard = 0; m.phase !== "done" && guard < 400; guard++) {
+      if (m.phase === "splash") { m = carryOn(o, m); continue; }
+      if (m.phase === "roll") { log.push(`${m.set}.${m.legInSet}`); m = setRoll(o, m, ["kneel"]); continue; }
+      const left = m.visit!.left; m = play(o, m, m.turn === 1 ? M : left > 170 ? T(20) : route(m.roll, m.visit!)?.[0] ?? S(1));
+    }
+    assert.equal(m.winner, 0); assert.deepEqual([m.seats[0].sets, m.seats[1].sets, m.leg], [2, 0, 4]);
+    const second = log.filter(x => x.startsWith("2.")).length, firstLong = log.filter(x => x === "1.1").length;
+    assert.ok(firstLong > 0); assert.ok(second > 0);
+  }
+});
+test("rolling: right number of sides, one per dice, none that are left out; a wrong tap can be changed before a dart", () => {
+  const st = opt({ use: "stack", out: ["no_flights"] }), m = newMatch(st, 2);
+  assert.equal(rollReady(st, m, ["counter", "double_points"]), false); assert.equal(rollReady(st, m, ["counter", "even", "kneel"]), false); assert.equal(rollReady(st, m, ["counter", "double_points", "no_flights"]), false);
+  let r = setRoll(st, m, ["kneel", "counter", "double_points"]); assert.deepEqual(r.roll, ["counter", "double_points", "kneel"]);
+  assert.deepEqual(rollAgain(st, r).rolls, []); r = play(st, r, S(5)); assert.equal(rollAgain(st, r), r);
+  const long = opt({ every: "match", finishRoll: false }); assert.equal(rollReady(long, newMatch(long, 2), ["even"]), false);
+  const c = opt({ every: "leg" }); let h = setRoll(c, newMatch(c, 3), ["counter"]); h = carryOn(c, say(c, h, S(20), M, M)); assert.equal(rollReady(c, h, ["counter"]), false, "one Counter Attack at a time on a long roll");
+  assert.equal(rollReady(long, newMatch(long, 2), ["odd"]), true);
+});
+test("options from an old phone are made safe", () => {
+  assert.deepEqual(cleanOptions(null), DEFAULT_OPTIONS); assert.equal(cleanOptions({ every: "set", sets: 0 }).every, "match");
+  const all = cleanOptions({ dice: ["noob"], out: SIDES.map(s => s.key) }); assert.ok(SIDES.some(s => s.die === "noob" && !all.out.includes(s.key)), "a dice can't have nowhere to land");
+});
+test("a thousand random matches always end, with every sum right", () => {
+  let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647, pick = <A,>(a: A[]) => a[Math.floor(rnd() * a.length)];
+  for (let g = 0; g < 1000; g++) {
+    const o = cleanOptions({ start: pick([301, 501, 701]), dice: DICE.map(d => d.key).filter(() => rnd() < .6), use: pick(["stack", "choose"]), every: pick(["visit", "leg", "set", "match"]), finishRoll: rnd() < .5, placeWins: rnd() < .5, legs: pick([1, 2]), sets: pick([0, 0, 2]), out: rnd() < .3 ? [pick(SIDES).key] : [] });
+    const n = 2 + Math.floor(rnd() * 4); let m = newMatch(o, n), steps = 0;
+    while (m.phase !== "done" && steps++ < 40000) {
+      if (m.phase === "splash") m = carryOn(o, m);
+      else if (m.phase === "roll") {
+        const long = o.every !== "visit" && !(o.finishRoll && m.seats[m.turn].left <= 170), from = (d: string) => SIDES.filter(s => s.die === d && !blocked(o, s.key, long, heldByOthers(m))).map(s => s.key);
+        const roll = o.use === "stack" ? o.dice.map(d => pick(from(d))) : [pick(from(pick(o.dice)))]; const next = setRoll(o, m, roll); assert.notEqual(next, m); m = next;
+      } else {
+        const best = m.visit!.left <= 170 ? route(m.roll, m.visit!, o.placeWins)?.[0] : null;
+        const was = m, d = rnd() < .55 ? best ?? T(20) : pick(ALL); m = play(o, m, d);
+        if (m === was || m.note?.startsWith("A placed")) m = play(o, was, S(20));
+      }
+      assert.ok(m.seats.every(s => s.left >= 0 && s.left !== 1 && Number.isInteger(s.left)));
+    }
+    assert.equal(m.phase, "done", `never ended: ${JSON.stringify(o)}`);
+  }
+});
+test("the line under the scores says it plainly", () => {
+  assert.equal(brief(["extra_turn", "kneel"], startVisit([], 501)), "6 darts this visit. Throw kneeling or sitting.");
+  assert.equal(brief(["bonus50"], startVisit(["bonus50"], 40)), "Too low for the 50, so no bonus.");
+  for (const s of SIDES) assert.ok(brief([s.key], startVisit([s.key], 501)).length > 5, side(s.key).name);
+});

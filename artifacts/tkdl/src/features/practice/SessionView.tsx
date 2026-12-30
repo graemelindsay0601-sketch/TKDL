@@ -11,6 +11,7 @@ import { Report } from "@/features/tournaments/NightView";
 import { StatsBoard } from "@/features/tournaments/TournamentStats";
 import { leader } from "@/features/tournaments/match-stats";
 import { ScorecardView } from "@/components/session-history";
+import { DiceLookBack } from "@/components/dice-darts/DiceLookBack";
 import { ThrowsView } from "./ThrowsView";
 import { sessionRows, sessionScore, type PracticeSession } from "./session-rows";
 import "@/pages/tournaments/tournaments.css";
@@ -77,6 +78,7 @@ export function SessionView({ sessionId, onClose }: { sessionId: number; onClose
           {/* One player's darts on their own only split into legs when nobody else could end them. */}
           {!legs.length && !names[1] && !group && <ScorecardView session_data={s.session_data} game_type_key={s.game_type_key} p1_name={names[0]} />}
           {!legs.length && !!names[1] && (sd.dartLog?.length ?? 0) > 0 && <p className="tn-note pv-gap">The totals are right, but this older game's darts can't be split into legs for certain (a dart was undone, or part of it wasn't kept), so they're left out rather than guessed.</p>}
+          {sd.dice && <DiceLookBack dice={sd.dice} names={group ? group.map(g => g.name) : [names[0], names[1] ?? "Player 2"]} />}
           {!!s.throws?.length && <ThrowsView throws={s.throws} names={group ? group.map(g => g.name) : names[1] && (s.p2_name || s.throws.some(v => v[0] === 1)) ? [names[0], names[1]] : [names[0]]}
             winner={group ? (i => (i < 0 ? null : i))(group.findIndex(g => g.id === sd.winnerId)) : w === 0 || (w === 1 && s.p2_name) ? w : null} />}
           {!rows.length && !board && !s.throws?.length && <p className="tn-note pv-gap">{group ? "This group game was played before every player's darts were kept, so only the winner is saved." : "Only the result was saved for this game, not each dart."}</p>}

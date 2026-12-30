@@ -1,0 +1,314 @@
+/**
+ * Dice Darts: 501 with challenge dice (Graeme, 30 Dec 2026). The players roll real dice and tap the side they
+ * landed on; these are the rules that side puts on the visit. Pure, so every combination can be tested; the screens
+ * are in components/dice-darts.
+ *
+ * His choices: effects stack when more than one dice is rolled; a roll lasts for the visit, leg, set or match; from
+ * 170 down a long roll gives way to a fresh one every visit; Counter Attack hits everyone else and can go above the
+ * start; Double Points and +50 can win a leg, on a double as usual; Extra Turn is one visit of twice the darts.
+ */
+export type DieKey = "noob" | "casual" | "corrupt";
+export type Side =
+  | "single_use" | "extra_turn" | "even" | "odd" | "counter" | "place"
+  | "double_points" | "off_hand" | "bonus50" | "lose_dart" | "extra_dart" | "double_in"
+  | "no_flights" | "flights_first" | "three_together" | "kneel" | "steps_back" | "bull_only";
+
+export type SideInfo = { key: Side; die: DieKey; name: string; face: [string, string?]; rule: string; dare?: string; clear?: boolean };
+/** `rule` finishes "…this visit" sentences on its own; `dare` is what the thrower does; `clear` = keep people back. */
+export const SIDES: SideInfo[] = [
+  { key: "single_use", die: "noob", name: "Single Use", face: ["Single", "use"], rule: "Each number only scores once a visit" },
+  { key: "extra_turn", die: "noob", name: "Extra Turn", face: ["Extra", "turn"], rule: "Twice the darts, all in one visit" },
+  { key: "even", die: "noob", name: "Even Only", face: ["Even", "only"], rule: "Only even numbers and the bull score" },
+  { key: "odd", die: "noob", name: "Odd Only", face: ["Odd", "only"], rule: "Only odd numbers and 25 score" },
+  { key: "counter", die: "noob", name: "Counter Attack", face: ["Counter", "attack"], rule: "What you score goes on everyone else too" },
+  { key: "place", die: "noob", name: "Place a Dart", face: ["Place", "a dart"], rule: "Put your first dart anywhere on the board", dare: "Place your first dart by hand" },
+  { key: "double_points", die: "casual", name: "Double Points", face: ["Double", "points"], rule: "Every dart counts double" },
+  { key: "off_hand", die: "casual", name: "Off Hand", face: ["Off", "hand"], rule: "Throw with your weaker hand", dare: "Throw with your weaker hand" },
+  { key: "bonus50", die: "casual", name: "Bullseye +50", face: ["Bullseye", "+50"], rule: "50 comes off before you throw" },
+  { key: "lose_dart", die: "casual", name: "Lose a Dart", face: ["Lose a", "dart"], rule: "Two darts instead of three" },
+  { key: "extra_dart", die: "casual", name: "Extra Dart", face: ["Extra", "dart"], rule: "Four darts instead of three" },
+  { key: "double_in", die: "casual", name: "Double In", face: ["Double", "in"], rule: "Nothing scores until you hit a double" },
+  { key: "no_flights", die: "corrupt", name: "No Flights", face: ["No", "flights"], rule: "Take your flights off", dare: "Take your flights off", clear: true },
+  { key: "flights_first", die: "corrupt", name: "Flights First", face: ["Flights", "first"], rule: "Throw with the flights pointing at the board", dare: "Throw flights first", clear: true },
+  { key: "three_together", die: "corrupt", name: "Three Together", face: ["Three", "together"], rule: "Throw your darts together from one hand", dare: "Throw your darts together, three at a time", clear: true },
+  { key: "kneel", die: "corrupt", name: "Kneeling", face: ["Kneel"], rule: "Throw kneeling or sitting", dare: "Throw kneeling or sitting" },
+  { key: "steps_back", die: "corrupt", name: "Two Steps Back", face: ["2 steps", "back"], rule: "Throw from two steps behind the line", dare: "Throw from two steps back" },
+  { key: "bull_only", die: "corrupt", name: "Bullseye Only", face: ["Bullseye", "only"], rule: "Only 25 and the bull score" },
+];
+export const side = (k: Side): SideInfo => SIDES.find(s => s.key === k)!;
+export const DICE: { key: DieKey; name: string }[] = [{ key: "noob", name: "Noob" }, { key: "casual", name: "Casual" }, { key: "corrupt", name: "Corrupt" }];
+export const sidesOf = (d: DieKey) => SIDES.filter(s => s.die === d);
+
+export type Every = "visit" | "leg" | "set" | "match";
+export type DiceOptions = {
+  start: 301 | 501 | 701;
+  dice: DieKey[];
+  /** Roll all of them and add the effects together, or roll whichever one you like each time. */
+  use: "stack" | "choose";
+  every: Every;
+  /** From 170 down, roll again every visit whatever `every` says. */
+  finishRoll: boolean;
+  /** Can the dart put in by hand (Place a Dart) win the leg? */
+  placeWins: boolean;
+  /** Sides nobody wants: land on one and roll again. */
+  out: Side[];
+  /** First to this many legs (in a set, when sets are played). */
+  legs: number;
+  /** First to this many sets; 0 = just legs. */
+  sets: number;
+};
+export const DEFAULT_OPTIONS: DiceOptions = { start: 501, dice: ["noob"], use: "stack", every: "visit", finishRoll: true, placeWins: true, out: [], legs: 1, sets: 0 };
+export const FINISH_FROM = 170;
+
+/** Options from a saved game or an old phone, made safe. */
+export function cleanOptions(x: unknown): DiceOptions {
+  const o = (x && typeof x === "object" ? x : {}) as Partial<DiceOptions>;
+  const dice = DICE.map(d => d.key).filter(k => Array.isArray(o.dice) && o.dice.includes(k));
+  const int = (n: unknown, lo: number, hi: number, d: number) => (Number.isInteger(n) && (n as number) >= lo && (n as number) <= hi ? n as number : d);
+  const out: DiceOptions = {
+    start: o.start === 301 || o.start === 701 ? o.start : 501, dice: dice.length ? dice : [...DEFAULT_OPTIONS.dice], use: o.use === "choose" ? "choose" : "stack",
+    every: o.every === "leg" || o.every === "set" || o.every === "match" ? o.every : "visit", finishRoll: o.finishRoll !== false, placeWins: o.placeWins !== false,
+    out: SIDES.map(s => s.key).filter(k => Array.isArray(o.out) && o.out.includes(k)), legs: int(o.legs, 1, 6, 1), sets: int(o.sets, 0, 5, 0),
+  };
+  if (out.every === "set" && !out.sets) out.every = "match";
+  // Every dice in play needs somewhere to land.
+  out.out = out.out.filter(k => !out.dice.includes(side(k).die) || sidesOf(side(k).die).some(s => !out.out.includes(s.key)));
+  return out;
+}
+
+/**
+ * Held for a whole leg, these can never finish it: an odd score only comes down by even amounts (Even Only, Double
+ * Points), or by 25s (Bullseye Only). Fine for one visit, or with fresh rolls on a finish. Otherwise: roll again.
+ */
+export const LONG_BLOCKED: Side[] = ["even", "double_points", "bull_only"];
+/**
+ * Why this side can't be used for this roll, or null when it can. `long`: it would be held past one visit; `held`: what
+ * the others are holding. Two people holding Counter Attack put on as much as they take off, so the leg never ends:
+ * only one can have it at a time.
+ */
+export function blocked(o: DiceOptions, k: Side, long: boolean, held: (Side[] | null)[] = []): "left_out" | "never_finishes" | "taken" | null {
+  if (o.out.includes(k)) return "left_out";
+  if (long && k === "counter" && held.some(h => h?.includes("counter"))) return "taken";
+  if (long && !o.finishRoll && LONG_BLOCKED.includes(k)) return "never_finishes";
+  return null;
+}
+
+// ── One visit ────────────────────────────────────────────────────────────────
+
+export type D = { segment: number; multiplier: number };
+export const isDouble = (d: D) => d.multiplier === 2;
+export const worth = (d: D) => (d.segment === 0 ? 0 : d.segment * d.multiplier);
+
+export function dartsFor(roll: Side[]): number {
+  const each = 3 + (roll.includes("extra_dart") ? 1 : 0) - (roll.includes("lose_dart") ? 1 : 0);
+  return roll.includes("extra_turn") ? each * 2 : each;
+}
+
+export type Visit = {
+  /** Score before the visit, before any +50. */
+  from: number; left: number; thrown: number;
+  /** Double In: hit one yet? */
+  open: boolean;
+  /** Single Use: numbers already hit. */
+  used: number[];
+  /** The 50 that came off at the start (0 when it wasn't rolled or wouldn't fit). */
+  bonus: number;
+};
+/** The +50 comes off first, so the numbers on screen are ordinary finishes. With 51 or less left it would bust you, so it's skipped. */
+export function startVisit(roll: Side[], left: number): Visit {
+  const bonus = roll.includes("bonus50") && left - 50 >= 2 ? 50 : 0;
+  return { from: left, left: left - bonus, thrown: 0, open: !roll.includes("double_in"), used: [], bonus };
+}
+
+/** What one dart takes off under these sides. */
+export function counts(roll: Side[], v: Visit, d: D): number {
+  if (d.segment === 0) return 0;
+  if (!v.open && !isDouble(d)) return 0;
+  // 25 is an odd number and the bull (50) an even one; any other bed goes by its number, so D5 is odd.
+  const even = d.segment === 25 ? isDouble(d) : d.segment % 2 === 0;
+  if (roll.includes("even") && !even) return 0;
+  if (roll.includes("odd") && even) return 0;
+  if (roll.includes("bull_only") && d.segment !== 25) return 0;
+  if (roll.includes("single_use") && v.used.includes(d.segment)) return 0;
+  return worth(d) * (roll.includes("double_points") ? 2 : 1);
+}
+
+export type Throw =
+  | { kind: "on" | "end"; visit: Visit; scored: number }
+  | { kind: "bust"; visit: Visit }
+  | { kind: "win"; visit: Visit; scored: number }
+  /** A placed dart that would win when that's switched off: put it somewhere else. */
+  | { kind: "refused" };
+
+/** One dart. "end" is the last of the visit; a bust ends it and puts the score back to before the visit. */
+export function throwDart(roll: Side[], v: Visit, d: D, placeWins = true): Throw {
+  const c = counts(roll, v, d), left = v.left - c, thrown = v.thrown + 1;
+  if (c > 0 && left === 0 && isDouble(d) && roll.includes("place") && v.thrown === 0 && !placeWins) return { kind: "refused" };
+  const next: Visit = { ...v, left, thrown, open: v.open || isDouble(d), used: d.segment && !v.used.includes(d.segment) ? [...v.used, d.segment] : v.used };
+  if (c > 0 && left === 0 && isDouble(d)) return { kind: "win", visit: next, scored: v.from };
+  if (c > 0 && left < 2) return { kind: "bust", visit: { ...next, left: v.from } };
+  return { kind: thrown >= dartsFor(roll) ? "end" : "on", visit: next, scored: v.from - left };
+}
+
+/** Everybody's score after a visit that wasn't a bust: Counter Attack puts it on all the others. */
+export function settle(roll: Side[], lefts: number[], p: number, left: number, scored: number): number[] {
+  return lefts.map((x, i) => (i === p ? left : roll.includes("counter") ? x + scored : x));
+}
+
+// ── The best way out ─────────────────────────────────────────────────────────
+
+/** How little a player minds each double to finish on, and each dart on the way: the usual choices cost least. */
+const OUT_COST: Record<number, number> = { 20: 0, 16: 0, 18: .8, 12: .8, 10: .8, 8: .8, 14: 1.2, 4: 1.2, 6: 1.2, 2: 1.6, 25: 5 };
+const DOUBLES = [20, 16, 18, 12, 10, 8, 14, 4, 6, 2, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1, 25].map(segment => ({ d: { segment, multiplier: 2 }, cost: OUT_COST[segment] ?? 2.8 }));
+const SETUP: { d: D; cost: number }[] = [
+  ...Array.from({ length: 20 }, (_, i) => 20 - i).flatMap(segment => [{ d: { segment, multiplier: 1 }, cost: .5 }, { d: { segment, multiplier: 3 }, cost: segment === 20 ? 3 : segment === 19 ? 3.2 : segment >= 17 ? 3.6 : 4.5 }, { d: { segment, multiplier: 2 }, cost: 6 }]),
+  { d: { segment: 25, multiplier: 1 }, cost: 2 }, { d: { segment: 25, multiplier: 2 }, cost: 6.5 },
+];
+export const dartName = (d: D) => (d.segment === 0 ? "Miss" : d.segment === 25 ? (d.multiplier === 2 ? "Bull" : "25") : `${d.multiplier === 3 ? "T" : d.multiplier === 2 ? "D" : ""}${d.segment}`);
+
+/** The darts that win from here with these sides: fewest first, then the ones a player would pick. null when there's no way in the darts left (looks up to three ahead). */
+export function route(roll: Side[], v: Visit, placeWins = true): D[] | null {
+  const have = Math.min(3, dartsFor(roll) - v.thrown), top = 60 * (roll.includes("double_points") ? 2 : 1);
+  type Way = { cost: number; ds: D[] } | null;
+  const memo = new Map<string, Way>();
+  const go = (at: Visit, k: number): Way => {
+    if (at.left > k * top) return null;
+    const key = `${k}|${at.left}|${at.open}|${at.thrown}|${roll.includes("single_use") ? at.used.join() : ""}`;
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    let best: Way = null;
+    if (k === 1) { for (const x of DOUBLES) if ((!best || x.cost < best.cost) && throwDart(roll, at, x.d, placeWins).kind === "win") best = { cost: x.cost, ds: [x.d] }; }
+    else for (const x of SETUP) {
+      if (best && x.cost >= best.cost) continue;
+      const t = throwDart(roll, at, x.d, placeWins);
+      if (t.kind !== "on" || (t.visit.left === at.left && t.visit.open === at.open)) continue;
+      const rest = go(t.visit, k - 1);
+      if (rest && (!best || x.cost + rest.cost < best.cost)) best = { cost: x.cost + rest.cost, ds: [x.d, ...rest.ds] };
+    }
+    memo.set(key, best);
+    return best;
+  };
+  for (let n = 1; n <= have; n++) { const w = go(v, n); if (w) return w.ds; }
+  return null;
+}
+
+// ── The match ────────────────────────────────────────────────────────────────
+
+export type Seat = {
+  left: number; legs: number; sets: number;
+  /** The roll they're keeping (leg, set or match). */
+  held: Side[] | null;
+  darts: number; scored: number; best: number; busts: number;
+};
+/** Shown between visits when something big happened. `lefts` before and after are per seat. */
+export type Splash =
+  | { kind: "counter"; by: number; scored: number; before: number[]; after: number[] }
+  | { kind: "leg"; by: number; set: boolean };
+export type Match = {
+  seats: Seat[]; turn: number; starter: number; leg: number; set: number; legInSet: number;
+  phase: "roll" | "throw" | "splash" | "done";
+  /** The sides on the visit being thrown. */
+  roll: Side[]; visit: Visit | null; darts: { d: D; c: number }[];
+  splash: Splash | null; note: string | null;
+  /** This visit's roll was made just now, not kept from an earlier visit. */
+  fresh: boolean;
+  /** Every roll of the match, in order: who, and what. */
+  rolls: [number, Side[]][]; winner: number | null;
+};
+
+const longRoll = (o: DiceOptions, left: number) => o.every !== "visit" && !(o.finishRoll && left <= FINISH_FROM);
+/** Does this player's next roll last longer than the visit? */
+export const rollIsLong = (o: DiceOptions, m: Match) => longRoll(o, m.seats[m.turn].left);
+
+/** Whoever is up: carry on with the roll they're keeping, or roll. */
+function beginTurn(o: DiceOptions, m: Match): Match {
+  const s = m.seats[m.turn];
+  const base = { ...m, darts: [], visit: null, roll: [] as Side[], fresh: false };
+  if (longRoll(o, s.left) && s.held) return { ...base, phase: "throw", roll: s.held, visit: startVisit(s.held, s.left) };
+  return { ...base, phase: "roll" };
+}
+
+export function newMatch(o: DiceOptions, players: number, first = 0): Match {
+  return beginTurn(o, {
+    seats: Array.from({ length: players }, () => ({ left: o.start, legs: 0, sets: 0, held: null, darts: 0, scored: 0, best: 0, busts: 0 })),
+    turn: first, starter: first, leg: 1, set: 1, legInSet: 1, phase: "roll", roll: [], visit: null, darts: [], splash: null, note: null, fresh: false, rolls: [], winner: null,
+  });
+}
+
+/** What everyone else is holding. */
+export const heldByOthers = (m: Match) => m.seats.filter((_, i) => i !== m.turn).map(s => s.held);
+/** How many sides this roll needs, and whether what's been tapped is allowed. */
+export function rollReady(o: DiceOptions, m: Match, picked: Side[]): boolean {
+  const long = rollIsLong(o, m), dice = new Set(picked.map(k => side(k).die));
+  return m.phase === "roll" && dice.size === picked.length && picked.every(k => o.dice.includes(side(k).die) && !blocked(o, k, long, heldByOthers(m)))
+    && picked.length === (o.use === "stack" ? o.dice.length : 1);
+}
+export function setRoll(o: DiceOptions, m: Match, picked: Side[]): Match {
+  if (!rollReady(o, m, picked)) return m;
+  const roll = SIDES.map(s => s.key).filter(k => picked.includes(k)), s = m.seats[m.turn], long = rollIsLong(o, m);
+  return { ...m, phase: "throw", roll, visit: startVisit(roll, s.left), note: null, fresh: true, rolls: [...m.rolls, [m.turn, roll]],
+    seats: long ? m.seats.map((x, i) => (i === m.turn ? { ...x, held: roll } : x)) : m.seats };
+}
+/** Tapped the wrong side: only before the first dart. */
+export function rollAgain(o: DiceOptions, m: Match): Match {
+  if (m.phase !== "throw" || m.darts.length || !m.fresh) return m;
+  return { ...m, phase: "roll", roll: [], visit: null, rolls: m.rolls.slice(0, -1), seats: m.seats.map((x, i) => (i === m.turn && longRoll(o, x.left) ? { ...x, held: null } : x)) };
+}
+
+const nextSeat = (m: Match, from: number) => (from + 1) % m.seats.length;
+
+export function play(o: DiceOptions, m: Match, d: D): Match {
+  if (m.phase !== "throw" || !m.visit) return m;
+  const p = m.turn, t = throwDart(m.roll, m.visit, d, o.placeWins);
+  if (t.kind === "refused") return { ...m, note: "A placed dart can't win it. Put it somewhere else." };
+  const darts = [...m.darts, { d, c: counts(m.roll, m.visit, d) }];
+  const mine = (f: (s: Seat) => Partial<Seat>) => m.seats.map((s, i) => (i === p ? { ...s, ...f(s) } : s));
+  if (t.kind === "on") return { ...m, visit: t.visit, darts, note: null };
+  const threw = t.visit.thrown;
+  if (t.kind === "bust") {
+    const seats = mine(s => ({ darts: s.darts + threw, busts: s.busts + 1 }));
+    return beginTurn(o, { ...m, seats, turn: nextSeat(m, p), note: "bust" });
+  }
+  if (t.kind === "end") {
+    const before = m.seats.map(s => s.left), after = settle(m.roll, before, p, t.visit.left, t.scored);
+    const seats = mine(s => ({ darts: s.darts + threw, scored: s.scored + t.scored, best: Math.max(s.best, t.scored) })).map((s, i) => ({ ...s, left: after[i] }));
+    const next = { ...m, seats, turn: nextSeat(m, p), note: null };
+    if (m.roll.includes("counter") && t.scored > 0) return { ...next, phase: "splash", splash: { kind: "counter", by: p, scored: t.scored, before, after }, darts: [], visit: null };
+    return beginTurn(o, next);
+  }
+  // Leg won.
+  let seats = mine(s => ({ left: 0, legs: s.legs + 1, darts: s.darts + threw, scored: s.scored + t.scored, best: Math.max(s.best, t.scored) }));
+  const wonSet = o.sets > 0 && seats[p].legs >= o.legs;
+  if (wonSet) seats = seats.map((s, i) => ({ ...s, legs: 0, sets: s.sets + (i === p ? 1 : 0) }));
+  const won = o.sets > 0 ? seats[p].sets >= o.sets : seats[p].legs >= o.legs;
+  if (won) return { ...m, seats, darts, visit: t.visit, phase: "done", winner: p, note: null };
+  const starter = nextSeat(m, m.starter);
+  // A new leg: a roll for the leg goes, one for the set goes when the set does, one for the match stays.
+  const drop = o.every === "leg" || (o.every === "set" && wonSet);
+  return { ...m, seats: seats.map(s => ({ ...s, left: o.start, held: drop ? null : s.held })), turn: starter, starter, leg: m.leg + 1,
+    set: m.set + (wonSet ? 1 : 0), legInSet: wonSet ? 1 : m.legInSet + 1, phase: "splash", splash: { kind: "leg", by: p, set: wonSet }, darts: [], visit: null, roll: [], note: null };
+}
+
+/** On from the splash screen to whoever is next. */
+export const carryOn = (o: DiceOptions, m: Match): Match => (m.phase === "splash" ? beginTurn(o, { ...m, splash: null }) : m);
+
+export const average = (s: Seat) => (s.darts ? (s.scored / s.darts) * 3 : 0);
+
+/** One line of what to do this visit, for the scorer. */
+export function brief(roll: Side[], v: Visit): string {
+  const n = dartsFor(roll), dares = roll.map(side).filter(s => s.dare).map(s => s.dare!);
+  const rules = roll.map(side).filter(s => !s.dare && !["extra_turn", "extra_dart", "lose_dart", "bonus50"].includes(s.key)).map(s => s.rule);
+  const bits = [n !== 3 ? `${n} darts this visit` : null, ...dares, ...rules, roll.includes("bonus50") ? (v.bonus ? "50 already off" : "Too low for the 50, so no bonus") : null].filter(Boolean) as string[];
+  return bits.map(b => `${b}.`).join(" ");
+}
+
+/** What a finished game keeps for the look-back (session_data.dice). */
+export type DiceRecord = { start: number; every: Every; seats: { legs: number; sets: number; avg: number; best: number; busts: number; darts: number }[]; rolls: [number, Side[]][] };
+export const record = (o: DiceOptions, m: Match): DiceRecord => ({ start: o.start, every: o.every, rolls: m.rolls.slice(0, 600),
+  seats: m.seats.map(s => ({ legs: s.legs, sets: s.sets, avg: Math.round(average(s) * 10) / 10, best: s.best, busts: s.busts, darts: s.darts })) });
+/** The same, read back from the server; null when it isn't one. */
+export function readRecord(x: unknown): DiceRecord | null {
+  const r = x as DiceRecord | null;
+  if (!r || !Array.isArray(r.seats) || !Array.isArray(r.rolls) || !r.seats.every(s => s && Number.isFinite(s.avg))) return null;
+  return { ...r, rolls: r.rolls.filter(e => Array.isArray(e) && Number.isInteger(e[0]) && Array.isArray(e[1])).map(e => [e[0], e[1].filter(k => SIDES.some(s => s.key === k))]) };
+}

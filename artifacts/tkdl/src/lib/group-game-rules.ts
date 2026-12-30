@@ -133,7 +133,7 @@ export function sequenceDart(key: string, seq: SeqTarget[], pos: number, d: Dart
 export const GROUP_MIN = 3, GROUP_MAX = 8;
 export function groupCapable(g: { key: string; engine: string; config?: string | null }): boolean {
   if (g.engine === "X01") return !g.key.startsWith("pairs_") && g.key !== "double_or_nothing";
-  if (g.engine === "Cricket" || g.engine === "Killer") return true;
+  if (g.engine === "Cricket" || g.engine === "Killer" || g.engine === "DiceDarts") return true;
   if (g.engine === "Sequence") return GROUP_SEQUENCE_KEYS.includes(g.key) || g.key.startsWith("shanghai");
   return GROUP_ROUND_KEYS.includes(g.key);
 }

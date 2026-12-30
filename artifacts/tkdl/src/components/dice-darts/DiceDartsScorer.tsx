@@ -1,0 +1,203 @@
+/**
+ * The Dice Darts scorer: roll the real dice, tap the side, throw. The rules are all in lib/dice-darts.ts; this draws
+ * them. Undo and resume come from the shared game state (useSnapState), and every dart is kept for each player.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MoreHorizontal } from "lucide-react";
+import type { Dart } from "@/lib/dartboard";
+import type { PracticeStats } from "@/lib/stats-types";
+import { useSnapState } from "@/lib/snap-state";
+import { useRecordedInput } from "@/lib/dart-recorder";
+import {
+  average, blocked, brief, carryOn, cleanOptions, counts, DICE, dartName, dartsFor, heldByOthers, newMatch, play, record, rollAgain, rollIsLong, rollReady, route, setRoll, side, sidesOf,
+  throwDart, type D, type DiceOptions, type DieKey, type Match, type Side,
+} from "@/lib/dice-darts";
+import { DieFace } from "./DieFace";
+import "@/lib/modern-x01.css";
+import "./dice-darts.css";
+
+const LASTS = { visit: "this visit", leg: "the whole leg", set: "the whole set", match: "the whole match" } as const;
+const toD = (d: { segment: number; multiplier: number }): D => ({ segment: d.segment, multiplier: d.segment ? d.multiplier : 1 });
+const why = { left_out: "Left out of this match. Roll again.", never_finishes: "This one could never finish the leg. Roll again.", taken: "Someone already has this. Roll again." } as const;
+
+export function DiceDartsScorer({ names, config, starter = 0, openRules, onWin, onAbandon, onPracticeStats }: {
+  names: string[]; config: unknown; starter?: number; openRules?: () => void;
+  onWin: (winnerIdx: number, detail?: string) => void; onAbandon: () => void; onPracticeStats?: (s: PracticeStats) => void;
+}) {
+  const o = useMemo(() => cleanOptions(config), [config]);
+  const [m, setM] = useSnapState<Match>("DiceDarts.match", () => newMatch(o, names.length, starter));
+  const [menu, setMenu] = useState(false);
+
+  const finish = (x: Match) => {
+    const w = x.winner!, by = o.sets > 0 ? "sets" as const : "legs" as const, tally = x.seats.map(s => s[by]), most = Math.max(...tally.filter((_, i) => i !== w));
+    onPracticeStats?.({ sessionData: { mode: "dice_darts", dice: record(o, x) } } as PracticeStats);
+    const how = tally[w] > 1 ? `${names[w]} won ${tally[w]}–${most} ${by}` : `${names[w]} won`;
+    onWin(w, `${how} · ${average(x.seats[w]).toFixed(1)} average`);
+  };
+  const dart = (d: D) => { const x = play(o, m, d); setM(x); if (x.phase === "done") finish(x); };
+  const rec = useRecordedInput(m.turn, m.darts.length, { onDart: d => dart(toD(d)), onMiss: () => dart({ segment: 0, multiplier: 1 }), onUndo: () => {} }, 8);
+  const throwIt = (d: Dart) => {
+    // A placed dart that isn't allowed to win was never thrown: say so, and don't write it down.
+    if (m.visit && throwDart(m.roll, m.visit, toD(d), o.placeWins).kind === "refused") { setM(play(o, m, toD(d))); return; }
+    rec.onDart(d);
+  };
+
+  // "Next player": the rest of the visit goes in as misses, one at a time.
+  const [misses, setMisses] = useState(0);
+  const missRef = useRef(rec.onMiss); missRef.current = rec.onMiss;
+  useEffect(() => { setMisses(0); }, [m.turn, m.phase]);
+  useEffect(() => { if (misses > 0) { setMisses(n => n - 1); missRef.current(); } }, [misses]);
+
+  const where = [o.sets ? `Set ${m.set}, leg ${m.legInSet}` : o.legs > 1 ? `Leg ${m.leg}` : `${o.start}`, o.sets ? `first to ${o.sets} sets` : o.legs > 1 ? `first to ${o.legs}` : null].filter(Boolean).join(", ");
+  const bustBy = m.note === "bust" ? (m.turn + names.length - 1) % names.length : null;
+  const common = { o, m, names, onUndo: rec.onUndo };
+  return (
+    <div className="mx-root dd-root" role="application" aria-label="Dice Darts scorer">
+      <div className="mx-col">
+        <header className="mx-head">
+          <button className="mx-icon" aria-label="Match menu" aria-expanded={menu} onClick={() => setMenu(x => !x)}><MoreHorizontal size={20} /></button>
+          <div className="mx-title"><span>Dice Darts</span><small>{where}</small></div>
+          <div className="mx-head-spacer" />
+        </header>
+        {menu && <div className="mx-menu" role="menu">
+          {openRules && <button role="menuitem" onClick={() => { setMenu(false); openRules(); }}>How to play</button>}
+          <button role="menuitem" className="danger" onClick={() => { setMenu(false); if (window.confirm("Abandon this match?")) onAbandon(); }}>Abandon match</button>
+          <button role="menuitem" className="close" onClick={() => setMenu(false)}>Close</button>
+        </div>}
+        {m.phase === "roll" ? <RollScreen key={`${m.rolls.length}-${m.turn}`} {...common} bustBy={bustBy} onRoll={picked => setM(setRoll(o, m, picked))} />
+          : m.phase === "splash" ? <SplashScreen {...common} onGo={() => setM(carryOn(o, m))} />
+          : <ThrowScreen {...common} busy={misses > 0 || m.phase === "done"} bustBy={bustBy} onDart={throwIt} onMiss={rec.onMiss} onRest={() => setMisses(Math.max(1, dartsFor(m.roll) - m.darts.length))} onChange={() => setM(rollAgain(o, m))} />}
+      </div>
+    </div>
+  );
+}
+
+type Shared = { o: DiceOptions; m: Match; names: string[]; onUndo: () => void };
+
+// ── Roll ─────────────────────────────────────────────────────────────────────
+
+function RollScreen({ o, m, names, onUndo, bustBy, onRoll }: Shared & { bustBy: number | null; onRoll: (picked: Side[]) => void }) {
+  const long = rollIsLong(o, m), left = m.seats[m.turn].left, held = heldByOthers(m);
+  const [picked, setPicked] = useState<Side[]>([]);
+  const [die, setDie] = useState<DieKey>(o.dice[0]);
+  const [told, setTold] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const many = o.use === "stack" && o.dice.length > 1, choose = o.use === "choose" && o.dice.length > 1;
+  const shown = many ? o.dice : [choose ? die : o.dice[0]];
+  const tap = (k: Side) => {
+    const no = blocked(o, k, long, held);
+    if (no) { setTold(`${side(k).name}: ${why[no].charAt(0).toLowerCase()}${why[no].slice(1)}`); return; }
+    setTold(null);
+    // On to the next dice, on a screen too short to show them all.
+    if (many) { const d = side(k).die, next = o.dice.find(x => x !== d && !picked.some(y => side(y).die === x)); if (next) box.current?.querySelector(`section.${next}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    setPicked(p => (p.includes(k) ? p.filter(x => x !== k) : [...(many ? p.filter(x => side(x).die !== side(k).die) : []), k]));
+  };
+  const rollForMe = () => {
+    const from = (d: DieKey) => sidesOf(d).map(s => s.key).filter(k => !blocked(o, k, long, held)), any = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+    setTold(null); setPicked(many ? o.dice.map(d => any(from(d))) : [any(from(shown[0]))]);
+  };
+  const ready = rollReady(o, m, picked), info = picked.map(side);
+  const rolled = m.rolls.length > 0;
+  return (
+    <div className={`dd-roll${many ? " many" : ""} die-${shown[0]}`}>
+      <div className="dd-ask">
+        <h1>{names[m.turn]}, roll</h1>
+        <p>{bustBy !== null ? <b className="bust">{names[bustBy]} bust. </b> : null}{left} left. {many ? `Roll ${o.dice.length === 3 ? "all three" : "both"} and tap where they landed.` : "Tap the side it landed on."}</p>
+        {o.every !== "visit" && <p className="dd-lasts">{long ? `It stays on you for ${LASTS[o.every]}.` : "You're on a finish, so it's just for this visit."}</p>}
+      </div>
+      {choose && <div className="dd-tabs" role="tablist" aria-label="Which dice">{o.dice.map(d => <button key={d} role="tab" aria-selected={die === d} className={`${d}${die === d ? " on" : ""}`} onClick={() => { setDie(d); setPicked([]); setTold(null); }}>{DICE.find(x => x.key === d)!.name}</button>)}</div>}
+      <div ref={box} className={`dd-dice n${shown.length}`}>
+        {shown.map(d => (
+          <section key={d} className={d} aria-label={`${DICE.find(x => x.key === d)!.name} dice`}>
+            {many && <h2>{DICE.find(x => x.key === d)!.name}</h2>}
+            <div className="dd-faces">{sidesOf(d).map(s => {
+              const no = blocked(o, s.key, long, held);
+              return <button key={s.key} className={`${picked.includes(s.key) ? "on" : ""}${no ? " no" : ""}`} aria-pressed={picked.includes(s.key)} aria-label={`${s.name}. ${no ? why[no] : s.rule}`} onClick={() => tap(s.key)}><DieFace k={s.key} /></button>;
+            })}</div>
+          </section>
+        ))}
+      </div>
+      <div className="dd-told" aria-live="polite">{told ?? (info.length ? info.map(s => <span key={s.key} className={s.die}><b>{s.name}</b> {s.rule}</span>) : <span className="dd-hint">{many ? "One side for each dice" : "Its rule shows here"}</span>)}</div>
+      <button className="dd-go" disabled={!ready} onClick={() => onRoll(picked)}>Start throwing</button>
+      <div className="dd-small"><button disabled={!rolled} onClick={onUndo}>Undo last dart</button><button onClick={rollForMe}>No dice? Roll for me</button></div>
+    </div>
+  );
+}
+
+// ── Throw ────────────────────────────────────────────────────────────────────
+
+function Scores({ o, m, names }: Shared | Omit<Shared, "onUndo">) {
+  const n = names.length;
+  return (
+    <div className={`dd-scores${n > 2 ? " lots" : ""}`} style={{ ["--n" as string]: n > 4 ? Math.ceil(n / 2) : n }}>
+      {names.map((nm, i) => { const s = m.seats[i], on = i === m.turn, sides = on ? m.roll : s.held ?? []; return (
+        <div key={i} className={`mx-card${on ? " is-on" : ""}`}>
+          <div className="mx-card-top"><span className="mx-name">{nm}</span><span className="dd-dots">{sides.map(k => <i key={k} className={side(k).die} title={side(k).name} />)}</span></div>
+          <div className="mx-score">{on && m.visit ? m.visit.left : s.left}</div>
+          <span className="mx-last">{o.sets ? `${s.sets}–${s.legs}` : o.legs > 1 ? `${s.legs} ${s.legs === 1 ? "leg" : "legs"}` : null}{(o.sets || o.legs > 1) && " · "}{n > 2 ? "" : "Avg "}<b>{s.darts ? average(s).toFixed(1) : "–"}</b></span>
+        </div>); })}
+    </div>
+  );
+}
+
+function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest, onChange }: Shared & {
+  busy: boolean; bustBy: number | null; onDart: (d: Dart) => void; onMiss: () => void; onRest: () => void; onChange: () => void;
+}) {
+  const [mult, setMult] = useState<1 | 2 | 3>(1);
+  const v = m.visit!, n = dartsFor(m.roll), sides = m.roll.map(side);
+  useEffect(() => { setMult(1); }, [m.darts.length, m.turn]);
+  const way = useMemo(() => (v.left <= 340 && m.phase === "throw" ? route(m.roll, v, o.placeWins) : null), [m.roll, v, o.placeWins, m.phase]);
+  const fire = (segment: number, multiplier: 1 | 2 | 3) => { if (busy) return; onDart({ segment, multiplier, value: segment * multiplier, label: dartName({ segment, multiplier }) }); setMult(1); };
+  const dead = (segment: number, multiplier: number) => counts(m.roll, v, { segment, multiplier }) === 0 && !(multiplier === 2 && !v.open);
+  const next = way?.[0], placing = m.roll.includes("place") && v.thrown === 0;
+  const sofar = m.seats[m.turn].left - v.left, togo = n - v.thrown;
+  const note = m.note && m.note !== "bust" ? m.note : way ? `${way.map(dartName).join("  ")} to win`
+    : v.thrown ? `${sofar} so far, ${togo} ${togo === 1 ? "dart" : "darts"} left` : bustBy !== null ? `${names[bustBy]} bust, still on ${m.seats[bustBy].left}` : placing ? "Place your first dart, then tap where it is" : `${n} darts`;
+  return (
+    <>
+      <Scores o={o} m={m} names={names} />
+      <div className="dd-now">
+        <div className="dd-chips">{sides.map(s => <span key={s.key} className={s.die}><i />{s.name}</span>)}
+          {m.fresh && !m.darts.length && <button onClick={onChange}>Change</button>}</div>
+        <p>{brief(m.roll, v)}{sides.some(s => s.clear) && <b> Keep everyone well back.</b>}</p>
+      </div>
+      <div className="dd-slots" style={{ ["--n" as string]: n }} aria-live="polite">
+        {Array.from({ length: n }, (_, i) => { const x = m.darts[i]; return <div key={i} className={x ? x.c || !x.d.segment ? "done" : "done nil" : i === m.darts.length ? "next" : ""}>{x ? dartName(x.d) : i + 1}</div>; })}
+      </div>
+      <div className={`dd-note${m.note ? " bust" : ""}${way ? " way" : ""}`}>{note}</div>
+      <div className="mx-mult" role="group" aria-label="Ring">
+        {([1, 2, 3] as const).map(x => <button key={x} className={`m${x}${mult === x ? " on" : ""}`} aria-pressed={mult === x} disabled={busy} onClick={() => setMult(mult === x ? 1 : x)}>{["Single", "Double", "Treble"][x - 1]}</button>)}
+      </div>
+      <div className={`mx-grid mult-${mult}`}>
+        {Array.from({ length: 20 }, (_, i) => 20 - i).map(s => <button key={s} disabled={busy} className={`${next?.segment === s && next.multiplier === mult ? "hi" : ""}${dead(s, mult) ? " dd-dead" : ""}`} onClick={() => fire(s, mult)}><span>{s}</span></button>)}
+      </div>
+      <div className="mx-row4">
+        <button className={`bull25${next?.segment === 25 && next.multiplier === 1 ? " hi" : ""}${dead(25, 1) ? " dd-dead" : ""}`} disabled={busy} onClick={() => fire(25, 1)}>25</button>
+        <button className={`bull50${next?.segment === 25 && next.multiplier === 2 ? " hi" : ""}${dead(25, 2) ? " dd-dead" : ""}`} disabled={busy} onClick={() => fire(25, 2)}>Bull</button>
+        <button className="ghost" disabled={busy} onClick={onMiss}>Miss</button>
+        <button className="ghost" onClick={onUndo}>Undo</button>
+      </div>
+      <button className="mp-next dd-next" disabled={busy} onClick={onRest}>{v.thrown ? "Next player" : "No score"}</button>
+    </>
+  );
+}
+
+// ── Between visits ───────────────────────────────────────────────────────────
+
+function SplashScreen({ o, m, names, onUndo, onGo }: Shared & { onGo: () => void }) {
+  const s = m.splash!, up = names[m.turn], over = s.kind === "counter" ? s.after.map((x, i) => (x > o.start ? names[i] : "")).filter(Boolean) : [];
+  return (
+    <div className={`dd-splash ${s.kind}${names.length > 4 ? " lots" : ""}`}>
+      {s.kind === "counter" ? <>
+        <div className="dd-boom"><DieFace k="counter" /><p>{names[s.by]} scores</p><strong>{s.scored}</strong></div>
+        <ul>{names.map((nm, i) => <li key={i} className={i === s.by ? "by" : ""}><b>{nm}</b><s>{s.before[i]}</s><strong>{s.after[i]}</strong></li>)}</ul>
+        {over.length > 0 && <p className="dd-over">{over.join(over.length > 2 ? ", " : " and ")} {over.length > 1 ? "are" : "is"} above {o.start}.</p>}
+      </> : <>
+        <div className="dd-boom"><p>{s.set ? "Set and leg to" : "Leg to"}</p><strong className="nm">{names[s.by]}</strong></div>
+        <ul>{names.map((nm, i) => <li key={i} className={i === s.by ? "by" : ""}><b>{nm}</b><span>{o.sets ? `${m.seats[i].sets} ${m.seats[i].sets === 1 ? "set" : "sets"}, ${m.seats[i].legs} ${m.seats[i].legs === 1 ? "leg" : "legs"}` : `Average ${average(m.seats[i]).toFixed(1)}`}</span>{!o.sets && <strong>{m.seats[i].legs}</strong>}</li>)}</ul>
+      </>}
+      <button className="dd-go" onClick={onGo}>{up} is up</button>
+      <div className="dd-small"><button onClick={onUndo}>Undo last dart</button></div>
+    </div>
+  );
+}

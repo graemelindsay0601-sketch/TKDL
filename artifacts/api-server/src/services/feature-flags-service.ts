@@ -25,6 +25,7 @@ export const FEATURES = {
   H2H_DEPTH: "h2h_depth",
   MATCH_OF_THE_WEEK: "match_of_the_week",
   GAUNTLET: "gauntlet",
+  DICE_DARTS: "dice_darts",
   AIM_RECORDING: "aim_recording",
   CALLER_VOICE: "caller_voice",
   LATE_JOINERS: "late_joiners",
@@ -128,6 +129,12 @@ export async function initializeFeatureFlags() {
         enabled: false,
         adminTestMode: true,
         description: "The Gauntlet - best of 3 games (501, Around the World, Cricket) after a bull-up (admin preview only until switched live for everyone)",
+      },
+      {
+        featureName: FEATURES.DICE_DARTS,
+        enabled: false,
+        adminTestMode: true,
+        description: "Dice Darts - 301/501/701 in Practice with challenge dice: roll the real dice, tap the side, and the scorer applies it (admin preview only until switched live for everyone)",
       },
       {
         featureName: FEATURES.SCOUTING_REPORTS,

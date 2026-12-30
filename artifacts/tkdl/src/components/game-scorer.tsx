@@ -31,6 +31,7 @@ import { useNewScoringUI } from "@/lib/useNewScoringUI";
 import { useScorerStyle } from "@/lib/useScorerStyle";
 import { PartyClassicContext, PartyRulesContext } from "@/lib/modern-party";
 import { RulesModal } from "@/components/rules-modal";
+import { DiceDartsScorer } from "@/components/dice-darts/DiceDartsScorer";
 import { ArrowRight, Check, Crosshair, Radio, RotateCcw } from "lucide-react";
 import "./bull-up.css";
 import { GauntletScorer } from "./gauntlet/GauntletScorer";
@@ -296,7 +297,7 @@ function GameScorerInner({
   // they skip the bull-up rather than hand the bot's start to the human.
   // The Gauntlet handles its own throw order per game, and always starts with a bull-up (its first pick depends on it).
   const gauntlet = gameType.engine === "Gauntlet";
-  const swapless = gameType.engine === "X01" || gameType.engine === "Cricket" || gauntlet;
+  const swapless = gameType.engine === "X01" || gameType.engine === "Cricket" || gameType.engine === "DiceDarts" || gauntlet;
   const isBullUpApplicable = (!!bullUp || gauntlet) && !soloMode && firstThrower === undefined && (swapless || !botConfig);
   const [starterIdx, setStarterIdx] = useSnapState<0 | 1 | null>("GameScorer.starterIdx", () => initialRecovery?.starterIdx ?? firstThrower ?? (isBullUpApplicable ? null : 0));
   // Shadow: when the game ends, each human seat's darts go to that player's Shadow. Non-X01/Cricket
@@ -392,6 +393,11 @@ function GameScorerInner({
   if (gameType.engine === "TeamCricket" && teamNames) {
     return <TeamCricketScorer teamNames={orderedTeams!} cutThroat={!!cfg.cutThroat} onWin={win} onAbandon={onAbandon} onLiveState={live} turnOrder={teamTurnOrder}
       initialRecovery={initialRecovery?.engine === "TeamCricket" ? initialRecovery.state : undefined} onRecoveryState={onRecoveryState ? reportTeamCricketRecovery : undefined} newScoringUI={party} />;
+  }
+
+  // Dice Darts, for any number of players.
+  if (gameType.engine === "DiceDarts") {
+    return <DiceDartsScorer names={playerNames && playerNames.length > 1 ? playerNames : [p1Name, p2Name]} config={cfg} starter={starterIdx} openRules={() => setRulesOpen(true)} onWin={win} onAbandon={onAbandon} onPracticeStats={onPracticeStats} />;
   }
 
   // Practice group games (3–8 players on one device).
