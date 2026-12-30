@@ -1,4 +1,4 @@
-import { useSnapState } from "./snap-state";
+import { useSnapRef, useSnapState } from "./snap-state";
 /**
  * Game engine scorer components — each handles its own state + dart input.
  * All scorers receive: p1Name, p2Name, config (parsed from game_type), onWin(0|1, detail?), onAbandon
@@ -822,7 +822,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
   const [history, setHistory]       = useSnapState<{ turn: 0|1; score: number; left: number; darts: Dart[]; boardMarkNotes?: BoardMarkVisitNote[]; leg?: number; openedBefore?: boolean }[]>("X01Scorer.history", () => initialRecovery?.history ?? []);
   // Every leg's visits for both players, kept for the end-of-game breakdown (shadow coach).
   const historyRef = useRef(history); historyRef.current = history;
-  const legLogRef = useRef<LegLog[]>(initialRecovery?.legLog ? [...initialRecovery.legLog] : []);
+  const legLogRef = useSnapRef<LegLog[]>("X01Scorer.legLog", () => initialRecovery?.legLog ? [...initialRecovery.legLog] : []);
   // Darts made up from a typed visit total, so the breakdown doesn't read made-up darts as real ones.
   const typedDartsRef = useRef(new WeakSet<Dart>());
   useEffect(() => {
@@ -971,9 +971,9 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
   const botTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   // Practice stat accumulators (refs = no re-render, always fresh in callbacks)
-  const p1StatsRef = useRef<X01StatsAccumulator>(initialRecovery?.p1Stats ?? { darts: 0, score: 0, s100s: 0, s140s: 0, s170s: 0, s180s: 0, coAttempts: 0, coHits: 0, dartLog: [] });
+  const p1StatsRef = useSnapRef<X01StatsAccumulator>("X01Scorer.p1Stats", () => (initialRecovery?.p1Stats ?? { darts: 0, score: 0, s100s: 0, s140s: 0, s170s: 0, s180s: 0, coAttempts: 0, coHits: 0, dartLog: [] }));
   // P2 stats — only meaningful in human-vs-human (no bot) sessions
-  const p2StatsRef = useRef<X01StatsAccumulator>(initialRecovery?.p2Stats ?? { darts: 0, score: 0, s100s: 0, s140s: 0, s170s: 0, s180s: 0, coAttempts: 0, coHits: 0, dartLog: [] });
+  const p2StatsRef = useSnapRef<X01StatsAccumulator>("X01Scorer.p2Stats", () => (initialRecovery?.p2Stats ?? { darts: 0, score: 0, s100s: 0, s140s: 0, s170s: 0, s180s: 0, coAttempts: 0, coHits: 0, dartLog: [] }));
   const isHumanVsHuman = !botConfig;
 
   const recoveryCallbackRef = useRef(onRecoveryState);
@@ -2675,7 +2675,7 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   const NUMS = numsProp ?? CRICKET_NUMS;
   // Every dart each player throws, for the league Cricket records. A game
   // resumed from recovery, or a Card Clash / Chaos Lab game, sends none.
-  const cricketGameLogRef = useRef<[GameDart[], GameDart[]]>([[], []]);
+  const cricketGameLogRef = useSnapRef<[GameDart[], GameDart[]]>("CricketScorer.gameLog", () => [[], []]);
   const cricketResumedRef = useRef(!!initialRecovery);
   // Shadow evidence (experimental): the ordered, post-undo dart stream for a standard one-leg
   // Cricket game between two people. Unverified; the server replays it before anything trusts it.
@@ -4651,7 +4651,7 @@ export function SequenceScorer({ p1Name, p2Name, config, gameKey, title, rules, 
   const [visitDarts, setVisitDarts] = useSnapState<Dart[]>("SequenceScorer.visitDarts", []);
   const [soloDarts, setSoloDarts]   = useSnapState<number>("SequenceScorer.soloDarts", 0);
   // Each player's darts, for the league Around the World records.
-  const seqGameLogRef = useRef<[GameDart[], GameDart[]]>([[], []]);
+  const seqGameLogRef = useSnapRef<[GameDart[], GameDart[]]>("SequenceScorer.gameLog", () => [[], []]);
   const logSeqDart = (d: Dart, advance: number, newVisit: boolean, onBull: boolean) =>
     seqGameLogRef.current[turn].push({ seg: d.segment, mult: d.multiplier, newVisit, advance, onBull });
   const seqGameStatsPayload = () => (gameKey === "around_the_world" || gameKey === "atw") && !soloMode

@@ -119,9 +119,9 @@ function simulate(logs: Record<Side, LogDart[]>, start: number, firstThrower: Si
       for (let k = 0; k < 3 && ptr[turn] < logs[turn].length; k++) {
         const d = logs[turn][ptr[turn]++]; n++;
         const after = rem[turn] - d.val;
-        if (after < 0 || after === 1 || (after === 0 && d.mult !== 2)) { bust = true; rem[turn] = before; break; }
+        if (after < 0 || after === 1 || (after === 0 && d.mult !== 2 && !d.typed)) { bust = true; rem[turn] = before; break; }
         rem[turn] = after;
-        if (after === 0) { winner = turn; finish = label(d); break; }
+        if (after === 0) { winner = turn; finish = d.typed ? null : label(d); break; }
       }
       visits.push({ by: turn, score: before - rem[turn], left: rem[turn], n, ...(bust ? { bust: true } : {}) });
       if (!winner) turn = other(turn);
@@ -133,9 +133,10 @@ function simulate(logs: Record<Side, LogDart[]>, start: number, firstThrower: Si
   return legs;
 }
 
-/** Rebuild an older match's legs from each player's darts, in throw order. Sets can't be recovered. */
-export function rebuildLegs(winnerDarts: LogDart[], loserDarts: LogDart[], start: number): MatchLog | null {
-  if (!winnerDarts.length || winnerDarts.some(d => d.typed) || loserDarts.some(d => d.typed)) return null;
+/** Rebuild an older match's legs from each player's darts, in throw order. Sets can't be recovered.
+ *  typed: also accept visits typed as a total (their scores are real; only the single darts are made up, so no finishing dart). */
+export function rebuildLegs(winnerDarts: LogDart[], loserDarts: LogDart[], start: number, opts: { typed?: boolean } = {}): MatchLog | null {
+  if (!winnerDarts.length || (!opts.typed && (winnerDarts.some(d => d.typed) || loserDarts.some(d => d.typed)))) return null;
   const wins = (legs: LegStory[]) => { const s = score({ format: null, legs, source: "rebuilt" }).legs; return s.W > s.L; };
   const results = (["W", "L"] as const).map(f => simulate({ W: winnerDarts, L: loserDarts }, start, f))
     .filter((legs): legs is LegStory[] => !!legs && wins(legs));

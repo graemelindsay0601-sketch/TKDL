@@ -12,6 +12,7 @@ import { logger } from "../lib/logger";
 import { TITLE_DEFINITIONS, getAllPlayerTitles, checkAndGrantTitles } from "../lib/titles";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { logAdminAction } from "../lib/adminAudit";
+import { practiceSeats } from "../lib/practice-seats";
 
 const progressCache = new Map<number, { data: unknown; expiresAt: number }>();
 const PROGRESS_TTL_MS = 60_000;
@@ -1053,11 +1054,11 @@ router.get("/players/:id/stats/spotlight", async (req, res): Promise<void> => {
           SELECT ps.id AS session_id, ps.game_type_name, ps.created_at,
                  (dart->>'val')::int AS val, ordinality::int AS pos,
                  COUNT(*) OVER (PARTITION BY ps.id)::int AS total_darts
-          FROM practice_sessions ps,
+          FROM ${practiceSeats} ps,
                jsonb_array_elements(ps.session_data->'dartLog') WITH ORDINALITY AS t(dart, ordinality)
           WHERE ps.player1_id = ${id}
             AND ps.session_data ? 'dartLog'
-            AND ps.p1_checkout_hits > 0
+            AND ps.p1_checkout_hits > 0 AND ps.winner_idx = 0
             AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01')
         ),
         last_visits AS (

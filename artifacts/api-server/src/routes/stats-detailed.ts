@@ -6,6 +6,7 @@ import { streakService } from "../services/streak-service";
 import { drillProgressService } from "../services/drill-progress-service";
 import { postMatchAnalysisService } from "../services/post-match-analysis-service";
 import { generatePracticeRoutine } from "./practice";
+import { practiceSeats } from "../lib/practice-seats";
 
 const router = Router();
 
@@ -701,7 +702,7 @@ router.get("/players/:id/stats/dart-profile", async (req, res) => {
     const result = await db.execute(sql`
       WITH darts AS (
         SELECT (dart->>'seg')::int AS seg
-        FROM practice_sessions ps,
+        FROM ${practiceSeats} ps,
              jsonb_array_elements(ps.session_data->'dartLog') AS t(dart)
         WHERE ps.player1_id = ${playerId} AND ps.session_data ? 'dartLog' AND NOT (dart ? 'typed')
       ),

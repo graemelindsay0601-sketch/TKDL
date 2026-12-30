@@ -16,7 +16,7 @@
  * Keys are "<Component>.<variable>", written by hand-free conversion, so two
  * scorers never share a key. Outside a provider useSnapState is just useState.
  */
-import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type Dispatch, type MutableRefObject, type ReactNode, type SetStateAction } from "react";
 
 export type SnapValues = Record<string, unknown>;
 
@@ -84,7 +84,14 @@ export function useSnapState<T>(key: string, init?: T | (() => T)): [T, Dispatch
   return [value, setValue];
 }
 
-
-
-
-
+/**
+ * A ref (each player's darts and running stats) that is kept with the match, so a game resumed after the
+ * phone closed the app still has the darts thrown before it. It is copied to the store after each render;
+ * the state change that comes with every dart is what saves it.
+ */
+export function useSnapRef<T>(key: string, init: () => T): MutableRefObject<T> {
+  const store = useContext(SnapCtx);
+  const [ref] = useState<MutableRefObject<T>>(() => ({ current: store && Object.prototype.hasOwnProperty.call(store.values, key) ? structuredClone(store.values[key]) as T : init() }));
+  useEffect(() => { if (store) store.values[key] = ref.current; });
+  return ref;
+}

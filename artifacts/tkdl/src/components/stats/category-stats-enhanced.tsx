@@ -3,6 +3,7 @@ import { TrendingUp, TrendingDown, Activity, Target, Dumbbell, Trophy, X, Chevro
 import { NoStatsEmptyState } from "@/components/empty-states";
 import { DartBoardHeatmap } from "./dart-board-heatmap";
 import { useSettings } from "@/hooks/use-settings";
+import { SessionView } from "@/features/practice/SessionView";
 
 type GameTypeCategory = "M501" | "Tour" | "Practice" | "League";
 type StatTab = "overall" | "trends" | "darts" | "sessions";
@@ -68,8 +69,7 @@ export function CategoryStatsEnhanced({ playerId }: CategoryStatsEnhancedProps) 
   const [coachDrills, setCoachDrills] = useState<CoachDrill[]>([]);
   const [loading, setLoading] = useState(false);
   const [window, setWindow] = useState<"7days" | "30days" | "90days" | "all">("all");
-  const [selectedSession, setSelectedSession] = useState<any>(null);
-  const [showSessionModal, setShowSessionModal] = useState(false);
+  const [selectedSession, setSelectedSession] = useState<number | null>(null);
 
   useEffect(() => {
     const fetchCategoryData = async () => {
@@ -269,29 +269,7 @@ export function CategoryStatsEnhanced({ playerId }: CategoryStatsEnhancedProps) 
             {sessions.slice(0, 10).map((session) => (
               <button
                 key={session.id}
-                onClick={() => {
-                  // The list item from /stats/category/:category/sessions never
-                  // carries dartLog (that field only exists on the dedicated
-                  // /stats/sessions/:sessionId detail response — see
-                  // getSessionDetail vs getCategorySessions in stats-service.ts),
-                  // so the modal's dartLog-gated section below silently never
-                  // rendered. Open the modal immediately with what we already
-                  // have, then fetch the real detail and merge in dartLog once
-                  // it arrives.
-                  setSelectedSession(session);
-                  setShowSessionModal(true);
-                  fetch(`/api/players/${playerId}/stats/sessions/${session.id}`)
-                    .then(res => (res.ok ? res.json() : null))
-                    .then(detail => {
-                      if (!detail) return;
-                      setSelectedSession((prev: any) =>
-                        prev && prev.id === session.id
-                          ? { ...prev, dartLog: detail.dartLog, avgDartValue: detail.avgDartValue }
-                          : prev
-                      );
-                    })
-                    .catch(err => console.error("Failed to load session dart log:", err));
-                }}
+                onClick={() => setSelectedSession(session.id)}
                 style={{
                   background: "rgba(255,255,255,0.02)",
                   border: "1px solid rgba(255,255,255,0.1)",
@@ -308,9 +286,9 @@ export function CategoryStatsEnhanced({ playerId }: CategoryStatsEnhancedProps) 
                 onMouseLeave={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.02)")}
               >
                 <div>
-                  <div style={{ fontWeight: "600", fontSize: "13px" }}>{session.gameType}</div>
+                  <div style={{ fontWeight: "600", fontSize: "13px" }}>{session.gameType}{session.opponent ? ` v ${session.opponent}` : ""}</div>
                   <div style={{ fontSize: "11px", color: "rgba(255,255,255,0.5)" }}>
-                    {new Date(session.createdAt).toLocaleDateString()} • {session.dartsThrown} darts • {session.p1_180s} 180s
+                    {[new Date(session.createdAt).toLocaleDateString("en-GB"), session.opponent && session.won !== null ? (session.won ? "Won" : "Lost") : null, session.dartsThrown != null ? `${session.dartsThrown} darts` : null, session.p1Score != null ? `${session.p1_180s ?? 0} 180s` : null].filter(Boolean).join(" • ")}
                   </div>
                 </div>
                 <ChevronRight size={14} style={{ color: "rgba(255,255,255,0.3)" }} />
@@ -458,72 +436,7 @@ export function CategoryStatsEnhanced({ playerId }: CategoryStatsEnhancedProps) 
         </div>
       )}
 
-      {/* Session Detail Modal */}
-      {showSessionModal && selectedSession && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: "rgba(0,0,0,0.8)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 1000,
-        }} onClick={() => setShowSessionModal(false)}>
-          <div style={{
-            background: "rgba(8,6,18,0.95)",
-            border: "1px solid rgba(255,255,255,0.1)",
-            borderRadius: "12px",
-            padding: "20px",
-            maxWidth: "500px",
-            maxHeight: "80vh",
-            overflow: "auto",
-            width: "90%",
-          }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ fontSize: "16px", fontWeight: "600" }}>Session Detail</h3>
-              <button onClick={() => setShowSessionModal(false)} style={{ background: "none", border: "none", cursor: "pointer", color: "rgba(255,255,255,0.5)" }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "16px" }}>
-              <StatCard label="Game Type" value={selectedSession.gameType} color="#fff" />
-              <StatCard label="Date" value={new Date(selectedSession.createdAt).toLocaleDateString()} color="#fff" />
-              <StatCard label="Darts Thrown" value={selectedSession.dartsThrown} color="#ffd24a" />
-              <StatCard label="180s" value={selectedSession.p1_180s} color="#ff005c" />
-              <StatCard label="Checkout Hits" value={selectedSession.p1CheckoutHits} color="#00e5a0" />
-              <StatCard label="Checkout Attempts" value={selectedSession.p1CheckoutAttempts} color="#a855f7" />
-            </div>
-
-            {selectedSession.dartLog && (
-              <div style={{ marginTop: "16px", padding: "12px", background: "rgba(255,255,255,0.02)", borderRadius: "6px" }}>
-                <div style={{ fontSize: "12px", fontWeight: "600", marginBottom: "8px", color: "rgba(255,255,255,0.7)" }}>Dart Log (First 100)</div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(20, 1fr)", gap: "4px" }}>
-                  {selectedSession.dartLog.slice(0, 100).map((dart: number, idx: number) => (
-                    <div key={idx} style={{
-                      aspectRatio: "1",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      background: dart === 20 ? "rgba(255,0,92,0.2)" : dart >= 15 ? "rgba(255,210,74,0.2)" : "rgba(255,255,255,0.05)",
-                      border: `1px solid ${dart === 20 ? "rgba(255,0,92,0.4)" : "rgba(255,255,255,0.1)"}`,
-                      borderRadius: "4px",
-                      fontSize: "10px",
-                      fontWeight: "600",
-                      color: dart === 20 ? "#ff005c" : "#fff",
-                    }}>
-                      {dart}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+      {selectedSession !== null && <SessionView sessionId={selectedSession} onClose={() => setSelectedSession(null)} />}
     </div>
   );
 }

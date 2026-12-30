@@ -14,6 +14,8 @@ import { quarantineOne, pendingConfirmations, respondToSession, setPracticePause
 import { myPracticeEvidence } from "../shadow/practice-x01-evidence-profile";
 
 import { practiceModeName } from "../lib/practice-mode-name";
+import { practiceSeats } from "../lib/practice-seats";
+import { sessionView, type SessionRow } from "../lib/practice-session-view";
 const router = Router();
 
 const SessionBody = z.object({
@@ -68,7 +70,7 @@ router.get("/practice/sessions/:id", async (req, res): Promise<void> => {
     `)).rows;
 
     if (!row) { res.status(404).json({ error: "Session not found" }); return; }
-    res.json(row);
+    res.json({ ...row, ...sessionView(row as unknown as SessionRow) });
   } catch (err) {
     req.log.error({ err }, "Failed to get practice session detail");
     res.status(500).json({ error: "Failed to get session" });
@@ -334,7 +336,7 @@ router.get("/players/:id/practice-stats", async (req, res): Promise<void> => {
         UNION ALL
         SELECT winner_idx = 1 AS won, p2_darts AS darts, p2_score AS score,
                p2_180s AS s180s, p2_checkout_attempts AS co_att, p2_checkout_hits AS co_hits
-        FROM practice_sessions WHERE player2_id = ${playerId} AND p2_darts IS NOT NULL
+        FROM practice_sessions WHERE player2_id = ${playerId}
       )
       SELECT
         COUNT(*)::int                                                          AS total_sessions,
@@ -458,7 +460,7 @@ router.get("/players/:id/practice-stats", async (req, res): Promise<void> => {
           CASE WHEN winner_idx IS NOT NULL THEN (winner_idx = 1) ELSE NULL END AS won,
           p2_darts AS darts, p2_score AS score, p2_180s AS s180s, created_at,
           p2_checkout_attempts AS co_att, p2_checkout_hits AS co_hits
-        FROM practice_sessions WHERE player2_id = ${playerId} AND p2_darts IS NOT NULL
+        FROM practice_sessions WHERE player2_id = ${playerId}
       )
       SELECT
         game_type_key,
@@ -493,11 +495,11 @@ router.get("/players/:id/practice-stats", async (req, res): Promise<void> => {
           (dart->>'val')::int               AS val,
           ordinality::int                    AS pos,
           COUNT(*) OVER (PARTITION BY ps.id)::int AS total_darts
-        FROM practice_sessions ps,
+        FROM ${practiceSeats} ps,
              jsonb_array_elements(ps.session_data->'dartLog') WITH ORDINALITY AS t(dart, ordinality)
         WHERE ps.player1_id = ${playerId}
           AND ps.session_data ? 'dartLog'
-          AND ps.p1_checkout_hits > 0
+          AND ps.p1_checkout_hits > 0 AND ps.winner_idx = 0 -- their last visit is the checkout only if they won
           AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01')
       ),
       last_visits AS (
@@ -541,11 +543,11 @@ router.get("/players/:id/checkouts", async (req, res): Promise<void> => {
           (dart->>'val')::int               AS val,
           ordinality::int                    AS pos,
           COUNT(*) OVER (PARTITION BY ps.id)::int AS total_darts
-        FROM practice_sessions ps,
+        FROM ${practiceSeats} ps,
              jsonb_array_elements(ps.session_data->'dartLog') WITH ORDINALITY AS t(dart, ordinality)
         WHERE ps.player1_id = ${playerId}
           AND ps.session_data ? 'dartLog'
-          AND ps.p1_checkout_hits > 0
+          AND ps.p1_checkout_hits > 0 AND ps.winner_idx = 0 -- their last visit is the checkout only if they won
           AND ps.game_type_key IN (SELECT key FROM game_types WHERE engine = 'X01')
       ),
       last_visits AS (
@@ -813,7 +815,7 @@ router.get("/admin/practice/stats", requireAdminSession, async (req, res): Promi
         ROUND(AVG(darts_thrown))::int                                       AS avg_darts,
         ROUND(AVG(duration_seconds))::int                                   AS avg_duration_secs,
         COALESCE(SUM(p1_180s), 0)::int                                      AS total_180s
-      FROM practice_sessions
+      FROM ${practiceSeats} ps
       GROUP BY game_type_key, game_type_name
       ORDER BY total_sessions DESC
     `);
@@ -828,7 +830,7 @@ router.get("/admin/practice/stats", requireAdminSession, async (req, res): Promi
           ELSE NULL END                                                     AS avg_three_dart,
         COALESCE(SUM(ps.p1_180s), 0)::int                                  AS total_180s
       FROM players p
-      JOIN practice_sessions ps ON ps.player1_id = p.id
+      JOIN ${practiceSeats} ps ON ps.player1_id = p.id
       GROUP BY p.id, p.name
       ORDER BY total_sessions DESC
       LIMIT 20
@@ -836,7 +838,7 @@ router.get("/admin/practice/stats", requireAdminSession, async (req, res): Promi
 
     const recent = await db.execute(sql`
       SELECT ps.*, p1.name AS player1_name, p2.name AS player2_name
-      FROM practice_sessions ps
+      FROM ${practiceSeats} ps
       LEFT JOIN players p1 ON p1.id = ps.player1_id
       LEFT JOIN players p2 ON p2.id = ps.player2_id
       ORDER BY ps.created_at DESC
@@ -878,7 +880,7 @@ router.get("/players/:id/shadow-bot-stats", async (req, res): Promise<void> => {
         WITH ranked AS (
           SELECT p1_darts, p1_score, p1_checkout_hits, p1_checkout_attempts,
             POWER(0.92, ROW_NUMBER() OVER (ORDER BY created_at DESC) - 1) AS w
-          FROM practice_sessions WHERE player1_id = ${playerId}
+          FROM ${practiceSeats} ps WHERE player1_id = ${playerId}
         )
         SELECT
           COALESCE(SUM(p1_darts), 0)::int                                              AS total_darts,
@@ -895,7 +897,7 @@ router.get("/players/:id/shadow-bot-stats", async (req, res): Promise<void> => {
       db.execute(sql`
         SELECT ps.game_type_key, MAX(gt.name) AS gt_name, MAX(NULLIF(ps.game_type_name, 'x')) AS saved_name,
                COUNT(*)::int AS sessions, COALESCE(SUM(ps.p1_darts), 0)::int AS darts
-        FROM practice_sessions ps LEFT JOIN game_types gt ON gt.key = ps.game_type_key
+        FROM ${practiceSeats} ps LEFT JOIN game_types gt ON gt.key = ps.game_type_key
         WHERE ps.player1_id = ${playerId}
         GROUP BY ps.game_type_key ORDER BY sessions DESC
       `),
@@ -984,7 +986,7 @@ router.get("/players/:id/shadow-bot-stats", async (req, res): Promise<void> => {
     const dartLogQ = await db.execute(sql`
       WITH dart_data AS (
         SELECT (dart->>'seg')::int AS seg, (dart->>'mult')::int AS mult, dart->>'phase' AS phase
-        FROM practice_sessions, jsonb_array_elements(session_data->'dartLog') AS dart
+        FROM ${practiceSeats} ps, jsonb_array_elements(session_data->'dartLog') AS dart
         WHERE player1_id = ${playerId} AND session_data ? 'dartLog' AND NOT (dart ? 'typed')
       )
       SELECT seg, mult, phase, COUNT(*)::int AS throws
@@ -1088,16 +1090,16 @@ router.get("/bots/leaderboard", async (req, res): Promise<void> => {
       WITH session_weights AS (
         SELECT player1_id, game_type_key, p1_darts, p1_score,
           POWER(0.92, ROW_NUMBER() OVER (PARTITION BY player1_id ORDER BY created_at DESC) - 1) AS w
-        FROM practice_sessions WHERE p1_darts > 0
+        FROM ${practiceSeats} ps WHERE p1_darts > 0
       )
       SELECT
         p.id   AS player_id,
         p.name AS player_name,
         p.status,
-        COALESCE((SELECT SUM(p1_darts)::int FROM practice_sessions WHERE player1_id = p.id), 0)
+        COALESCE((SELECT SUM(p1_darts)::int FROM ${practiceSeats} ps WHERE player1_id = p.id), 0)
           + COALESCE((SELECT SUM(CASE WHEN m.winner_id = p.id THEN COALESCE(m.winner_darts,0) ELSE COALESCE(m.loser_darts,0) END)::int
                       FROM matches m WHERE m.winner_id = p.id OR m.loser_id = p.id), 0) AS total_darts,
-        COALESCE((SELECT COUNT(*)::int      FROM practice_sessions WHERE player1_id = p.id), 0) AS total_sessions,
+        COALESCE((SELECT COUNT(*)::int      FROM ${practiceSeats} ps WHERE player1_id = p.id), 0) AS total_sessions,
         COUNT(DISTINCT sw.game_type_key)::int                                                   AS game_modes,
         COALESCE(
           SUM(sw.w * sw.p1_score) / NULLIF(SUM(sw.w * sw.p1_darts), 0),
@@ -1325,7 +1327,7 @@ router.get("/players/:id/bot-improvement-timeline", async (req, res): Promise<vo
         CASE WHEN SUM(p1_checkout_attempts) > 0
           THEN ROUND(SUM(p1_checkout_hits)::numeric / SUM(p1_checkout_attempts) * 100, 1)
           ELSE NULL END::float                                        AS checkout_pct
-      FROM practice_sessions
+      FROM ${practiceSeats} ps
       WHERE player1_id = ${playerId} AND p1_darts IS NOT NULL AND p1_darts > 0
       GROUP BY DATE_TRUNC('month', created_at)
       ORDER BY month ASC
@@ -1353,13 +1355,13 @@ export async function generatePracticeRoutine(playerId: number) {
           CASE WHEN SUM(p1_darts) > 0
             THEN ROUND(SUM(p1_score)::numeric * 3.0 / SUM(p1_darts), 1)
             ELSE NULL END::float                                                     AS avg_three_dart
-        FROM practice_sessions WHERE player1_id = ${playerId} AND p1_darts IS NOT NULL
+        FROM ${practiceSeats} ps WHERE player1_id = ${playerId} AND p1_darts IS NOT NULL
       `).then(r => r.rows),
 
       db.execute(sql`
         WITH raw_darts AS (
           SELECT ordinality, dart
-          FROM practice_sessions ps,
+          FROM ${practiceSeats} ps,
                jsonb_array_elements(ps.session_data->'dartLog') WITH ORDINALITY AS t(dart, ordinality)
           WHERE ps.player1_id = ${playerId}
             AND ps.session_data ? 'dartLog'
@@ -1391,7 +1393,7 @@ export async function generatePracticeRoutine(playerId: number) {
             (dart->>'seg')::int  AS seg,
             (dart->>'mult')::int AS mult,
             dart->>'phase'       AS phase
-          FROM practice_sessions ps,
+          FROM ${practiceSeats} ps,
                jsonb_array_elements(ps.session_data->'dartLog') AS t(dart)
           WHERE ps.player1_id = ${playerId}
             AND ps.session_data ? 'dartLog' AND NOT (dart ? 'typed')
@@ -1405,7 +1407,7 @@ export async function generatePracticeRoutine(playerId: number) {
 
       db.execute(sql`
         SELECT game_type_key, game_type_name, COUNT(*)::int AS sessions
-        FROM practice_sessions WHERE player1_id = ${playerId}
+        FROM ${practiceSeats} ps WHERE player1_id = ${playerId}
         GROUP BY game_type_key, game_type_name
         ORDER BY sessions ASC
         LIMIT 20
@@ -1640,7 +1642,7 @@ router.post("/shadow-bot/simulate", async (req, res): Promise<void> => {
         WITH ranked AS (
           SELECT p1_darts, p1_score, p1_checkout_hits, p1_checkout_attempts,
                  ROW_NUMBER() OVER (ORDER BY created_at DESC) AS rn
-          FROM practice_sessions WHERE player1_id = ${id} AND p1_darts > 0
+          FROM ${practiceSeats} ps WHERE player1_id = ${id} AND p1_darts > 0
         )
         SELECT
           pl.name,
@@ -1747,7 +1749,7 @@ router.get("/shadow-bot/league", async (req, res): Promise<void> => {
       WITH ranked AS (
         SELECT player1_id, p1_darts, p1_score, p1_checkout_hits, p1_checkout_attempts, p1_180s,
                ROW_NUMBER() OVER (PARTITION BY player1_id ORDER BY created_at DESC) AS rn
-        FROM practice_sessions
+        FROM ${practiceSeats} ps
         WHERE p1_darts IS NOT NULL AND p1_darts > 0 AND player1_id IS NOT NULL
       ),
       weighted AS (
@@ -1806,7 +1808,7 @@ router.get("/players/:id/session-source-summary", async (req, res): Promise<void
         CASE WHEN SUM(p1_darts) > 0
           THEN ROUND(SUM(p1_score)::numeric * 3.0 / SUM(p1_darts), 1) ELSE NULL END::float AS avg,
         COALESCE(SUM(p1_180s), 0)::int               AS s180s
-      FROM practice_sessions
+      FROM ${practiceSeats} ps
       WHERE player1_id = ${playerId}
       GROUP BY COALESCE(session_data->>'mode', 'practice')
     `);

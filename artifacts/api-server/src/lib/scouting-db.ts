@@ -7,6 +7,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { buildScoutingReport, scoutLeague, scoutNumbers, type ScoutLeague, type ScoutMatch, type ScoutReport, type ScoutCell } from "../shared/darts-rules/scouting.ts";
 import { ensureMatchDartLogs } from "../routes/match-darts";
+import { practiceSeats } from "./practice-seats";
 
 type Row = { winner_id: number; loser_id: number; game_type: string; played_at: string | Date; was_upset_win: boolean | null;
   winner_darts: number | null; winner_100s: number | null; winner_140s: number | null; winner_170s: number | null; winner_180s: number | null; winner_checkout_attempts: number | null; winner_checkout_hits: number | null;
@@ -50,7 +51,7 @@ export const resetScoutingCache = () => { cache = null; };
 async function cellsFor(id: number): Promise<ScoutCell[]> {
   await ensureMatchDartLogs().catch(() => {});
   const rows = (await db.execute(sql`SELECT (d->>'seg')::int seg, COALESCE((d->>'mult')::int, 1) mult, COUNT(*)::int n
-    FROM (SELECT jsonb_array_elements(session_data->'dartLog') d FROM practice_sessions WHERE player1_id = ${id} AND session_data ? 'dartLog'
+    FROM (SELECT jsonb_array_elements(session_data->'dartLog') d FROM ${practiceSeats} ps WHERE player1_id = ${id} AND session_data ? 'dartLog'
       UNION ALL SELECT jsonb_array_elements(CASE WHEN m.winner_id = ${id} THEN l.winner_darts ELSE l.loser_darts END) d
       FROM match_dart_logs l JOIN matches m ON m.id = l.match_id WHERE m.winner_id = ${id} OR m.loser_id = ${id}) t
     WHERE NOT (d ? 'typed') AND (d->>'seg') IS NOT NULL GROUP BY 1, 2`).catch(() => ({ rows: [] }))).rows as any[];

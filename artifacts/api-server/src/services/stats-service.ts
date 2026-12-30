@@ -1,5 +1,6 @@
-import { db, matchesTable, practiceSessionsTable, playersTable } from "@workspace/db";
+import { db, matchesTable, playersTable } from "@workspace/db";
 import { eq, and, desc, gte, sql as drizzleSql } from "drizzle-orm";
+import { practiceSeats } from "../lib/practice-seats";
 
 type TimeWindow = "7days" | "30days" | "90days" | "all";
 type GameTypeCategory = "M501" | "Tour" | "Practice" | "League";
@@ -459,7 +460,7 @@ export const statsService = {
           COUNT(*)::int AS frequency
         FROM (
           SELECT jsonb_array_elements(session_data->'dartLog') as dart
-          FROM practice_sessions
+          FROM ${practiceSeats} ps
           WHERE player1_id = ${playerId}
             AND session_data ? 'dartLog'
             AND ${categoryFilter}
@@ -502,55 +503,50 @@ export const statsService = {
     // any other category short-circuits to empty, matching prior behavior.
     if (category !== "M501" && category !== "Practice") return [];
 
-    const isM501 = drizzleSql`(${practiceSessionsTable.gameTypeKey} ILIKE '%M501%' OR ${practiceSessionsTable.gameTypeKey} ILIKE '%MASTER%')`;
-    const categoryCondition = category === "M501" ? isM501 : drizzleSql`NOT ${isM501}`;
+    const isM501 = drizzleSql`(game_type_key ILIKE '%M501%' OR game_type_key ILIKE '%MASTER%')`;
+    // From this player's side, whichever side they were picked on (it used to list Player 1 games only).
+    const sessions = (await db.execute(drizzleSql`SELECT s.id, s.game_type_name, s.duration_seconds, s.created_at, s.detail, s.winner_idx,
+        COALESCE(s.p1_darts, s.darts_thrown, (s.session_data->'gameStats'->(s.seat - 1)->>'darts')::int) AS darts,
+        s.p1_score, s.p1_180s, s.p1_checkout_hits, s.p1_checkout_attempts, o.name AS opponent
+      FROM ${practiceSeats} s LEFT JOIN players o ON o.id = s.player2_id
+      WHERE s.player1_id = ${playerId} AND ${category === "M501" ? isM501 : drizzleSql`NOT ${isM501}`}
+      ORDER BY s.created_at DESC LIMIT ${limit}`)).rows as Record<string, any>[];
 
-    const sessions = await db
-      .select()
-      .from(practiceSessionsTable)
-      .where(and(eq(practiceSessionsTable.player1Id, playerId), categoryCondition))
-      .orderBy(desc(practiceSessionsTable.createdAt))
-      .limit(limit);
-
-    return sessions.map(session => ({
-      id: session.id,
-      gameType: session.gameTypeName,
+    return sessions.map(s => ({
+      id: Number(s.id),
+      gameType: s.game_type_name,
       category,
-      dartsThrown: session.dartsThrown,
-      durationSeconds: session.durationSeconds,
-      p1Score: session.p1Score,
-      p1_180s: session.p1_180s,
-      p1CheckoutHits: session.p1CheckoutHits,
-      p1CheckoutAttempts: session.p1CheckoutAttempts,
-      createdAt: session.createdAt,
-      detail: session.detail,
+      opponent: s.opponent ?? null,
+      won: s.winner_idx == null ? null : Number(s.winner_idx) === 0,
+      dartsThrown: s.darts,
+      durationSeconds: s.duration_seconds,
+      p1Score: s.p1_score,
+      p1_180s: s.p1_180s,
+      p1CheckoutHits: s.p1_checkout_hits,
+      p1CheckoutAttempts: s.p1_checkout_attempts,
+      createdAt: s.created_at,
+      detail: s.detail,
     }));
   },
 
   // Get session detail
   async getSessionDetail(playerId: number, sessionId: number) {
-    const [session] = await db
-      .select()
-      .from(practiceSessionsTable)
-      .where(and(eq(practiceSessionsTable.id, sessionId), eq(practiceSessionsTable.player1Id, playerId)))
-      .limit(1);
-
+    const session = (await db.execute(drizzleSql`SELECT * FROM ${practiceSeats} s WHERE s.player1_id = ${playerId} AND s.id = ${sessionId}`)).rows[0] as Record<string, any> | undefined;
     if (!session) return null;
 
-    const sessionData = session.sessionData as any;
-    const dartLog = sessionData?.dartLog || [];
+    const dartLog: any[] = session.session_data?.dartLog ?? [];
 
     return {
-      id: session.id,
-      gameType: session.gameTypeName,
-      category: categorizeGameType(session.gameTypeKey || ""),
-      dartsThrown: session.dartsThrown,
-      durationSeconds: session.durationSeconds,
-      p1Score: session.p1Score,
+      id: Number(session.id),
+      gameType: session.game_type_name,
+      category: categorizeGameType(session.game_type_key || ""),
+      dartsThrown: session.p1_darts ?? session.darts_thrown,
+      durationSeconds: session.duration_seconds,
+      p1Score: session.p1_score,
       p1_180s: session.p1_180s,
-      p1CheckoutHits: session.p1CheckoutHits,
-      p1CheckoutAttempts: session.p1CheckoutAttempts,
-      createdAt: session.createdAt,
+      p1CheckoutHits: session.p1_checkout_hits,
+      p1CheckoutAttempts: session.p1_checkout_attempts,
+      createdAt: session.created_at,
       dartLog: dartLog.slice(0, 100).map((d: any) => d.val || d),
       avgDartValue: dartLog.length ? dartLog.reduce((sum: number, d: any) => sum + (d.val || 0), 0) / dartLog.length : 0,
     };
@@ -567,7 +563,7 @@ export const statsService = {
         CASE WHEN SUM(p1_darts) > 0
           THEN ROUND(SUM(p1_score)::numeric * 3.0 / SUM(p1_darts), 1)
           ELSE NULL END::float as avg_three_dart
-      FROM practice_sessions 
+      FROM ${practiceSeats} ps
       WHERE player1_id = ${playerId} AND p1_darts IS NOT NULL
     `);
 
