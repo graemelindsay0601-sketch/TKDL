@@ -1,3 +1,4 @@
+import { WinSceneHost } from "@/components/win-scene/WinSceneHost";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
@@ -323,6 +324,7 @@ export default function App() {
           <Toaster />
           <ClipToastHost />
           <LateSavesHost />
+          <WinSceneHost />
         </TooltipProvider>
       </AuthProvider>
     </QueryClientProvider>

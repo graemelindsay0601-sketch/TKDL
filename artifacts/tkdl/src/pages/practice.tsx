@@ -1,3 +1,4 @@
+import { useSceneGone } from "@/components/win-scene/WinSceneHost";
 import { GamePicker } from "@/components/game-picker";
 import { beats, drillScore, pbText, type PB } from "@/lib/drill-pb";
 import { PracticeBoardCam } from "@/components/practice-board-cam";
@@ -1040,6 +1041,7 @@ export function PracticeOverScreen({ result, data, stats, onBack, children }: {
   const currentPlayer = useCurrentPlayer();
   const cosmeticsCatalog = useCosmeticsCatalog();
   const [equippedThemeId, setEquippedThemeId] = useState<string | null>(null);
+  const sceneGone = useSceneGone();
   const [equippedEffectId, setEquippedEffectId] = useState<string | null>(null);
   useEffect(() => {
     if (!currentPlayer?.playerId) return;
@@ -1061,7 +1063,7 @@ export function PracticeOverScreen({ result, data, stats, onBack, children }: {
   const groupWinner = data.group ? data.group[result.winnerIdx] ?? null : null;
   const winnerId = groupWinner ? groupWinner.id : result.winnerIdx === 0 ? data.p1.id : data.p2?.id;
   const viewerWon = !!currentPlayer?.playerId && currentPlayer.playerId === winnerId;
-  const burstEffect = viewerWon ? checkoutEffect(cosmeticsCatalog.find(c => c.id === equippedEffectId)) : null;
+  const burstEffect = viewerWon && sceneGone ? checkoutEffect(cosmeticsCatalog.find(c => c.id === equippedEffectId)) : null;
 
   useEffect(() => {
     // From the first throw to the last. A game left open for hours says nothing about how long it took.

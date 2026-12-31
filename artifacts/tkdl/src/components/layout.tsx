@@ -1,6 +1,7 @@
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
 import { useFeature } from "@/lib/useFeature";
 import { useLiteMotion } from "@/lib/motion-mode";
+import { setWinScenes, winScenesOn } from "@/lib/win-scene";
 import { isCallerOn, setCallerOn, stopCalls, call as callerCall } from "@/lib/caller-pack";
 import { useOnlineAllowed } from "@/lib/online-access";
 import { Link, useLocation } from "wouter";
@@ -292,6 +293,8 @@ export function Layout({ children }: { children: ReactNode }) {
   const trainingOn = useFeature("training");
   const diceOn = useFeature("dice_darts");
   const autoscoreOn = useFeature("autoscore_lab");
+  const [scenes, setScenesState] = useState(winScenesOn);
+  useEffect(() => { const f = () => setScenesState(winScenesOn()); window.addEventListener("tkdl:win-scenes", f); return () => window.removeEventListener("tkdl:win-scenes", f); }, []);
   const [callerOn, setCallerOnState] = useState(() => isCallerOn());
   useEffect(() => {
     const sync = () => setCallerOnState(isCallerOn());
@@ -620,6 +623,19 @@ export function Layout({ children }: { children: ReactNode }) {
           <span className="flex-1 text-left" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.68rem", letterSpacing: "0.08em", fontWeight: 700 }}>LITE MODE</span>
           <span className="relative shrink-0" style={{ width: 30, height: 17, borderRadius: 9, background: liteOn ? "#38bdf8" : "rgba(255,255,255,0.18)" }}>
             <span className="absolute" style={{ top: 2, left: liteOn ? 15 : 2, width: 13, height: 13, borderRadius: "50%", background: "#fff" }} />
+          </span>
+        </>}
+      </button>
+
+      <button type="button" onClick={() => setWinScenes(!scenes)} role="switch" aria-checked={scenes}
+        className={`flex items-center gap-2 mx-2 my-1.5 px-3 py-2 rounded-xl transition-colors hover:bg-white/5 ${collapsed ? "justify-center px-2" : ""}`}
+        style={{ border: `1px solid ${scenes ? "rgba(255,210,74,0.4)" : "rgba(255,255,255,0.08)"}`, background: scenes ? "rgba(255,210,74,0.08)" : "rgba(255,255,255,0.02)", color: scenes ? "#ffe28a" : "rgba(255,255,255,0.55)" }}
+        title={scenes ? "Win scenes on: leg, set and match wins play full screen" : "Win scenes: play leg, set and match wins full screen"} aria-label="Win scenes">
+        <Trophy className="w-3.5 h-3.5 shrink-0" />
+        {!collapsed && <>
+          <span className="flex-1 text-left" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.68rem", letterSpacing: "0.08em", fontWeight: 700 }}>WIN SCENES</span>
+          <span className="relative shrink-0" style={{ width: 30, height: 17, borderRadius: 9, background: scenes ? "#ffc62e" : "rgba(255,255,255,0.18)" }}>
+            <span className="absolute" style={{ top: 2, left: scenes ? 15 : 2, width: 13, height: 13, borderRadius: "50%", background: "#fff" }} />
           </span>
         </>}
       </button>

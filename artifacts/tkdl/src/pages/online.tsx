@@ -1,3 +1,4 @@
+import { playWin } from "@/lib/win-scene";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useParams } from "wouter";
@@ -345,6 +346,17 @@ function OnlineMatch({ id }: { id: number }) {
   const [visitDarts, setVisitDarts] = useState<Dart[]>([]);
   const [bustMsg, setBustMsg] = useState("");
   const [camSheet, setCamSheet] = useState(false);
+  // Both phones see the leg and the match won, when the leg count goes up.
+  const seenLegs = useRef<{ id: number; legs: number } | null>(null);
+  useEffect(() => {
+    if (!m || m.status === "waiting") return;
+    const [a, b] = m.state.legsWon, was = seenLegs.current; seenLegs.current = { id: m.id, legs: a + b };
+    if (!was || was.id !== m.id || a + b !== was.legs + 1 || m.status === "abandoned") return; // opening a match already under way shows nothing
+    const last = m.state.visits.at(-1), w = m.state.winner ?? last?.seat; if (w == null || !last) return;
+    const x01 = !isCricket(m), used = m.state.visits.filter(v => v.seat === w && v.leg === last.leg).reduce((n, v) => n + (typeof v.darts === "number" ? v.darts : 3), 0);
+    playWin({ kind: m.status === "finished" ? "match" : "leg", name: m.players[w]?.name ?? "Player", seat: w, score: { names: [m.players[0]?.name ?? "Player 1", m.players[1]?.name ?? "Player 2"], legs: [a, b] },
+      ...(x01 ? { out: last.score, used, darts: ((last as Visit & { d?: { seg: number; mult: number }[] }).d ?? []).map(d => (d.seg === 25 ? (d.mult === 2 ? "Bull" : "25") : `${d.mult === 2 ? "D" : d.mult === 3 ? "T" : ""}${d.seg}`)) } : {}) });
+  }, [m]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!bustMsg) return; const t = window.setTimeout(() => setBustMsg(""), 1400); return () => window.clearTimeout(t); }, [bustMsg]);
 
   const post = async (path: string, body: unknown = {}) => {

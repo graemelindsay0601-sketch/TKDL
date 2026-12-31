@@ -1,0 +1,69 @@
+/* Leg won, set won, game shot: full screen, over everything, gone by itself. TKDL's own colours: pink for a leg, violet for a set, gold for the match. */
+.ws{--c:#ff2f7d;--c2:#ff9cc0;--deep:#3a0420;position:fixed;inset:0;z-index:12000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:min(5vh,40px);width:100%;border:0;padding:calc(env(safe-area-inset-top,0px) + 18px) 18px calc(env(safe-area-inset-bottom,0px) + 22px);overflow:hidden;background:none;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;font-family:Oswald,sans-serif;text-align:center;animation:ws-out .32s cubic-bezier(.6,0,.9,.4) calc(var(--len) - .32s) both}
+.ws-set{--c:#8b5cff;--c2:#cdb8ff;--deep:#1c0850}
+.ws-match{--c:#ffc62e;--c2:#ffeeb0;--deep:#4a2c00}
+.ws>*{pointer-events:none}
+.ws-back{position:absolute;inset:0;background:radial-gradient(90% 55% at 50% 42%,var(--deep),transparent 72%),linear-gradient(180deg,#08060d,#050409 60%,#0b0711);animation:ws-in .18s both}
+.ws-back::after{content:"";position:absolute;inset:auto 0 0;height:34%;background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--c) 16%,transparent));mask:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 46px);opacity:.5}
+/* Stage lights swinging in from above */
+.ws-beams i{position:absolute;top:-12%;left:50%;width:26vmax;height:120%;transform-origin:50% 0;background:linear-gradient(180deg,color-mix(in srgb,var(--c2) 60%,transparent),transparent 78%);clip-path:polygon(47% 0,53% 0,100% 100%,0 100%);mix-blend-mode:screen;opacity:.24;animation:ws-beam 2.6s ease-in-out .1s infinite alternate}
+.ws-beams i:nth-child(1){--a:-46deg;--b:-20deg;margin-left:-42vmax}.ws-beams i:nth-child(2){--a:-8deg;--b:-26deg;margin-left:-22vmax;animation-delay:.25s}
+.ws-beams i:nth-child(3){--a:8deg;--b:26deg;margin-left:-4vmax;animation-delay:.05s}.ws-beams i:nth-child(4){--a:46deg;--b:20deg;margin-left:16vmax;animation-delay:.3s}
+/* Three slabs cross the screen, then the scene is there behind them */
+.ws-wipe{position:absolute;inset:0;z-index:4}
+.ws-wipe i{position:absolute;top:-10%;bottom:-10%;left:-70%;width:58%;transform:skewX(-18deg);animation:ws-wipe .62s cubic-bezier(.5,0,.15,1) both}
+.ws-wipe i:nth-child(1){background:linear-gradient(90deg,transparent,var(--c))}.ws-wipe i:nth-child(2){background:#fff;width:9%;animation-delay:.05s}.ws-wipe i:nth-child(3){background:linear-gradient(90deg,#0b0710,var(--deep));width:42%;animation-delay:.1s}
+/* The winning bed, close up */
+.ws-board{--w:min(170vw,112vh);--y:17vh;position:absolute;left:50%;top:calc(var(--y) + var(--w)*var(--mid) - var(--w)/2);width:var(--w);aspect-ratio:1;margin-left:calc(var(--w)/-2);transform-origin:50% calc(50% - 100%*var(--mid));animation:ws-push var(--len) cubic-bezier(.1,.7,.2,1) both}
+.ws-board::after{content:"";position:absolute;inset:-60%;background:radial-gradient(circle at 50% calc(50% - var(--w)*var(--mid)),transparent 0 calc(var(--w)*.1),rgba(5,4,9,.55) calc(var(--w)*.2),rgba(5,4,9,.84) calc(var(--w)*.34),#050409 calc(var(--w)*.75))}
+.ws:has(.ws-board) .ws-mid{margin-top:17vh}
+.ws-board svg{display:block;width:100%;height:100%;overflow:visible}
+.ws-board text{font:700 25px Oswald,sans-serif;fill:#a9a4bd}.ws-board text.hot{fill:var(--c2);font-size:33px}
+.ws-board .bed{fill:var(--c);stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 0 9px var(--c));animation:ws-bed .5s steps(2,jump-none) .55s 2 both}
+.ws-board .ring circle{fill:none;stroke:#fff;stroke-width:3;transform-box:fill-box;transform-origin:center;animation:ws-ring .7s ease-out .5s both}
+.ws-board .dart{animation:ws-dart .2s cubic-bezier(.5,0,1,.6) .34s both}
+.ws-mid{position:relative;z-index:3;display:grid;justify-items:center;gap:min(1.8vh,14px);width:100%;max-width:860px}
+.ws-kick{display:flex;align-items:baseline;gap:.5em;padding:.42em 1em;font-size:clamp(14px,4.3vw,24px);letter-spacing:.2em;text-transform:uppercase;white-space:nowrap;background:linear-gradient(90deg,transparent,rgba(4,3,8,.82) 14% 86%,transparent);animation:ws-slide .4s cubic-bezier(.15,.9,.25,1) .3s both}
+.ws-kick b{font-weight:700;color:#fff}.ws-kick em{font-style:normal;font-weight:700;color:var(--c2)}
+.ws-name{display:grid;width:100%;font-weight:700;line-height:.98;letter-spacing:.01em;text-transform:uppercase;font-size:clamp(34px,calc(min(100vw,860px)*1.42/var(--n)),min(27vw,17vh,190px))}
+.ws-name>span{position:relative;display:block;padding:.04em .06em;white-space:nowrap;background:linear-gradient(180deg,#fff 12%,var(--c2) 46%,var(--c) 54%,#fff 92%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 0 rgba(0,0,0,.55)) drop-shadow(0 0 26px color-mix(in srgb,var(--c) 45%,transparent));animation:ws-slam .46s cubic-bezier(.12,.9,.2,1) .4s both}
+.ws-name>span+span{animation-delay:.5s}
+/* A light runs across the name */
+.ws-name>span::after{content:attr(data-t);position:absolute;inset:0;padding:inherit;background:linear-gradient(105deg,transparent 42%,#fff 50%,transparent 58%) no-repeat;background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:ws-glint .9s ease-in-out .95s both}
+.ws-out{display:flex;align-items:center;gap:14px;padding:6px 20px 8px 14px;border-left:5px solid var(--c);background:linear-gradient(90deg,rgba(6,4,10,.94),rgba(6,4,10,.74));animation:ws-slide .42s cubic-bezier(.15,.9,.25,1) .74s both}
+.ws-out strong{font-size:clamp(46px,14vw,92px);line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+.ws-out>span{display:grid;gap:5px;text-align:left}.ws-out b{font-size:clamp(14px,4vw,21px);letter-spacing:.2em;text-transform:uppercase;color:var(--c2)}
+.ws-out small{display:flex;gap:5px;font-size:clamp(14px,4vw,19px)}.ws-out small i{padding:2px 8px;font-style:normal;font-weight:700;background:rgba(255,255,255,.12)}.ws-out small i.last{color:#0b0710;background:var(--c2)}
+.ws-note{max-width:92%;padding:8px 18px;font-size:clamp(15px,4.4vw,24px);font-weight:600;letter-spacing:.05em;background:rgba(6,4,10,.86);border-left:5px solid var(--c);animation:ws-slide .42s cubic-bezier(.15,.9,.25,1) .74s both}
+.ws-facts{display:flex;gap:22px;padding:4px 16px;font-size:clamp(13px,3.8vw,19px);letter-spacing:.1em;text-transform:uppercase;color:#d8d3e6;background:rgba(6,4,10,.7);animation:ws-slide .42s cubic-bezier(.15,.9,.25,1) .92s both}
+.ws-facts b{margin-right:3px;font-size:1.35em;color:#fff}
+/* The scoreboard slides up and the winner's number rolls over */
+.ws-bug{position:relative;z-index:3;display:grid;gap:3px;width:min(100%,440px);animation:ws-up .44s cubic-bezier(.15,.9,.25,1) .85s both}
+.ws-bug .hd,.ws-bug .row{display:flex;align-items:stretch}
+.ws-bug .hd span,.ws-bug .row>span{flex:1;min-width:0}
+.ws-bug .hd em{width:58px;font-size:12px;font-style:normal;letter-spacing:.14em;text-transform:uppercase;color:#b9b3cc}
+.ws-bug .row{min-height:46px;background:rgba(10,8,16,.94);border-left:5px solid rgba(255,255,255,.18)}
+.ws-bug .row>span{align-self:center;padding:0 14px;text-align:left;font-size:clamp(16px,4.9vw,22px);font-weight:600;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#b9b3cc}
+.ws-bug .row b{display:grid;place-items:center;width:58px;margin-left:3px;font-size:26px;font-variant-numeric:tabular-nums;background:rgba(255,255,255,.07)}
+.ws-bug .won{border-color:var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 34%,#0a0810),rgba(10,8,16,.94))}.ws-bug .won>span{color:#fff}
+.ws-bug b.up{color:#0b0710;background:var(--c2);animation:ws-flip .5s cubic-bezier(.3,1.5,.5,1) 1.25s both}
+.ws-conf{position:absolute;inset:0;z-index:2}.ws-conf i{position:absolute;top:-4%;width:8px;height:15px;animation:ws-fall var(--t) linear var(--d) both}
+@keyframes ws-in{from{opacity:0}}
+@keyframes ws-out{to{opacity:0;transform:scale(1.05)}}
+@keyframes ws-wipe{to{left:190%}}
+@keyframes ws-beam{from{transform:rotate(var(--a))}to{transform:rotate(var(--b))}}
+@keyframes ws-push{0%{transform:scale(1);opacity:0}8%{opacity:1}100%{transform:scale(1.28);opacity:1}}
+@keyframes ws-bed{from{fill:#fff}}
+@keyframes ws-ring{0%{transform:scale(.2);opacity:0}12%{opacity:1}100%{transform:scale(5);opacity:0}}
+@keyframes ws-dart{from{transform:translate(150px,-330px) scale(2.6);opacity:0}to{opacity:1}}
+@keyframes ws-slide{from{opacity:0;transform:translateX(-70px)}}
+@keyframes ws-slam{0%{opacity:0;transform:scale(2.3);letter-spacing:.2em}70%{opacity:1;transform:scale(.97)}}
+@keyframes ws-glint{from{background-position:130% 0}to{background-position:-40% 0}}
+@keyframes ws-up{from{opacity:0;transform:translateY(60px)}}
+@keyframes ws-flip{from{transform:rotateX(-100deg)}}
+@keyframes ws-fall{to{transform:translate(var(--x),112vh) rotate(var(--r))}}
+@media (orientation:landscape) and (max-height:560px){.ws{flex-direction:row;gap:26px}.ws-mid{flex:1.4;gap:6px}.ws-bug{flex:1}.ws-name{font-size:clamp(28px,calc(56vw*1.42/var(--n)),24vh)}.ws-out strong{font-size:44px}.ws-board{--y:26vh;left:72%}.ws:has(.ws-board) .ws-mid{margin-top:0}.ws:has(.ws-board) .ws-bug{margin-top:34vh}}
+@media (max-height:600px) and (orientation:portrait){.ws{gap:18px}.ws-mid{gap:8px}.ws-out strong{font-size:44px}.ws-bug .row{min-height:38px}}
+/* Lite: the same picture, standing still */
+.ws.lite,.ws.lite *,.ws.lite *::after,.ws.lite *::before{animation:none!important}
+.ws.lite .ws-wipe,.ws.lite .ring{display:none}.ws.lite .ws-name>span::after{display:none}

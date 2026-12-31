@@ -7,6 +7,7 @@ import { addDart } from "./dart-log";
  */
 import { type GameDart, cricketGameStats, atwGameStats } from "@/lib/game-stats";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
+import { playWin, playWinUnlessShown, sceneLeft } from "@/lib/win-scene";
 import React, { useContext,  useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { DartInputBoard, VisitDarts, CHECKOUTS, type Dart } from "./dartboard";
 import { autoAim, cricketAutoAim, type CricketAimEntry } from "./aim";
@@ -1102,6 +1103,18 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     }
     setVisitDarts(darts);
     {
+      // The TV-style scene: game shot, and the leg / set / match (lib/win-scene.ts).
+      const legsNow: [number, number] = [legWins[0], legWins[1]]; legsNow[winnerIdx]++;
+      const setWon = setsToWin > 0 && legsNow[winnerIdx] >= legsNeeded, setsNow: [number, number] = [setWins[0], setWins[1]]; if (setWon) setsNow[winnerIdx]++;
+      const long = setsToWin > 0 || (!!legs && legs > 1), over = setsToWin > 0 ? setsNow[winnerIdx] >= setsNeeded : legsNeeded <= 1 || legsNow[winnerIdx] >= legsNeeded;
+      const swung = isCardClash && activeEffects.some(e => e.cardName === "Leg Reset" || e.cardName === "Streak Crusher"); // cards that change the leg score
+      const mine = winnerIdx === 0 ? p1StatsRef.current : p2StatsRef.current, known = darts.length > 0 && !darts.some(d => typedDartsRef.current.has(d));
+      const used = historyRef.current.filter(h => (h.leg ?? legNo) === legNo && h.turn === winnerIdx).reduce((n, h) => n + h.darts.length, 0) + darts.length;
+      playWin({ kind: over ? "match" : setWon ? "set" : "leg", name: winnerIdx === 0 ? p1Name : p2Name, seat: winnerIdx,
+        ...(long && !soloMode && !swung ? { score: { names: [p1Name, p2Name] as [string, string], ...(setsToWin > 0 ? { sets: setsNow, ...(setWon ? {} : { legs: legsNow }) } : { legs: legsNow }) } } : {}),
+        ...(darts.length ? { out: darts.reduce((n, d) => n + d.value, 0), used, ...(known ? { darts: darts.map(d => d.label) } : {}) } : { note: "Won it on the cork" }), ...(over && mine.darts >= 3 ? { average: (mine.score / mine.darts) * 3 } : {}) });
+    }
+    {
       const visits = historyRef.current.filter(h => (h.leg ?? legNo) === legNo)
         .map(h => ({ p: h.turn, score: h.score, left: h.left, darts: h.darts.map(d => d.value), typed: h.darts.some(d => typedDartsRef.current.has(d)) }));
       if (darts.length) visits.push({ p: winnerIdx, score: scores[winnerIdx], left: 0, darts: darts.map(d => d.value), typed: darts.some(d => typedDartsRef.current.has(d)) });
@@ -1901,7 +1914,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     const plan = partnerPlannerRef.current({ remaining: scores[0], opened: started[0] });
     if (!plan) { setPartnerTurn(false); return; }
     setPartnerTurn(true);
-    const timers = plan.map((d, i) => safeTimeout(() => handleDartRef.current(d), 700 * (i + 1)));
+    const hold = sceneLeft(), timers = plan.map((d, i) => safeTimeout(() => handleDartRef.current(d), hold + 700 * (i + 1)));
     botTimersRef.current = timers;
     return () => timers.forEach(clearTimeout);
   }, [turn, legNo, bust, cork]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1911,9 +1924,10 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     const [d1, d2, d3] = botVisitPlanner
       ? botVisitPlanner({ remaining: scores[1], opened: started[1] }) as [Dart, Dart, Dart]
       : botX01Visit(scores[1], !!doubleOut, botConfig, { opened: started[1], pressure: !soloMode && scores[0] <= 170 });
-    const t1 = safeTimeout(() => handleDartRef.current(d1), 700);
-    const t2 = safeTimeout(() => handleDartRef.current(d2), 1400);
-    const t3 = safeTimeout(() => handleDartRef.current(d3), 2100);
+    const hold = sceneLeft(); // not while the leg won scene is still up
+    const t1 = safeTimeout(() => handleDartRef.current(d1), hold + 700);
+    const t2 = safeTimeout(() => handleDartRef.current(d2), hold + 1400);
+    const t3 = safeTimeout(() => handleDartRef.current(d3), hold + 2100);
     // Bot darts are pre-planned for the whole visit up front on fixed
     // timers, but a Card Clash effect can make an intended "planned miss"
     // actually score (e.g. Steady Hand), letting the bot finish the leg
@@ -3325,6 +3339,7 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   // set the instant a win is first detected, cleared when the next leg's
   // board actually resets.
   const legWinPendingRef = useRef(false);
+  const scoresNowRef = useRef(scores); scoresNowRef.current = scores;
   // Goes up when a new leg's board is ready. The bot's turn is keyed on it: you win a leg with your third dart, the bot starts
   // the next one, the turn was already the bot's, so nothing told it to throw again and the match hung.
   const [legSeq, setLegSeq] = useState(0);
@@ -3430,6 +3445,14 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   }, [legStarter, legWins, isCardClash, scores, p1Cards, p2Cards, onLegStart, soloMode]);
 
   const handleLegWin = useCallback((winnerIdx: 0|1) => {
+    {
+      const legsNow: [number, number] = [legWins[0], legWins[1]]; legsNow[winnerIdx]++;
+      const setWon = setsToWin > 0 && legsNow[winnerIdx] >= legsNeeded, setsNow: [number, number] = [setWins[0], setWins[1]]; if (setWon) setsNow[winnerIdx]++;
+      const long = setsToWin > 0 || (!!legs && legs > 1), over = setsToWin > 0 ? setsNow[winnerIdx] >= setsNeeded : !long || legsNow[winnerIdx] >= legsNeeded;
+      const sc = scoresNowRef.current;
+      playWin({ kind: over ? "match" : setWon ? "set" : "leg", name: winnerIdx === 0 ? p1Name : p2Name, seat: winnerIdx, ...(soloMode ? {} : { note: `${sc[winnerIdx]}–${sc[winnerIdx === 0 ? 1 : 0]} on points` }),
+        ...(long && !soloMode ? { score: { names: [p1Name, p2Name] as [string, string], ...(setsToWin > 0 ? { sets: setsNow, ...(setWon ? {} : { legs: legsNow }) } : { legs: legsNow }) } } : {}) });
+    }
     if (cricketPackOnRef.current) {
       const legsNow = legWins[winnerIdx] + 1;
       const single = setsToWin <= 0 && (!legs || legs <= 1);
@@ -4095,9 +4118,10 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   useEffect(() => {
     if (!botConfig || turn !== 1) return;
     const [d1, d2, d3] = botCricketVisit([...marks[1]], botConfig, NUMS, [...marks[0]]);
-    const t1 = safeTimeout(() => handleDartRefCri.current(d1), 700);
-    const t2 = safeTimeout(() => handleDartRefCri.current(d2), 1400);
-    const t3 = safeTimeout(() => handleDartRefCri.current(d3), 2100);
+    const hold = sceneLeft(); // not while the leg won scene is still up
+    const t1 = safeTimeout(() => handleDartRefCri.current(d1), hold + 700);
+    const t2 = safeTimeout(() => handleDartRefCri.current(d2), hold + 1400);
+    const t3 = safeTimeout(() => handleDartRefCri.current(d3), hold + 2100);
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
   }, [turn, botConfig, legWins, setWins, legSeq]); // eslint-disable-line react-hooks/exhaustive-deps -- A6.5: legWins/setWins key the leg so a bot that wins a leg and starts the next still throws
 
@@ -9891,6 +9915,8 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
         if (setWon) sets[capturedTeam]++;
         const other = capturedTeam === 0 ? 1 : 0;
         const matchWon = setsNeeded > 0 ? sets[capturedTeam] >= setsNeeded : won[capturedTeam] >= legsNeeded;
+        playWin({ kind: matchWon ? "match" : setWon ? "set" : "leg", name: teamNames[capturedTeam].join(" & "), seat: capturedTeam, out: cum, ...(nv.some(d => (d as Dart & { typed?: boolean }).typed) ? {} : { darts: nv.map(d => d.label) }),
+          ...(setsNeeded > 0 || legsNeeded > 1 ? { score: { names: [teamNames[0].join(" & "), teamNames[1].join(" & ")] as [string, string], ...(setsNeeded > 0 ? { sets, ...(setWon ? {} : { legs: won }) } : { legs: won }) } } : {}) });
         if (matchWon) {
           setLegWins(won); setSetWins(sets);
           const line = setsNeeded > 0 ? ` ${sets[capturedTeam]}–${sets[other]} in sets` : legsNeeded > 1 ? ` ${won[capturedTeam]}–${won[other]}` : "";
@@ -10155,6 +10181,7 @@ export function TeamCricketScorer({ teamNames, cutThroat = false, onWin, onAband
       setMarks(m => {
         setScores(sc => {
           const w = checkWin(m, sc);
+          if (w !== null) safeTimeout(() => playWinUnlessShown({ kind: "match", name: teamNames[w].join(" & "), seat: w, note: `${sc[w]}–${sc[w === 0 ? 1 : 0]} on points` }), 0);
           if (w !== null) safeTimeout(() => onWin(w, cutThroat ? "Cut-Throat — lowest score wins" : undefined), 300);
           return sc;
         });
@@ -11125,7 +11152,12 @@ export function Master501Scorer({
       const valid = (dart.multiplier === 2 || bull) && big;
       const newDil = dil + nv.length;
       setDil(newDil);
-      if (valid) { totalScoreRef.current += score; coHitsRef.current++; setVD(nv); winLeg(); return; }
+      if (valid) {
+        const won = legWinsRef.current + 1;
+        playWin({ kind: won >= legsNeeded ? "match" : "leg", name: playerName, seat: 0, out: cum, used: newDil, ...(nv.some(d => (d as Dart & { typed?: boolean }).typed) ? {} : { darts: nv.map(d => d.label) }),
+          ...(legsNeeded > 1 ? { score: { names: [playerName, "The dart limit"] as [string, string], legs: [won, legLossesRef.current] as [number, number] } } : {}) });
+        totalScoreRef.current += score; coHitsRef.current++; setVD(nv); winLeg(); return;
+      }
       setBust(true); setBustMsg(dart.multiplier === 2 || (dart.segment === 25 && dart.value === 50) ? "BUST — big doubles only (D10–D20 or bull)!" : "BUST — must finish on a double!");
       safeTimeout(() => {
         setBust(false); setBustMsg(""); setVD([]);

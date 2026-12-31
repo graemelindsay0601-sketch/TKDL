@@ -1,3 +1,4 @@
+import { useSceneGone } from "@/components/win-scene/WinSceneHost";
 import { PlayOnlineCard } from "@/components/play-online-card";
 import { groupCapable } from "@/lib/group-game-rules";
 import { CARD_CLASH_BENCHED } from "@/lib/card-clash-bench";
@@ -2330,6 +2331,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
   const currentPlayer = useCurrentPlayer();
   const cosmeticsCatalog = useCosmeticsCatalog();
   const [equippedThemeId, setEquippedThemeId] = useState<string | null>(null);
+  const sceneGone = useSceneGone();
   const [equippedEffectId, setEquippedEffectId] = useState<string | null>(null);
   const [equippedRankUpEffectId, setEquippedRankUpEffectId] = useState<string | null>(null);
   useEffect(() => {
@@ -2347,7 +2349,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
   const themeColor    = resultThemeColor(equippedTheme, "#ffd24a");
   const textGlowColor = resultThemeColor(equippedTheme, "#ff005c");
   const viewerWon = !!currentPlayer?.playerId && winnerTeam.some(p => p.id === currentPlayer.playerId);
-  const burstEffect = viewerWon ? checkoutEffect(cosmeticsCatalog.find(c => c.id === equippedEffectId)) : null;
+  const burstEffect = viewerWon && sceneGone ? checkoutEffect(cosmeticsCatalog.find(c => c.id === equippedEffectId)) : null;
 
   // RANK_UP_EFFECT — every format now computes a real leaderboard-position
   // diff server-side and sets these after submit() resolves: 1v1 diffs the
