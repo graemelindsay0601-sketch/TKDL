@@ -34,6 +34,7 @@ const REASON_META: Record<string, { label: string; Icon: typeof Trophy; color: s
   featured_card_purchase:  { label: "Featured card",        Icon: Star,         color: "#ff005c" },
   admin_grant:             { label: "Admin grant",          Icon: ShieldAlert,  color: "#9ca3af" },
   admin_removal:           { label: "Admin adjustment",     Icon: ShieldAlert,  color: "#9ca3af" },
+  game_deleted:            { label: "Game deleted",         Icon: RotateCcw,    color: "#9ca3af" },
   admin_reset:             { label: "Account reset",        Icon: RotateCcw,    color: "#9ca3af" },
 };
 const DEFAULT_META = { label: "Coins", Icon: Sparkles, color: "#9ca3af" };

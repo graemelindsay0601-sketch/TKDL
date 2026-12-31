@@ -1,3 +1,4 @@
+import { undoWaiting } from "./lib/practice-undo";
 import { ensureGameLog } from "./lib/game-log-db";
 import { addMissingCareerColumns, driftCount, findCareerSchemaDrift } from "./db/career-schema-drift.ts";
 import express, { type Express } from "express";
@@ -1824,6 +1825,7 @@ async function initSchemaAndData(): Promise<boolean> {
   await runInitStep("seedBoardCurseRecords", seedBoardCurseRecords);
   await runInitStep("seedArcadeRuns", seedArcadeRuns);
   await runInitStep("gameLog", () => ensureGameLog());
+  await runInitStep("undoDeletedPractice", async () => { await undoWaiting(db as never); });
   await runInitStep("seedDoublesTables", seedDoublesTables);
   await runInitStep("seedShiftWars", seedShiftWars);
   await runInitStep("seedPractice", seedPractice);
