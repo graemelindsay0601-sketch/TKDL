@@ -39,6 +39,7 @@ import { useFeature } from "@/lib/useFeature";
 import * as Caller from "@/lib/caller-pack";
 import { sendShadowDarts, type ShadowFeed } from "@/lib/shadow-feed";
 import { saveGame, type LogSource } from "@/lib/game-log";
+import { playWinUnlessShown } from "@/lib/win-scene";
 import { TrainingScorer } from "@/lib/training-scorer";
 import { isTrainingKey } from "@/lib/training-games";
 import { useCurrentPlayerId } from "@/context/auth";
@@ -394,6 +395,11 @@ function GameScorerInner({
     const win = (idx: number, detail?: string, throwerStats?: Record<string, TeamThrowerStats>) => {
       // Recorded caller for every game that doesn't call itself (1v1 X01 and Cricket do their own).
       if (packOn && !selfCalls) Caller.call([/around|clock|atw|world/i.test(gameType.key) ? "round_the_board" : "game_shot_match"]);
+      // Games without a scene of their own still get one for the winner. Dice Darts has its own finish.
+      if (!soloMode && gameType.engine !== "DiceDarts") {
+        const who = orderedTeams ? orderedTeams[idx]?.join(" & ") : playerNames && playerNames.length > 2 ? playerNames[idx] : idx === 0 ? ep1 : ep2;
+        if (who) playWinUnlessShown({ kind: "match", name: who, seat: idx === 1 ? 1 : 0, note: detail && detail.length <= 60 ? detail : undefined, party: true });
+      }
       wrappedOnWin({ winnerIdx: idx, detail, ...(throwerStats ? { throwerStats } : {}) });
     };
     const live = onLiveState ? reportLiveState : undefined;

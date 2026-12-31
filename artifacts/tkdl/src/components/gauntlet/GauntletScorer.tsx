@@ -1,6 +1,7 @@
 // The Gauntlet: best of 3 games (301 or 501, Around the World, Cricket), one leg each, played on the real
 // scorers. Rules are in lib/gauntlet.ts. Everything here is kept in snap state, so an interrupted
 // match comes back on the same game (501 and Cricket also come back mid-leg, like a normal match).
+import { setInGauntlet } from "@/lib/win-scene";
 import { useContext, useEffect, useRef } from "react";
 import { DartRecorderContext } from "@/lib/dart-recorder";
 import { packThrows, type ThrownVisit } from "@/lib/dart-log";
@@ -38,6 +39,7 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
   const recorder = useContext(DartRecorderContext);
   const [kept, setKept] = useSnapState<{ game: string; winner: 0 | 1; throws: ThrownVisit[]; stats?: unknown }[]>("Gauntlet.kept", []);
   const gameStats = useRef<PracticeStats | null>(null);
+  useEffect(() => { setInGauntlet(true); return () => setInGauntlet(false); }, []);
   const withGames = (): PracticeStats => ({ ...(x01Stats ?? {}), sessionData: { ...(x01Stats?.sessionData ?? {}), mode: "gauntlet", games: kept } });
 
   const step = nextStep(state);
