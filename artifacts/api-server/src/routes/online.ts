@@ -9,6 +9,7 @@ import { getDefaultLeagueId } from "../lib/currentLeague";
 import { requireAdminSession } from "../middleware/requireAdminSession";
 import { applyVisit, average, matchStats, newState, shadowDartsOf, undoLast, type OnlineSettings, type OnlineState } from "../lib/online-x01";
 import { ensureShadowGameDarts } from "../lib/shadow-practice-rows";
+import { saveOnline } from "../lib/game-log-db";
 import { logger } from "../lib/logger";
 import { applyCricketVisit, cricketMatchStats, mpr, newCricketState, undoCricket, type CricketDart, type CricketSettings, type CricketState } from "../lib/online-cricket";
 
@@ -129,7 +130,7 @@ async function save(r: Row, state: OnlineState, status = r.status): Promise<Row>
     winner_id = ${winner}, updated_at = NOW() WHERE id = ${r.id} AND version = ${r.version} RETURNING *`)).rows as Row[];
   if (!u) throw Object.assign(new Error("Someone else just moved: try again"), { status: 409 });
   broadcast(u.id, "match", await view(u));
-  if (done === "finished" && r.status !== "finished") void shadowFromOnline(u);
+  if (done === "finished" && r.status !== "finished") { void shadowFromOnline(u); void saveOnline(u as never).catch(e => logger.warn({ err: e, match: u.id }, "online match not logged")); }
   return u;
 }
 

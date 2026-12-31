@@ -1,11 +1,13 @@
 import { useOnUndo, useSnapRef, useSnapState } from "./snap-state";
+import { DartRecorderContext } from "./dart-recorder";
+import { addDart } from "./dart-log";
 /**
  * Game engine scorer components — each handles its own state + dart input.
  * All scorers receive: p1Name, p2Name, config (parsed from game_type), onWin(0|1, detail?), onAbandon
  */
 import { type GameDart, cricketGameStats, atwGameStats } from "@/lib/game-stats";
 import { TargetBoard } from "@/components/scoring/TargetBoard";
-import React, { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import React, { useContext,  useState, useCallback, useRef, useEffect, useMemo } from "react";
 import { DartInputBoard, VisitDarts, CHECKOUTS, type Dart } from "./dartboard";
 import { autoAim, cricketAutoAim, type CricketAimEntry } from "./aim";
 import { AimBar } from "@/components/aim/AimBar";
@@ -1077,7 +1079,11 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     // The darts so far still count (stats, Shadow). The scorer's evidence record is left out: it's only for whole matches.
     finish: () => { const { x01EvidenceCandidate: _e, ...rest } = getStats() as ReturnType<typeof getStats> & { x01EvidenceCandidate?: unknown }; void _e; onPracticeStats?.(rest as never); },
   };
+  // Between the winning dart and the next leg, a stray tap (or Undo) used to be counted as another dart of the leg just won.
+  const legOverRef = useRef(false);
   const handleWin = useCallback((winnerIdx: 0|1, darts: Dart[]) => {
+    if (legOverRef.current) return;
+    legOverRef.current = true;
     // Clips: the finishing visit never goes into the visit history, so report it here (a 100+ finish clips).
     if (darts.length) reportVisit({ player: soloMode ? p1Name : winnerIdx === 0 ? p1Name : p2Name, score: darts.reduce((n, d) => n + d.value, 0), checkout: true });
     // Cancel any bot darts still scheduled for this visit — see
@@ -1107,6 +1113,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     }
     const resetForLeg = (delay: number, newLegState: [number,number], newSet = false, setsPlayed = 0) => {
       safeTimeout(() => {
+        legOverRef.current = false;
         // A6.5: professional throw order — legs alternate; in set play the first
         // leg of each set alternates BY SET (shared starterFor). Previously the
         // starter simply toggled every leg, which is wrong whenever a set ends
@@ -1313,7 +1320,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
     // the retry logic sets visitDarts to length 3 intending a 4th dart next,
     // but this guard used to see length >= 3 and swallow every further tap,
     // permanently stalling the turn.
-    if (bust || cork || visitDarts.length >= 3 + freeRetriesUsed[turn]) return;
+    if (legOverRef.current || bust || cork || visitDarts.length >= 3 + freeRetriesUsed[turn]) return;
 
     matchLoggerRef.current.log("dart_thrown", { player: turn, segment: dart.segment, multiplier: dart.multiplier, value: dart.value, label: dart.label, remainingBefore: scores[turn] });
     if (visitDarts.length === 0) visitStartOpenedRef.current = started[turn];
@@ -1683,7 +1690,7 @@ export function X01Scorer({ resumeFrom, callItRef, p1Name, p2Name, config, botCo
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
   const handleUndo = () => {
-    if (bust || cork || partnerTurn) return;
+    if (legOverRef.current || bust || cork || partnerTurn) return;
     if (visitDarts.length > 0) {
       // Remove the last dart within the current visit
       const remaining = visitDarts.slice(0, -1);
@@ -2696,6 +2703,8 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   // kept with the match, so a resumed game still has them. Card Clash and Chaos Lab games send none.
   const cricketGameLogRef = useSnapRef<[GameDart[], GameDart[]]>("CricketScorer.gameLog", () => [[], []]);
   const cricketResumedRef = useRef(!!initialRecovery);
+  // Every dart in order, whoever threw it, for the look-back (lib/dart-recorder.ts).
+  const cricketRecorder = useContext(DartRecorderContext);
   // Shadow evidence (experimental): the ordered, post-undo dart stream for a standard one-leg
   // Cricket game between two people. Unverified; the server replays it before anything trusts it.
   const cricketEvidenceLogRef = useRef<{ segment: number; multiplier: number; value: number }[]>([]);
@@ -3316,6 +3325,9 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   // set the instant a win is first detected, cleared when the next leg's
   // board actually resets.
   const legWinPendingRef = useRef(false);
+  // Goes up when a new leg's board is ready. The bot's turn is keyed on it: you win a leg with your third dart, the bot starts
+  // the next one, the turn was already the bot's, so nothing told it to throw again and the match hung.
+  const [legSeq, setLegSeq] = useState(0);
 
   // ── Recorded caller (flag "caller_voice", each player's CALLER switch) ──
   // At the end of each visit: "Five marks!" (or "White horse!" for three different trebles), then
@@ -3355,6 +3367,8 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   const resetForLeg = useCallback((delay: number, newLegState: [number,number]) => {
     safeTimeout(() => {
       legWinPendingRef.current = false;
+      setLegSeq(n => n + 1);
+      setSnapHistory([]); // a finished leg can't be undone, the same as 501
       const ns: 0|1 = legStarter === 0 ? 1 : 0;
       setLegStarter(ns);
       setMarks(startMarks());
@@ -3472,7 +3486,7 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
   }, [legs, legsNeeded, setsNeeded, setsToWin, setWins, onWin, cutThroat, resetForLeg]);
 
   const handleDart = useCallback((dart: Dart) => {
-    if (visitDarts.length >= 3) return;
+    if (visitDarts.length >= 3 || legWinPendingRef.current) return; // a tap after the winning dart isn't a dart
     // Recorded caller: keep this visit's darts as they're thrown (the visit's state clears on the 3rd dart).
     if (visitDarts.length === 0) cricketVisitRef.current = { player: turn, darts: [], before: marks[turn].slice() };
     cricketVisitRef.current?.darts.push(dart);
@@ -3496,6 +3510,7 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
       visitDarts: [...visitDarts],
     }]);
     cricketGameLogRef.current[turn].push({ seg: dart.segment, mult: dart.multiplier, newVisit: visitDarts.length === 0 });
+    if (cricketRecorder) addDart(cricketRecorder.current, turn, visitDarts.length, dart);
     cricketEvidenceLogRef.current.push({ segment: dart.segment, multiplier: dart.multiplier, value: dart.value });
     { const a = cricketAimNowRef.current; if (a) cricketAimLogRef.current[turn].push([a.aim, dart.segment, dart.multiplier, a.set ? 1 : 0]); else cricketAimLogRef.current[turn].push([0, -1, 0, 0]); }
     
@@ -4042,9 +4057,10 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
   const handleUndo = () => {
-    if (snapHistory.length === 0) return;
+    if (snapHistory.length === 0 || legWinPendingRef.current) return;
     const snap = snapHistory[snapHistory.length - 1];
     cricketGameLogRef.current[snap.turn].pop();
+    cricketRecorder?.current.pop();
     cricketEvidenceLogRef.current.pop();
     cricketAimLogRef.current[snap.turn].pop();
     const prevTurn = turn;
@@ -4083,7 +4099,7 @@ export function CricketScorer({ resumeFrom, callItRef, p1Name, p2Name, cutThroat
     const t2 = safeTimeout(() => handleDartRefCri.current(d2), 1400);
     const t3 = safeTimeout(() => handleDartRefCri.current(d3), 2100);
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); };
-  }, [turn, botConfig, legWins, setWins]); // eslint-disable-line react-hooks/exhaustive-deps -- A6.5: legWins/setWins key the leg so a bot that wins a leg and starts the next still throws
+  }, [turn, botConfig, legWins, setWins, legSeq]); // eslint-disable-line react-hooks/exhaustive-deps -- A6.5: legWins/setWins key the leg so a bot that wins a leg and starts the next still throws
 
   // Activate deferred-next-turn effects when it becomes the player's turn
   // Also apply penalty blocking if player has blockOpponentPenalties active
@@ -9772,8 +9788,11 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
    * Add a finished visit to the thrower's numbers. Done once the visit is over (3 darts, bust or win) so Undo
    * mid-visit never double counts. A checkout attempt is a dart thrown with a double finish on (2-40 even, or 50).
    */
+  const teamRecorder = useContext(DartRecorderContext);
   const recordVisit = (team: 0|1, darts: Dart[], startRem: number, outcome: "scored" | "bust" | "won"): Record<string, TeamThrowerStats> => {
     const name = teamNames[team][playerIdx[team]];
+    // Each thrower's darts in order, numbered side by side. A total typed in has no real darts to keep.
+    if (teamRecorder && !darts.some(d => (d as Dart & { typed?: boolean }).typed)) darts.forEach((d, i) => addDart(teamRecorder.current, (team ? teamNames[0].length : 0) + playerIdx[team], i, d));
     const prev = throwerStats[name] ?? { darts: 0, points: 0, oneEighties: 0, checkoutAttempts: 0, checkoutHits: 0 };
     const total = darts.reduce((n, d) => n + d.value, 0);
     let rem = startRem, attempts = 0;
@@ -9840,6 +9859,8 @@ export function TeamX01Scorer({ teamNames, config, onWin, onAbandon, onLiveState
 
   const handleDart = useCallback((dart: Dart) => {
     if (bust || visitDarts.length >= 3) return;
+    // The winning dart is still on show: a stray tap now was scored as a bust, and moved the next leg on to the wrong player.
+    if (visitDarts.length > 0 && scores[teamTurn] === visitDarts.reduce((n, d) => n + d.value, 0)) return;
     const capturedTeam = teamTurn;
     const nv = [...visitDarts, dart];
     const cum = nv.reduce((s, d) => s + d.value, 0);
@@ -10076,9 +10097,11 @@ export function TeamCricketScorer({ teamNames, cutThroat = false, onWin, onAband
     recoveryCallbackRef.current?.({ marks, scores, teamTurn, playerIdx, visitDarts, lastHit });
   }, [marks, scores, teamTurn, playerIdx, visitDarts, lastHit, checkWin]);
 
+  const teamRecorder = useContext(DartRecorderContext);
   const handleDart = useCallback((dart: Dart) => {
     if (visitDarts.length >= 3) return;
     const capturedTeam = teamTurn;
+    if (teamRecorder) addDart(teamRecorder.current, (capturedTeam ? teamNames[0].length : 0) + playerIdx[capturedTeam], visitDarts.length, dart);
     const numIdx = CRICKET_NUMS.indexOf(dart.segment);
     const nv = [...visitDarts, dart];
 
@@ -10141,7 +10164,7 @@ export function TeamCricketScorer({ teamNames, cutThroat = false, onWin, onAband
   }, [visitDarts, teamTurn, cutThroat, teamNames, onWin, checkWin, playerIdx, turnOrder, marks]);
 
   const handleMiss = () => handleDart({ segment: 0, multiplier: 1, value: 0, label: "Miss" });
-  const handleUndo = () => { if (visitDarts.length > 0) setVisitDarts(p => p.slice(0, -1)); };
+  const handleUndo = () => { if (visitDarts.length > 0) { teamRecorder?.current.pop(); setVisitDarts(p => p.slice(0, -1)); } };
 
   const currentPlayer = (team: 0|1) => teamNames[team][playerIdx[team]];
 
@@ -10964,7 +10987,7 @@ export function NinetyNineDartsScorer({ p1Name, config, onWin, onAbandon, onPrac
         <VisitDarts darts={visitDarts} />
       </div>}
       bot={<div className="flex flex-col gap-2">
-        <DartInputBoard visitDartCount={visitDarts.length}
+        <DartInputBoard seat={0} visitDartCount={visitDarts.length}
           onDart={handleDart}
           onMiss={handleMiss}
           onUndo={handleUndo}

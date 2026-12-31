@@ -1,3 +1,4 @@
+import { canDeleteSession, deleteSession, type Viewer } from "../lib/practice-delete";
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { sql } from "drizzle-orm";
@@ -47,6 +48,20 @@ const SessionBody = z.object({
 });
 
 // GET /api/practice/sessions/:id — full detail for one session, with player names
+const viewerOf = (req: { session?: unknown }): Viewer => { const x = req.session as { playerId?: unknown; isAdmin?: unknown } | undefined, id = Number(x?.playerId); return { playerId: Number.isSafeInteger(id) && id > 0 ? id : null, isAdmin: x?.isAdmin === true }; };
+// Take a Practice game out of the stats (lib/practice-delete.ts says who can).
+router.delete("/practice/sessions/:id", matchSubmitRateLimit, async (req, res): Promise<void> => {
+  const id = Number(req.params.id), who = viewerOf(req);
+  if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid session id" }); return; }
+  try {
+    const r = await deleteSession(db, id, who);
+    if (r === "missing") { res.status(404).json({ error: "That game's already gone" }); return; }
+    if (r === "refused") { res.status(403).json({ error: "Only the admin can delete a game somebody else played in" }); return; }
+    req.log.info({ session: id, by: who.playerId }, "Practice session deleted");
+    res.json({ ok: true });
+  } catch (err) { req.log.error({ err }, "Failed to delete practice session"); res.status(500).json({ error: "Couldn't delete that game" }); }
+});
+
 router.get("/practice/sessions/:id", async (req, res): Promise<void> => {
   try {
     const sessionId = parseInt(req.params.id, 10);
@@ -74,7 +89,7 @@ router.get("/practice/sessions/:id", async (req, res): Promise<void> => {
     `)).rows;
 
     if (!row) { res.status(404).json({ error: "Session not found" }); return; }
-    res.json({ ...row, ...sessionView(row as unknown as SessionRow) });
+    res.json({ ...row, ...sessionView(row as unknown as SessionRow), canDelete: canDeleteSession(row as never, viewerOf(req)) });
   } catch (err) {
     req.log.error({ err }, "Failed to get practice session detail");
     res.status(500).json({ error: "Failed to get session" });

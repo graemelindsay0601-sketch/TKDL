@@ -11,6 +11,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { Swords, Trophy, RotateCcw, ChevronRight, BookOpen, Info, Zap, AlertCircle, User, Building2, Radio } from "lucide-react";
 import { FEATURED_GAMES, condenseGames } from "@/lib/game-list";
 import { GameScorer, type GameTypeOption, type GameResult, type PracticeStats } from "@/components/game-scorer";
+import { newRef, saveGame, type LogSeat, type LogSource } from "@/lib/game-log";
 import { saveSafely } from "@/lib/save-outbox";
 import { sendTeamShadowDarts } from "@/lib/shadow-feed";
 import { CustomHandicapCard, CUSTOM_HANDICAP_KEY } from "@/components/custom-handicap-picker";
@@ -2272,6 +2273,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
 }) {
   const { toast }   = useToast();
   const qc          = useQueryClient();
+  const { data: everyone } = useListPlayers();
   const { mutateAsync: submitMatch, isPending: isPending1v1 } = useSubmitMatch();
   const [submitted, setSubmitted] = useState(false);
   const [error, setError]         = useState("");
@@ -2359,6 +2361,25 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
   const rankUpBurst = viewerWon && viewerRankChange > 0
     ? rankUpEffect(cosmeticsCatalog.find(c => c.id === equippedRankUpEffectId))
     : null;
+
+  /** The whole game, every dart of it, for the players' records and the match page (lib/game-log.ts). */
+  const keepGame = () => {
+    const people = (l: Player[], side?: number): LogSeat[] => l.map(p => ({ id: Number(p.id) > 0 ? Number(p.id) : null, name: p.name, ...(side === undefined ? {} : { side }) }));
+    const gauntlet = data.gameType.engine === "Gauntlet";
+    const source: LogSource = gauntlet ? "gauntlet" : data.format === "1v1" ? "league" : data.format === "doubles-event" || data.format === "doubles-multi" ? "doubles" : data.format === "shift-wars" || data.format === "shift-wars-multi" ? "shift_wars" : isKillerFfa ? "free_for_all" : "team";
+    // Teams playing a game made for two: the scorer only knew which side threw.
+    const multi = isMultiTeam && !!data.multiTeamIds;
+    // A Shift Wars side is set up as its department (its id is the department's, not a player's), so its people come from who played.
+    const dept = data.format === "shift-wars" && !data.unevenTurnOrder;
+    const sides = isTeam && (dept || !onTeamScorer(data.gameType));
+    const named = (teams: Player[], ids: (number | string)[]): LogSeat[] => teams.flatMap((t, i): LogSeat[] => { const who = data.whoPlayed?.[ids[i]] ?? []; return who.length ? who.map(id => ({ id, name: everyone?.find(p => p.id === id)?.name ?? t.name, side: i })) : [{ id: null, name: t.name, side: i }]; });
+    const seats = multi ? named(data.team1, data.multiTeamIds!) : dept ? named([...data.team1, ...data.team2], data.shiftWarsTeamIds ?? []) : isTeam ? [...people(data.team1, 0), ...people(data.team2, 1)] : isFreeForAllResult ? people(data.team1) : [...people(data.team1), ...people(data.team2)];
+    const each = result.throwerStats;
+    saveGame({ source, ref: idempotencyKey ? `match:${idempotencyKey}` : newRef("match"), key: data.gameType.key, name: data.gameType.name, seats, winner: result.winnerIdx, detail: result.detail, stats: isTeam || isFreeForAllResult ? null : stats, throws: result.throws,
+      ...(each && !dept ? { seatStats: seats.map(s => { const t = each[s.name]; return t ? { darts: t.darts, score: t.points, s180: t.oneEighties, coHits: t.checkoutHits, coAttempts: t.checkoutAttempts } : null; }) } : {}),
+      ...(sides ? { throwNames: [data.team1, data.team2].map(t => t.map(p => p.name).join(" & ")) } : multi ? { throwNames: data.team1.map(t => t.name) } : {}),
+      length: { legs: data.legs, setsToWin: data.setsToWin, legsToWinSet: data.legsToWinSet }, extra: { stake: data.stake, format: data.format } });
+  };
 
   const submit = async () => {
     try {
@@ -2593,6 +2614,7 @@ function GameOverScreen({ result, data, stats, player1Equipment, player2Equipmen
         await qc.invalidateQueries({ queryKey: getGetRecentActivityQueryKey() });
         await qc.invalidateQueries({ queryKey: getListMatchesQueryKey() });
       }
+      keepGame();
       setSubmitted(true);
       onSaved();
       toast({ title: "Match recorded!", description: `${winnerName} won — result saved` });

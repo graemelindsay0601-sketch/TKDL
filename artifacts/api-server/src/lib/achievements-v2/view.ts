@@ -30,13 +30,15 @@ const defs = new Map(CATALOGUE.map(d => [d.key, d]));
  * season" finds the right one for every area. (It used to take only the newest running season, which was the
  * Shift Wars one, so every League goal showed 0.)
  */
-export function toView(states: AchievementState[], runningSeasonIds: number | null | number[]): PlayerView {
+/** `dice`: is Dice Darts switched on for whoever is looking? Its achievements stay off the page until then. */
+export function toView(states: AchievementState[], runningSeasonIds: number | null | number[], { dice = true }: { dice?: boolean } = {}): PlayerView {
   const running = new Set(Array.isArray(runningSeasonIds) ? runningSeasonIds : runningSeasonIds == null ? [] : [runningSeasonIds]);
-  const areas: AreaView[] = AREA_ORDER.map(({ area, name }) => {
+  const areas: AreaView[] = AREA_ORDER.map(({ area, name: title }) => {
+    const name = area === "MODES" && dice ? "Board Curse, Boss Battle and Dice Darts" : title;
     const mine = new Map(states.filter(s => s.area === area).map(s => [s.key, s]));
     const tracks: TrackView[] = [], feats: FeatView[] = [], seasonGoals: SeasonView[] = [];
     let score = 0;
-    for (const d of CATALOGUE.filter(d => d.area === area)) {
+    for (const d of CATALOGUE.filter(d => d.area === area && (dice || d.kind === "SEASON" || !d.dice))) {
       const s = mine.get(d.key); score += s?.points ?? 0;
       if (d.kind === "TRACK") {
         const value = s?.kind === "TRACK" ? s.value : 0, level = s?.kind === "TRACK" ? s.level : 0, nextTarget = d.levels[level] ?? null;

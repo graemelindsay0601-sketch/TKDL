@@ -68,3 +68,22 @@
 .pt-visits span{flex:1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .pt-visits b{text-align:center;font:600 .82rem Oswald,sans-serif;color:#eae7f3;white-space:nowrap}
 .pt-visits b.miss{color:#8b86a0;font-weight:500}.pt-visits b.tre{color:#ffd24a}.pt-visits b.dbl{color:#ff8fb3}.pt-visits b.bull{color:#ff5c78}
+
+/* Profile > Modes: a tile per mode, then its numbers and games. */
+.mh-modes{display:grid;grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:10px;margin-bottom:12px}
+.mh-modes button{display:grid;gap:4px;min-width:0;padding:14px;text-align:left;border-radius:18px;cursor:pointer;color:#fff;border:1px solid rgba(255,255,255,.1);background:radial-gradient(120% 90% at 100% 0%,rgba(167,139,250,.16),transparent 60%),#120e1b}
+.mh-modes button.on{border-color:#a78bfa;box-shadow:0 0 18px rgba(167,139,250,.3)}
+.mh-modes b{font:700 .84rem/1.15 Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#d9ccff;overflow-wrap:anywhere}
+.mh-modes strong{font-size:2rem;line-height:1}.mh-modes small{font-size:12px;color:#a9a4bd}
+.mh-nums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0 0 12px;padding:14px 8px;text-align:center;border-radius:18px;border:1px solid rgba(167,139,250,.28);background:#120e1b}
+.mh-nums dd{margin:0;font-size:1.4rem;line-height:1.15}.mh-nums dt{font-size:11px;color:#a9a4bd}
+@media(max-width:350px){.mh-nums{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}}
+
+/* Team and free-for-all games: a line per person. */
+.pv-each{width:100%;border-collapse:collapse;margin-top:4px;font-size:13px}
+.pv-each th{padding:6px 4px;font:700 .64rem Oswald,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#8b86a0;text-align:right}
+.pv-each td{padding:9px 4px;border-top:1px solid rgba(255,255,255,.07);text-align:right;font-variant-numeric:tabular-nums}
+.pv-each th:first-child,.pv-each td:first-child{text-align:left}.pv-each td:first-child{font-weight:700;overflow-wrap:anywhere}
+.pv-each tr.w td:first-child{color:#ffd24a}
+.pv-gm{margin-top:18px}.pv-gm>p{margin:0 0 6px;font:700 1rem Oswald,sans-serif;letter-spacing:.05em;text-transform:uppercase}.pv-gm>p span{margin-left:8px;font-size:.76rem;color:#4ade80}
+.pv-del{margin-top:26px!important;padding-top:16px;border-top:1px solid rgba(255,255,255,.08);text-align:center}.pv-del p{margin:0 0 12px;font-size:13px;line-height:1.45;color:#cfcade}.pv-del>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pv-del>.tn-btn{width:100%}.pv-del .tn-btn{min-height:46px}

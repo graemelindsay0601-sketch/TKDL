@@ -17,7 +17,7 @@ test("every catalogue key is unique and every non-league metric is produced by a
     ...Object.keys(evaluateShiftWars({ departmentId: 1, results: [], championMonths: [], seasonsOnRota: 0 }, () => 1).metrics),
     ...Object.keys(evaluatePractice([], () => 1).metrics), ...Object.keys(evaluateMaster501([]).metrics), ...Object.keys(evaluateModes([], [], [], new Date()).metrics),
     ...Object.keys(evaluateCareer({ saves: [], matches: [], results: [], cards: [], bestRank: null, inducted: [] }).metrics),
-    ...Object.keys(evaluateShowdown([]).metrics),
+    ...Object.keys(evaluateShowdown([]).metrics), "diceGames", "diceWins", "diceSides", "diceDays", // dice-records.test.ts
   ]);
   for (const d of CATALOGUE.filter(d => d.kind === "TRACK" && d.area !== "LEAGUE")) assert.ok(produced.has(d.metric), `${d.key} uses ${d.metric}`);
 });

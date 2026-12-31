@@ -9,5 +9,5 @@ test("a late game keeps its date; anything unbelievable is just now", () => {
 });
 test("party darts: good ones kept, malformed ones dropped", () => {
   assert.equal(cleanThrows([[0, [[20, 3], [0, 0]]], [7, [[25, 2]]]])?.length, 2);
-  for (const bad of [null, [], [[8, [[20, 1]]]], [[0, []]], [[0, [[26, 1]]]], [[0, [[20, 4]]]], [[0, [[1, 1], [1, 1], [1, 1], [1, 1]]]], [["0", [[1, 1]]]]]) assert.equal(cleanThrows(bad), null);
+  for (const bad of [null, [], [[16, [[20, 1]]]], [[0, []]], [[0, [[26, 1]]]], [[0, [[20, 4]]]], [[0, [[1, 1], [1, 1], [1, 1], [1, 1]]]], [["0", [[1, 1]]]]]) assert.equal(cleanThrows(bad), null);
 });

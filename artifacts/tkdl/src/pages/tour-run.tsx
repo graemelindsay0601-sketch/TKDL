@@ -1,5 +1,6 @@
 import { Glow, DartboardBackdrop } from "@/components/premium/Premium";
 import { saveSafely } from "@/lib/save-outbox";
+import { compactLegs } from "@/features/tournaments/match-stats";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useLocation } from "wouter";
 import { createPortal } from "react-dom";
@@ -415,6 +416,7 @@ export default function TourRun() {
           p1_180s:            stats.p1_180s,
           p1CheckoutAttempts: stats.p1CheckoutAttempts,
           p1CheckoutHits:     stats.p1CheckoutHits,
+          p2Darts: stats.p2Darts, p2Score: stats.p2Score, p2_180s: stats.p2_180s, p2CheckoutAttempts: stats.p2CheckoutAttempts, p2CheckoutHits: stats.p2CheckoutHits,
           sessionData: {
             mode:       "tour",
             tourName:   run.tour_name,
@@ -422,6 +424,10 @@ export default function TourRun() {
             difficulty: run.difficulty,
             opponent:   opp?.name,
             dartLog:    stats.dartLog,
+            p2DartLog:  stats.p2DartLog,
+            legs:       compactLegs(stats.legLog),
+            length:     run.sets_per_match ? { setsBestOf: run.sets_per_match, legsPerSet: run.legs_per_set ?? 3 } : { bestOf: run.legs_per_match },
+            ...(stats.sessionData?.gameStats ? { gameStats: stats.sessionData.gameStats } : {}),
           },
       }, "Tour game");
     }
@@ -500,7 +506,7 @@ export default function TourRun() {
           subtitle={run.tour_name}
           onDone={winner => { setBullWinner(winner); setBullup(false); setScoring(true); }} />
         <div style={{ position: "fixed", bottom: 16, left: 0, right: 0, textAlign: "center", zIndex: 201 }}>
-          <button onClick={() => setBullup(false)} style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.75rem", color: "rgba(255,255,255,0.5)", background: "none", border: "none", cursor: "pointer" }}>← Back to bracket</button>
+          <button onClick={() => setBullup(false)} style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.75rem", color: "#cfcade", minHeight: 40, padding: "0 18px", borderRadius: 999, background: "rgba(8,6,15,.94)", border: "1px solid rgba(255,255,255,.16)", cursor: "pointer" }}>← Back to bracket</button>
         </div>
       </div>,
       document.body
@@ -527,7 +533,8 @@ export default function TourRun() {
           onPracticeStats={s => { pendingStatsRef.current = s; }}
           onWin={result => {
             const playerWon = result.winnerIdx === 0;
-            handleMatchResult(playerWon);
+            // A tick later: over more than one leg the darts arrive just after the winner, and the game went unsaved.
+            setTimeout(() => void handleMatchResult(playerWon), 0);
           }}
           onAbandon={() => setScoring(false)}
         />

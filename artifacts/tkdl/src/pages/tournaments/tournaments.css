@@ -387,3 +387,16 @@ details.tn-nl[open]>summary{color:#ffd24a}
 .tn-nv-visits .r span.out b{color:#4ade80}
 .tn-nv-visits .r span{gap:6px}
 .tn-nv-savg+.tn-nv-savg{border-top:0;padding-top:3px}
+
+/* Averages of 100 and over fit their column, and the table fits the smallest phones. */
+@media (max-width:620px){
+  .tn-ts-board .tn-ts-table:not(.sets) .hd,.tn-ts-board .tn-ts-table:not(.sets) .r{grid-template-columns:minmax(86px,1.6fr) minmax(44px,1.3fr) repeat(5,minmax(31px,1fr))}
+  .tn-ts-board .tn-ts-table .r .avg{font-size:.98rem;overflow:visible}
+}
+@media (max-width:360px){
+  .tn-ts-board .tn-ts-table:not(.sets) .hd,.tn-ts-board .tn-ts-table:not(.sets) .r{grid-template-columns:minmax(62px,1.5fr) minmax(36px,1.2fr) repeat(5,minmax(24px,1fr));gap:1px;padding-left:5px;padding-right:5px}
+  .tn-ts-board .tn-ts-table .r .avg{font-size:.84rem}
+  .tn-ts-board .tn-ts-table .r .n i{display:none}
+  .tn-ts-board .tn-ts-table .r .n>span,.tn-ts-board .tn-ts-table .r span{font-size:.72rem}
+  .tn-ts-board .tn-ts-table .hd span{font-size:.5rem;letter-spacing:0}
+}

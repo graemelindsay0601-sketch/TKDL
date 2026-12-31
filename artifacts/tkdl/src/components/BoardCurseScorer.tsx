@@ -8,6 +8,9 @@ import { createCurseRandom, getCursePool, getTierForVisit, rollCurse, type Curse
 import type { CCEffect } from "@/lib/card-effect-engine";
 import { useNewScoringUI } from "@/lib/useNewScoringUI";
 import { useShadowSender } from "@/lib/shadow-feed";
+import { DartRecorderContext } from "@/lib/dart-recorder";
+import { useGameLog, type LogSeat } from "@/lib/game-log";
+import type { CallItHandle } from "@/lib/scorers";
 import "./board-curse/curse-run.css";
 
 // Vivid, tier-scaled colors so the curse readout reads clearly from across
@@ -54,11 +57,15 @@ interface BoardCurseScorerProps {
   wheel?: boolean;
   /** Hex Duel: each player picks the curse for their opponent's next visit (one of two). */
   hex?: boolean;
+  /** Who is really playing (null: a guest, the bot or the board), so the game goes on their record. */
+  playerIds?: [number | null, number | null];
+  /** What kind of run this is, kept with the saved game. */
+  runLabel?: string;
   onMatchComplete: (result: BoardCurseResult) => void;
   onAbandon: () => void;
 }
 
-export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, legs = 1, topBanner, visitLimit, wardAvailable = false, onWardUsed, challengeSeed, extraEffects, maxTier = 3, strikeEvery = 1, wards, autoWardFirst = false, wheel = true, hex = false, onMatchComplete, onAbandon }: BoardCurseScorerProps) {
+export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, legs = 1, topBanner, visitLimit, wardAvailable = false, onWardUsed, challengeSeed, extraEffects, maxTier = 3, strikeEvery = 1, wards, autoWardFirst = false, wheel = true, hex = false, onMatchComplete, onAbandon, playerIds, runLabel }: BoardCurseScorerProps) {
   const newScoringUI = useNewScoringUI();
   if (typeof window !== "undefined") {
     sessionStorage.setItem("card_clash_mode", "true");
@@ -80,8 +87,12 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
   const [strikeBanner, setStrikeBanner] = useState<{ def: CurseDef; description: string; target: 0 | 1; spin?: boolean; warded?: boolean } | null>(null);
   const [wardsLeft, setWardsLeft] = useState(wards ?? (wardAvailable ? 1 : 0));
   // Your darts count towards your Shadow (Graeme, 21 Dec 2026): solo or against a bot, where you are Player 1.
-  const sendShadow = useShadowSender("board_curse", { key: gameMode === "X01" ? "501" : "cricket", name: `Board Curse ${gameMode === "X01" ? "501" : "Cricket"}` });
-  const toShadow = format === "solo" || !!botConfig ? sendShadow : undefined;
+  const sendShadow = useShadowSender("board_curse", { key: gameMode === "X01" ? "501" : "cricket", name: `Board Curse ${gameMode === "X01" ? "501" : "Cricket"}` }, playerIds);
+  // The whole game goes in the game log, win or lose, whoever is playing.
+  const seats: LogSeat[] = [{ id: playerIds?.[0] ?? null, name: p1Name }, { id: playerIds?.[1] ?? null, name: p2Name }];
+  const glog = useGameLog({ source: "board_curse", key: gameMode === "X01" ? "501" : "cricket", name: `${runLabel ?? "Board Curse"} ${gameMode === "X01" ? "501" : "Cricket"}`, seats, length: { legs }, extra: { format, hex: !!hex } });
+  const callItRef: CallItHandle = useRef(null);
+  const toShadow = (s: Parameters<typeof sendShadow>[0]) => { glog.stats(s); sendShadow(s); };
   useEffect(() => { if (wards === undefined) setWardsLeft(wardAvailable ? 1 : 0); }, [wardAvailable, wards]);
   // The scorer only takes new effects when the list isn't empty, so "no curse" is sent as the
   // leg-long extras, or a harmless marker if there are none — an empty list would leave the old
@@ -124,6 +135,8 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
     if (finishedRef.current) return;
     if (visitLimit && totalVisitsRef.current >= visitLimit) {
       finishedRef.current = true;
+      callItRef.current?.finish(); // the leg never ended, so ask for the darts so far
+      glog.done(1, `The curse held after ${visitLimit} visits`, { visits: visitLimit, cursesFaced: [...facedRef.current] });
       onMatchComplete({
         winnerIdx: 1,
         detail: `The curse held after ${visitLimit} visits`,
@@ -215,6 +228,7 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
   const handleMatchComplete = (winnerIdx: 0 | 1, detail?: string) => {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    glog.done(winnerIdx, detail ?? `${totalVisitsRef.current} visits`, { visits: totalVisitsRef.current, cursesFaced: [...facedRef.current] });
     onMatchComplete({ winnerIdx, detail, visitsTaken: totalVisitsRef.current, decisiveCurse: activeCurseRef.current?.def.name, cursesFaced: [...facedRef.current] });
   };
 
@@ -309,6 +323,7 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
           </div>
         );
       })(), document.body)}
+      <DartRecorderContext.Provider value={glog.recorder}>
       {gameMode === "X01" ? (
         <X01Scorer
           p1Name={p1Name} p2Name={p2Name}
@@ -320,7 +335,7 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
           onLegStart={handleLegStart} onVisitStart={handleVisitStart}
           topBanner={combinedTopBanner}
           newScoringUI={newScoringUI}
-          onPracticeStats={toShadow}
+          onPracticeStats={toShadow} callItRef={callItRef}
         />
       ) : (
         <CricketScorer
@@ -332,9 +347,10 @@ export function BoardCurseScorer({ gameMode, format, p1Name, p2Name, botConfig, 
           onLegStart={handleLegStart} onVisitStart={handleVisitStart}
           topBanner={combinedTopBanner}
           newScoringUI={newScoringUI}
-          onPracticeStats={toShadow}
+          onPracticeStats={toShadow} callItRef={callItRef}
         />
       )}
+      </DartRecorderContext.Provider>
     </div>
   );
 }

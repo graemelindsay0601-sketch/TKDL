@@ -11,6 +11,8 @@ import type { GameResult } from "./game-scorer";
 import type { CardData } from "@/lib/cards-data";
 import type { BotConfig } from "@/lib/bot-engine";
 import { useNewScoringUI } from "@/lib/useNewScoringUI";
+import { DartRecorderContext } from "@/lib/dart-recorder";
+import { useGameLog } from "@/lib/game-log";
 
 interface EquippedCard extends CardData {
   used?: boolean;
@@ -62,6 +64,10 @@ export function CardClashMatchScorer({
 }: CardClashMatchScorerProps) {
   const newScoringUI = useNewScoringUI();
 
+  const cc = chaosLabMode ? "Chaos Lab " : chaosMode ? "Chaos " : "";
+  const glog = useGameLog({ source: "card_clash", key: gameMode === "X01" ? "501" : "cricket", name: `Card Clash ${cc}${gameMode === "X01" ? "501" : "Cricket"}`,
+    seats: [{ id: player1Id, name: player1Name }, { id: isBot ? null : player2Id, name: player2Name }], length: { legs, setsToWin, legsToWinSet } });
+
   // Set sessionStorage BEFORE rendering scorers (not in useEffect)
   // This ensures scorers see the flag when they mount
   if (typeof window !== "undefined") {
@@ -112,6 +118,7 @@ export function CardClashMatchScorer({
   // winner. Fixed by matching the real (w: 0|1, detail?) signature here and
   // constructing the GameResult object ourselves.
   const handleMatchComplete = (winnerIdx: 0 | 1, detail?: string) => {
+    glog.done(winnerIdx, detail, { cardsUsed: cardsUsedRef.current });
     onMatchComplete({ winnerIdx, detail }, cardsUsedRef.current);
   };
 
@@ -124,7 +131,9 @@ export function CardClashMatchScorer({
   // Render scorer directly - no wrapper, just like GameScorer/Practice mode
   if (gameMode === "X01") {
     return (
+      <DartRecorderContext.Provider value={glog.recorder}>
       <X01Scorer
+        onPracticeStats={glog.stats}
         p1Name={player1Name}
         p2Name={player2Name}
         config={{ startingScore: 501, doubleOut: true }}
@@ -138,10 +147,13 @@ export function CardClashMatchScorer({
         onCardsUsedChange={handleCardsUsedChange}
         newScoringUI={newScoringUI}
       />
+      </DartRecorderContext.Provider>
     );
   } else {
     return (
+      <DartRecorderContext.Provider value={glog.recorder}>
       <CricketScorer
+        onPracticeStats={glog.stats}
         p1Name={player1Name}
         p2Name={player2Name}
         botConfig={resolvedBotConfig}
@@ -154,6 +166,7 @@ export function CardClashMatchScorer({
         onCardsUsedChange={handleCardsUsedChange}
         newScoringUI={newScoringUI}
       />
+      </DartRecorderContext.Provider>
     );
   }
 }

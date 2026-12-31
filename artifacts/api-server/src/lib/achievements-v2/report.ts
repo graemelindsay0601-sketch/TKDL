@@ -7,6 +7,8 @@ import type { AreaFacts } from "./evaluate.ts";
 import { evaluateCareer, type CareerData } from "./career.ts";
 import { evaluateLeague, type LeagueContext, type LeagueMatch, type LeagueSeason, type LeagueStanding } from "./league.ts";
 import { practiceSeats } from "../practice-seats.ts";
+import { evaluateDice, londonDay } from "../dice-records.ts";
+import { loadDiceGames } from "../dice-records-db.ts";
 
 export type Exec = { execute: (q: ReturnType<typeof sql>) => Promise<{ rows: Record<string, unknown>[] }> };
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
@@ -253,7 +255,7 @@ export async function loadAreas(db: Exec) {
   const bcBest = group((await q(sql`SELECT * FROM board_curse_best`)).map(r => ({ playerId: num(r.player_id), bestVisits: opt(r.best_visits), bestStreak: opt(r.best_streak) })), r => r.playerId);
   const bosses = group((await q(sql`SELECT * FROM boss_battle_stats`)).map(r => ({ playerId: num(r.player_id), bossId: String(r.boss_id), attempts: num(r.attempts), wins: num(r.wins),
     cleanSweep: r.clean_sweep === true, highestAscension: num(r.highest_ascension) })), r => r.playerId);
-  return { seasons, finished, players, teams, doubles, shift, history, practice, m501, bcRecords, bcBest, bosses, showdown: await loadShowdown(q) };
+  return { seasons, finished, players, teams, doubles, shift, history, practice, m501, bcRecords, bcBest, bosses, showdown: await loadShowdown(q), dice: evaluateDice(await loadDiceGames(db as never), londonDay(new Date())) };
 }
 
 /** Every player's Career evidence, across all their saves (only the human's own rows). Empty when Career isn't set up. */
@@ -317,7 +319,8 @@ export function areaFacts(data: AreaData, playerId: number, now = new Date()): P
   const runs = data.m501.get(playerId);
   if (runs?.length) out.MASTER501 = evaluateMaster501(runs);
   const rec = data.bcRecords.get(playerId) ?? [], best = data.bcBest.get(playerId) ?? [], boss = data.bosses.get(playerId) ?? [];
-  if (rec.length || best.length || boss.length) out.MODES = evaluateModes(rec, best, boss, now);
+  const dice = data.dice.get(playerId);
+  if (rec.length || best.length || boss.length || dice) { out.MODES = evaluateModes(rec, best, boss, now); if (dice) out.MODES = mergeFacts(out.MODES, dice); }
   return out;
 }
 

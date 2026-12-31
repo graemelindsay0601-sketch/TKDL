@@ -1,7 +1,9 @@
 // The Gauntlet: best of 3 games (301 or 501, Around the World, Cricket), one leg each, played on the real
 // scorers. Rules are in lib/gauntlet.ts. Everything here is kept in snap state, so an interrupted
 // match comes back on the same game (501 and Cricket also come back mid-leg, like a normal match).
-import { useEffect } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { DartRecorderContext } from "@/lib/dart-recorder";
+import { packThrows, type ThrownVisit } from "@/lib/dart-log";
 import { ArrowRight, Crosshair, Flag, Globe2, Grid3x3, Trophy } from "lucide-react";
 import { useSnapState } from "@/lib/snap-state";
 import { X01Scorer, CricketScorer, SequenceScorer, type LiveScoreState } from "@/lib/scorers";
@@ -32,6 +34,12 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
   const [x01Stats, setX01Stats] = useSnapState<PracticeStats | null>("Gauntlet.x01Stats", null);
   useEffect(() => { if (x01Stats) onPracticeStats?.(x01Stats); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // All three games' darts, one game at a time (the recorder is shared, so it is emptied after each).
+  const recorder = useContext(DartRecorderContext);
+  const [kept, setKept] = useSnapState<{ game: string; winner: 0 | 1; throws: ThrownVisit[]; stats?: unknown }[]>("Gauntlet.kept", []);
+  const gameStats = useRef<PracticeStats | null>(null);
+  const withGames = (): PracticeStats => ({ ...(x01Stats ?? {}), sessionData: { ...(x01Stats?.sessionData ?? {}), mode: "gauntlet", games: kept } });
+
   const step = nextStep(state);
   const [a, b] = gamesWon(state);
 
@@ -42,7 +50,11 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
     </div>
   );
 
-  const gameDone = (winner: 0 | 1) => {
+  const gameDone = (winner: 0 | 1, swapNames = false) => {
+    const darts = packThrows(recorder?.current ?? [], swapNames); if (recorder) recorder.current.length = 0;
+    const was = nextStep(state), game = was.kind === "play" ? gameLabel(was.game, state.x01Start) : "Game";
+    // A tick later: the numbers can arrive just after the winner.
+    setTimeout(() => { const gs = (gameStats.current?.sessionData as { gameStats?: unknown } | undefined)?.gameStats; gameStats.current = null; setKept(k => [...k, { game, winner, throws: darts, ...(gs ? { stats: gs } : {}) }]); }, 0);
     setState(s => finishGame(s, winner));
     setX01Rec(null); setCricketRec(null);
     setInterlude(true);
@@ -67,7 +79,7 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
           {over ? (
             <>
               <div className="gx-champ"><Trophy size={18} /> {names[step.winner]} wins The Gauntlet {Math.max(a, b)}–{Math.min(a, b)}</div>
-              <button className="gx-go" onClick={() => { if (x01Stats) onPracticeStats?.(x01Stats); onWin(step.winner, gauntletDetail(state, names)); }}>
+              <button className="gx-go" onClick={() => { onPracticeStats?.(withGames()); onWin(step.winner, gauntletDetail(state, names)); }}>
                 Finish match <ArrowRight size={16} />
               </button>
             </>
@@ -154,12 +166,12 @@ export function GauntletScorer({ p1Name, p2Name, starterIdx, onWin, onAbandon, o
   }
   if (game === "cricket") {
     return <CricketScorer key={`g${gameNo}`} p1Name={p1Name} p2Name={p2Name} cutThroat={false} includesBull firstThrower={thrower}
-      onWin={w => gameDone(w)} onAbandon={onAbandon} onLiveState={onLiveState} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
+      onWin={w => gameDone(w)} onAbandon={onAbandon} onPracticeStats={s => { gameStats.current = s; }} onLiveState={onLiveState} newScoringUI={newScoringUI} scorerThemeColor={scorerThemeColor}
       initialRecovery={cricketRec ?? undefined} onRecoveryState={setCricketRec} topBanner={banner} />;
   }
   // Around the World always throws its first name first, so swap the names when player 2 starts.
   const swap = thrower === 1;
   return <SequenceScorer key={`g${gameNo}`} p1Name={swap ? p2Name : p1Name} p2Name={swap ? p1Name : p2Name} config={ATW_CONFIG}
     gameKey="around_the_world" title="Around the World" rules={GAUNTLET_BLURB.atw}
-    onWin={w => gameDone((swap ? (w === 0 ? 1 : 0) : w) as 0 | 1)} onAbandon={onAbandon} newScoringUI={newScoringUI} topBanner={banner} />;
+    onWin={w => gameDone((swap ? (w === 0 ? 1 : 0) : w) as 0 | 1, swap)} onAbandon={onAbandon} newScoringUI={newScoringUI} topBanner={banner} />;
 }
