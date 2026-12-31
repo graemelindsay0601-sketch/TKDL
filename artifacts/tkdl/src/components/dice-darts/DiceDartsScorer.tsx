@@ -21,7 +21,7 @@ import { DieFace } from "./DieFace";
 import { DiceStage } from "./DiceStage";
 import { DIE_INFO, InfoButton } from "./DiceInfo";
 import { LegScene, RollScene, scenesOn, setScenes } from "./Cutscene";
-import "@/lib/modern-x01.css";
+import "@/lib/scorer-styles.css";
 import "./dice-darts.css";
 
 const LASTS = { visit: "this visit", leg: "the whole leg", set: "the whole set", match: "the whole match" } as const;
@@ -307,7 +307,7 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
   const note = m.note && m.note !== "bust" ? m.note : way ? `${way.map(dartName).join("  ")} to win`
     : v.thrown ? `${sofar} so far, ${togo} ${togo === 1 ? "dart" : "darts"} left` : bustBy !== null ? `${names[bustBy]} bust, still on ${m.seats[bustBy].left}` : placing ? "Place your first dart, then tap where it is" : `${n} darts`;
   return (
-    <>
+    <div className="mx-body dd-throw"><div className="mx-side mx-l">
       <Scores o={o} m={m} names={names} />
       <div className={`dd-now${sides.length > 1 ? " mixed" : ""}`}>
         {sides.length === 1 && <div className="dd-bf" aria-hidden="true">{sides.map(s => <DieFace key={s.key} k={s.key} />)}</div>}
@@ -317,6 +317,7 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
         </div>
         {(sides.length ? m.fresh && !m.darts.length : canRepick(o, m)) && <button onClick={onChange}>Change</button>}
       </div>
+    </div><div className="mx-side mx-r">
       <div className="dd-slots" style={{ ["--n" as string]: n + (v.bonus ? 1 : 0) }} aria-live="polite">
         {v.bonus > 0 && <div className="bonus">+50<small>off</small></div>}
         {Array.from({ length: n }, (_, i) => { const x = m.darts[i]; return <div key={i} className={x ? x.c || !x.d.segment ? "done" : "done nil" : i === m.darts.length ? "next" : ""}>{x ? <>{dartName(x.d)}<small>{x.c}</small></> : i + 1}</div>; })}
@@ -335,7 +336,7 @@ function ThrowScreen({ o, m, names, onUndo, busy, bustBy, onDart, onMiss, onRest
         <button className="ghost" onClick={onUndo}>Undo</button>
       </div>
       <button className="mp-next dd-next" disabled={busy} onClick={onRest}>{!v.thrown ? "No score" : names.length > 1 ? "Next player" : "Next roll"}</button>
-    </>
+    </div></div>
   );
 }
 

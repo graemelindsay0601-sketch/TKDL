@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { MoreHorizontal, X } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
-import "./modern-x01.css";
+import "@/lib/scorer-styles.css";
 import { useRecordedInput } from "./dart-recorder";
-import "./modern-party.css";
 import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
 /**

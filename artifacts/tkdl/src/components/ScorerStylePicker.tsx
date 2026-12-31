@@ -1,4 +1,4 @@
-import "@/lib/modern-x01.css";
+import "@/lib/scorer-styles.css";
 import { Keyboard, Columns3, History } from "lucide-react";
 import { useScorerStyle, type ScorerStyle } from "@/lib/useScorerStyle";
 import { useToast } from "@/hooks/use-toast";

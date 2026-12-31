@@ -1,0 +1,92 @@
+/* Cricket, Killer and the party games on a tablet or PC (Graeme, 31 Dec 2026: "the same as the phone, but fit the page").
+   scorer-tablet.css did this for 501; these games kept phone-size keys and marks with the spare room left empty.
+   Imported last (scorer-styles.css). Heights that a banner or a long player list can squeeze are allowed to shrink. */
+
+/* ── Tablet held upright: the phone layout, every part scaled to the page ── */
+@media (min-width: 700px) and (max-aspect-ratio: 5/4) {
+  .mx-head .mx-icon { width: clamp(46px, 5vw, 64px); height: clamp(46px, 5vw, 64px); }
+  .mx-head .mx-icon svg { width: 46%; height: 46%; }
+  .mx-title small { font-size: clamp(14px, 1.7vw, 21px); }
+  .mx-strip small, .mx-strip > span:not(.mx-strip-num) { font-size: clamp(14px, 1.8vw, 22px); }
+  .mx-col .mx-quick button { font-size: clamp(28px, 3vw, 42px); }
+
+  .mc-root .mx-col, .mp-root .mx-col { gap: clamp(12px, 1.1vh, 18px); }
+  .mc-board-cards { gap: 14px; }
+  .mc-card { padding: clamp(14px, 1.7vw, 24px) clamp(18px, 2.2vw, 32px); border-radius: 24px; }
+  .mc-name { font-size: clamp(26px, 3vw, 42px); }
+  .mc-score { font-size: clamp(76px, 11vw, 150px); }
+  .mc-stats, .mc-stats b { font-size: clamp(15px, 1.8vw, 24px); }
+  .mc-marks { flex: 1 1 0; padding: 8px 20px; border-radius: 24px; }
+  .mc-num { font-size: clamp(26px, 3.8vw, 52px); }
+  .mc-row { grid-template-columns: 1fr clamp(90px, 14vw, 180px) 1fr; }
+  .mc-root:not(.wide) .mc-mark, .mc-mark { width: clamp(34px, 5vw, 66px); }
+  .mc-root.wide .mc-num { font-size: clamp(22px, 3vw, 40px); }
+  .mc-root.wide .mc-row { grid-template-columns: 1fr clamp(56px, 8vw, 100px) 1fr; }
+  .mc-root.wide .mc-mark { width: clamp(28px, 3.6vw, 46px); height: clamp(28px, 3.6vw, 46px); }
+  .mc-mult { gap: 10px; }
+  .mc-mult button { height: clamp(58px, 5vh, 90px); font-size: clamp(17px, 2vw, 28px); border-radius: 16px; }
+  .mc-pad, .mc-root.wide .mc-pad, .mp-tpad { gap: clamp(10px, 1vw, 16px); }
+  .mc-pad button, .mc-root.wide .mc-pad button, .mc-root.wide .mc-pad button.next, .mp-tpad button { height: clamp(84px, 8.4vh, 164px); border-radius: 20px; }
+  .mc-root.wide .mc-pad button, .mc-root.wide .mc-pad button.next { height: clamp(70px, 6.6vh, 128px); }
+  .mc-pad button span, .mc-pad.mp-tpad button span { font-size: clamp(38px, 5vw, 74px); }
+  .mc-root.wide .mc-pad button span, .mc-pad button.bull span { font-size: clamp(32px, 4.2vw, 60px); }
+  .mc-pad button small { font-size: clamp(12px, 1.4vw, 18px); }
+  .mc-pad button.miss, .mc-pad button.ghost, .mc-pad button.next, .mp-next { font-size: clamp(20px, 2.5vw, 34px) !important; }
+  .mp-next { height: clamp(66px, 5.6vh, 100px); border-radius: 18px; }
+
+  /* Party games: status lines and target chips to match, and a pick-a-number pad that uses the page. */
+  .mp-root .mx-note { font-size: clamp(18px, 2.2vw, 28px); }
+  .mp-badge { font-size: clamp(13px, 1.5vw, 19px); }
+  .mp-root.has-tpad .mp-chips span { min-width: clamp(56px, 7vw, 92px); height: clamp(52px, 6.4vw, 84px); font-size: clamp(24px, 3vw, 40px); border-radius: 16px; }
+  .mp-root .mx-board .mx-card { padding: clamp(14px, 1.6vw, 24px) clamp(18px, 2vw, 30px); }
+  .mp-tpad.n1 > button:first-child span { font-size: clamp(46px, 6vw, 90px); }
+  .mp-custom { display: flex; flex-direction: column; }
+  .mp-custom > .mx-grid.mp-pick { flex: 1 1 auto; grid-template-rows: repeat(4, minmax(64px, 1fr)); }
+  .kp-root .mx-col { justify-content: stretch; }
+  .kp-kick { font-size: clamp(34px, 5vw, 64px); }
+  .kp-turn { font-size: clamp(18px, 2.2vw, 28px); padding: 10px 24px; }
+  .kp-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(64px, 1fr); gap: clamp(10px, 1vw, 16px); }
+  .kp-grid button { height: auto; border-radius: 18px; }
+  .kp-grid button span { font-size: clamp(30px, 4.2vw, 60px); }
+  .kp-grid button small { font-size: clamp(12px, 1.4vw, 18px); }
+}
+
+/* ── PC and a tablet on its side: scores on the left, keys filling the whole right side ── */
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .mx-col { max-width: min(1240px, 100%); }
+  .mc-root .mx-r .mc-pad, .mp-root.has-tpad .mx-r .mp-tpad { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(52px, 1fr); gap: 10px; }
+  .mc-root .mx-r .mc-pad button, .mc-root.wide .mx-r .mc-pad button, .mc-root.wide .mx-r .mc-pad button.next, .mp-root.has-tpad .mx-r .mp-tpad button { height: auto; min-height: 0; border-radius: 18px; }
+  .mx-r .mc-pad button span, .mx-r .mp-tpad button span, .mc-root.wide .mx-r .mc-pad button span { font-size: clamp(28px, 5vh, 52px); }
+  .mx-r .mc-pad button.bull span { font-size: clamp(24px, 4.2vh, 42px); }
+  .mx-r .mc-pad button.miss, .mx-r .mc-pad button.ghost, .mx-r .mc-pad button.next { font-size: 20px; }
+  .mx-l .mc-num { font-size: clamp(20px, 3.4vh, 34px); }
+  .mc-root:not(.wide) .mx-l .mc-mark { width: clamp(24px, 4.4vh, 44px); }
+  .mp-custom { display: flex; flex-direction: column; }
+  .mp-custom > .mx-grid.mp-pick { flex: 1 1 auto; grid-template-rows: repeat(4, minmax(48px, 1fr)); }
+  .mp-root.has-tpad .mx-r .mp-tpad:is(.n1, .n2, .n3) { grid-template-rows: minmax(52px, 1fr) clamp(64px, 13vh, 130px); }
+  .mp-tpad.n1 > button:first-child span { font-size: clamp(46px, 12vh, 120px) !important; }
+  .mp-custom > .kp-grid { flex: 1 1 auto; min-height: 0; grid-auto-rows: minmax(48px, 1fr); }
+  .mp-custom > .kp-grid button { height: auto; min-height: 0; }
+  .mp-custom > .kp-grid button span { font-size: clamp(24px, 4.2vh, 42px); }
+  .mp-root .mx-l .mx-card { padding: 16px 22px; }
+  .mp-root.has-tpad .mx-l .mp-panel { flex: 0 0 auto; min-height: 76px; overflow: visible; }
+}
+@media (min-width: 1700px) and (min-height: 850px) and (min-aspect-ratio: 5/4) {
+  .mx-col { max-width: 1560px; }
+}
+
+/* Practice's Board cam button sits just right of the scorer's menu and light buttons, wherever the column starts
+   (it was a fixed distance from the screen edge, so on a PC it covered the menu). Doubled class: online.css may load later. */
+@media (min-width: 700px) and (max-aspect-ratio: 5/4) {
+  .pbc-fab.pbc-fab { left: calc(42px + 2 * clamp(46px, 5vw, 64px)); height: clamp(40px, 4.4vw, 56px); }
+}
+@media (min-width: 900px) and (min-aspect-ratio: 5/4) {
+  .pbc-fab.pbc-fab { left: calc(max(24px, (100vw - 1240px) / 2) + 110px); }
+}
+@media (min-width: 1700px) and (min-height: 850px) and (min-aspect-ratio: 5/4) {
+  .pbc-fab.pbc-fab { left: calc((100vw - 1560px) / 2 + 110px); }
+}
+@media (min-width: 700px) and (max-width: 799px) and (max-aspect-ratio: 5/4) {
+  .pbc-fab.pbc-fab { padding: 0 12px; }
+  .pbc-fab.pbc-fab span { display: none; }
+}
