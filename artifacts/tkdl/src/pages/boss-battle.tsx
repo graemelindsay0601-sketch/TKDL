@@ -326,7 +326,7 @@ function BossBattleMain({ playArena }: { playArena: ((r: ArenaReq) => void) | nu
       <FullScreenGame>
       <BossBattleScorer
         boss={screen.boss}
-        playerName={playerName}
+        playerName={playerName} playerId={playerId}
         ascension={screen.ascension}
         possessedBy={screen.possessed && !screen.rush && screen.boss.id === possessedId ? possessedProfile() : undefined}
         mirrorOf={mirror}

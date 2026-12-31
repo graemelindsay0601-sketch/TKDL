@@ -2,6 +2,8 @@
 // partner's on a different break. You throw your own visits; the Shadows throw theirs in doubles order.
 // Results are kept on their own and never feed anyone's Shadow.
 // Shown only when the shadow_doubles switch is on for this session (admin preview first).
+import { useGameLog } from "@/lib/game-log";
+import { useCurrentPlayerId } from "@/context/auth";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Users, Play } from "lucide-react";
@@ -94,7 +96,10 @@ function DoublesMatch({ m, me, onClose }: { m: Match; me: string; onClose: () =>
     doublesVisit(F, 0, darts.current, side, m.sides, { ...ctx, otherRemaining: 999 });
   const partnerPlanner = useCallback(plan(0), []); // eslint-disable-line react-hooks/exhaustive-deps
   const oppPlanner = useCallback((ctx: { remaining: number; opened: boolean }) => plan(1)(ctx)!, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const onWin = () => window.setTimeout(async () => {
+  const meId = useCurrentPlayerId();
+  const glog = useGameLog({ source: "shadow_doubles", key: "501", name: "Shadow Doubles 501", seats: [{ id: meId ?? null, name: `${me} & ${m.partner.name}` }, { id: null, name: m.opponents.map(o => o.name).join(" & ") }], length: { legs: m.bestOf }, pair: true });
+  const onWin = (winner: 0 | 1, detail?: string) => window.setTimeout(async () => {
+    glog.done(winner, detail);
     const legs = (stats.current?.legLog ?? []) as { winner: 0 | 1 }[];
     const legsFor = legs.filter(l => l.winner === 0).length, legsAgainst = legs.filter(l => l.winner === 1).length;
     let saved: string | null = null;
@@ -119,7 +124,7 @@ function DoublesMatch({ m, me, onClose }: { m: Match; me: string; onClose: () =>
           <X01Scorer p1Name={`${me} & ${m.partner.name}`} p2Name={`${m.opponents[0].name} & ${m.opponents[1].name}`}
             config={{ startingScore: 501, doubleOut: true }} legs={m.bestOf} firstThrower={0}
             botConfig={shadowBot(m.sides.opponents[0])} botVisitPlanner={oppPlanner} partnerVisitPlanner={partnerPlanner}
-            onDartLog={onDartLog} onPracticeStats={(s: any) => { stats.current = s; }} onWin={onWin} onAbandon={onClose} />
+            onDartLog={onDartLog} onPracticeStats={(s: any) => { stats.current = s; glog.stats(s); }} onWin={onWin} onAbandon={onClose} />
         </>
       )}
     </div>, document.body);

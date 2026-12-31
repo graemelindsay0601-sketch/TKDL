@@ -38,6 +38,7 @@ import { GauntletScorer } from "./gauntlet/GauntletScorer";
 import { useFeature } from "@/lib/useFeature";
 import * as Caller from "@/lib/caller-pack";
 import { sendShadowDarts, type ShadowFeed } from "@/lib/shadow-feed";
+import { saveGame, type LogSource } from "@/lib/game-log";
 import { TrainingScorer } from "@/lib/training-scorer";
 import { isTrainingKey } from "@/lib/training-games";
 import { useCurrentPlayerId } from "@/context/auth";
@@ -306,14 +307,27 @@ function GameScorerInner({
   const swapped = starterIdx === 1 && !swapless;
   // Games that don't keep their own darts: each person's go in here, kept with the match so a resumed game still has them.
   const thrownRef = useSnapRef<Thrown[]>("GameScorer.thrown", () => []);
-  const onWin = (r: GameResult) => onWinProp(thrownRef.current.length ? { ...r, throws: packThrows(thrownRef.current, swapped) } : r);
+  const startedRef = useRef(Date.now()), lastStats = useRef<PracticeStats | null>(null);
+  const onWin = (r: GameResult) => {
+    // Team scorers number their throwers in the order the sides are throwing, so put them back in the page's order.
+    const flip = !!teamNames && starterIdx === 1, [n0, n1] = teamNames ? [teamNames[0].length, teamNames[1].length] : [0, 0];
+    const darts = packThrows(thrownRef.current, swapped && !teamNames).map(v => (flip ? [v[0] < n1 ? v[0] + n0 : v[0] - n1, v[1]] : v) as typeof v);
+    // Career, tournaments and the rest: the whole game goes in the game log (lib/game-log.ts). It waits a tick for the last numbers.
+    if (shadowFeed) {
+      const ids: [number | null, number | null] = shadowFeed.playerIds === "me" || shadowFeed.source === "career" ? [meId ?? null, null] : shadowFeed.playerIds, started = startedRef.current;
+      setTimeout(() => saveGame({ source: shadowFeed.source as LogSource, ref: shadowFeed.ref, key: gameType.key, name: gameType.name, seats: [{ id: ids[0], name: p1Name }, { id: ids[1], name: p2Name }], winner: r.winnerIdx, detail: r.detail,
+        startedAt: started, stats: lastStats.current, throws: darts, length: { legs, setsToWin, legsToWinSet }, pair: shadowFeed.source === "career" && shadowFeed.playerIds !== "me" }), 0);
+    }
+    onWinProp(darts.length ? { ...r, throws: darts } : r);
+  };
   const onPracticeStats = shadowFeed || onPracticeStatsProp ? (st: PracticeStats) => {
     if (shadowFeed) {
       const ids: [number | null, number | null] = shadowFeed.playerIds === "me" ? [meId, null] : shadowFeed.playerIds;
       sendShadowDarts({ ...shadowFeed, playerIds: swapped ? [ids[1], ids[0]] : ids }, gameType, st);
     }
     // Pages know the players by their own seats, so put the numbers back (Player 2 winning the bull-up used to swap them).
-    onPracticeStatsProp?.(swapped ? swapSeats(st) : st);
+    lastStats.current = swapped ? swapSeats(st) : st;
+    onPracticeStatsProp?.(lastStats.current);
   } : undefined;
   const gameOnCalled = useRef(!!initialRecovery);
   useEffect(() => {

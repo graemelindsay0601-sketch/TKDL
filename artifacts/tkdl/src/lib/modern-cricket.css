@@ -104,3 +104,10 @@
 .mc-root.wide .mc-pad button { height: clamp(46px, 7vh, 64px); }
 .mc-root.wide .mc-pad button span { font-size: 22px; }
 .mc-root.wide .mc-pad button.next { grid-column: span 5; height: clamp(44px, 6vh, 56px); }
+
+/* A boss or curse banner above the board leaves less room: the seven rows shrink to fit, so the Bull never slides under the darts. */
+.mc-root:not(.wide) .mc-marks { min-height: 130px; }
+.mc-root:not(.wide) .mc-row { min-height: 0; }
+.mc-root:not(.wide) .mc-cell { height: 100%; min-height: 0; align-items: center; }
+.mc-root:not(.wide) .mc-mark { height: auto; max-height: 100%; aspect-ratio: 1; }
+.mc-root:not(.wide) .mc-num { line-height: 1; }

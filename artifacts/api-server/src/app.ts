@@ -1,3 +1,4 @@
+import { ensureGameLog } from "./lib/game-log-db";
 import { addMissingCareerColumns, driftCount, findCareerSchemaDrift } from "./db/career-schema-drift.ts";
 import express, { type Express } from "express";
 import cors from "cors";
@@ -1822,6 +1823,7 @@ async function initSchemaAndData(): Promise<boolean> {
   await runInitStep("seedBoardCurseBest", seedBoardCurseBest);
   await runInitStep("seedBoardCurseRecords", seedBoardCurseRecords);
   await runInitStep("seedArcadeRuns", seedArcadeRuns);
+  await runInitStep("gameLog", () => ensureGameLog());
   await runInitStep("seedDoublesTables", seedDoublesTables);
   await runInitStep("seedShiftWars", seedShiftWars);
   await runInitStep("seedPractice", seedPractice);

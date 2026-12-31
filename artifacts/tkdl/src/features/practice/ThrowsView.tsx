@@ -4,16 +4,18 @@ import { Crown } from "lucide-react";
 import type { ThrownVisit } from "@/lib/dart-log";
 import { throwLabel, throwStats } from "./session-rows";
 
-export function ThrowsView({ throws, names, winner }: { throws: ThrownVisit[]; names: string[]; winner: number | null }) {
-  const [who, setWho] = useState(winner !== null && throws.some(v => v[0] === winner) ? winner : throws[0][0]);
+/** `winner`: whose name gets the crown; a team can have several. */
+export function ThrowsView({ throws, names, winner, title = "Every dart" }: { throws: ThrownVisit[]; names: string[]; winner: number | number[] | null; title?: string }) {
+  const won = winner === null ? [] : Array.isArray(winner) ? winner : [winner];
+  const [who, setWho] = useState(won.find(w => throws.some(v => v[0] === w)) ?? throws[0][0]);
   const visits = throws.filter(v => v[0] === who).map(v => v[1]);
   const st = throwStats(throws, who);
   return (
     <section className="pt-wrap" aria-label="Every dart">
-      <div className="tn-ts-sub"><span className="pm-lab">Every dart</span><span className="pm-hair" /></div>
+      <div className="tn-ts-sub"><span className="pm-lab">{title}</span><span className="pm-hair" /></div>
       <div className="pt-who" role="tablist">
         {names.map((n, i) => <button key={i} type="button" role="tab" aria-selected={who === i} className={who === i ? "on" : ""} onClick={() => setWho(i)}>
-          {n}{winner === i && <Crown size={12} />}<small>{throwStats(throws, i).darts}</small></button>)}
+          {n}{won.includes(i) && <Crown size={12} />}<small>{throwStats(throws, i).darts}</small></button>)}
       </div>
       <div className="pt-card">
         <dl className="pt-nums">

@@ -12,6 +12,8 @@ import { useWakeLock, useZoomLock, useExitGuard, useMatchSnapshot, readMatchSnap
 import { useToast } from "@/hooks/use-toast";
 import { GameScorer, type GameTypeOption, type GameResult } from "@/components/game-scorer";
 import { saveSafely } from "@/lib/save-outbox";
+import { compactLegs } from "@/features/tournaments/match-stats";
+import { m501Legs } from "@/lib/m501-legs";
 import { getBotConfig, BOT_LEVELS, type BotLevel } from "@/lib/bot-engine";
 import { Crown } from "lucide-react";
 
@@ -178,7 +180,7 @@ export default function Master501() {
     // Save session to practice_sessions (kept on the phone until the server has it)
     if (playerId && stats) {
       const cfg  = startCfg;
-      const prog = progress;
+      const prog = progress, bossName = cfg?.boss?.name;
       void saveSafely("/api/practice/sessions", {
           playedAt:           Date.now(),
           player1Id:          playerId,
@@ -198,6 +200,7 @@ export default function Master501() {
           p1_180s:            stats.p1_180s,
           p1CheckoutAttempts: stats.p1CheckoutAttempts,
           p1CheckoutHits:     stats.p1CheckoutHits,
+          ...(bossName ? { p2Darts: stats.p2Darts, p2Score: stats.p2Score, p2_180s: stats.p2_180s, p2CheckoutAttempts: stats.p2CheckoutAttempts, p2CheckoutHits: stats.p2CheckoutHits } : {}),
           sessionData: {
             mode:      "master501",
             tierName:  cfg?.name,
@@ -207,6 +210,10 @@ export default function Master501() {
             legsWon,
             legsLost,
             dartLog:   stats.dartLog,
+            // The legs, so it can be looked back at leg by leg: a boss throws, otherwise the darts run out.
+            opponentName: bossName ?? "The dart limit",
+            ...(bossName ? { p2DartLog: stats.p2DartLog, legs: compactLegs(stats.legLog) }
+              : { legs: m501Legs(stats.dartLog, cfg?.dartLimit ?? 0, legsWon, legsLost, (cfg?.modifiers ?? []).includes("bigDoubles")) }),
           },
       }, "Master 501 game");
     }
@@ -506,7 +513,7 @@ export default function Master501() {
           topBanner={<div className="text-center py-1" style={{ fontFamily: "Oswald,sans-serif", fontSize: 10, letterSpacing: ".18em", textTransform: "uppercase", color: startCfg.color, background: `${startCfg.color}14`, borderBottom: `1px solid ${startCfg.color}33` }}>
             <Crown size={10} style={{ display: "inline", verticalAlign: -1 }} /> {startCfg.name} boss · {boss.name}</div>}
           onPracticeStats={s => { pendingStatsRef.current = s; }}
-          onWin={(r: GameResult) => { const l = legsOf(r); void handleMatchResult(r.winnerIdx === 0 ? "win" : "loss", l.won, l.lost); }}
+          onWin={(r: GameResult) => { const l = legsOf(r); setTimeout(() => void handleMatchResult(r.winnerIdx === 0 ? "win" : "loss", l.won, l.lost), 0); }}
           onAbandon={() => setPhase("lobby")}
         />
       </div>,

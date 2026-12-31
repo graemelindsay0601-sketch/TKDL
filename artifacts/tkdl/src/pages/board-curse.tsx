@@ -31,7 +31,7 @@ type Challenge = { id: number; fromName: string; fromVisits: number };
 
 type Screen =
   | { kind: "setup" }
-  | { kind: "fight"; gameMode: PlayMode; format: Format; p1Name: string; p2Name: string; botLevel?: BotLevel; legs: MatchLegs; endless: boolean; daily: boolean; hex: boolean; seed?: string; challenge?: Challenge }
+  | { kind: "fight"; gameMode: PlayMode; format: Format; p1Name: string; p2Name: string; p2Id?: number | null; botLevel?: BotLevel; legs: MatchLegs; endless: boolean; daily: boolean; hex: boolean; seed?: string; challenge?: Challenge }
   | { kind: "result"; gameMode: PlayMode; format: Format; p1Name: string; p2Name: string; result: BoardCurseResult & { finalScore?: number }; seed?: string; challenge?: Challenge & { won: boolean } }
   | { kind: "endless-result"; streak: number; bestStreak: number | null; failed: boolean; visitLimit: number; decisiveCurse?: string }
   | { kind: "leaderboard"; gameMode: CurseGameMode }
@@ -150,7 +150,7 @@ export default function BoardCursePage() {
     setWardAvailable(true);
     setEndlessKey(k => k + 1);
     setScreen({
-      kind: "fight", gameMode, format, p1Name, p2Name,
+      kind: "fight", gameMode, format, p1Name, p2Name, p2Id: format === "local" && opponentSelection !== GUEST_OPTION ? Number(opponentSelection) || null : null,
       botLevel: format === "bot" ? botLevel : undefined,
       legs: format === "solo" ? 1 : matchLegs,
       endless: format === "solo" && endlessMode,
@@ -312,7 +312,7 @@ export default function BoardCursePage() {
     return (
       <FullScreenGame>
         {rulesFor(fight)}
-        <DartCurseScorer key={endlessKey} gameMode={fight.gameMode as DartCurseMode} format={fight.format} p1Name={fight.p1Name} p2Name={fight.p2Name}
+        <DartCurseScorer key={endlessKey} gameMode={fight.gameMode as DartCurseMode} format={fight.format} p1Name={fight.p1Name} p2Name={fight.p2Name} playerIds={[playerId, fight.p2Id ?? null]}
           botConfig={fight.botLevel ? BOT_LEVELS[fight.botLevel] : undefined} topBanner={rulesBar(fight)}
           onMatchComplete={r => handleMatchComplete(fight, r)} onAbandon={() => setScreen({ kind: "setup" })} />
       </FullScreenGame>
@@ -348,6 +348,8 @@ export default function BoardCursePage() {
         format={screen.format}
         p1Name={screen.p1Name}
         p2Name={screen.p2Name}
+        playerIds={[playerId, screen.p2Id ?? null]}
+        runLabel={screen.challenge ? "Board Curse challenge" : screen.daily ? "Daily Curse" : screen.endless ? "Endless Curse" : screen.hex ? "Hex Duel" : undefined}
         botConfig={screen.botLevel ? BOT_LEVELS[screen.botLevel] : undefined}
         legs={screen.legs}
         topBanner={<>{rulesBar(screen)}{endlessBanner}</>}

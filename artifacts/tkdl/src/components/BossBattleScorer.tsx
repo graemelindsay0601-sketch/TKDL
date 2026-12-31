@@ -26,11 +26,15 @@ import { bossHealth, phaseFor, visitImpact, type FightState, type TwistId } from
 import type { CCEffect } from "@/lib/card-effect-engine";
 import { BossHud, BossEntrance, PhaseBanner, type CurseState } from "./boss/BossHud";
 import { useShadowSender } from "@/lib/shadow-feed";
+import { DartRecorderContext } from "@/lib/dart-recorder";
+import { useGameLog, type LogSeat } from "@/lib/game-log";
 import { useNewScoringUI } from "@/lib/useNewScoringUI";
 
 export type BossFightResult = GameResult & { flawless?: boolean };
 
 interface BossBattleScorerProps {
+  /** Who is fighting, so the game goes on their record. */
+  playerId?: number | null;
   boss: Boss;
   playerName: string;
   onMatchComplete: (result: BossFightResult) => void;
@@ -59,7 +63,7 @@ const SEQ_CONFIG: Record<string, object> = {
 };
 const KILLER_LIVES: Record<string, number> = { killer: 3, killer_1_life: 1 };
 
-export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon, ascension = 0, possessedBy, mirrorOf, perk = null, twist = null, throwsLike, eventLabel, skipEntrance = false }: BossBattleScorerProps) {
+export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon, ascension = 0, possessedBy, mirrorOf, perk = null, twist = null, throwsLike, eventLabel, skipEntrance = false, playerId }: BossBattleScorerProps) {
   const cursed = boss.gameMode === "X01" || boss.gameMode === "CRICKET";
   // 501 / Cricket follow the New Scoring UI setting; the party-game bosses always use the new layout (the boss banner lives there).
   const newScoringUI = useNewScoringUI();
@@ -82,7 +86,10 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
   const legsToWin = twist === "sudden-death" ? 1 : 2;
   const [entered, setEntered] = useState(skipEntrance);
   // Your darts in a boss fight count towards your Shadow too (Graeme, 21 Dec 2026).
-  const toShadow = useShadowSender("boss_battle", { key: boss.gameKey ?? boss.gameMode, name: `Boss Battle: ${boss.name}` });
+  const sendShadow = useShadowSender("boss_battle", { key: boss.gameKey ?? boss.gameMode, name: `Boss Battle: ${boss.name}` }, playerId === undefined ? undefined : [playerId, null]);
+  const seats: LogSeat[] = [{ id: playerId ?? null, name: playerName }, { id: null, name: boss.name }];
+  const glog = useGameLog({ source: "boss_battle", key: boss.gameMode === "X01" ? "501" : boss.gameKey ?? boss.gameMode.toLowerCase(), name: `Boss Battle: ${boss.name}`, seats, extra: { bossId: boss.id, ascension, event: eventLabel ?? null, perk: perk ?? null, twist: twist ?? null } });
+  const toShadow = (s: Parameters<typeof sendShadow>[0]) => { glog.stats(s); sendShadow(s); };
   // Rules card: shown once the entrance is done, and again from the Rules pill on the boss HUD.
   const [rulesOpen, setRulesOpen] = useState(true);
   const rulesSeen = useRef(false);
@@ -238,6 +245,7 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
       else if (boss.gameMode === "ATW") flawless = pr.theirs <= pr.of / 2;
       else if (boss.gameMode === "HALVEIT") flawless = pr.mine >= 2 * Math.max(1, pr.theirs);
     }
+    glog.done(winnerIdx, detail, { flawless });
     onMatchComplete({ winnerIdx, detail, flawless });
   };
 
@@ -260,6 +268,7 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
       {!entered && <BossEntrance boss={boss} line={entranceLine} onDone={() => setEntered(true)} possessedBy={possessedBy?.playerName} kicker={eventLabel} />}
       {banner && <PhaseBanner key={banner.key} boss={boss} phase={banner.phase} move={moveForPhase(boss, banner.phase)} line={banner.phase === 3 ? boss.lines.phase3 : boss.lines.phase2} />}
       {toast && <div key={toast.key} className={`bimp ${toast.kind}`}>{toast.text}</div>}
+      <DartRecorderContext.Provider value={glog.recorder}>
       {boss.gameMode === "X01" && (
         <X01Scorer p1Name={playerName} p2Name={p2Name} config={{ startingScore: 501, doubleOut: true }} botConfig={botConfig}
           onWin={(w, d) => finish(w as 0 | 1, d)} onAbandon={onAbandon} cardEffects={cardEffects} legs={legsToWin === 1 ? 1 : 3}
@@ -283,6 +292,7 @@ export function BossBattleScorer({ boss, playerName, onMatchComplete, onAbandon,
         <KillerScorer p1Name={playerName} p2Name={p2Name} lives={KILLER_LIVES[boss.gameKey ?? "killer"] ?? 3} botConfig={botConfig}
           onWin={(w, d) => finish(w, d)} onAbandon={onAbandon} topBanner={hud} onBossProgress={onProgress} newScoringUI onPracticeStats={toShadow} />
       )}
+      </DartRecorderContext.Provider>
     </div>
   );
 }

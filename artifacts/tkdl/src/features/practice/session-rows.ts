@@ -10,6 +10,9 @@ export type PracticeSession = {
   session_data: Record<string, any> | null; legs: (SavedLeg & { d?: string[] })[] | null;
   stats: { nightsPlayed: number; nightsWithDarts: number; players: any[]; awards: { key: string; label: string; entryId: string; value: string }[] } | null;
   throws?: ThrownVisit[] | null;
+  canDelete?: boolean;
+  /** The Gauntlet: each of its games, with its own darts. */
+  games?: { game: string; winner: 0 | 1; throws: ThrownVisit[] | null; legs?: (SavedLeg & { d?: string[] })[] }[] | null;
   report: { headline: string; standfirst: string; paragraphs: string[] } | null;
 };
 
@@ -70,6 +73,7 @@ export function sessionRows(s: PracticeSession): StatRow[] {
 
 /** The score: sets if it was played in sets, else legs, else whatever the game saved ("3–2 sets"). null when there's none. */
 export function sessionScore(s: PracticeSession): { a: number; b: number; unit: string } | null {
+  if (s.games?.length) return { a: s.games.filter(g => g.winner === 0).length, b: s.games.filter(g => g.winner === 1).length, unit: "games" };
   const legs = s.legs ?? [];
   const w = s.winner_idx === 1 ? 1 : 0;
   if (legs.some(l => l.set)) {

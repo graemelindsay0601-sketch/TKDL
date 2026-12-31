@@ -39,7 +39,7 @@ export function cleanLegs(x: unknown): SavedLeg[] | null {
 export type ThrownVisit = [seat: number, darts: [number, number][]];
 export function cleanThrows(x: unknown): ThrownVisit[] | null {
   if (!Array.isArray(x) || !x.length || x.length > 2000) return null;
-  for (const v of x) if (!Array.isArray(v) || !isInt(v[0], 0, 7) || !Array.isArray(v[1]) || !v[1].length || v[1].length > 3
+  for (const v of x) if (!Array.isArray(v) || !isInt(v[0], 0, 15) || !Array.isArray(v[1]) || !v[1].length || v[1].length > 3
     || !v[1].every((d: unknown) => Array.isArray(d) && isInt(d[0], 0, 25) && isInt(d[1], 0, 3))) return null;
   return x as ThrownVisit[];
 }
@@ -110,10 +110,24 @@ function withDarts(legs: SavedLeg[], row: SessionRow): ViewLeg[] {
   return out;
 }
 
-export type SessionView = { throws: ThrownVisit[] | null; legs: ViewLeg[] | null; stats: TournamentStats | null; report: { headline: string; standfirst: string; paragraphs: string[] } | null };
+/** The Gauntlet's games, each with its own darts. */
+export type GauntletGame = { game: string; winner: 0 | 1; throws: ThrownVisit[] | null; legs?: ViewLeg[] };
+function cleanGames(x: unknown): GauntletGame[] | null {
+  if (!Array.isArray(x) || !x.length || x.length > 9) return null;
+  return x.every(g => g && typeof g.game === "string" && isInt(g.winner, 0, 1)) ? x.map(g => ({ game: g.game.slice(0, 60), winner: g.winner, throws: cleanThrows(g.throws) })) : null;
+}
+
+export type SessionView = { games?: GauntletGame[]; throws: ThrownVisit[] | null; legs: ViewLeg[] | null; stats: TournamentStats | null; report: { headline: string; standfirst: string; paragraphs: string[] } | null };
 /** What the look-back screen needs on top of the session row: legs, the tournament-style stats and the report. */
 export function sessionView(row: SessionRow): SessionView {
   const throws = cleanThrows(row.session_data?.throws);
+  // The Gauntlet: its games one by one. The 501 on its own can go the other way from the match, so no legs or report from that.
+  const games = cleanGames(row.session_data?.games);
+  if (games) {
+    const own = cleanLegs(row.session_data?.legs), x01 = games.find(g => /^\d{3}\b/.test(g.game)); // 301 or 501: its visits
+    if (own && x01) x01.legs = withDarts(own, row);
+    return { games, throws, legs: null, stats: null, report: null };
+  }
   const plain = sessionLegs(row);
   if (!plain) return { throws, legs: null, stats: null, report: null };
   const legs = withDarts(plain, row);

@@ -45,6 +45,7 @@ import { BOSSES } from "@/lib/boss-battles-data";
 import { useIsLateJoiner } from "@/lib/late-joiners";
 import { LateTag } from "@/components/standings/SeasonBoard";
 import { PracticeHub } from "@/features/practice/PracticeHub";
+import { ModesHub } from "@/features/practice/ModesHub";
 
 // Renders a GitHub-style contribution calendar: 7 rows (Sun–Sat) x up to 53
 // columns covering the trailing 365 days, padded at the front so the grid
@@ -736,6 +737,7 @@ export default function PlayerDetail() {
 
       </>)}
       {tab === "modes" && (<>
+      <ModesHub playerId={player.id} name={player.name} own={isOwnProfile} />
       {/* ══ GAME MODES ══ */}
       {/* One tile per mode instead of a full-width card each — same colors
           the Hub uses for these modes (dashboard.tsx's GAME_MODES), so a

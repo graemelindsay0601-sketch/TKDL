@@ -3,10 +3,11 @@ import { Link, useParams } from "wouter";
 import { format } from "date-fns";
 import { ArrowLeft, Award, CalendarDays, Gauge, Images, Newspaper, Swords, Target, Trophy, Users } from "lucide-react";
 import { ShareCardButton } from "@/components/ShareCardButton";
+import { SessionView } from "@/features/practice/SessionView";
 import "./match-centre.css";
 
 type Side={name:string;pointsDelta:number|null;eloDelta:number|null};
-type Detail={key:string;mode:string;isCombined:boolean;isMulti?:boolean;playedAt:string;seasonName:string|null;gameType:string;notes:string|null;stake:number;winner:Side;loser:Side;participants:any[];stats:{winner:any;loser:any}|null;context?:{meetingNumber:number;winnerWinsBefore:number;loserWinsBefore:number}|null;poster?:{id:number;status:string;kicker:string;reason:string|null;createdAt:string}|null;report?:{records?:string[];headline:string;standfirst:string;paragraphs:string[];keyStats:{label:string;winner:string;loser:string}[]}|null;scoredLive?:boolean;legs?:{winner:number[];loser:number[];sets?:{winner:number;loser:number}|null;format?:{unit:"legs";bestOf:number}|{unit:"sets";bestOfSets:number;bestOfLegsPerSet:number}|null}|null};
+type Detail={gameLogId?:number|null;key:string;mode:string;isCombined:boolean;isMulti?:boolean;playedAt:string;seasonName:string|null;gameType:string;notes:string|null;stake:number;winner:Side;loser:Side;participants:any[];stats:{winner:any;loser:any}|null;context?:{meetingNumber:number;winnerWinsBefore:number;loserWinsBefore:number}|null;poster?:{id:number;status:string;kicker:string;reason:string|null;createdAt:string}|null;report?:{records?:string[];headline:string;standfirst:string;paragraphs:string[];keyStats:{label:string;winner:string;loser:string}[]}|null;scoredLive?:boolean;legs?:{winner:number[];loser:number[];sets?:{winner:number;loser:number}|null;format?:{unit:"legs";bestOf:number}|{unit:"sets";bestOfSets:number;bestOfLegsPerSet:number}|null}|null};
 /** "First to 3 sets, first to 3 legs per set" / "First to 2 legs": the scorer stores best-of counts, people read first to. */
 const lengthText=(f:{unit:"legs";bestOf:number}|{unit:"sets";bestOfSets:number;bestOfLegsPerSet:number})=>{
   if(f.unit==="sets"){const s=Math.ceil(f.bestOfSets/2),l=Math.ceil(f.bestOfLegsPerSet/2);return `${s===1?"One set":`First to ${s} sets`}, ${l===1?"1 leg":`first to ${l} legs`} per set`;}
@@ -19,7 +20,7 @@ function checkout(x:any){if(x?.checkoutAttempts==null)return "—";if(!x.checkou
 const PREVIEW:Detail={key:"league-1",mode:"singles",isCombined:false,playedAt:new Date().toISOString(),seasonName:"September 2026",gameType:"501",notes:"A tight league match decided by stronger finishing in the closing visits.",stake:20,winner:{name:"Graeme",pointsDelta:20,eloDelta:18},loser:{name:"Robert",pointsDelta:-20,eloDelta:-18},participants:[],stats:{winner:{darts:67,scores100:6,scores140:2,scores170:1,scores180:1,checkoutAttempts:7,checkoutHits:3},loser:{darts:63,scores100:3,scores140:1,scores170:0,scores180:0,checkoutAttempts:2,checkoutHits:0}},context:{meetingNumber:9,winnerWinsBefore:4,loserWinsBefore:4},legs:{winner:[21,24,22],loser:[],format:{unit:"legs",bestOf:5}}};
 
 export default function MatchDetail(){
-  const {key}=useParams<{key:string}>(); const [data,setData]=useState<Detail|null>(null); const [error,setError]=useState("");
+  const {key}=useParams<{key:string}>(); const [data,setData]=useState<Detail|null>(null); const [error,setError]=useState(""); const [darts,setDarts]=useState(false);
   // This component is reused across /match-centre/:key navigations (a param
   // change, not a remount) — previously neither `data` nor `error` was reset
   // when `key` changed, so (a) the previous match's result briefly stayed on
@@ -49,6 +50,8 @@ export default function MatchDetail(){
     {data.participants.length>0&&<section className="md-panel"><h2><Users/> Result settlement</h2><div className="md-settlement">{data.participants.map((p,i)=><div key={i}><div><small>{p.team==="winner"?"WINNING SIDE":"OPPOSITION"}</small><strong>{p.playerName}</strong>{p.fieldedCount&&<span>{p.fieldedCount} darts in rotation</span>}</div><b className={(p.pointsDelta??0)>=0?"positive":"negative"}>{signed(p.pointsDelta," pts")}</b><b>{signed(p.eloDelta," Elo")}</b></div>)}</div></section>}
     <section className="md-panel md-media-panel"><div><h2><Images/> Match media</h2><p>{data.poster?"The final result is saved in the Poster Library and can be recreated at full resolution.":"Create a result poster from this match report. It will use the same TKDL broadcast styling."}</p></div><div className="md-media-actions"><ShareCardButton filename={`tkdl-${data.key}`} label={data.poster?"Open result poster":"Create result poster"} spec={{eyebrow:`TKDL · ${labels[data.mode]??data.mode}`,title:`${data.winner.name} beat ${data.loser.name}`,subtitle:`${game(data.gameType)} · ${data.stake} points at stake`,badge:data.poster?.kicker??"Final result",accent:data.mode==="shift_wars"?"#a855f7":data.mode==="doubles"?"#0066ff":"#ff005c",secondaryAccent:"#ffd24a",versus:{sideA:data.winner.name,sideB:data.loser.name},stats:[{label:"Winner",value:data.winner.name},{label:"Opposition",value:data.loser.name},{label:"Stake",value:String(data.stake)}]}}/><Link href="/posters" className="md-library-link">Poster Library</Link></div></section>
     <section className="md-summary-grid"><div><Award/><small>COMPETITION</small><strong>{labels[data.mode]??data.mode}</strong></div><div><Gauge/><small>FORMAT</small><strong>{game(data.gameType)}{data.legs?.format&&(data.legs.format.unit==="sets"||data.legs.format.bestOf>1)?` · ${lengthText(data.legs.format)}`:""}</strong></div><div><CalendarDays/><small>SEASON</small><strong>{data.seasonName??"Historical result"}</strong></div></section>
+    {data.gameLogId&&<button type="button" className="md-darts" onClick={()=>setDarts(true)}><Target size={16}/> See every dart</button>}
+    {darts&&data.gameLogId&&<SessionView sessionId={data.gameLogId} log onClose={()=>setDarts(false)}/>}
     {data.notes&&<section className="md-panel"><h2>Match notes</h2><p className="md-notes">{data.notes}</p></section>}
   </div>;
 }

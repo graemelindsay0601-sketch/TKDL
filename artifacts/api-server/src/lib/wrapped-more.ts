@@ -1,7 +1,8 @@
 /**
  * Wrapped beyond singles (Graeme, 30 Dec 2026): Doubles, Shift Wars, tournaments, Practice, Master-501 and Showdown. Pure.
  * The results come from the achievements loader, which already knows every kind of team match (head to head, combined
- * and multi-team), so the two can't disagree. Boss Battle and Board Curse only keep totals with no dates, so they can't be put in a year.
+ * and multi-team), so the two can't disagree. Every other mode comes
+ * from the game log (game-log.ts).
  */
 import type { DoublesResult, DoublesTeam, PracticeSession, M501Run, ShiftResult, ShowdownMonth } from "./achievements-v2/areas.ts";
 
@@ -15,6 +16,8 @@ export type MoreInput = {
   shiftNames: Map<number, string>; shift: Map<number, ShiftResult[]>; seasons: Season[];
   tournaments: { name: string; champion: string | null; championPlayers: number[]; at: Date }[];
   practice: Map<number, PracticeSession[]>; m501: Map<number, M501Run[]>; showdown: Map<number, ShowdownMonth[]>;
+  /** This year's games in the other modes: who, which mode, how many, how many won. */
+  modes?: { playerId: number; source: string; played: number; won: number }[];
 };
 export type Record2 = { won: number; lost: number };
 export type MineMore = { doubles: (Record2 & { titles: number; partner: string | null }) | null; shift: (Record2 & { team: string; titles: number }) | null; tournaments: number; m501Wins: number; practiceGames: number; showdownWins: number };
@@ -61,6 +64,12 @@ export function wrappedMore(d: MoreInput) {
   most("m501", "Master-501", runs, n => `${n} ${n === 1 ? "match" : "matches"} won`);
   const sd = [...d.showdown].map(([id, l]) => ({ id, n: l.filter(m => inYear(m.finishedAt ?? m.lastGameAt)).reduce((a, m) => a + m.myWins, 0) }));
   most("showdown", "Showdown", sd, n => `${n} ${n === 1 ? "game" : "games"} won`);
+  const mode = (source: string, label: string, by: "won" | "played", text: (n: number) => string) => most(source, label, (d.modes ?? []).filter(m => m.source === source).map(m => ({ id: m.playerId, n: m[by] })), text);
+  mode("boss_battle", "Boss Battle", "won", n => `${n} boss${n === 1 ? "" : "es"} beaten`);
+  mode("board_curse", "Board Curse", "won", n => `${n} curse${n === 1 ? "" : "s"} beaten`);
+  mode("card_clash", "Card Clash", "won", n => `${n} ${n === 1 ? "win" : "wins"}`);
+  mode("career", "Career", "played", n => `${n} ${n === 1 ? "game" : "games"} played`);
+  mode("online", "Online", "won", n => `${n} ${n === 1 ? "win" : "wins"}`);
 
   const mine = (id: number): MineMore => {
     const r = person.get(id), dept = d.departments.get(id) ?? null, dep = depts.find(x => x.id === dept), partner = [...(withWho.get(id) ?? [])].sort((a, b) => b[1] - a[1])[0];

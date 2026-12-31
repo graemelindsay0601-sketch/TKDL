@@ -34,10 +34,11 @@ export function sendShadowDarts(feed: ResolvedFeed, game: { key?: string; name?:
 }
 
 /** For screens that use a raw scorer against a bot: send the logged-in player's darts (seat 1) once this game ends. */
-export function useShadowSender(source: ShadowSource, game: { key?: string; name?: string } | null): (s: PracticeStats) => void {
+/** `seats`: who is really in each seat. Without it, the logged-in player is in seat 1 (which is wrong when somebody else is picked on a shared screen). */
+export function useShadowSender(source: ShadowSource, game: { key?: string; name?: string } | null, seats?: [number | null, number | null]): (s: PracticeStats) => void {
   const me = useCurrentPlayerId();
   const ref = useRef(`${source}:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`);
-  return (s: PracticeStats) => { if (me) sendShadowDarts({ source, ref: ref.current, playerIds: [me, null] }, game, s); };
+  return (s: PracticeStats) => { const ids: [number | null, number | null] = seats ?? [me ?? null, null]; if (ids[0] || ids[1]) sendShadowDarts({ source, ref: ref.current, playerIds: ids }, game, s); };
 }
 
 /**

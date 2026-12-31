@@ -188,7 +188,14 @@ export async function buildWrappedMore(year: number) {
   return wrappedMore({ year, names, departments: new Map(areas.players.map(p => [p.id, p.department])), teams: areas.teams, teamNames: new Map(teamRows.map(t => [n(t.id), String(t.team_name ?? "")])), doubles: areas.doubles,
     shiftNames: new Map(shiftRows.map(t => [n(t.id), String(t.name)])), shift: areas.shift, seasons: seasonRows.map(s => ({ id: n(s.id), league: s.league_type as "doubles", start: new Date(String(s.start_date)), champion: (s.champion_name as string) ?? null, active: !!s.is_active })),
     tournaments: cups.map(c => ({ name: String(c.name), champion: (c.display_name as string) ?? null, at: new Date(String(c.at)), championPlayers: String(c.entry_type).toLowerCase() === "player" ? [n(c.entry_ref)] : [...names].filter(([, x]) => String(c.display_name ?? "").split(/ & |, | and /).includes(x)).map(([id]) => id) })),
-    practice: areas.practice, m501: areas.m501, showdown: areas.showdown });
+    practice: areas.practice, m501: areas.m501, showdown: areas.showdown, modes: await modesInYear(year) });
+}
+async function modesInYear(year: number) {
+  if (!(await tableExists("game_log"))) return [];
+  return (await rows(sql`SELECT (s.seat->>'id')::int player_id, g.source, count(*) played, count(*) FILTER (WHERE g.winner = s.i - 1 AND jsonb_array_length(g.seats) > 1) won
+    FROM game_log g CROSS JOIN LATERAL jsonb_array_elements(g.seats) WITH ORDINALITY s(seat, i)
+    WHERE s.seat->>'id' IS NOT NULL AND g.source IN ('boss_battle', 'board_curse', 'card_clash', 'career', 'online') AND ${yr(year, "g.created_at")} GROUP BY 1, 2`))
+    .map(r => ({ playerId: n(r.player_id), source: String(r.source), played: n(r.played), won: n(r.won) }));
 }
 
 /** One player's year. */

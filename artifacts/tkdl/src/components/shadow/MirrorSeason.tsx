@@ -7,6 +7,8 @@ import { Repeat2, Swords } from "lucide-react";
 import { useFeature } from "@/lib/useFeature";
 import { useAuth } from "@/context/auth";
 import { useShadowSender } from "@/lib/shadow-feed";
+import { useGameLog } from "@/lib/game-log";
+import { useCurrentPlayerId } from "@/context/auth";
 import { X01Scorer } from "@/lib/scorers";
 import type { ShadowProfile } from "@/lib/bot-engine";
 import { shadowBot } from "@/lib/shadow-doubles";
@@ -101,8 +103,11 @@ function MirrorMatch({ f, opp, me, onClose }: { f: Fixture; opp: ShadowProfile; 
   const stats = useRef<any>(null);
   const [done, setDone] = useState<{ legsFor: number; legsAgainst: number; error: string | null } | null>(null);
   const toShadow = useShadowSender("mirror_season", { key: "501", name: "Mirror Season 501" });
-  const onStats = useCallback((s: any) => { stats.current = s; toShadow(s); }, [toShadow]);
-  const onWin = () => window.setTimeout(async () => {
+  const meId = useCurrentPlayerId();
+  const glog = useGameLog({ source: "mirror_season", key: "501", name: "Mirror Season 501", seats: [{ id: meId ?? null, name: me }, { id: null, name: `${f.opponent?.name}'s Shadow` }], length: { legs: 3 } });
+  const onStats = useCallback((s: any) => { stats.current = s; glog.stats(s); toShadow(s); }, [toShadow, glog]);
+  const onWin = (winner: 0 | 1, detail?: string) => window.setTimeout(async () => {
+    glog.done(winner, detail);
     const legs = (stats.current?.legLog ?? []) as { winner: 0 | 1 }[];
     const legsFor = legs.filter(l => l.winner === 0).length, legsAgainst = legs.filter(l => l.winner === 1).length;
     let error: string | null = null;

@@ -42,7 +42,7 @@ const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? "th" : ["
 /** "Graeme", "Graeme and Sean", "Graeme, Sean and Ryan". */
 const list = (l: string[]) => (l.length < 2 ? l[0] ?? "" : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
 const times = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
-const BEYOND_ICON: Record<string, string> = { practice: "🎯", "practice-180": "💥", variety: "🎲", m501: "👑", showdown: "⚔️" };
+const BEYOND_ICON: Record<string, string> = { practice: "🎯", "practice-180": "💥", variety: "🎲", m501: "👑", showdown: "⚔️", boss_battle: "👹", board_curse: "🔮", card_clash: "🃏", career: "🧳", online: "📱" };
 const AWARD_ICON: Record<string, string> = { poty: "🏆", improved: "📈", max: "🎯", ice: "🧊", iron: "⚙️", pair: "🤝" };
 
 const CSS = `

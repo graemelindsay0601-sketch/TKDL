@@ -1,3 +1,4 @@
+import { logIdByRef } from "../lib/game-log-db";
 import { matchLog, rebuildMatchLegs } from "../lib/match-legs-db";
 import { score as matchScore, wonLegDarts } from "../lib/leg-rebuild";
 import { Router } from "express";
@@ -46,6 +47,8 @@ function parseDetailKey(value: string): { kind: DetailKind; id: number } | null 
   return { kind: match[1] as DetailKind, id: Number(match[2]) };
 }
 
+const MATCH_TABLE: Record<string, string> = { league: "matches", doubles: "doubles_matches", "doubles-multi": "doubles_multi_matches", "doubles-combined": "doubles_combined_matches",
+  shift: "shift_wars_matches", "shift-multi": "shift_wars_multi_matches", "shift-combined": "shift_wars_combined_matches" };
 router.get("/match-centre/:key", async (req, res): Promise<void> => {
   const parsed = parseDetailKey(String(req.params.key));
   if (!parsed) { res.status(400).json({ error: "Invalid match reference" }); return; }
@@ -165,6 +168,10 @@ router.get("/match-centre/:key", async (req, res): Promise<void> => {
   // Played on the app's scorer (so its 180s and checkouts count): singles store darts, team matches store
   // per-thrower stats. Shown as a "Scored live" badge.
   result.scoredLive = await scoredLive(parsed.kind, parsed.id, result);
+  // Every dart, when it was played on the scorer: the game log keeps it under the match's own save key.
+  const table = MATCH_TABLE[parsed.kind];
+  const saveKey = table ? ((await db.execute(sql`SELECT idempotency_key k FROM ${sql.raw(table)} WHERE id = ${parsed.id}`)).rows[0] as { k: string | null } | undefined)?.k : null;
+  result.gameLogId = saveKey ? await logIdByRef(`match:${saveKey}`).catch(() => null) : null;
   res.json(result);
 });
 

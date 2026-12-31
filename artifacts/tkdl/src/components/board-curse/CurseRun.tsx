@@ -111,7 +111,7 @@ export function CurseRun({ playerId, playerName, onExit }: { playerId: number | 
       <FullScreenGame>
       {rulesOpen && <RulesSheet kicker={daily ? "Daily Run" : "Curse Run"} title={`Leg ${run.leg}`} intro={r.intro} sections={r.sections} accent="#ff3b30" glow="#ff6a00"
         cta={run.leg > 1 ? "Back to the board" : "Throw first"} art={<Flame size={46} color="#ff6a00" />} onClose={() => setRulesOpen(false)} />}
-      <BoardCurseScorer key={legKey} gameMode="X01" format="solo" p1Name={playerName || "You"} p2Name="The Board" legs={1}
+      <BoardCurseScorer key={legKey} gameMode="X01" format="solo" p1Name={playerName || "You"} p2Name="The Board" legs={1} playerIds={[playerId, null]} runLabel={`${daily ? "Daily Run" : "Curse Run"} leg ${run.leg}`}
         topBanner={banner} visitLimit={limit} challengeSeed={`${seed}:leg${run.leg}:${run.insuranceUsed ? "b" : "a"}`}
         extraEffects={runEffects(run)} maxTier={rules.maxTier} strikeEvery={rules.strikeEvery} wards={rules.wards} autoWardFirst={rules.autoWardFirst}
         onMatchComplete={onLeg} onAbandon={() => finish("stopped", run)} />
