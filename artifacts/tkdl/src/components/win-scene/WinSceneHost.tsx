@@ -7,7 +7,8 @@ import "./win-scene.css";
 
 export function WinSceneHost() {
   const [s, setS] = useState<{ w: WinScene; id: number } | null>(null);
-  useEffect(() => { let id = 0; onWinScene(w => setS({ w, id: ++id })); return () => onWinScene(null); }, []);
+  useEffect(() => { let id = 0; onWinScene(w => setS({ w, id: ++id })); new Image().src = DART; // ready before the first leg is won
+    return () => onWinScene(null); }, []);
   if (!s) return null;
   return createPortal(<Scene key={s.id} w={s.w} onDone={() => setS(x => (x?.id === s.id ? null : x))} />, document.body);
 }
@@ -48,6 +49,8 @@ export function Scene({ w, onDone }: { w: WinScene; onDone: () => void }) {
   );
 }
 
+/** A rendered dart seen from the oche, its point at the bottom left corner. */
+const DART = `${import.meta.env.BASE_URL}dart-landed.webp`;
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const R = { bull: 7, outer: 17, treble: [97, 107], double: [160, 170] } as const;
 const at = (r: number, deg: number) => { const a = ((deg - 90) * Math.PI) / 180; return `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`; };
@@ -69,7 +72,7 @@ function Board({ bed }: { bed: NonNullable<ReturnType<typeof finishBed>> }) {
         </g>
         {bed.n === 25 && <circle r={bed.ring === "bull" ? R.bull : R.outer} className="bed" />}
         <g className="ring" transform={`translate(0 ${-mid})`}><circle r="10" /></g>
-        <g transform={`translate(0 ${-mid})`}><g className="dart"><path d="M0 0L10 -26" stroke="#e9ecf2" strokeWidth="1.6" /><path d="M10 -26L24 -62" stroke="#ffd24a" strokeWidth="6.4" strokeLinecap="round" /><path d="M24 -62L32 -83" stroke="#20222b" strokeWidth="3.2" /><path d="M30 -78L25 -104L39 -113L49 -101Z" fill="#ff2f7d" /><path d="M32 -80L39 -113L49 -101Z" fill="#ff86b1" /></g></g>
+        <g transform={`translate(0 ${-mid})`}><image className="shade" href={DART} x="-0.1" y="-85.9" width="48.5" height="86" /><g className="dart"><image href={DART} x="-0.1" y="-85.9" width="48.5" height="86" /></g></g>
       </svg>
     </span>
   );
