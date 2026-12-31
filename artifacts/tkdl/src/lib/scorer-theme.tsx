@@ -2,8 +2,7 @@
 // games), kept on this device. Dark stays the default; light is for bright rooms and tablets.
 import { useEffect, useState } from "react";
 import { Moon, Sun } from "lucide-react";
-import "./scorer-light.css";
-import "./scorer-tablet.css";
+import "@/lib/scorer-styles.css";
 
 const KEY = "tkdl:scorer-theme";
 const EVENT = "tkdl:scorer-theme";

@@ -51,8 +51,7 @@ import { ModernX01, type ModernMode } from "./modern-x01";
 import { useScorerStyle } from "./useScorerStyle";
 import { ModernCricket } from "./modern-cricket";
 import { ModernParty, TargetChips } from "./modern-party";
-import "./modern-x01.css";
-import "./modern-cricket.css";
+import "@/lib/scorer-styles.css";
 
 /**
  * Sends a match's accumulated log to the backend for later download from

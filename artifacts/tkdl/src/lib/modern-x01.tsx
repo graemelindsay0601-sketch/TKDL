@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { MoreHorizontal, Delete, X } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
 import { isPossibleVisit, scoringVisit, finishVisit, finishOptions } from "@/lib/visit-synth";
-import "./modern-x01.css";
+import "@/lib/scorer-styles.css";
 import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
 /**

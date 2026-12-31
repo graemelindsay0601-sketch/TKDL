@@ -1,0 +1,9 @@
+/* Every scorer's styles, in the one order that works: the base first, then light mode, tablet and PC, Cricket and party games, and how those fill a tablet or PC.
+   Always import this file, never one of these on its own. Two screens importing just the base (30 Dec 2026) made the build ship
+   it separately, it loaded last, and its phone width won on the PC and the work tablet. __tests__/scorer-styles.test.ts checks. */
+@import "./modern-x01.css";
+@import "./scorer-light.css";
+@import "./scorer-tablet.css";
+@import "./modern-cricket.css";
+@import "./modern-party.css";
+@import "./scorer-fill.css";

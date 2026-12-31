@@ -1,8 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { MoreHorizontal } from "lucide-react";
 import type { Dart } from "@/lib/dartboard";
-import "./modern-x01.css";
-import "./modern-cricket.css";
+import "@/lib/scorer-styles.css";
 import { useScorerTheme, ThemeButton } from "@/lib/scorer-theme";
 
 /**
