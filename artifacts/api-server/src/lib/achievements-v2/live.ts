@@ -62,6 +62,13 @@ export function syncNow(force = false): Promise<SyncResult | null> {
   return running;
 }
 
+/** Do something that changes saved unlocks with no sync running at the same time. */
+export function betweenSyncs<T>(f: () => Promise<T>): Promise<T> {
+  const p = running.catch(() => null).then(f);
+  running = p.then(() => null, () => null);
+  return p;
+}
+
 const DEBOUNCE_MS = Number(process.env.ACHIEVEMENTS_V2_DEBOUNCE_MS ?? 8000);
 /** Results usually arrive in bursts (a night's matches), so wait for a quiet moment and sync once. */
 export function scheduleSync() {

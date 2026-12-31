@@ -8,6 +8,7 @@ import {
 import { eq, and, gte, lt, sql } from "drizzle-orm";
 import { addCoinsToPlayer } from "./card-shop-service.ts";
 import { giveCardToPlayer } from "./card-shop-service.ts";
+import { challengeTypes } from "../lib/challenge-types";
 import { getIsoWeekNumber, getIsoWeekYear } from "../lib/iso-week.ts";
 
 export const challengeManager = {
@@ -136,28 +137,10 @@ export const challengeManager = {
       cardsUsed?: number;
       coinsEarned?: number;
     }
-  ) {
-    // Map game result to challenge criteria
-    const requirementMappings: Record<string, boolean> = {
-      x01_wins: gameResult.gameMode === "X01" && gameResult.won,
-      cricket_wins: gameResult.gameMode === "CRICKET" && gameResult.won,
-      practice_wins: gameResult.gameMode === "PRACTICE" && gameResult.won,
-      master501_wins: gameResult.gameMode === "M501" && gameResult.won,
-      tour_wins: gameResult.gameMode === "TOUR" && gameResult.won,
-      league_wins: gameResult.gameMode === "LEAGUE" && gameResult.won,
-      card_clash_wins: gameResult.gameMode === "CARD_CLASH" && gameResult.won,
-      total_games_played: true, // Every game counts
-      cards_used: !!gameResult.cardsUsed,
-      streak_wins: gameResult.won, // Track in separate system
-      score_threshold: (gameResult.score ?? 0) >= 100, // Example threshold
-    };
-
-    // Which requirement_types this game result actually satisfies — used
-    // below to scope the atomic updates to just the matching challenges.
-    const matchingTypes = Object.entries(requirementMappings)
-      .filter(([, matches]) => matches)
-      .map(([type]) => type);
-    if (matchingTypes.length === 0) return;
+  ): Promise<{ daily: number[]; weekly: number[] }> {
+    // Which challenges this game counts towards.
+    const matchingTypes = challengeTypes(gameResult);
+    if (matchingTypes.length === 0) return { daily: [], weekly: [] };
 
     // Interpolating the plain array directly as `${matchingTypes}` inside a
     // `sql` tagged template doesn't bind it as one array parameter — Drizzle
@@ -223,8 +206,8 @@ export const challengeManager = {
         AND pdc.is_completed = false
         AND pdc.date_assigned >= ${today} AND pdc.date_assigned < ${tomorrow}
         AND dc.requirement_type = ANY(ARRAY[${matchingTypesSql}]::text[])
-      RETURNING pdc.is_completed AS is_completed, dc.reward_coins AS reward_coins, dc.reward_pack_tokens AS reward_pack_tokens
-    `)).rows as { is_completed: boolean; reward_coins: number; reward_pack_tokens: number | null }[];
+      RETURNING pdc.id AS id, pdc.is_completed AS is_completed, dc.reward_coins AS reward_coins, dc.reward_pack_tokens AS reward_pack_tokens
+    `)).rows as { id: number; is_completed: boolean; reward_coins: number; reward_pack_tokens: number | null }[];
 
     for (const row of dailyCompletions) {
       if (row.is_completed) {
@@ -246,14 +229,16 @@ export const challengeManager = {
         AND pwc.week_number = ${weekNumber}
         AND pwc.week_year = ${weekYear}
         AND wc.requirement_type = ANY(ARRAY[${matchingTypesSql}]::text[])
-      RETURNING pwc.is_completed AS is_completed, wc.reward_coins AS reward_coins, wc.reward_pack_tokens AS reward_pack_tokens
-    `)).rows as { is_completed: boolean; reward_coins: number; reward_pack_tokens: number | null }[];
+      RETURNING pwc.id AS id, pwc.is_completed AS is_completed, wc.reward_coins AS reward_coins, wc.reward_pack_tokens AS reward_pack_tokens
+    `)).rows as { id: number; is_completed: boolean; reward_coins: number; reward_pack_tokens: number | null }[];
 
     for (const row of weeklyCompletions) {
       if (row.is_completed) {
         await this.awardRewards(playerId, row.reward_coins, row.reward_pack_tokens ?? 0);
       }
     }
+    // The rows it moved on, so a deleted practice game can be taken back out (lib/practice-undo.ts).
+    return { daily: dailyCompletions.map(r => Number(r.id)), weekly: weeklyCompletions.map(r => Number(r.id)) };
   },
 
   /**

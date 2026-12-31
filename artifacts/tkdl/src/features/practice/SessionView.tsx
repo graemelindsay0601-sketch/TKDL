@@ -1,5 +1,6 @@
 // One Practice game looked back at in full, with the same stats a tournament has: who won, both players' numbers,
 // the report, then every set, leg and visit (Graeme, 29-30 Dec 2026). Fills the screen and scrolls on its own.
+import { useToast } from "@/hooks/use-toast";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -116,20 +117,24 @@ function lineUp(g: { name: string; side?: number }[]): string {
 
 /** Take a game out of the stats, for one that wasn't really thrown. Asks first. */
 function DeleteGame({ id, onDeleted }: { id: number; onDeleted: () => void }) {
-  const qc = useQueryClient();
+  const qc = useQueryClient(), { toast } = useToast();
   const [ask, setAsk] = useState(false), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   const go = async () => {
     setBusy(true); setErr(null);
     try {
       const r = await fetch(`/api/practice/sessions/${id}`, { method: "DELETE", credentials: "include" });
       if (!r.ok && r.status !== 404) throw new Error((await r.json().catch(() => ({}))).error ?? "Couldn't delete that game");
+      const got = ((await r.json().catch(() => null)) as { undone?: { coins: number; trophies: number }[] | null } | null)?.undone ?? [];
+      const coins = got.reduce((n, x) => n + x.coins, 0), won = got.reduce((n, x) => n + x.trophies, 0);
+      const back = [won ? `${won} ${won === 1 ? "trophy" : "trophies"}` : null, coins ? `${coins} coins` : null].filter(Boolean).join(" and ");
+      toast({ title: "Game deleted", description: back ? `Out of your stats, with ${back} taken back.` : "Out of your stats." });
       onDeleted(); void qc.invalidateQueries(); // it counted towards averages, records and more, so everything reloads
     } catch (e) { setErr(e instanceof TypeError ? "No signal. Try again in a moment." : (e as Error).message); setBusy(false); }
   };
   return (
     <div className="pv-del">
       {ask ? <>
-        <p>Delete this game? It comes out of everyone's stats who played in it. Coins and trophies already won stay.</p>
+        <p>Delete this game? It comes out of the stats of everyone who played, and any coins, trophies and challenge progress it gave are taken back.</p>
         <div><button type="button" className="tn-btn ghost" disabled={busy} onClick={() => setAsk(false)}>Keep it</button><button type="button" className="tn-btn danger" disabled={busy} onClick={() => void go()}>{busy ? "Deleting…" : "Yes, delete"}</button></div>
       </> : <button type="button" className="tn-btn danger" onClick={() => setAsk(true)}><Trash2 size={15} /> Delete this game</button>}
       {err && <p className="tn-err">{err}</p>}

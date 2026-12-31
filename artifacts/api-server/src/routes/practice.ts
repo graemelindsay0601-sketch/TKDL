@@ -1,3 +1,5 @@
+import { ensureAwardTables, recordAward, undoSession } from "../lib/practice-undo";
+import { practiceMode } from "../lib/challenge-types";
 import { canDeleteSession, deleteSession, type Viewer } from "../lib/practice-delete";
 import { Router } from "express";
 import { db } from "@workspace/db";
@@ -54,11 +56,18 @@ router.delete("/practice/sessions/:id", matchSubmitRateLimit, async (req, res): 
   const id = Number(req.params.id), who = viewerOf(req);
   if (!Number.isSafeInteger(id) || id <= 0) { res.status(400).json({ error: "Invalid session id" }); return; }
   try {
-    const r = await deleteSession(db, id, who);
+    // In turn with the achievements sync, so a trophy can't be handed out while it is being taken back.
+    const { betweenSyncs } = await import("../lib/achievements-v2/live");
+    const { r, undone } = await betweenSyncs(async () => {
+      const r = await deleteSession(db, id, who);
+      // If this part fails the game is still gone, and it's tried again at the next start-up.
+      const undone = r === "deleted" ? await undoSession(db as never, id).catch(err => { req.log.error({ err, session: id }, "Deleted practice game: taking back its awards failed"); return null; }) : null;
+      return { r, undone };
+    });
     if (r === "missing") { res.status(404).json({ error: "That game's already gone" }); return; }
-    if (r === "refused") { res.status(403).json({ error: "Only the admin can delete a game somebody else played in" }); return; }
+    if (r === "refused") { res.status(403).json({ error: "You can't delete that game" }); return; }
     req.log.info({ session: id, by: who.playerId }, "Practice session deleted");
-    res.json({ ok: true });
+    res.json({ ok: true, undone });
   } catch (err) { req.log.error({ err }, "Failed to delete practice session"); res.status(500).json({ error: "Couldn't delete that game" }); }
 });
 
@@ -222,11 +231,13 @@ router.post("/practice/sessions", matchSubmitRateLimit, async (req, res): Promis
       try {
         const { addCoinsToPlayer } = await import("../services/card-shop-service");
         const { challengeManager } = await import("../services/challenge-manager");
-        const gameMode = body.gameTypeKey?.includes("cricket") ? "CRICKET" : body.gameTypeKey?.includes("x01") ? "X01" : "PRACTICE";
+        const gameMode = practiceMode(body.gameTypeKey);
+        await ensureAwardTables(db);
         for (const p of everyone) {
           // 10 coins for a practice win, to whoever actually won.
           if (p.won) await addCoinsToPlayer(p.id, 10, "match_win", "Practice win");
-          await challengeManager.updateProgressFromGameResult(p.id, { gameMode, won: p.won, score: p.score });
+          const moved = await challengeManager.updateProgressFromGameResult(p.id, { gameMode, won: p.won, score: p.score });
+          await recordAward(db, Number((inserted as { id: number }).id), p.id, { coins: p.won ? 10 : 0, ...moved });
         }
       } catch (err) {
         // Silently fail - don't disrupt practice session

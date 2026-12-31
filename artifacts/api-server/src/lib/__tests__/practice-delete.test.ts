@@ -8,7 +8,7 @@ test("who can delete: the admin any, a player only a game that's theirs alone", 
   const me = { playerId: 1, isAdmin: false }, solo = { player1_id: 1, player2_id: null, session_data: null };
   assert.equal(canDeleteSession(solo, me), true); assert.equal(canDeleteSession(solo, { playerId: 2, isAdmin: false }), false); assert.equal(canDeleteSession(solo, { playerId: null, isAdmin: false }), false);
   assert.equal(canDeleteSession({ ...solo, player2_id: 2 }, me), false); assert.equal(canDeleteSession({ ...solo, player2_id: 2 }, { playerId: 9, isAdmin: true }), true);
-  assert.equal(canDeleteSession({ ...solo, session_data: { group: [{ id: 1 }, { id: 3 }] } }, me), false);
+  assert.equal(canDeleteSession({ ...solo, session_data: { mode: "tour" } }, { playerId: 9, isAdmin: true }), false); assert.equal(canDeleteSession({ ...solo, session_data: { group: [{ id: 1 }, { id: 3 }] } }, me), false);
 });
 test("a deleted game leaves the stats and a copy is kept", async () => {
   const pg = new PGlite(), db = drizzle(pg) as never;
