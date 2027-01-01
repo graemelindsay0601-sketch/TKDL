@@ -56,7 +56,7 @@ export function ChampionScene({ segment }: SceneProps) {
   return (
     <SceneShell
       justify="start"
-      background="linear-gradient(180deg, rgba(6,4,14,0.92) 0%, rgba(6,4,14,0.78) 40%, rgba(6,4,14,0.35) 72%, transparent 100%)"
+      background="linear-gradient(180deg, rgba(6,4,14,0.86) 0%, rgba(6,4,14,0.66) 24%, transparent 42%)"
     >
       <div className="text-center flex flex-col items-center">
         <div className="font-black uppercase mb-2" style={{ fontFamily: "Oswald, sans-serif", fontSize: "0.85rem", letterSpacing: "0.3em", color: GOLD }}>

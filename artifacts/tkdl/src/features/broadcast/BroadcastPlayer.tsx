@@ -337,6 +337,7 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
         activeState={activeTurnState}
         beat={`${segment?.id ?? "none"}:${visible.length}:${position?.kind ?? ""}`}
         turnIndex={Math.max(0, visible.length - 1)}
+        line={activeTurn}
         segmentId={segment?.id ?? null}
         takeover={takeover}
         transition={isTransition}
@@ -350,7 +351,7 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
         </>}
       />
       {/* Over the 3D set, a soft fade at the top keeps headlines clear of the rig's lights. */}
-      <div aria-hidden="true" className="pointer-events-none" style={{ position: "absolute", left: 0, right: 0, top: 0, height: "42%", zIndex: 0, background: "linear-gradient(180deg, rgba(4,3,9,0.88) 0%, rgba(4,3,9,0.55) 45%, rgba(4,3,9,0) 100%)" }} />
+      <div aria-hidden="true" className="pointer-events-none lv-head-fade" />
       <TakeoverBackdrop on={takeover} accent={segment?.leagueType ? LEAGUE_ACCENT[segment.leagueType] : "#ffd24a"} />
       <div data-broadcast-region="title-bar">
         <ShowTitleBar

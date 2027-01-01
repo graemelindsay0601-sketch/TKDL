@@ -107,3 +107,8 @@
 .lv-raid.compact .lv-raid-n{display:none}
 .lv-raid.compact .lv-raid-bar{width:56px}
 @media (max-width:560px){.lv-raid{padding:0 8px;gap:5px}.lv-raid .lv-raid-n{display:none}.lv-raid .lv-raid-bar{width:44px}}
+
+/* Darkens the set behind the headline so it reads. On wide screens the hosts' faces sit in the middle at the same
+   height, so there the fade stays on the left, under the words, and leaves the hosts fully lit. */
+.lv-head-fade{position:absolute;left:0;right:0;top:0;height:42%;z-index:0;background:linear-gradient(180deg,rgba(4,3,9,.88) 0%,rgba(4,3,9,.55) 45%,rgba(4,3,9,0) 100%)}
+@media (min-aspect-ratio:1/1){.lv-head-fade{height:60%;background:linear-gradient(180deg,rgba(4,3,9,.7) 0%,rgba(4,3,9,0) 20%),radial-gradient(75% 100% at 0% 20%,rgba(4,3,9,.86) 0%,rgba(4,3,9,.5) 38%,rgba(4,3,9,0) 62%)}}
