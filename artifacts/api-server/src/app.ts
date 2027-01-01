@@ -272,7 +272,7 @@ if (process.env.NODE_ENV === "production") {
         res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
       } else if (/\.(js|css|png|jpg|gif|svg|woff|woff2|ttf|eot)$/i.test(filePath)) {
         res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-      } else if (/\.(webp|avif|jpeg|mp3|ogg|wav|m4a|webm|mp4)$/i.test(filePath)) {
+      } else if (/\.(webp|avif|jpeg|glb|mp3|ogg|wav|m4a|webm|mp4)$/i.test(filePath)) {
         // Bandwidth: most Career / Card Clash art is .webp and had no cache rule, so browsers asked again every
         // visit and re-downloaded everything after each deploy. Their names are not content-hashed, so 30 days
         // (not immutable): a replaced image still reaches players within a month.
@@ -313,7 +313,7 @@ app.use((req, res, next) => {
     res.set('ETag', undefined); // Let browser use max-age, not ETag
   }
   // Same rule as the production static handler above: not content-hashed, so a month rather than immutable.
-  else if (req.url.match(/\.(webp|avif|jpeg|mp3|ogg|wav|m4a|webm|mp4)$/i)) {
+  else if (req.url.match(/\.(webp|avif|jpeg|glb|mp3|ogg|wav|m4a|webm|mp4)$/i)) {
     res.set('Cache-Control', 'public, max-age=2592000');
   }
   // Standings change immediately after a submitted result. A five-minute

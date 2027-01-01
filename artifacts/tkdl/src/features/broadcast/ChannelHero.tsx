@@ -9,6 +9,8 @@ import { LISTENING_STATE } from "./presenters/presenter-state";
 import type { CurrentEdition } from "./types";
 
 const SHOTS: StudioShot[] = ["two", "orbit", "two", "left", "two", "right", "wide"];
+// A wide screen has the title over the left side, so stay on shots that leave room for it.
+const WIDE_SHOTS: StudioShot[] = ["two", "wide"];
 
 function canRun3D() {
   if (typeof window === "undefined") return false;
@@ -23,11 +25,11 @@ function SilentStudio() {
     if (!ok || !host.current) return;
     let studio: Studio | null = null;
     try {
-      studio = buildStudio(host.current, { look: "main", presenters: { left: presenterPortraitSrc("A", LISTENING_STATE), right: presenterPortraitSrc("B", LISTENING_STATE) } });
+      studio = buildStudio(host.current, { look: "main", titleOnLeft: true, presenters: { left: presenterPortraitSrc("A", LISTENING_STATE), right: presenterPortraitSrc("B", LISTENING_STATE) } });
       studio.setShot("two", { cut: true });
     } catch { return; }
     let i = 0;
-    const timer = window.setInterval(() => { i = (i + 1) % SHOTS.length; studio?.setShot(SHOTS[i], { duration: 3800 }); }, 7000);
+    const timer = window.setInterval(() => { const el = host.current, list = el && el.clientWidth / el.clientHeight > 1.3 ? WIDE_SHOTS : SHOTS; i += 1; studio?.setShot(list[i % list.length], { duration: 3800 }); }, 7000);
     return () => { window.clearInterval(timer); studio?.dispose(); };
   }, [ok]);
   return <div ref={host} className="ch2-hero__studio" aria-hidden="true" />;

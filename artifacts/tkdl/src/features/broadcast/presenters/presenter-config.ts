@@ -15,22 +15,10 @@
 // reuses the app's real palette rather than adding a third colour system.
 //
 // ── Portrait ───────────────────────────────────────────────────────────────
-// Two earlier passes here (a monogram-in-a-circle badge, then a hand-drawn
-// flat-vector SVG face) were both rejected by the user as too cheap-looking
-// for what this feature is meant to be. The user then supplied a real,
-// professionally-rendered asset pack (TKDL_LIVE_Hosts_Pack_Final, staged
-// from their computer) — 8 expression states per presenter as transparent
-// PNGs, converted to WebP and committed under
-// public/broadcast/hosts/{chalky,ton}/<state>.webp (see
-// PresenterPortrait.tsx for how they're rendered, and presenter-state.ts for
-// which state each scene uses). The pack's own folders are named "Alex" and
-// "Mick" — the handover doc's original placeholder names — rather than the
-// user's actual chosen names; they map onto Chalky/Ton by ROLE, not name
-// (the pack's own host_manifest.json: "Alex" = "Host / Analyst" = Chalky,
-// "Mick" = "Pundit / Personality" = Ton), which is why `assetFolder` below
-// is independent of `name`. `accent` remains its own separate colour used
-// for the dialogue card/speech-bubble border and the portrait's active-glow
-// ring — it was never about the portrait's own rendering.
+// Since 1 Jan 2027 the hosts are real 3D people (studio3d/hosts3d.ts). The WebPs in
+// public/broadcast/hosts/{chalky,ton}/<state>.webp are studio portraits rendered from those same models,
+// one per state on an identical canvas: used in the caption ring, for badges, while the models load, and in
+// Lite mode. `accent` is a separate colour for the dialogue card border and the active-glow ring.
 export type PresenterId = "A" | "B";
 
 /** The asset pack's own 8 states (host_manifest.json) — one WebP per state, per presenter, all on an identical canvas so swapping between them never shifts size/position. */
@@ -77,5 +65,5 @@ export function presenterFor(speaker: PresenterId): PresenterConfig {
 }
 
 export function presenterPortraitSrc(speaker: PresenterId, state: PresenterState): string {
-  return `/broadcast/hosts/${PRESENTERS[speaker].assetFolder}/${state}.webp`;
+  return `/broadcast/hosts/${PRESENTERS[speaker].assetFolder}/${state}.webp?v=3d`; // ?v: phones keep these for a month, so new artwork needs a new address
 }

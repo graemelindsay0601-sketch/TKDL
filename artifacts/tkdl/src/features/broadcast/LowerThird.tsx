@@ -67,7 +67,7 @@ export function LowerThird({ turn, previousTurn }: LowerThirdProps) {
           <div className="relative w-full h-full rounded-full" style={{ padding: 3, background: "conic-gradient(from 200deg, #ffd24a, #c4b5fd, #ffd24a, #ffffff, #ffd24a)" }}>
             <div className="w-full h-full rounded-full overflow-hidden" style={{ background: "radial-gradient(circle at 50% 30%, #2f2850, #0f0d18)" }}>
               {/* Framed on the face: zoomed in and anchored near the top of the portrait. */}
-              <div style={{ width: "100%", height: "100%", backgroundImage: `url(${presenterPortraitSrc(speaker, "speaking")})`, backgroundSize: "200%", backgroundPosition: "48% 24%", backgroundRepeat: "no-repeat" }} />
+              <div style={{ width: "100%", height: "100%", backgroundImage: `url(${presenterPortraitSrc(speaker, "speaking")})`, backgroundSize: "330%", backgroundPosition: "54% 27%", backgroundRepeat: "no-repeat" }} />
             </div>
           </div>
         </div>

@@ -337,6 +337,7 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
         activeState={activeTurnState}
         beat={`${segment?.id ?? "none"}:${visible.length}:${position?.kind ?? ""}`}
         turnIndex={Math.max(0, visible.length - 1)}
+        line={activeTurn}
         segmentId={segment?.id ?? null}
         takeover={takeover}
         transition={isTransition}

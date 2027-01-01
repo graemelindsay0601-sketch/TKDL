@@ -61,7 +61,7 @@ export function PresenterPortrait({ speaker, size, state = "neutral", variant = 
         alt={name}
         width={size}
         height={size}
-        style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 12%" }}
+        style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 12%", transform: "scale(1.7)", transformOrigin: "50% 23%" }}
         onError={handleError}
       />
     </div>
