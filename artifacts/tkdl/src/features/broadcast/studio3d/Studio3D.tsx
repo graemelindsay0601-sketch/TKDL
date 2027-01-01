@@ -18,6 +18,8 @@ export type Studio3DProps = {
   line: { text: string; holdSeconds: number } | null;
   segmentId: string | null;
   takeover: boolean;
+  /** A story card is up beside the hosts. */
+  card: boolean;
   transition: boolean;
   /** The old 2D studio, shown if WebGL can't start. */
   fallback: ReactNode;
@@ -28,10 +30,13 @@ function webglOk() {
 }
 
 /** Pure: which shot fits this moment of the show. */
-export function directShot(p: { look: StudioLook; speaker: PresenterId | null; turnIndex: number; takeover: boolean; transition: boolean }): StudioShot {
+export function directShot(p: { look: StudioLook; speaker: PresenterId | null; turnIndex: number; takeover: boolean; transition: boolean; card?: boolean; wideScreen?: boolean }): StudioShot {
   if (p.transition) return "wide";
   if (p.takeover) return "wall";
   if (p.look !== "main") return p.turnIndex % 2 === 0 ? "low" : "orbit";
+  // Beside a story card there is room for one of them: whoever is talking.
+  // (A phone has the card above them, so it stays on the pair, sat lower.)
+  if (p.card) return !p.wideScreen ? "two" : p.speaker === "B" ? "right" : "left";
   if (!p.speaker || p.turnIndex === 0) return "two";
   // Alternate close-up and two-shot so the cut rhythm feels edited, not mechanical.
   if (p.turnIndex % 3 === 2) return "two";
@@ -61,7 +66,8 @@ export function Studio3D(props: Studio3DProps) {
   useEffect(() => {
     const s = studio.current; if (!s) return;
     const sp = props.activeSpeaker;
-    const shot = directShot({ look: props.look, speaker: sp, turnIndex: props.turnIndex, takeover: props.takeover, transition: props.transition });
+    const shot = directShot({ look: props.look, speaker: sp, turnIndex: props.turnIndex, takeover: props.takeover, transition: props.transition, card: props.card, wideScreen: (host.current?.clientWidth ?? 0) > (host.current?.clientHeight ?? 1) });
+    s.setCard(props.card && !props.takeover && props.look === "main");
     // A new speaker is a CUT, as a real gallery would do it; the cut also hides the change of pose.
     // Wide shots, the wall and segment changes still glide.
     const glide = props.transition || shot === "wall" || shot === "wide" || prev.current.shot === "wall" || prev.current.shot === "wide" || prev.current.shot === null;
@@ -71,7 +77,7 @@ export function Studio3D(props: Studio3DProps) {
     s.setPresenter("right", presenterPortraitSrc("B", sp === "B" ? talkingPose("B", props.activeState) : LISTENING_STATE), { instant: cut });
     if (shot !== prev.current.shot || cut) s.setShot(shot, cut ? { cut: true } : { duration: props.transition ? 1300 : shot === "wall" ? 1800 : 1500 });
     prev.current = { speaker: sp, shot };
-  }, [props.beat, props.activeSpeaker, props.activeState, props.takeover, props.transition, props.look, props.turnIndex]);
+  }, [props.beat, props.activeSpeaker, props.activeState, props.takeover, props.card, props.transition, props.look, props.turnIndex]);
 
   const said = useRef("");
   useEffect(() => {

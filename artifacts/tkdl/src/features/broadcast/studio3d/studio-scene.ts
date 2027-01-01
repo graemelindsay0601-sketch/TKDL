@@ -248,11 +248,17 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   // ── Camera & shots ──
   const camera = new THREE.PerspectiveCamera(50, w0 / h0, 0.05, 60);
   const portrait = () => camera.aspect < 0.8;
-  const frameFor = (W: number, H: number) => { if (opts.titleOnLeft && W / H > 1.3) camera.setViewOffset(W, H, -W * 0.2, 0, W, H); else camera.clearViewOffset(); };
-  frameFor(w0, h0);
+  // Words on the left of a wide screen (the channel title, or a story card): the whole picture slides right to make room.
+  let cardLeft = false, shift = -1;
+  const shiftFor = () => (camera.aspect <= 1 ? 0 : cardLeft ? 0.21 : opts.titleOnLeft && camera.aspect > 1.3 ? 0.2 : 0);
+  const slide = (to: number) => {
+    if (to === shift) return; shift = to;
+    const W = el.clientWidth || 1, H = el.clientHeight || 1; if (to) camera.setViewOffset(W, H, -W * to, 0, W, H); else camera.clearViewOffset();
+  };
+  slide(shiftFor());
   const SHOTS: Record<StudioShot, () => { pos: THREE.Vector3; target: THREE.Vector3; fov: number }> = {
     wide:  () => portrait() ? { pos: new THREE.Vector3(0, 2.3, 8.6), target: new THREE.Vector3(0, 2.0, -1.5), fov: 62 } : { pos: new THREE.Vector3(0, 2.1, 7.2), target: new THREE.Vector3(0, 1.7, -1.5), fov: 46 },
-    two:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, 1.62, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.84, 3.75), target: new THREE.Vector3(0, 1.74, -0.6), fov: 33 },
+    two:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, cardLeft ? 2.12 : 1.62, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.84, 3.75), target: new THREE.Vector3(0, 1.74, -0.6), fov: 33 },
     // Hosts sit in the lower half, clear of a headline across the top (Breaking, Champion).
     low:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, 1.72, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.9, 4.3), target: new THREE.Vector3(0, 1.9, -0.6), fov: 33 },
     left:  () => portrait() ? { pos: new THREE.Vector3(-0.1, 1.62, 1.75), target: new THREE.Vector3(-0.86, 1.52, -0.9), fov: 40 } : { pos: new THREE.Vector3(-0.12, 1.72, 1.75), target: new THREE.Vector3(-0.66, 1.6, -0.6), fov: 32 },
@@ -265,7 +271,7 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   let move: { from: typeof cur; to: ReturnType<(typeof SHOTS)["wide"]>; t0: number; dur: number } | null = null;
   const setShot = (s: StudioShot, opts2: { cut?: boolean; duration?: number } = {}) => {
     shot = s; const to = SHOTS[s]();
-    if (opts2.cut) { cur.pos.copy(to.pos); cur.target.copy(to.target); cur.fov = to.fov; move = null; return; }
+    if (opts2.cut) { cur.pos.copy(to.pos); cur.target.copy(to.target); cur.fov = to.fov; move = null; slide(shiftFor()); return; }
     move = { from: { pos: cur.pos.clone(), target: cur.target.clone(), fov: cur.fov }, to, t0: clock(), dur: opts2.duration ?? 1600 };
   };
 
@@ -303,8 +309,10 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
     }
     // A slow handheld-ish drift so the set never looks like a still.
     camera.position.set(cur.pos.x + Math.sin(t * 0.21) * 0.12, cur.pos.y + Math.sin(t * 0.17) * 0.04, cur.pos.z + Math.sin(t * 0.13) * 0.08);
+    const want = shiftFor(); if (shift !== want) slide(Math.abs(want - shift) < 0.002 ? want : shift + (want - shift) * 0.07);
     camera.lookAt(cur.target); if (camera.fov !== cur.fov) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
     const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000)); lastFrame = now;
+    hosts.solo(cardLeft && !move && camera.aspect > 1 && (shot === "left" || shot === "right") ? shot : null);
     rim.a.set(L().a); rim.b.set(L().b); hosts.update(dt, now, speaker, rim);
     for (let i = 0; i < beams.length; i++) ((beams[i].material as THREE.ShaderMaterial).uniforms.strength.value = 0.09 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.3)));
     if (now - lastWall > 66) { wall.draw(t); lastWall = now; }
@@ -316,7 +324,7 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   const onResize = () => {
     const W2 = el.clientWidth || 1, H2 = el.clientHeight || 1;
     renderer.setSize(W2, H2); composer.setSize(W2, H2); bloom.resolution.set(W2 / 2, H2 / 2);
-    camera.aspect = W2 / H2; frameFor(W2, H2); camera.updateProjectionMatrix(); setShot(shot, { cut: true });
+    camera.aspect = W2 / H2; shift = -1; slide(shiftFor()); camera.updateProjectionMatrix(); setShot(shot, { cut: true });
   };
   const ro = new ResizeObserver(onResize); ro.observe(el);
 
@@ -329,6 +337,8 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
     dispose, setShot, setLook,
     setSpeaker: (s: StudioPresenter | null) => { speaker = s; },
     setPresenter,
+    /** A story card is up on the left. */
+    setCard: (on: boolean) => { cardLeft = on; },
     /** The line being read: moves the speaker's lips. */
     say: hosts.say,
     /** Recording only (manualClock): advance time and draw one frame. */
