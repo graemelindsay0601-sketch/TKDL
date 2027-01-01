@@ -29,7 +29,7 @@ type Wrapped = {
   closest: { month: string; name: string; by: number } | null;
   moments: Moment[];
   rivalry: { a: string; aWins: number; b: string; bWins: number; meetings: number; s180: number; lastRun: { name: string; run: number } } | null;
-  awards: { key: string; label: string; name: string; detail: string }[];
+  awards: { key: string; label: string; name: string; detail: string; why?: string | null }[];
   me: null | { name: string; played: number; won: number; winRate: number; rank: number; titles: number;
     bestMonth: { month: string; won: number; lost: number } | null; nemesis: { name: string; beatYou: number; youBeat: number } | null;
     favouriteVictim: { name: string; youBeat: number } | null; double: { label: string; hits: number } | null;
@@ -103,6 +103,7 @@ const CSS = `
 .wr-aw small { display: block; font: 600 9.5px/1 Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: rgba(255,255,255,.45); }
 .wr-aw b { display: block; margin-top: 4px; font: 700 19px/1 Oswald, sans-serif; text-transform: uppercase; }
 .wr-aw em { margin-left: auto; font: 600 11.5px/1.2 Inter, sans-serif; font-style: normal; color: rgba(255,255,255,.5); text-align: right; }
+.wr-aw .wr-why { display: block; margin-top: 6px; font: 500 12px/1.35 Inter, sans-serif; color: rgba(255,255,255,.72); }
 .wr-tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 4px 14px; padding: 12px 16px; }
 .wr-tr + .wr-tr { border-top: 1px solid rgba(255,255,255,.08); }
 .wr-tr b { font: 700 19px/1.1 Oswald, sans-serif; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -340,7 +341,7 @@ export default function WrappedPage() {
           <div className="wr-kick wr-lead">Decided by the numbers</div>
           <h2>The awards</h2>
           <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 20 }}>
-            {d.awards.map(a => <div key={a.key} className="wr-card wr-aw"><div className="ico">{AWARD_ICON[a.key] ?? "⭐"}</div><div style={{ minWidth: 0 }}><small>{a.label}</small><b>{a.name}</b></div><em>{a.detail}</em></div>)}
+            {d.awards.map(a => <div key={a.key} className="wr-card wr-aw"><div className="ico">{AWARD_ICON[a.key] ?? "⭐"}</div><div style={{ minWidth: 0 }}><small>{a.label}</small><b>{a.name}</b>{a.why && <span className="wr-why">{a.why}</span>}</div><em>{a.detail}</em></div>)}
           </div>
           <p className="wr-note">Singles matches of {d.year}</p>
         </>}
