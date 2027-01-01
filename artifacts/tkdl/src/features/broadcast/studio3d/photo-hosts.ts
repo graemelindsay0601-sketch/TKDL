@@ -41,7 +41,7 @@ const VERT = `
   }`;
 const FRAG = `
   uniform sampler2D uPhoto, uNrm; uniform float uAlpha, uBlink, uBrow, uJaw, uPinch, uFlicker; uniform vec3 uRimL, uRimR;
-  uniform vec4 uEyeA, uEyeB; uniform vec2 uLidA, uLidB; uniform vec4 uMouth; uniform vec4 uLip; uniform float uLip0; uniform vec2 uGap;
+  uniform vec4 uEyeA, uEyeB; uniform vec2 uLidA, uLidB; uniform vec4 uMouth; uniform vec4 uLip, uTop; uniform float uLip0, uTop0; uniform vec2 uGap;
   varying vec2 vUv; varying vec3 vHeadRot; varying vec3 vWorld;
   // All face work is in "frame heights", so a pixel is square.
   vec2 into(vec2 p, vec4 f){ vec2 d = p - f.xy; float c = cos(f.w), s = sin(f.w); return vec2(c*d.x + s*d.y, -s*d.x + c*d.y); }
@@ -68,12 +68,13 @@ const FRAG = `
     float line = (((uLip.x * tc + uLip.y) * tc + uLip.z) * tc + uLip.w) * tc + uLip0;
     float below = line - q.y, reach = uGap.y * 1.45, soft = max(fwidth(below), 0.0011);
     float wide = mix(0.98, 2.1, smoothstep(0.0, uGap.y, max(below, 0.0))), prof = pow(max(0.0, 1.0 - (t*t) / (wide*wide)), 0.9), j = uJaw * prof;
-    float lower = smoothstep(j - soft, j + soft, below), open = smoothstep(0.0, soft * 2.0, j);
+    float lower = smoothstep(j - soft, j + soft, below), open = smoothstep(0.0, soft * 2.0, j); // j < 0: the lip rises to close the mouth
     if (below > j - soft && below < reach + uJaw) { // invert y' = s + j*fall(s)
       float src = max(below - j, 0.0); for (int i = 0; i < 4; i++) { float fall = 1.0 - smoothstep(uGap.y * 0.35, reach, src); src = max(below - j * fall, 0.0); }
       q.y = line - src;
     }
-    inside = smoothstep(-soft, soft, below) * (1.0 - lower) * open; depthIn = clamp(below / max(j, 1e-5), 0.0, 1.0);
+    float roof = (((uTop.x * tc + uTop.y) * tc + uTop.z) * tc + uTop.w) * tc + uTop0, under = roof - into(p, uMouth).y; // the whole space under the upper teeth is one dark opening
+    inside = smoothstep(-soft, soft, under) * (1.0 - lower) * open * (1.0 - smoothstep(0.96, 1.06, abs(t))); depthIn = clamp(under / max(j + roof - line, 1e-5), 0.0, 1.0);
     float near = exp(-dot(q, q) / (uMouth.z * uMouth.z * 1.6)); q.x *= 1.0 + uPinch * near; // rounder for "oh" and "oo", wider for "ee"
     p = outof(q, uMouth);
     // ── Brows, then lids ──
@@ -87,6 +88,8 @@ const FRAG = `
     vec3 dark = mix(vec3(0.030, 0.008, 0.009), vec3(0.120, 0.030, 0.030), smoothstep(0.35, 1.0, depthIn) * (1.0 - t * t * 0.8));
     col *= 1.0 - 0.22 * open * smoothstep(j + 0.006, j, below) * step(j, below); // the lip's own edge turns away from the light
     col = mix(col, dark, inside);
+    vec2 gp = floor(uvp * vec2(960.0, 1280.0)); float grain = fract(sin(dot(gp, vec2(12.9898, 78.233))) * 43758.5453) + fract(sin(dot(gp, vec2(39.346, 11.135))) * 24634.6345) - 1.0;
+    col *= 1.0 + 0.055 * grain * (1.0 - inside);
     // ── Studio light: the photo was lit flat from the front, so shape it with where the lights really are ──
     vec3 n3 = texture2D(uNrm, vUv).rgb; vec2 nxy = n3.xy * 2.0 - 1.0; vec3 n = vec3(nxy, sqrt(max(0.05, 1.0 - dot(nxy, nxy))));
     n.x += vHeadRot.x * 1.1; n.y -= vHeadRot.y * 1.1; n = normalize(n);
@@ -101,19 +104,20 @@ const FRAG = `
   }`;
 
 /** How far the jaw drops (0..1) and how the lips round (+) or widen (−) for each sound. */
-const SHAPES: Record<Mouth, [jaw: number, pinch: number]> = {
-  PP: [0, 0], FF: [0.10, 0], TH: [0.28, -0.02], DD: [0.24, -0.02], KK: [0.34, 0], CH: [0.24, 0.10], SS: [0.14, -0.05], nn: [0.24, -0.02], RR: [0.30, 0.06],
-  aa: [1, 0], E: [0.62, -0.05], I: [0.40, -0.07], O: [0.78, 0.14], U: [0.38, 0.18],
-};
+const SHAPES: Record<Mouth, [jaw: number, pinch: number]> = { PP: [0, 0], FF: [0.06, 0], aa: [0.9, 0], E: [0.6, -0.03], I: [0.38, -0.05], O: [0.72, 0.09], U: [0.36, 0.12] };
 
 type Layer = { mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>; src: string; ready: boolean };
 type Person = {
   side: HostSide; group: THREE.Group; layers: [Layer, Layer]; top: 0 | 1; want: string; fadeT0: number; fading: boolean;
-  seed: number; talk: number; listen: number; beats: Beat[]; t0: number; end: number; jaw: number; pinch: number; brow: number;
-  blinkAt: number; nodT0: number; nodAmp: number; nodAt: number; head: THREE.Vector3; aim: THREE.Vector3; aimAt: number; shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  seed: number; talk: number; listen: number; beats: Beat[]; t0: number; end: number; jaw: number; jawTo: number; shut: number; pinch: number; pinchTo: number; brow: number;
+  blinkAt: number; nodT0: number; nodAmp: number; nodAt: number; head: THREE.Vector3; aim: THREE.Vector3; aimTo: THREE.Vector3; aimAt: number; shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 };
 type Tex = { photo: THREE.Texture; map: THREE.Texture; nrm: THREE.Texture };
 export type PhotoHosts = ReturnType<typeof buildPhotoHosts>;
+
+/** The portrait to talk from. Nobody speaks through a fixed grin or closed lips, so those expressions borrow a photo taken mid-sentence. */
+export const talkingPose = (who: "A" | "B", state: PresenterState): PresenterState =>
+  state === "amused" || state === "neutral" || state === "listening" ? "speaking" : state === "confident" && who === "A" ? "explaining" : state;
 
 const stateOf = (src: string): PresenterState => (/([a-z]+)\.webp/.exec(src)?.[1] ?? "neutral") as PresenterState;
 const whoOf = (src: string): "chalky" | "ton" => (src.includes("/ton/") ? "ton" : "chalky");
@@ -135,7 +139,7 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
       uPhoto: { value: null }, uMap: { value: null }, uNrm: { value: null }, uAlpha: { value: 0 }, uNeck: { value: new THREE.Vector2(0.375, 0.5) }, uHead: { value: new THREE.Vector3() },
       uBreath: { value: 0 }, uSway: { value: 0 }, uLean: { value: 0 }, uBob: { value: 0 }, uHands: { value: new THREE.Vector2() }, uBlink: { value: 0 }, uBrow: { value: 0 }, uJaw: { value: 0 }, uPinch: { value: 0 }, uFlicker: { value: 1 },
       uRimL: { value: new THREE.Color() }, uRimR: { value: new THREE.Color() }, uEyeA: { value: new THREE.Vector4() }, uEyeB: { value: new THREE.Vector4() }, uLidA: { value: new THREE.Vector2() }, uLidB: { value: new THREE.Vector2() },
-      uMouth: { value: new THREE.Vector4(0, 0, 1, 0) }, uLip: { value: new THREE.Vector4() }, uLip0: { value: 0 }, uGap: { value: new THREE.Vector2(0, 0.06) } } });
+      uMouth: { value: new THREE.Vector4(0, 0, 1, 0) }, uLip: { value: new THREE.Vector4() }, uLip0: { value: 0 }, uTop: { value: new THREE.Vector4() }, uTop0: { value: 0 }, uGap: { value: new THREE.Vector2(0, 0.06) } } });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(HOST_H * ASPECT, HOST_H, 90, 120), mat); mesh.renderOrder = order; mesh.visible = false; mesh.frustumCulled = false;
     return { mesh, src: "", ready: false };
   };
@@ -148,8 +152,8 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
     layers.forEach(l => group.add(l.mesh)); scene.add(group);
     // Arms resting on a desk leave a soft shadow on it; without one he looks pasted in.
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(HOST_H * 0.95, 0.72), shadowMat()); shadow.rotation.x = -Math.PI / 2; shadow.position.set(s * 0.74, opts.deskY + 0.006, -0.30); shadow.renderOrder = 4; scene.add(shadow);
-    return { side, group, layers, top: 0, want: "", fadeT0: 0, fading: false, seed: side === "left" ? 0.3 : 2.1, talk: 0, listen: 0, beats: [], t0: 0, end: 0, jaw: 0, pinch: 0, brow: 0,
-      blinkAt: now + (side === "left" ? 900 : 2100), nodT0: -1e9, nodAmp: 0, nodAt: now + 2500, head: new THREE.Vector3(), aim: new THREE.Vector3(), aimAt: 0, shadow };
+    return { side, group, layers, top: 0, want: "", fadeT0: 0, fading: false, seed: side === "left" ? 0.3 : 2.1, talk: 0, listen: 0, beats: [], t0: 0, end: 0, jaw: 0, jawTo: 0, shut: 0, pinch: 0, pinchTo: 0, brow: 0,
+      blinkAt: now + (side === "left" ? 900 : 2100), nodT0: -1e9, nodAmp: 0, nodAt: now + 2500, head: new THREE.Vector3(), aim: new THREE.Vector3(), aimTo: new THREE.Vector3(), aimAt: 0, shadow };
   };
   const people: Record<HostSide, Person> = { left: make("left"), right: make("right") };
 
@@ -157,7 +161,7 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
     const u = l.mesh.material.uniforms, f: FaceMap = FACE_MAPS[whoOf(src)][stateOf(src)] ?? FACE_MAPS[whoOf(src)].neutral, [a, b] = f.eyes, m = f.mouth;
     u.uPhoto.value = t.photo; u.uMap.value = t.map; u.uNrm.value = t.nrm; u.uNeck.value.fromArray(f.neck);
     u.uEyeA.value = v(a, 0, 1, 2, 3); u.uEyeB.value = v(b, 0, 1, 2, 3); u.uLidA.value.set(a[4], a[5]); u.uLidB.value.set(b[4], b[5]);
-    u.uMouth.value = v(m, 0, 1, 2, 3); u.uLip.value.fromArray(f.lip); u.uLip0.value = f.lip[4]; u.uGap.value.set(m[4], m[5]);
+    u.uMouth.value = v(m, 0, 1, 2, 3); u.uLip.value.fromArray(f.lip); u.uLip0.value = f.lip[4]; u.uTop.value.fromArray(f.top); u.uTop0.value = f.top[4]; u.uGap.value.set(m[4], m[5]);
     l.src = src; l.ready = true; l.mesh.visible = true;
   };
   const setPose = (side: HostSide, src: string, instant: boolean) => {
@@ -183,7 +187,8 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
       }
       // ── Lips ──
       const beat = lips ? p.beats.find(b => now - p.t0 >= b.from && now - p.t0 < b.to) : undefined, [jaw, pinch] = beat?.mouth ? SHAPES[beat.mouth] : [0, 0];
-      p.jaw = ease(p.jaw, jaw, jaw > p.jaw ? 0.045 : 0.06); p.pinch = ease(p.pinch, pinch, 0.06); p.brow = ease(p.brow, beat?.stress ? 1 : 0, beat?.stress ? 0.09 : 0.35);
+      // Two soft steps, so the jaw has weight: it gathers speed and settles instead of snapping between shapes.
+      p.jawTo = ease(p.jawTo, jaw * (beat?.stress ? 1 : 0.62), 0.055); p.jaw = ease(p.jaw, p.jawTo, 0.06); p.shut = ease(p.shut, beat?.mouth === "PP" ? 1 : beat?.mouth === "FF" ? 0.7 : 0, 0.05); p.pinchTo = ease(p.pinchTo, pinch, 0.08); p.pinch = ease(p.pinch, p.pinchTo, 0.08); p.brow = ease(p.brow, beat?.stress ? 1 : 0, beat?.stress ? 0.16 : 0.4);
       // ── Blink: quick down, slower up, now and then twice ──
       const bt = now - p.blinkAt; let lid = 0;
       if (bt >= 0) { lid = bt < 70 ? bt / 70 : bt < 105 ? 1 : 1 - (bt - 105) / 130; if (bt > 235) { lid = 0; p.blinkAt = now + (Math.random() < 0.14 ? 120 : 1800 + Math.random() * 3600); } }
@@ -191,18 +196,20 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
       if (now > p.aimAt) {
         const a = p.talk > 0.5 ? 1 : 0.55;
         p.aim.set((Math.random() - 0.5) * 0.20 * a + p.listen * s * 0.10, (Math.random() - 0.5) * 0.07 * a, (Math.random() - 0.5) * 0.06 * a + (p.talk > 0.5 ? (Math.random() - 0.5) * 0.03 : 0));
-        p.aimAt = now + (p.talk > 0.5 ? 650 + Math.random() * 1100 : 1700 + Math.random() * 2600);
+        p.aimAt = now + (p.talk > 0.5 ? 1500 + Math.random() * 1900 : 2600 + Math.random() * 3200);
       }
-      p.head.lerp(p.aim, k(p.talk > 0.5 ? 0.26 : 0.55));
-      if (now > p.nodAt) { p.nodT0 = now; p.nodAmp = lips ? 0.035 + Math.random() * 0.04 : p.listen > 0.5 ? 0.05 + Math.random() * 0.03 : 0; p.nodAt = now + (lips ? 1100 + Math.random() * 1500 : 3000 + Math.random() * 3200); }
-      const nk = Math.min(1, Math.max(0, (now - p.nodT0) / (lips ? 480 : 1000))), nod = p.nodAmp * Math.abs(Math.sin(nk * Math.PI * (lips ? 1 : 2))) * (1 - nk * 0.35);
+      p.aimTo.lerp(p.aim, k(0.3)); p.head.lerp(p.aimTo, k(p.talk > 0.5 ? 0.3 : 0.5));
+      if (now > p.nodAt) { p.nodT0 = now; p.nodAmp = lips ? 0.022 + Math.random() * 0.026 : p.listen > 0.5 ? 0.05 + Math.random() * 0.03 : 0; p.nodAt = now + (lips ? 2300 + Math.random() * 2200 : 3000 + Math.random() * 3200); }
+      const nk = Math.min(1, Math.max(0, (now - p.nodT0) / (lips ? 850 : 1300))), nod = p.nodAmp * Math.sin(nk * Math.PI * (lips ? 1 : 2)) ** 2 * (1 - nk * 0.35);
       const drift = (a: number, b: number) => Math.sin(t * a + p.seed) * 0.65 + Math.sin(t * b + p.seed * 2.7) * 0.35;
       for (const l of p.layers) {
         if (!l.mesh.visible) continue; const u = l.mesh.material.uniforms, drop = u.uGap.value.y as number;
         u.uHead.value.set(p.head.x * still, (p.head.y + nod + p.jaw * 0.012) * still, p.head.z * still);
         u.uBreath.value = Math.sin(t * (1.25 + p.talk * 0.4) + p.seed) * still; u.uSway.value = drift(0.31, 0.53) * (0.007 + p.talk * 0.008) * still; u.uLean.value = (drift(0.23, 0.41) * 0.02 + p.talk * 0.035 - p.listen * 0.01) * still; u.uBob.value = nod * -0.05 * still;
-        u.uHands.value.set(drift(0.9, 1.7) * (0.002 + p.talk * 0.007) * still, (Math.sin(t * 2.3 + p.seed) * 0.6 + Math.sin(t * 3.7) * 0.4) * (0.001 + p.talk * 0.008) * still);
-        u.uBlink.value = Math.max(0, lid); u.uBrow.value = p.brow * 0.0042; u.uJaw.value = p.jaw * drop * (0.11 + 0.06 * Math.min(1, u.uGap.value.x / 0.006)); u.uPinch.value = p.pinch;
+        u.uHands.value.set(drift(0.6, 1.1) * (0.002 + p.talk * 0.007) * still, (Math.sin(t * 1.25 + p.seed) * 0.6 + Math.sin(t * 2.1) * 0.4) * (0.001 + p.talk * 0.008) * still);
+        u.uBlink.value = Math.max(0, lid); u.uBrow.value = p.brow * 0.0026; 
+        // Many of the portraits have the mouth a little open. While talking, "p", "b" and "m" bring the lower lip up over that gap.
+        const ajar = Math.max(0, (u.uTop0.value as number) - (u.uLip0.value as number)); u.uJaw.value = p.jaw * drop * 0.125 - p.shut * ajar * 0.85; u.uPinch.value = p.pinch;
         (u.uRimL.value as THREE.Color).copy(side === "left" ? rim.b : rim.a).lerp(WHITE, 0.45).multiplyScalar(0.22); (u.uRimR.value as THREE.Color).copy(side === "left" ? rim.a : rim.b).lerp(WHITE, 0.45).multiplyScalar(0.22); u.uFlicker.value = 1 + Math.sin(t * 0.8 + p.seed) * 0.12;
       }
     }

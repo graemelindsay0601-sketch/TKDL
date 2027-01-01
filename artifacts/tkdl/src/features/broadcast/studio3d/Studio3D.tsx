@@ -3,6 +3,7 @@
 // still render as HTML on top. If WebGL isn't available the old photographic studio is used.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { buildStudio, type Studio, type StudioLook, type StudioShot } from "./studio-scene";
+import { talkingPose } from "./photo-hosts";
 import { presenterPortraitSrc, type PresenterId, type PresenterState } from "../presenters/presenter-config";
 import { LISTENING_STATE } from "../presenters/presenter-state";
 
@@ -66,8 +67,8 @@ export function Studio3D(props: Studio3DProps) {
     const glide = props.transition || shot === "wall" || shot === "wide" || prev.current.shot === "wall" || prev.current.shot === "wide" || prev.current.shot === null;
     const cut = !glide && (sp !== prev.current.speaker || shot !== prev.current.shot);
     s.setSpeaker(sp === "A" ? "left" : sp === "B" ? "right" : null);
-    s.setPresenter("left", presenterPortraitSrc("A", sp === "A" ? props.activeState : LISTENING_STATE), { instant: cut });
-    s.setPresenter("right", presenterPortraitSrc("B", sp === "B" ? props.activeState : LISTENING_STATE), { instant: cut });
+    s.setPresenter("left", presenterPortraitSrc("A", sp === "A" ? talkingPose("A", props.activeState) : LISTENING_STATE), { instant: cut });
+    s.setPresenter("right", presenterPortraitSrc("B", sp === "B" ? talkingPose("B", props.activeState) : LISTENING_STATE), { instant: cut });
     if (shot !== prev.current.shot || cut) s.setShot(shot, cut ? { cut: true } : { duration: props.transition ? 1300 : shot === "wall" ? 1800 : 1500 });
     prev.current = { speaker: sp, shot };
   }, [props.beat, props.activeSpeaker, props.activeState, props.takeover, props.transition, props.look, props.turnIndex]);
