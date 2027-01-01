@@ -20,7 +20,7 @@ import { isLite } from "@/lib/motion-mode";
 import { studioEnvironment } from "@/components/achievements-v2/model/trophies3d.js";
 
 export type StudioLook = "main" | "breaking" | "champion";
-export type StudioShot = "wide" | "two" | "left" | "right" | "wall" | "orbit";
+export type StudioShot = "wide" | "two" | "low" | "left" | "right" | "wall" | "orbit";
 export type StudioPresenter = "left" | "right";
 
 const LOOKS: Record<StudioLook, { a: string; b: string; wallTop: string; wallBot: string; label: string }> = {
@@ -252,7 +252,9 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   frameFor(w0, h0);
   const SHOTS: Record<StudioShot, () => { pos: THREE.Vector3; target: THREE.Vector3; fov: number }> = {
     wide:  () => portrait() ? { pos: new THREE.Vector3(0, 2.3, 8.6), target: new THREE.Vector3(0, 2.0, -1.5), fov: 62 } : { pos: new THREE.Vector3(0, 2.1, 7.2), target: new THREE.Vector3(0, 1.7, -1.5), fov: 46 },
-    two:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, 1.62, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.72, 3.5), target: new THREE.Vector3(0, 1.5, -0.6), fov: 32 },
+    two:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, 1.62, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.84, 3.75), target: new THREE.Vector3(0, 1.74, -0.6), fov: 33 },
+    // Hosts sit in the lower half, clear of a headline across the top (Breaking, Champion).
+    low:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, 1.72, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.9, 4.3), target: new THREE.Vector3(0, 1.9, -0.6), fov: 33 },
     left:  () => portrait() ? { pos: new THREE.Vector3(-0.1, 1.62, 1.75), target: new THREE.Vector3(-0.86, 1.52, -0.9), fov: 40 } : { pos: new THREE.Vector3(-0.12, 1.72, 1.75), target: new THREE.Vector3(-0.66, 1.6, -0.6), fov: 32 },
     right: () => portrait() ? { pos: new THREE.Vector3(0.1, 1.62, 1.75), target: new THREE.Vector3(0.86, 1.52, -0.9), fov: 40 } : { pos: new THREE.Vector3(0.12, 1.72, 1.75), target: new THREE.Vector3(0.66, 1.6, -0.6), fov: 32 },
     wall:  () => portrait() ? { pos: new THREE.Vector3(0, 2.4, 3.4), target: new THREE.Vector3(0, 3.2, -6), fov: 60 } : { pos: new THREE.Vector3(0, 2.3, 3.2), target: new THREE.Vector3(0, 3.0, -6), fov: 48 },

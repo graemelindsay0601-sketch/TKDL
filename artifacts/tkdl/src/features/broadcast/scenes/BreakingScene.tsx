@@ -55,7 +55,7 @@ export function BreakingScene({ segment }: SceneProps) {
   return (
     <SceneShell
       justify="start"
-      background={`linear-gradient(180deg, ${BREAKING_RED}22 0%, rgba(6,4,14,0.9) 28%, rgba(6,4,14,0.74) 48%, rgba(6,4,14,0.32) 64%, transparent 82%)`}
+      background={`linear-gradient(180deg, ${BREAKING_RED}22 0%, rgba(6,4,14,0.82) 14%, rgba(6,4,14,0.6) 28%, transparent 44%)`}
     >
       <div className="flex items-center gap-3 mb-5">
         <span className="w-3 h-3 rounded-full animate-pulse" style={{ background: BREAKING_RED }} />

@@ -31,7 +31,7 @@ function webglOk() {
 export function directShot(p: { look: StudioLook; speaker: PresenterId | null; turnIndex: number; takeover: boolean; transition: boolean }): StudioShot {
   if (p.transition) return "wide";
   if (p.takeover) return "wall";
-  if (p.look !== "main") return p.turnIndex % 2 === 0 ? "two" : "orbit";
+  if (p.look !== "main") return p.turnIndex % 2 === 0 ? "low" : "orbit";
   if (!p.speaker || p.turnIndex === 0) return "two";
   // Alternate close-up and two-shot so the cut rhythm feels edited, not mechanical.
   if (p.turnIndex % 3 === 2) return "two";

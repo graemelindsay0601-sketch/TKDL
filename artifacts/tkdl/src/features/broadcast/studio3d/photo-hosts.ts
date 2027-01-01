@@ -170,7 +170,7 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
       if (p.want !== src) return;
       const cur = p.layers[p.top], next = (p.top === 0 ? 1 : 0) as 0 | 1;
       if (!cur.ready || instant) { dress(cur, src, t); cur.mesh.material.uniforms.uAlpha.value = 1; p.layers[next].mesh.visible = false; p.fading = false; if (people.left.layers[people.left.top].ready && people.right.layers[people.right.top].ready) opts.onReady?.(); return; }
-      const nl = p.layers[next]; dress(nl, src, t); nl.mesh.material.uniforms.uAlpha.value = 0; nl.mesh.renderOrder = 6; cur.mesh.renderOrder = 5; p.top = next; p.fadeT0 = opts.clock(); p.fading = true;
+      const nl = p.layers[next]; dress(nl, src, t); nl.mesh.material.uniforms.uAlpha.value = 0; nl.mesh.renderOrder = 6; cur.mesh.renderOrder = 5; p.top = next; p.fadeT0 = opts.clock() + 60; p.blinkAt = opts.clock(); p.fading = true;
     }).catch(() => undefined);
   };
 
@@ -180,10 +180,10 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
       const p = people[side], s = side === "left" ? 1 : -1, k = (secs: number) => 1 - Math.exp(-dt / secs), ease = (c: number, g: number, secs: number) => c + (g - c) * k(secs);
       const speaking = speaker === side, lips = speaking && now < p.end, still = opts.still ? 0 : 1;
       p.talk = ease(p.talk, lips ? 1 : 0, 0.45); p.listen = ease(p.listen, speaker !== null && !speaking ? 1 : 0, 0.7);
-      if (p.fading) { // the new pose dissolves over the old one, which then lets go: never see-through
-        const f = (now - p.fadeT0) / 300, nl = p.layers[p.top], ol = p.layers[p.top === 0 ? 1 : 0];
-        nl.mesh.material.uniforms.uAlpha.value = Math.min(1, Math.max(0, f)); ol.mesh.material.uniforms.uAlpha.value = Math.min(1, Math.max(0, 1.9 - f));
-        if (f >= 1.9) { ol.mesh.visible = false; p.fading = false; }
+      if (p.fading) { // a slow dissolve shows two faces at once, so the change is over in a few frames, inside a blink
+        const f = (now - p.fadeT0) / 70, nl = p.layers[p.top], ol = p.layers[p.top === 0 ? 1 : 0];
+        nl.mesh.material.uniforms.uAlpha.value = Math.min(1, Math.max(0, f)); ol.mesh.material.uniforms.uAlpha.value = Math.min(1, Math.max(0, 1.6 - f));
+        if (f >= 1.6) { ol.mesh.visible = false; p.fading = false; }
       }
       // ── Lips ──
       const beat = lips ? p.beats.find(b => now - p.t0 >= b.from && now - p.t0 < b.to) : undefined, [jaw, pinch] = beat?.mouth ? SHAPES[beat.mouth] : [0, 0];
