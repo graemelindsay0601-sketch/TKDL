@@ -3,8 +3,8 @@
  *
  * A real set the camera can move through: a curved presenter desk with LED trim and the show's
  * front panel, a glossy floor with a dartboard inlay, a curved LED video wall, light towers and an
- * overhead rig. The presenters are the commissioned photographic cutouts, standing behind the desk
- * as lit cards. Text and graphics are NOT drawn here: they stay as crisp HTML over the canvas.
+ * overhead rig. The presenters are the photographed
+ * hosts with real depth (photo-hosts.ts). Text and graphics are NOT drawn here: they stay as crisp HTML over the canvas.
  *
  * Built like the Clubhouse (components/clubhouse/scene.ts): plain three.js, half-res bloom,
  * everything disposed on unmount.
@@ -15,6 +15,8 @@ import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { buildPhotoHosts } from "./photo-hosts";
+import { isLite } from "@/lib/motion-mode";
 import { studioEnvironment } from "@/components/achievements-v2/model/trophies3d.js";
 
 export type StudioLook = "main" | "breaking" | "champion";
@@ -82,8 +84,10 @@ function deskPanelTex(look: StudioLook) {
     g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
     g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "700 120px Oswald, Arial Narrow, Arial";
-    g.fillStyle = "#f4f1ea"; g.fillText("TKDL", 430, 132);
-    g.fillStyle = L.a; g.fillText("LIVE", 660, 132);
+    // Laid out from the measured widths, so the two words never touch whichever font has loaded.
+    const a = g.measureText("TKDL").width, b = g.measureText("LIVE").width, x0 = 512 - (a + 22 + b) / 2;
+    g.textAlign = "left"; g.fillStyle = "#f4f1ea"; g.fillText("TKDL", x0, 132);
+    g.fillStyle = L.a; g.fillText("LIVE", x0 + a + 22, 132);
     g.fillStyle = L.b; g.fillRect(250, 210, 524, 5);
   });
 }
@@ -105,6 +109,8 @@ export type StudioOptions = {
   /** Recording only: don't run in real time; the caller advances time with step(). */
   manualClock?: boolean;
   presenters: Record<StudioPresenter, string>;
+  /** The channel home puts its title on the left: on a wide screen, frame the desk to the right of it. */
+  titleOnLeft?: boolean;
   /** Called with the canvas once it's in the page; mostly for tests. */
   onReady?: () => void;
 };
@@ -160,7 +166,7 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
     new THREE.MeshPhysicalMaterial({ color: 0x0c0a12, roughness: 0.32, metalness: 0.5, clearcoat: 0.8 }));
   deskBody.rotation.x = -Math.PI / 2; deskBody.position.set(deskC.x, 0, deskC.z); scene.add(deskBody);
   const top = new THREE.Mesh(new THREE.ExtrudeGeometry(crescent(R_OUT + 0.08, R_IN - 0.05, SPAN + 0.03), { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 64 }),
-    new THREE.MeshPhysicalMaterial({ color: 0xf2eee8, roughness: 0.12, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05 }));
+    new THREE.MeshPhysicalMaterial({ color: 0x6f6b70, roughness: 0.55, metalness: 0.1, clearcoat: 0.3, clearcoatRoughness: 0.45 }));
   top.rotation.x = -Math.PI / 2; top.position.set(deskC.x, DESK_H - 0.06, deskC.z); scene.add(top);
   // front-face LED strips (top lip and kick)
   const arcStrip = (r: number, y: number, hgt: number, m: THREE.Material) => {
@@ -222,106 +228,33 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   // ── Lights ──
   scene.add(new THREE.HemisphereLight(0x8890ff, 0x100810, 0.25));
   const key = new THREE.SpotLight(0xfff2e4, 60, 16, 0.55, 0.6, 1.6); key.position.set(0, 5.2, 4.2); key.target.position.set(0, 1.3, -0.6); scene.add(key, key.target);
+  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02; key.shadow.radius = 5; key.shadow.camera.near = 1; key.shadow.camera.far = 12;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; top.receiveShadow = true;
+  // Portrait lighting for the hosts: a soft warm key from the left, a cooler fill from the right, and a hair light each.
+  const soft = new THREE.DirectionalLight(0xfff1e4, 0.95); soft.position.set(-3, 3.2, 5); scene.add(soft);
+  const fill = new THREE.DirectionalLight(0xc9d8ff, 0.5); fill.position.set(4, 1.9, 4); scene.add(fill);
+  for (const x of [-0.86, 0.86]) { const hair = new THREE.SpotLight(0xfff0dd, 9, 2.6, 0.2, 0.9, 1.6); hair.position.set(x * 1.35, 3.1, -2.5); hair.target.position.set(x, 1.72, -0.95); scene.add(hair, hair.target); }
   const rimL = new THREE.PointLight(L().a, 18, 9, 2); rimL.position.set(-3, 2.8, -3.6); scene.add(rimL);
   const rimR = new THREE.PointLight(L().b, 10, 9, 2); rimR.position.set(3, 2.8, -3.6); scene.add(rimR);
   const wallWash = new THREE.PointLight(L().a, 10, 12, 2); wallWash.position.set(0, 2.2, -5); scene.add(wallWash);
 
-  // ── Presenters: the photographic cutouts, brought to life ──
-  // Each host is a finely divided card whose vertex shader bends the photo: the head turns, tilts
-  // and nods around the neck, the shoulders rise with breathing, the body sways and leans. Two pose
-  // photos are blended so expressions and gestures crossfade instead of snapping. Measured from the
-  // art (all poses share it): neck ~52% up the frame, head top ~80%, hands 10–30%.
-  const loader = new THREE.TextureLoader();
-  const PRES_H = 1.9, PRES_W = PRES_H * 0.75;
-  const texCache = new Map<string, THREE.Texture>();
-  const loadTex = (src: string, done: (t: THREE.Texture) => void) => {
-    const hit = texCache.get(src); if (hit) { done(hit); return; }
-    loader.load(src, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; texCache.set(src, t); done(t); });
-  };
-  const presenterVert = `
-    uniform float uHeadRoll, uHeadTurn, uHeadNod, uBreath, uBodyRoll, uLean;
-    varying vec2 vUv;
-    void main(){
-      vUv = uv;
-      vec3 p = position;
-      float v = uv.y;
-      float H = ${PRES_H.toFixed(3)}, W = ${PRES_W.toFixed(3)};
-      float neckY = (0.515 - 0.5) * H;
-      float head = smoothstep(0.47, 0.57, v);
-      float torso = smoothstep(0.12, 0.5, v) * (1.0 - head);
-      // breathing: shoulders widen and lift a touch
-      p.x *= 1.0 + uBreath * 0.010 * torso;
-      p.y += uBreath * 0.010 * torso * H * 0.5;
-      // head: roll about the neck, turn (slide + slight squash), nod (dip + foreshorten)
-      vec2 q = vec2(p.x, p.y - neckY);
-      float c = cos(uHeadRoll * head), s = sin(uHeadRoll * head);
-      q = vec2(c * q.x - s * q.y, s * q.x + c * q.y);
-      q.x += uHeadTurn * head * W * 0.045;
-      q.x *= 1.0 - abs(uHeadTurn) * head * 0.035;
-      q.y *= 1.0 - uHeadNod * head * 0.06;
-      q.y -= uHeadNod * head * H * 0.012;
-      p.xy = vec2(q.x, q.y + neckY);
-      // whole body: sway about the hips and lean towards camera
-      float up = (p.y + H * 0.5) / H;
-      p.x += sin(uBodyRoll) * up * H * 0.35;
-      p.z += uLean * up * 0.10;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-    }`;
-  const presenterFrag = `
-    uniform sampler2D uA, uB; uniform float uMix, uTint, uHasA, uHasB;
-    varying vec2 vUv;
-    void main(){
-      vec4 a = texture2D(uA, vUv) * uHasA, b = texture2D(uB, vUv) * uHasB;
-      // Blend premultiplied so the two photos dissolve cleanly, with soft cut-out edges.
-      vec3 rgb = mix(a.rgb * a.a, b.rgb * b.a, uMix);
-      float al = mix(a.a, b.a, uMix);
-      if (al < 0.02) discard;
-      gl_FragColor = vec4(rgb / max(al, 0.0001) * uTint, smoothstep(0.08, 0.6, al));
-    }`;
-  type Host = {
-    mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-    pose: string; fadeT0: number; fadeMs: number; seed: number;
-    // eased 0..1 states, so nothing ever jumps
-    talk: number; listen: number; nodStart: number; nodNext: number; nodAmp: number;
-  };
-  const hosts = {} as Record<StudioPresenter, Host>;
-  const presenterX: Record<StudioPresenter, number> = { left: -0.82, right: 0.82 };
-  const HANDS_V = 0.13; // where the hands meet the desk
-  const baseY = DESK_H - 0.06 + PRES_H / 2 - HANDS_V * PRES_H;
-  for (const id of ["left", "right"] as const) {
-    const mat = new THREE.ShaderMaterial({
-      uniforms: { uA: { value: null }, uB: { value: null }, uHasA: { value: 0 }, uHasB: { value: 0 }, uMix: { value: 0 }, uTint: { value: 1 },
-        uHeadRoll: { value: 0 }, uHeadTurn: { value: 0 }, uHeadNod: { value: 0 }, uBreath: { value: 0 }, uBodyRoll: { value: 0 }, uLean: { value: 0 } },
-      vertexShader: presenterVert, fragmentShader: presenterFrag, transparent: true, depthWrite: true,
-    });
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(PRES_W, PRES_H, 30, 48), mat);
-    m.position.set(presenterX[id], baseY, -0.5);
-    m.rotation.y = id === "left" ? 0.12 : -0.12;
-    scene.add(m);
-    hosts[id] = { mesh: m, pose: "", fadeT0: 0, fadeMs: 300, seed: id === "left" ? 0.3 : 2.1, talk: 0, listen: 0, nodStart: -1e9, nodNext: 0, nodAmp: 0 };
-  }
-  /** Change a host's pose photo: instantly on a camera cut (the edit hides it), otherwise a slow dissolve. */
-  const setPresenter = (id: StudioPresenter, src: string, o: { instant?: boolean } = {}) => {
-    const h = hosts[id]; if (h.pose === src) return; h.pose = src;
-    loadTex(src, t => {
-      if (h.pose !== src) return;
-      const u = h.mesh.material.uniforms;
-      if (!u.uHasA.value || o.instant) { u.uA.value = t; u.uHasA.value = 1; u.uHasB.value = 0; u.uMix.value = 0; return; }
-      if (u.uHasB.value && u.uMix.value > 0.5) u.uA.value = u.uB.value;
-      u.uB.value = t; u.uHasB.value = 1; u.uMix.value = 0; h.fadeT0 = clock(); h.fadeMs = 700;
-    });
-  };
+  // ── Presenters: the photographed hosts, given real depth (photo-hosts.ts) ──
+  const hosts = buildPhotoHosts(scene, { deskY: DESK_H + 0.015, clock, anisotropy: Math.min(8, renderer.capabilities.getMaxAnisotropy()), still: isLite(), onReady: () => { el.dataset.hosts = "ready"; } });
+  /** Change a host's pose photo: instantly on a camera cut (the edit hides it), otherwise a quick dissolve. */
+  const setPresenter = (id: StudioPresenter, src: string, o: { instant?: boolean } = {}) => hosts.setPose(id, src, !!o.instant);
   setPresenter("left", opts.presenters.left); setPresenter("right", opts.presenters.right);
   let speaker: StudioPresenter | null = null;
 
   // ── Camera & shots ──
   const camera = new THREE.PerspectiveCamera(50, w0 / h0, 0.05, 60);
   const portrait = () => camera.aspect < 0.8;
+  const frameFor = (W: number, H: number) => { if (opts.titleOnLeft && W / H > 1.3) camera.setViewOffset(W, H, -W * 0.2, 0, W, H); else camera.clearViewOffset(); };
+  frameFor(w0, h0);
   const SHOTS: Record<StudioShot, () => { pos: THREE.Vector3; target: THREE.Vector3; fov: number }> = {
     wide:  () => portrait() ? { pos: new THREE.Vector3(0, 2.3, 8.6), target: new THREE.Vector3(0, 2.0, -1.5), fov: 62 } : { pos: new THREE.Vector3(0, 2.1, 7.2), target: new THREE.Vector3(0, 1.7, -1.5), fov: 46 },
-    two:   () => portrait() ? { pos: new THREE.Vector3(0, 1.85, 5.4), target: new THREE.Vector3(0, 1.95, -1.0), fov: 56 } : { pos: new THREE.Vector3(0, 1.7, 4.4), target: new THREE.Vector3(0, 1.55, -0.8), fov: 42 },
-    left:  () => portrait() ? { pos: new THREE.Vector3(0.55, 1.65, 3.0), target: new THREE.Vector3(-0.82, 1.75, -0.6), fov: 46 } : { pos: new THREE.Vector3(0.9, 1.65, 2.7), target: new THREE.Vector3(-0.82, 1.6, -0.6), fov: 34 },
-    right: () => portrait() ? { pos: new THREE.Vector3(-0.55, 1.65, 3.0), target: new THREE.Vector3(0.82, 1.75, -0.6), fov: 46 } : { pos: new THREE.Vector3(-0.9, 1.65, 2.7), target: new THREE.Vector3(0.82, 1.6, -0.6), fov: 34 },
+    two:   () => portrait() ? { pos: new THREE.Vector3(0, 1.75, 4.5), target: new THREE.Vector3(0, 1.62, -0.9), fov: 59 } : { pos: new THREE.Vector3(0, 1.72, 3.5), target: new THREE.Vector3(0, 1.5, -0.6), fov: 32 },
+    left:  () => portrait() ? { pos: new THREE.Vector3(-0.1, 1.62, 1.75), target: new THREE.Vector3(-0.86, 1.52, -0.9), fov: 40 } : { pos: new THREE.Vector3(-0.12, 1.72, 1.75), target: new THREE.Vector3(-0.66, 1.6, -0.6), fov: 32 },
+    right: () => portrait() ? { pos: new THREE.Vector3(0.1, 1.62, 1.75), target: new THREE.Vector3(0.86, 1.52, -0.9), fov: 40 } : { pos: new THREE.Vector3(0.12, 1.72, 1.75), target: new THREE.Vector3(0.66, 1.6, -0.6), fov: 32 },
     wall:  () => portrait() ? { pos: new THREE.Vector3(0, 2.4, 3.4), target: new THREE.Vector3(0, 3.2, -6), fov: 60 } : { pos: new THREE.Vector3(0, 2.3, 3.2), target: new THREE.Vector3(0, 3.0, -6), fov: 48 },
     orbit: () => portrait() ? { pos: new THREE.Vector3(3.2, 2.1, 6.4), target: new THREE.Vector3(0, 1.8, -1.2), fov: 58 } : { pos: new THREE.Vector3(3.6, 2.0, 5.6), target: new THREE.Vector3(0, 1.6, -1.2), fov: 44 },
   };
@@ -335,7 +268,9 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   };
 
   // ── Post ──
-  const composer = new EffectComposer(renderer);
+  // The hosts are real geometry, so the picture needs proper edge smoothing (the cut-outs had soft edges of their own).
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(w0, h0, { type: THREE.HalfFloatType, samples: isLite() ? 0 : 4 }));
+  composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w0, h0);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new THREE.Vector2(w0 / 2, h0 / 2), 0.42, 0.5, 0.85); composer.addPass(bloom);
   composer.addPass(new ShaderPass({
@@ -353,39 +288,8 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
     const old = panelMat.map; panelMat.map = deskPanelTex(l); panelMat.needsUpdate = true; old?.dispose();
   };
 
-  // ── Host motion: idle life for both, talking body language for the speaker, attention for the listener ──
-  const smooth = (x: number) => x * x * (3 - 2 * x);
-  let lastHostT = -1;
-  const animateHosts = (t: number, now: number) => {
-    const dt = lastHostT < 0 ? 0.016 : Math.min(0.1, t - lastHostT); lastHostT = t;
-    const ease = (cur: number, target: number, secs: number) => cur + (target - cur) * (1 - Math.exp(-dt / secs));
-    for (const id of ["left", "right"] as const) {
-      const h = hosts[id], u = h.mesh.material.uniforms, k = h.seed;
-      const talking = speaker === id, listening = speaker !== null && !talking;
-      h.talk = ease(h.talk, talking ? 1 : 0, 0.6);
-      h.listen = ease(h.listen, listening ? 1 : 0, 0.8);
-      if (u.uHasB.value && u.uMix.value < 1) u.uMix.value = Math.min(1, (now - h.fadeT0) / h.fadeMs);
-      // Nods: slow and soft. The speaker every few seconds, the listener rarely.
-      if (now > h.nodNext) {
-        h.nodStart = now; h.nodAmp = talking ? 0.45 + Math.random() * 0.25 : listening ? 0.3 : 0;
-        h.nodNext = now + (talking ? 2600 + Math.random() * 2200 : 5000 + Math.random() * 5000);
-      }
-      const nk = Math.min(1, Math.max(0, (now - h.nodStart) / 1100));
-      const nod = h.nodAmp * (1 - Math.cos(nk * Math.PI * 2)) / 2; // down and back up, eased both ways
-      const toward = id === "left" ? 1 : -1;
-      // Gentle layered drift (incommensurate slow sines read as natural, never periodic).
-      const drift = (a: number, b: number, c: number) => Math.sin(t * a + k) * 0.6 + Math.sin(t * b + k * 1.7) * 0.3 + Math.sin(t * c + k * 2.3) * 0.1;
-      u.uHeadTurn.value = drift(0.21, 0.37, 0.61) * (0.18 + h.talk * 0.14) + h.listen * toward * 0.45;
-      u.uHeadRoll.value = drift(0.17, 0.29, 0.53) * (0.008 + h.talk * 0.008) - h.listen * toward * 0.018;
-      u.uHeadNod.value = nod + drift(0.13, 0.23, 0.41) * 0.05;
-      u.uBreath.value = smooth(0.5 + 0.5 * Math.sin(t * (1.05 + h.talk * 0.35) + k)) * 2 - 1;
-      u.uBodyRoll.value = drift(0.11, 0.19, 0.31) * 0.004;
-      u.uLean.value = h.talk * (0.45 + drift(0.15, 0.27, 0.45) * 0.12);
-      const tint = speaker === null || talking ? 1 : 0.82; u.uTint.value = ease(u.uTint.value, tint, 0.5);
-    }
-  };
-
-  let frame = 0, disposed = false; const t0 = clock(); let lastWall = -1;
+  const rim = { a: new THREE.Color(), b: new THREE.Color() };
+  let frame = 0, disposed = false; const t0 = clock(); let lastWall = -1, lastFrame = clock();
   const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
   const loop = () => {
     if (disposed) return;
@@ -398,7 +302,8 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
     // A slow handheld-ish drift so the set never looks like a still.
     camera.position.set(cur.pos.x + Math.sin(t * 0.21) * 0.12, cur.pos.y + Math.sin(t * 0.17) * 0.04, cur.pos.z + Math.sin(t * 0.13) * 0.08);
     camera.lookAt(cur.target); if (camera.fov !== cur.fov) { camera.fov = cur.fov; camera.updateProjectionMatrix(); }
-    animateHosts(t, now);
+    const dt = Math.min(0.1, Math.max(0, (now - lastFrame) / 1000)); lastFrame = now;
+    rim.a.set(L().a); rim.b.set(L().b); hosts.update(dt, now, speaker, rim);
     for (let i = 0; i < beams.length; i++) ((beams[i].material as THREE.ShaderMaterial).uniforms.strength.value = 0.09 + 0.05 * (0.5 + 0.5 * Math.sin(t * 0.7 + i * 1.3)));
     if (now - lastWall > 66) { wall.draw(t); lastWall = now; }
     composer.render(); if (!opts.manualClock) frame = requestAnimationFrame(loop);
@@ -409,12 +314,12 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
   const onResize = () => {
     const W2 = el.clientWidth || 1, H2 = el.clientHeight || 1;
     renderer.setSize(W2, H2); composer.setSize(W2, H2); bloom.resolution.set(W2 / 2, H2 / 2);
-    camera.aspect = W2 / H2; camera.updateProjectionMatrix(); setShot(shot, { cut: true });
+    camera.aspect = W2 / H2; frameFor(W2, H2); camera.updateProjectionMatrix(); setShot(shot, { cut: true });
   };
   const ro = new ResizeObserver(onResize); ro.observe(el);
 
   const dispose = () => {
-    disposed = true; cancelAnimationFrame(frame); ro.disconnect();
+    disposed = true; cancelAnimationFrame(frame); ro.disconnect(); hosts.dispose();
     scene.traverse(o => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry?.dispose(); for (const mat of ([] as THREE.Material[]).concat(m.material)) { for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose(); mat.dispose(); } } });
     composer.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss(); renderer.domElement.remove();
   };
@@ -422,6 +327,8 @@ export function buildStudio(el: HTMLElement, opts: StudioOptions) {
     dispose, setShot, setLook,
     setSpeaker: (s: StudioPresenter | null) => { speaker = s; },
     setPresenter,
+    /** The line being read: moves the speaker's lips. */
+    say: hosts.say,
     /** Recording only (manualClock): advance time and draw one frame. */
     step: (ms: number) => { virtualNow += ms; loop(); },
   };

@@ -13,6 +13,8 @@ export type Studio3DProps = {
   /** Changes every time a new line starts (segment id + turn number). */
   beat: string;
   turnIndex: number;
+  /** The line being read and how long it's held: moves the speaker's lips. */
+  line: { text: string; holdSeconds: number } | null;
   segmentId: string | null;
   takeover: boolean;
   transition: boolean;
@@ -69,6 +71,13 @@ export function Studio3D(props: Studio3DProps) {
     if (shot !== prev.current.shot || cut) s.setShot(shot, cut ? { cut: true } : { duration: props.transition ? 1300 : shot === "wall" ? 1800 : 1500 });
     prev.current = { speaker: sp, shot };
   }, [props.beat, props.activeSpeaker, props.activeState, props.takeover, props.transition, props.look, props.turnIndex]);
+
+  const said = useRef("");
+  useEffect(() => {
+    if (props.transition || !props.line || !props.activeSpeaker || said.current === props.beat) return;
+    said.current = props.beat;
+    studio.current?.say(props.activeSpeaker === "A" ? "left" : "right", props.line.text, props.line.holdSeconds * 1000);
+  }, [props.beat, props.activeSpeaker, props.line, props.transition]);
 
   if (failed) return <>{props.fallback}</>;
   return <div ref={host} aria-hidden="true" style={{ position: "absolute", inset: 0, zIndex: 0, overflow: "hidden" }} />;

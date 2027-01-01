@@ -77,5 +77,5 @@ export function presenterFor(speaker: PresenterId): PresenterConfig {
 }
 
 export function presenterPortraitSrc(speaker: PresenterId, state: PresenterState): string {
-  return `/broadcast/hosts/${PRESENTERS[speaker].assetFolder}/${state}.webp`;
+  return `/broadcast/hosts/${PRESENTERS[speaker].assetFolder}/${state}.webp?v=3`;
 }
