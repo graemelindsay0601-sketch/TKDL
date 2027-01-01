@@ -8,6 +8,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@workspace/db";
 import { loadAreas } from "./achievements-v2/report.ts";
+import { playerOfYear } from "./player-of-year.ts";
 import { wrappedMore } from "./wrapped-more.ts";
 
 type Row = Record<string, unknown>;
@@ -142,15 +143,14 @@ export async function buildWrapped(year: number) {
     w[half][0]++; w[half][1]++; l[half][1]++;
   }
   const ps = [...per.values()];
-  const awards: { key: string; label: string; name: string; detail: string }[] = [];
-  if (topTitles[0]) {
-    // Level on titles: most singles wins decides it.
-    const winsOf = (name: string) => ps.find(p => nameOf(p.id) === name)?.won ?? 0;
-    const tied = topTitles.filter(t => t[1] === topTitles[0][1]).sort((a, b) => winsOf(b[0]) - winsOf(a[0]));
-    const [who, t] = tied[0];
-    awards.push({ key: "poty", label: "Player of the year", name: who, detail: `${t} monthly title${t === 1 ? "" : "s"}${tied.length > 1 ? ` · ${winsOf(who)} wins` : ""}` });
-  }
-  else { const t = ps.sort((a, b) => b.won - a.won)[0]; if (t) awards.push({ key: "poty", label: "Player of the year", name: nameOf(t.id), detail: `${t.won} wins` }); }
+  const awards: { key: string; label: string; name: string; detail: string; why?: string | null }[] = [];
+  // Season points over the year's finished months, as each month's final table kept them.
+  const points = new Map((await rows(sql`SELECT st.player_id, sum(st.points) pts FROM season_standings st JOIN seasons s ON s.id = st.season_id
+    WHERE COALESCE(s.league_type, 'singles') = 'singles' AND NOT COALESCE(s.is_active, false) AND s.start_date >= make_date(${year},1,1) AND s.start_date < make_date(${year + 1},1,1)
+    GROUP BY st.player_id`)).map(r => [n(r.player_id), n(r.pts)]));
+  const inYear = [...new Set([...names].filter(([id, name]) => per.has(id) || titleCount.has(name)).map(([id]) => id))];
+  const poty = playerOfYear(inYear.map(id => ({ name: nameOf(id), titles: titleCount.get(nameOf(id)) ?? 0, points: points.get(id) ?? 0, won: per.get(id)?.won ?? 0, played: per.get(id)?.played ?? 0 })));
+  if (poty) awards.push({ key: "poty", label: "Player of the year", ...poty });
   const imp = ps.filter(p => p.h1[1] >= 8 && p.h2[1] >= 8).map(p => ({ p, a: p.h1[0] / p.h1[1], b: p.h2[0] / p.h2[1] })).sort((x, y) => (y.b - y.a) - (x.b - x.a))[0];
   if (imp && imp.b > imp.a) awards.push({ key: "improved", label: "Most improved", name: nameOf(imp.p.id), detail: `Win rate ${Math.round(imp.a * 100)}% → ${Math.round(imp.b * 100)}%` });
   const mx = [...ps].sort((a, b) => b.s180 - a.s180)[0];
