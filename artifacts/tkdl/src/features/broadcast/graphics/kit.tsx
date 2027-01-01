@@ -235,9 +235,9 @@ function VersusRow({ leftName, rightName, leftAccent, rightAccent, splitFraction
       {splitLabel && <div className="pm-lab" style={{ justifyContent: "center", fontSize: big ? 11 : 9 }}>{splitLabel}</div>}
     </div>
   );
-  // Compact cards, and any card on a phone, stack each name under its ring, so names get the card's
+  // Compact cards, any card below a full-size PC window, and longer names stack each name under its ring, so names get the card's
   // full half instead of the sliver left between two rings.
-  const narrow = typeof window !== "undefined" && window.innerWidth < 640;
+  const narrow = typeof window !== "undefined" && (window.innerWidth < 1340 || Math.max(leftName.length, rightName.length) > 8);
   if (!big || narrow) {
     const side = (name: string, accent: string) => (
       <div className="flex flex-col items-center min-w-0" style={{ gap: 6, flex: "1 1 0%" }}>

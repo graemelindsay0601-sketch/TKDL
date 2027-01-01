@@ -219,6 +219,8 @@ export function buildPhotoHosts(scene: THREE.Scene, opts: { deskY: number; clock
     say: (side: HostSide, text: string, holdMs: number) => {
       const p = people[side]; p.beats = mouthBeats(text, Math.max(600, holdMs - 350)); p.t0 = opts.clock() + 160; p.end = p.t0 + (p.beats[p.beats.length - 1]?.to ?? 0); people[side === "left" ? "right" : "left"].end = 0;
     },
+    /** Close-ups beside a story card show one host; the other would be half hidden behind it. */
+    solo: (side: HostSide | null) => { for (const id of ["left", "right"] as const) people[id].group.visible = people[id].shadow.visible = side === null || side === id; },
     preload: (srcs: string[]) => { for (const s of srcs) void load(s).catch(() => undefined); },
     dispose: () => { for (const c of cache.values()) void c.then(t => { t.photo.dispose(); t.map.dispose(); t.nrm.dispose(); }).catch(() => undefined); cache.clear(); },
   };

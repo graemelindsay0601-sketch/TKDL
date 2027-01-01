@@ -340,6 +340,7 @@ function PlayerRuntime({ edition, refetchEdition, overlays, tickerItems, raid = 
         line={activeTurn}
         segmentId={segment?.id ?? null}
         takeover={takeover}
+        card={!!segment?.graphic && !takeover}
         transition={isTransition}
         fallback={<>
           <StudioBackdrop variant={backdropVariant} />
